@@ -12,6 +12,7 @@ export const darwinDesktop: DesktopPlatform = {
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 16, y: 14 },
   }),
+  // macOS presents the initial window natively, including after an update.
   configureWindow() {},
   openNotificationSettings: (shell) =>
     shell.openExternal(

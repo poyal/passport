@@ -698,7 +698,7 @@ test("discovery detects a filtered native desktop test before any app launch", (
       undefined,
       true,
     ).discovered,
-    4,
+    5,
   );
   report.suites[0].specs.pop();
   assert.throws(

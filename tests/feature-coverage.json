@@ -468,6 +468,7 @@
       "e2e": [
         "updates.about-checks-updates-directs-downloads-to-the-correct-installer-a",
         "updates.in-app-flow",
+        "updates.windows-restart-window",
         "updates.an-ahead-of-release-installation-never-offers-a-downgrade",
         "updates.an-offline-check-stays-inside-about-while-the-host-screen-remains",
         "updates.a-release-without-an-installer-offers-notes-without-a-broken-down",
@@ -475,7 +476,8 @@
         "updates.current-version-spacing"
       ],
       "outcomes": [
-        "자동 확인 간격 저장과 주기 변경, 현재/최신/오프라인/자산 누락 UI, 플랫폼별 설치 파일과 보호 저장"
+        "자동 확인 간격 저장과 주기 변경, 현재/최신/오프라인/자산 누락 UI, 플랫폼별 설치 파일과 보호 저장",
+        "Windows 업데이트 재실행 뒤 첫 창 전경 전환 또는 작업 표시줄 깜박임"
       ]
     }
   ]

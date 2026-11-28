@@ -74,7 +74,7 @@ export async function prepareUpdateInstall(
   };
 }
 
-export async function acknowledgeUpdate(
+export async function readUpdateStartup(
   data: string,
   transaction: string | undefined,
   token: string | undefined,
@@ -90,7 +90,14 @@ export async function acknowledgeUpdate(
   );
   if (request.token !== token || request.version !== version)
     throw new Error("업데이트 시작 확인이 일치하지 않습니다.");
-  await fs.writeFile(path.join(root, "healthy"), token, { mode: 0o600 });
+  // Released helpers write the lock after the old app's close confirmations.
+  // Its timestamp lets the new window respect input during file replacement.
+  const lock = await fs.stat(path.join(root, "lock")).catch(() => undefined);
+  return {
+    startedAt: lock?.mtimeMs ?? 0,
+    acknowledge: () =>
+      fs.writeFile(path.join(root, "healthy"), token, { mode: 0o600 }),
+  };
 }
 
 export async function previousUpdateFailure(data: string) {

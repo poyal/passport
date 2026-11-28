@@ -1,4 +1,5 @@
 import path from "node:path";
+import { powerMonitor } from "electron";
 import type { DesktopContext, DesktopPlatform } from "../contracts";
 
 const icon = (context: DesktopContext) =>
@@ -28,7 +29,21 @@ export const windowsDesktop: DesktopPlatform = {
         : `"${context.executable}" "${context.appPath}"`,
       relaunchDisplayName: context.identity.name,
     });
-    if (!mode) win.once("ready-to-show", () => win.show());
+    if (mode) return;
+    win.once("ready-to-show", () => {
+      if (context.updateStartedAt === undefined) {
+        win.show();
+        return;
+      }
+      win.showInactive();
+      const elapsed = Date.now() - context.updateStartedAt;
+      if (elapsed >= 0 && powerMonitor.getSystemIdleTime() * 1000 >= elapsed)
+        win.focus();
+      if (!win.isFocused()) {
+        win.once("focus", () => win.flashFrame(false));
+        win.flashFrame(true);
+      }
+    });
   },
   openNotificationSettings: (shell) =>
     shell.openExternal("ms-settings:notifications"),

@@ -56,6 +56,8 @@ export type DesktopContext = {
   resourcesPath: string;
   executable: string;
   packaged: boolean;
+  /** Set only on the first window of a validated update transaction. */
+  updateStartedAt?: number;
 };
 export interface DesktopPlatform {
   readonly quitOnLastWindow: boolean;
@@ -72,7 +74,16 @@ export interface DesktopPlatform {
     "icon" | "show" | "titleBarStyle" | "trafficLightPosition"
   >;
   configureWindow(
-    win: Pick<BrowserWindow, "setAppDetails" | "once" | "show">,
+    win: Pick<
+      BrowserWindow,
+      | "setAppDetails"
+      | "once"
+      | "show"
+      | "showInactive"
+      | "isFocused"
+      | "focus"
+      | "flashFrame"
+    >,
     context: DesktopContext,
     mode: WindowMode,
   ): void;

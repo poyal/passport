@@ -209,6 +209,8 @@ OS 기능은 `src/main/platform/contracts.ts`의 타입 계약과 `darwin/`·`wi
 | `protectDownload` | Mac quarantine, Windows IAttachmentExecute의 Save와 ZoneId 3 적용 후 파일 해시 재검사. 보호 실패 시 파일 공개 중단; 자동 실행 금지 |
 | `UpdatePlatform` | 설치 루트·helper 이름·업데이트 대상만 OS별로 결정. 설치된 앱의 업데이트는 사용자가 적용을 선택한 경우에만 별도 updater가 수행하며 공유 첨부파일의 `protectDownload` 계약과 혼용하지 않음 |
 
+Windows에서 업데이트 도우미가 재실행한 첫 창은 준비된 뒤 표시합니다. 도우미가 잠금 파일을 쓴 이후 사용자 입력이 없었음을 확인할 수 있으면 활성화를 한 번 요청합니다. 창이 포커스를 얻지 못하면 작업 표시줄 버튼을 깜박이고, 사용자가 창으로 돌아오면 멈춥니다. 일반 실행·추가 창은 기존 표시 방식을 사용합니다. `tests/e2e/update-window.spec.ts`의 Windows 데스크톱 검사는 첫 창의 실제 전경 핸들이나 그 창에 대한 셸의 작업 표시줄 깜박임 신호를 확인합니다.
+
 앱 내 업데이트는 `updates.download`·`updates.cancel`·`updates.install` IPC를 사용합니다. 공개 키는 `PASSPORT_UPDATE_PUBLIC_KEY`로 main 번들과 Rust updater에 동일하게 내장합니다. 키가 없는 개발·기존 빌드는 수동 다운로드를 유지합니다. updater는 Ed25519 서명과 ZIP 크기·SHA-256을 재검증하고, 정상 종료 후 파일 교체·DB 스냅샷·시작 확인을 수행합니다. 서명 개인 키를 앱·저장소·로그에 넣지 않습니다.
 
 `node scripts/test-updater.mjs`는 네이티브 시험용 앱의 교체·복구·변조 거절 검사입니다. 실제 Passport 검사는 `node scripts/verify-installed-update.mjs <이전-app-폴더> <서명된-업데이트-폴더>`로 수행하며, 이전 앱을 격리 복사한 뒤 숨김 모드에서 서로 다른 버전·암호화 데이터 복원·문서 보존을 확인합니다. 두 빌드는 동일한 업데이트 공개 키를 포함해야 합니다. 네이티브 fixture 통과를 실제 앱·Gatekeeper·최소 OS 검사로 대체하지 않습니다.

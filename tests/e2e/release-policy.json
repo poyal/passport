@@ -476,6 +476,13 @@
       "title": "in-app update progress offers cancellation retry and restart without an installer"
     },
     {
+      "id": "updates.windows-restart-window",
+      "file": "update-window.spec.ts",
+      "title": "updated Windows app activates its first window or flashes its taskbar button",
+      "mode": "desktop",
+      "platforms": ["win32"]
+    },
+    {
       "id": "updates.current-version-spacing",
       "file": "updates.spec.ts",
       "title": "an up-to-date result keeps its explanation separated from the status panel"

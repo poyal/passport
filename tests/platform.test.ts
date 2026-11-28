@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
+import { powerMonitor } from "electron";
 import { resolveAppIdentity } from "../src/main/app-identity";
 import fs from "node:fs";
 
@@ -22,6 +24,10 @@ import type {
   DesktopPlatform,
   WindowMode,
 } from "../src/main/platform/contracts";
+
+vi.mock("electron", () => ({
+  powerMonitor: { getSystemIdleTime: vi.fn() },
+}));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -295,6 +301,68 @@ it.each(
     expect(win.show).toHaveBeenCalledTimes(mode ? 0 : 1);
     if (mode)
       expect(options).toMatchObject({ focusable: false, skipTaskbar: true });
+  },
+);
+
+it.each([
+  { idle: 60, allowFocus: true, attempts: 1, flash: false },
+  { idle: 60, allowFocus: false, attempts: 1, flash: true },
+  { idle: 2, allowFocus: true, attempts: 0, flash: true },
+])(
+  "presents the updated Windows app once with idle=$idle and allowFocus=$allowFocus",
+  ({ idle, allowFocus, attempts, flash }) => {
+    vi.mocked(powerMonitor.getSystemIdleTime).mockReturnValue(idle);
+    let focused = false;
+    const win = Object.assign(new EventEmitter(), {
+      setAppDetails: vi.fn(),
+      show: vi.fn(),
+      showInactive: vi.fn(),
+      focus: vi.fn(() => {
+        focused = allowFocus;
+      }),
+      isFocused: () => focused,
+      flashFrame: vi.fn(),
+    });
+    const context = {
+      identity: desktopIdentity,
+      appPath: "app",
+      resourcesPath: "resources",
+      executable: "Passport.exe",
+      packaged: true,
+      updateStartedAt: Date.now() - 30_000,
+    };
+    const windowAdapter = win as unknown as Parameters<
+      DesktopPlatform["configureWindow"]
+    >[0];
+    for (const [platform, mode] of [
+      ["darwin", undefined],
+      ["win32", "hidden"],
+      ["win32", "passive"],
+    ] as const) {
+      selectPlatform(platform).desktop.configureWindow(
+        windowAdapter,
+        context,
+        mode,
+      );
+      win.emit("ready-to-show");
+    }
+    expect(win.showInactive).not.toHaveBeenCalled();
+    expect(win.focus).not.toHaveBeenCalled();
+    expect(win.flashFrame).not.toHaveBeenCalled();
+    selectPlatform("win32").desktop.configureWindow(
+      windowAdapter,
+      context,
+      undefined,
+    );
+    win.emit("ready-to-show");
+    win.emit("ready-to-show");
+    expect(win.show).not.toHaveBeenCalled();
+    expect(win.showInactive).toHaveBeenCalledTimes(1);
+    expect(win.focus).toHaveBeenCalledTimes(attempts);
+    expect(win.flashFrame.mock.calls).toEqual(flash ? [[true]] : []);
+    win.emit("focus");
+    win.emit("focus");
+    expect(win.flashFrame.mock.calls).toEqual(flash ? [[true], [false]] : []);
   },
 );
 

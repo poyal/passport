@@ -116,7 +116,7 @@ import { UpdateChecker } from "./updates";
 import { UpdateDownload } from "./update-download";
 import {
   prepareUpdateInstall,
-  acknowledgeUpdate,
+  readUpdateStartup,
   previousUpdateFailure,
 } from "./update-install";
 declare const PASSPORT_UPDATE_PUBLIC_KEY: string;
@@ -967,7 +967,7 @@ async function call<K extends Call>(
       caller.webContents.setIgnoreMenuShortcuts(i === "recording");
       return;
     case "window.create":
-      return (await createWindow(true)).id;
+      return (await createWindow({ withLocalTerminal: true })).id;
     case "activity.list":
       return activity.list();
     case "activity.read":
@@ -2024,7 +2024,10 @@ function addLocalTerminal(caller: BrowserWindow) {
   publishDocument(saved);
   return { workspaceId, paneId };
 }
-async function createWindow(withLocalTerminal = false) {
+async function createWindow({
+  withLocalTerminal = false,
+  updateStartedAt,
+}: { withLocalTerminal?: boolean; updateStartedAt?: number } = {}) {
   if (withLocalTerminal) {
     assertTerminalCapacity(store.read());
     if (moves.size) throw new Error("창 이동이 완료된 후 다시 시도해 주세요.");
@@ -2035,6 +2038,7 @@ async function createWindow(withLocalTerminal = false) {
     resourcesPath: process.resourcesPath,
     executable: process.execPath,
     packaged: app.isPackaged,
+    updateStartedAt,
   };
   const offscreenWindow =
     e2eWindowMode === "hidden" && platform.desktop.offscreenForHiddenWindows;
@@ -2571,13 +2575,14 @@ void app
       }
     }, 60_000);
     logPruneTimer.unref();
-    await createWindow();
-    await acknowledgeUpdate(
+    const updateStartup = await readUpdateStartup(
       app.getPath("userData"),
       updateTransaction,
       updateToken,
       appVersion,
     );
+    await createWindow({ updateStartedAt: updateStartup?.startedAt });
+    await updateStartup?.acknowledge();
     // Dedicated installed-update harness only. Never inspect or terminate a
     // normal profile in response to an updater test environment variable.
     if (

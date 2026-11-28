@@ -1,5 +1,12 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  writeFile,
+  rm,
+  utimes,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
@@ -8,6 +15,7 @@ import {
   verifyUpdatePackage,
   updateAssetURL,
 } from "../src/main/update-protocol";
+import { readUpdateStartup } from "../src/main/update-install";
 
 const keys = generateKeyPairSync("ed25519");
 const publicKey = keys.publicKey
@@ -31,6 +39,33 @@ const check = (bytes: Buffer, signature = sign(null, bytes, keys.privateKey)) =>
   verifyUpdateManifest(bytes, signature, publicKey, "1.3.10", "1.3.11");
 
 describe("authenticated update protocol", () => {
+  it("validates the helper handoff before presenting the update and acknowledges after startup", async () => {
+    const data = await mkdtemp(path.join(tmpdir(), "passport-update-startup-"));
+    const transaction = path.join(data, "updates", "test");
+    const healthy = path.join(transaction, "healthy");
+    try {
+      await mkdir(transaction, { recursive: true });
+      await writeFile(
+        path.join(transaction, "request.json"),
+        JSON.stringify({ token: "expected", version: "1.4.3" }),
+      );
+      const lock = path.join(transaction, "lock");
+      await writeFile(lock, "42");
+      await utimes(lock, 100, 100);
+      const read = (token?: string, version = "1.4.3") =>
+        readUpdateStartup(data, transaction, token, version);
+      expect(await read()).toBeUndefined();
+      await expect(read("wrong")).rejects.toThrow();
+      await expect(read("expected", "1.4.2")).rejects.toThrow();
+      const startup = await read("expected");
+      expect(startup?.startedAt).toBe(100_000);
+      await expect(readFile(healthy)).rejects.toMatchObject({ code: "ENOENT" });
+      await startup!.acknowledge();
+      expect(await readFile(healthy, "utf8")).toBe("expected");
+    } finally {
+      await rm(data, { recursive: true, force: true });
+    }
+  });
   it("authenticates exact bytes and constructs only the canonical repository URL", () => {
     const manifest = check(fixture());
     expect(updateAssetURL(manifest, "win32-x64")).toBe(
