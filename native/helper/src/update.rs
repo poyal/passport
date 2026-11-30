@@ -80,7 +80,7 @@ pub fn extract(file: &Path, stage: &Path) -> Result<()> {
     let mut total = 0_u64;
     for i in 0..archive.len() {
         let entry = archive.by_index(i)?;
-        let name = entry.name().to_owned();
+        let name = entry.name()?.into_owned();
         let relative = Path::new(&name);
         if name.contains('\\')
             || name.contains(':')

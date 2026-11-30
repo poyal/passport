@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
+import { execFileSync, spawnSync } from "node:child_process";
+import path from "node:path";
 
 // Electron's BoringSSL does not expose the named 1024-bit modp2 group.
 // Use the same RFC 2409 §6.2 prime explicitly in ssh2's group1 implementation.
@@ -7,7 +9,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { version } = require("ssh2/package.json");
 if (version !== "1.17.0")
-  throw new Error("ssh2 버전이 변경되었습니다. modp2 호환 패치를 검토하세요.");
+  throw new Error(
+    "ssh2 버전이 변경되었습니다. modp2와 PTY 수신 제어 패치를 검토하세요.",
+  );
 const filename = require.resolve("ssh2/lib/protocol/kex.js");
 const source = await fs.readFile(filename, "utf8");
 const original = "this._dh = createDiffieHellmanGroup(this.groupName);";
@@ -25,4 +29,29 @@ if (!source.includes(replacement)) {
     throw new Error("ssh2의 DH 구현이 변경되었습니다. 호환 패치를 검토하세요.");
   await fs.writeFile(filename, source.replace(original, replacement));
   console.log("ssh2: Electron modp2 compatibility patch applied");
+}
+
+// Apply inside the resolved dependency, including installs linked from another
+// checkout. A surrounding Git worktree must not change how paths are resolved.
+const dependency = await fs.realpath(
+  path.dirname(require.resolve("ssh2/package.json")),
+);
+const patch = await fs.readFile(
+  new URL("./patches/ssh2-pty-window.patch", import.meta.url),
+  "utf8",
+);
+const options = {
+  cwd: dependency,
+  env: { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dependency) },
+  windowsHide: true,
+  encoding: "utf8",
+  input: patch.replaceAll("\r\n", "\n"),
+};
+const apply = ["apply", "--no-index"];
+if (
+  spawnSync("git", [...apply, "--reverse", "--check", "-"], options).status !==
+  0
+) {
+  execFileSync("git", [...apply, "-"], options);
+  console.log("ssh2: interactive PTY receive window patch applied");
 }

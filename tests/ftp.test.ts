@@ -10,6 +10,29 @@ import { Transfers } from "../src/main/transfers";
 import { hostSchema, type Secret } from "../src/shared/model";
 import type { Store } from "../src/main/store";
 const python = process.env.FTP_TEST_PYTHON;
+it.each(["ftp", "ftps"] as const)(
+  "validates %s credentials before opening a socket",
+  async (protocol) => {
+    const files = new Files({} as Store, async () => true);
+    const host = hostSchema.parse({
+      id: randomUUID(),
+      name: "test",
+      address: "localhost",
+      username: "user",
+      protocol,
+    });
+    for (const character of ["\r", "\n", "\0"])
+      await expect(
+        files.open(host, {
+          type: "password",
+          password: "line" + character,
+          privateKey: "",
+          passphrase: "",
+        }),
+      ).rejects.toThrow("줄바꿈과 NUL");
+    expect(files.adapters.size).toBe(0);
+  },
+);
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const fn of cleanups.splice(0).reverse()) await fn();

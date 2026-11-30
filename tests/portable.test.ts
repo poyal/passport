@@ -42,6 +42,9 @@ describe("portable files", () => {
     const text = await encodePortable(sample());
     expect(text).not.toContain("hidden password");
     expect((await decodePortable(text)).secrets).toBeUndefined();
+    await expect(decodePortable(JSON.stringify(sample()))).rejects.toThrow(
+      "암호화된 백업",
+    );
   });
   it("round trips secrets with a separate authenticated encryption key", async () => {
     const data = sample();
@@ -84,6 +87,80 @@ describe("portable files", () => {
     expect(mergePortable(a.document, a.profiles, b, "skip").secrets).toEqual(
       {},
     );
+  });
+  it("checks the existing SSH and SFTP credential bindings independently", () => {
+    const a = sample(),
+      b = structuredClone(a);
+    delete b.secrets;
+    const merge = () =>
+      mergePortable(a.document, a.profiles, b, "overwrite").document.hosts;
+    expect(merge()[0].authId).toBe(a.profiles[0].id);
+    b.document.hosts[0].sftpPort = 2222;
+    expect(merge()[0]).toMatchObject({
+      authId: a.profiles[0].id,
+      sftpAuthId: null,
+      sftpRequiresAuthSelection: true,
+    });
+    b.document.hosts[0].address = "new.example";
+    expect(merge()[0].authId).toBeNull();
+    b.document.hosts[0].id = id();
+    expect(merge()[1].authId).toBeNull();
+  });
+  it("rechecks local hosts affected by imported group defaults", () => {
+    const a = sample();
+    const group = {
+      id: id(),
+      name: "servers",
+      parentId: null,
+      defaults: { port: 22, authId: a.profiles[0].id },
+    };
+    a.document.groups = [group];
+    Object.assign(a.document.hosts[0], {
+      groupId: group.id,
+      inherit: ["port", "authId"],
+    });
+    const b = structuredClone(a);
+    delete b.secrets;
+    b.document.hosts = [];
+    b.document.groups[0].defaults.port = 2222;
+    const merged = mergePortable(a.document, a.profiles, b, "overwrite");
+    expect(merged.document.hosts[0]).toMatchObject({
+      authId: null,
+      inherit: ["port"],
+      sftpRequiresAuthSelection: true,
+    });
+  });
+  it("restores supplied encrypted credentials under fresh IDs on collision", () => {
+    const a = sample(),
+      b = structuredClone(a);
+    const old = a.profiles[0].id;
+    b.document.hosts[0].address = "new.example";
+    const merged = mergePortable(a.document, a.profiles, b, "overwrite");
+    const restored = merged.document.hosts[0].authId!;
+    expect(restored).not.toBe(old);
+    expect(merged.secrets[old]).toBeUndefined();
+    expect(merged.secrets[restored]).toEqual(b.secrets![old]);
+  });
+  it("requires separate execution approval and retains local SSH trust policy", () => {
+    const a = sample(),
+      b = structuredClone(a);
+    b.document.settings.terminal.cwd = "/incoming";
+    b.document.settings.confirmNewHostKeys = false;
+    b.document.hosts[0].allowLegacyKex = true;
+    for (const approved of [false, true]) {
+      const result = mergePortable(
+        a.document,
+        a.profiles,
+        b,
+        "overwrite",
+        approved,
+      ).document;
+      expect(result.settings.terminal.cwd).toBe(
+        approved ? "/incoming" : a.document.settings.terminal.cwd,
+      );
+      expect(result.settings.confirmNewHostKeys).toBe(true);
+      expect(result.hosts[0].allowLegacyKex).toBeFalsy();
+    }
   });
   it("rejects deeply nested untrusted files before schema recursion", () =>
     expect(() => safeJson("[".repeat(100) + "0" + "]".repeat(100))).toThrow(

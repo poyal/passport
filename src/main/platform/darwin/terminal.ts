@@ -64,7 +64,9 @@ export function createDarwinTerminal(
     defaultArgs: () => ["-l"],
     posixPath: (file) => file,
     profileKey: (name) => name,
-    configureEnvironment() {},
+    configureEnvironment(env) {
+      if (!env.LANG && !env.LC_ALL && !env.LC_CTYPE) env.LANG = "en_US.UTF-8";
+    },
     createPtyBehavior() {
       let timer: ReturnType<typeof setTimeout> | undefined;
       return {

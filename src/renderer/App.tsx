@@ -63,6 +63,7 @@ import {
   LOCAL_HOST_ID,
   effectiveHost,
   connectionHost,
+  connectionAuthId,
   shortcutMatch,
   variables,
   interpolate,
@@ -290,6 +291,7 @@ export function App() {
           entry.sessionInstanceId !== generation
         ) {
           entry.connectionRevision++;
+          entry.editor?.reset();
           entry.pasteQueue.cancel();
           entry.inputRequests.clear();
           window.dispatchEvent(
@@ -311,6 +313,10 @@ export function App() {
         }
         entry.connected = event.state.status === "connected";
         entry.sessionInstanceId = generation;
+        entry.localShell = event.state.environment?.shell;
+        entry.activeAgent = event.state.activeAgent;
+        entry.term.options.altClickMovesCursor =
+          !entry.localShell || entry.localShell === "cmd";
         if (event.state.status === "error")
           notify(new Error(event.state.message || "서버 연결에 실패했습니다."));
         setStates((prev) => ({ ...prev, [event.state.id]: event.state }));
@@ -503,10 +509,7 @@ export function App() {
         bootRef.current.profiles,
         sftp,
       );
-    const authId =
-      sftp && (host.protocol === "ssh" || host.protocol === "sftp")
-        ? (host.sftpAuthId ?? host.authId)
-        : host.authId;
+    const authId = connectionAuthId(host, sftp);
     if (bootRef.current?.profiles.find((p) => p.id === authId)?.hasSecret)
       return undefined;
     return new Promise<Secret | null>((resolve) =>

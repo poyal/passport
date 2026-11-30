@@ -21,14 +21,22 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
     path.join(os.tmpdir(), "passport-text-bench-"),
   );
   const server = await sshFixture(directory);
-  const app = await electron.launch({
-    executablePath: process.env.PASSPORT_E2E_EXECUTABLE,
-    args: process.env.PASSPORT_E2E_EXECUTABLE ? [] : ["."],
-    env: { ...process.env, PASSPORT_DATA_DIR: path.join(directory, "data") },
-  });
+  const writerAbort = new AbortController();
+  let closeApp: (() => Promise<void>) | undefined;
   const results: Record<string, unknown>[] = [];
   let timer: ReturnType<typeof setInterval> | undefined;
   try {
+    const app = await electron.launch({
+      executablePath: process.env.PASSPORT_E2E_EXECUTABLE,
+      args: process.env.PASSPORT_E2E_EXECUTABLE ? [] : ["."],
+      env: { ...process.env, PASSPORT_DATA_DIR: path.join(directory, "data") },
+    });
+    closeApp = () => closeCleanly(app);
+    // Preserve the original launch/window error when Electron has already
+    // exited and Playwright can no longer provide its child process.
+    app.once("close", () => {
+      closeApp = undefined;
+    });
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "호스트", exact: true }).click();
     const errors: string[] = [];
@@ -94,7 +102,6 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
     await page.evaluate((id) => {
       const state = ((window as any).__textBench = {
         bytes: 0,
-        tail: "",
         frames: [] as number[],
         off: () => {},
         frame: 0,
@@ -103,7 +110,6 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
       state.off = window.passport.onEvent((e) => {
         if (e.kind === "output" && e.id === id) {
           state.bytes += e.bytes;
-          state.tail = (state.tail + e.data).slice(-4096);
         }
       });
       const tick = (now: number) => {
@@ -127,24 +133,49 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
     chunk.write("\r\n", chunk.length - 2);
     const p95 = (values: number[]) =>
       values.length
-        ? [...values].sort((a, b) => a - b)[
-            Math.min(values.length - 1, Math.floor(values.length * 0.95))
-          ]
+        ? [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1]
         : 0;
     const memory: number[] = [];
-    let sampling = false;
+    const sampleProcesses = () =>
+      app.evaluate(({ app }) => ({
+        at: globalThis.performance.now(),
+        processes: app
+          .getAppMetrics()
+          .map(({ pid, creationTime, cpu, memory }) => ({
+            key: pid + "/" + creationTime,
+            seconds: cpu.cumulativeCPUUsage,
+            workingSetKiB: memory.workingSetSize,
+          })),
+      }));
+    type Sample = Awaited<ReturnType<typeof sampleProcesses>>;
+    const workingSetMiB = (s: Sample) =>
+      s.processes.reduce((sum, p) => sum + p.workingSetKiB, 0) / 1024;
+    // A changed process set cannot be compared reliably at the endpoints.
+    const cpuPercent = (a: Sample, b: Sample) => {
+      if (a.processes.length !== b.processes.length || b.at <= a.at)
+        return null;
+      let seconds = 0;
+      for (const p of b.processes) {
+        const start = a.processes.find((v) => v.key === p.key)?.seconds;
+        if (start == null || p.seconds == null || p.seconds < start)
+          return null;
+        seconds += p.seconds - start;
+      }
+      return +((100000 * seconds) / (b.at - a.at)).toFixed(1);
+    };
+    let pending: Promise<void> | undefined;
+    let samplingError: unknown;
     timer = setInterval(() => {
-      if (sampling) return;
-      sampling = true;
-      void app
-        .evaluate(({ app }) =>
-          app
-            .getAppMetrics()
-            .reduce((sum, process) => sum + process.memory.workingSetSize, 0),
-        )
-        .then((value) => memory.push(value / 1024))
+      if (pending || samplingError) return;
+      pending = sampleProcesses()
+        .then((s) => {
+          memory.push(workingSetMiB(s));
+        })
+        .catch((error) => {
+          samplingError = error;
+        })
         .finally(() => {
-          sampling = false;
+          pending = undefined;
         });
     }, 500);
     const stages = [
@@ -154,7 +185,11 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
       { MiB: 1024, longLines: false },
       { MiB: 8, longLines: true },
     ];
+    const selectedMiB = process.env.PASSPORT_TEXT_BENCH_ONLY_MIB;
+    if (selectedMiB && !stages.some((item) => String(item.MiB) === selectedMiB))
+      throw new Error(`Unknown terminal benchmark size: ${selectedMiB} MiB`);
     for (const [stage, config] of stages.entries()) {
+      if (selectedMiB && String(config.MiB) !== selectedMiB) continue;
       const data = config.longLines
         ? Buffer.from("L".repeat(64 * 1024 - 2) + "\r\n")
         : chunk;
@@ -165,6 +200,8 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
         return state.bytes as number;
       });
       const sampleStart = memory.length;
+      const processStart = await sampleProcesses();
+      memory.push(workingSetMiB(processStart));
       let sent = 0,
         done = false;
       const started = performance.now();
@@ -174,7 +211,10 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
         while (sent < bytes) {
           const writable = server.shells[0].write(data);
           sent += data.length;
-          if (!writable) await once(server.shells[0], "drain");
+          if (!writable)
+            await once(server.shells[0], "drain", {
+              signal: writerAbort.signal,
+            });
         }
         server.shells[0].write(`\r\n${endMarker}\r\n`);
         await expect
@@ -230,7 +270,8 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
           );
           lastProgress = performance.now();
         }
-        if (memory.at(-1)! > 3072) {
+        if (samplingError) throw samplingError;
+        if (memory.slice(sampleStart).some((value) => value > 3072)) {
           const cdp = await page.context().newCDPSession(page);
           const diagnostics = {
             memory,
@@ -259,6 +300,12 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
       await writer;
       if (writerFailure) throw writerFailure;
       const elapsed = performance.now() - started;
+      const processEnd = await sampleProcesses();
+      await pending;
+      if (samplingError) throw samplingError;
+      memory.push(workingSetMiB(processEnd));
+      const peakWorkingSetMiB = Math.max(...memory.slice(sampleStart));
+      expect(peakWorkingSetMiB).toBeLessThanOrEqual(3072);
       const snapshot = await page.evaluate(() => ({
         bytes: (window as any).__textBench.bytes as number,
         frames: (window as any).__textBench.frames as number[],
@@ -284,7 +331,8 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
         inputLoopbackMaxMs: +Math.max(...latency).toFixed(1),
         frameP95Ms: +p95(snapshot.frames).toFixed(1),
         frameMaxMs: +Math.max(...snapshot.frames).toFixed(1),
-        peakWorkingSetMiB: Math.round(Math.max(...memory.slice(sampleStart))),
+        meanCpuPercentOneCore: cpuPercent(processStart, processEnd),
+        peakWorkingSetMiB: Math.round(peakWorkingSetMiB),
         lastWorkingSetMiB: Math.round(memory.at(-1)!),
         tailRendered: true,
         connected: true,
@@ -302,6 +350,7 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
           {
             version,
             platform: `${platform} ${arch}`,
+            selectedStageMiB: selectedMiB ? Number(selectedMiB) : null,
             terminalCount: 1,
             scrollbackLines: 10000,
             logLimitMiB: 64,
@@ -322,12 +371,16 @@ test("large terminal text remains interactive and bounded through 1 GiB", async 
     });
     await expect(page.getByRole("alert")).toHaveCount(0);
   } finally {
+    writerAbort.abort();
     if (timer) clearInterval(timer);
     try {
-      await closeCleanly(app);
+      await closeApp?.();
     } finally {
-      await server.close();
-      await fs.rm(directory, { recursive: true, force: true });
+      try {
+        await server.close();
+      } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+      }
     }
   }
 });

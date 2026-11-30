@@ -112,6 +112,7 @@
       ],
       "unit": [
         "tests/terminal-input.test.ts",
+        "tests/prompt-edit.test.ts",
         "tests/paste.test.ts",
         "tests/terminal-drop.test.ts",
         "tests/terminal-generation.test.ts"
@@ -127,6 +128,7 @@
         "terminal-input.reconnect",
         "terminal-input.newline",
         "terminal-input.newline-editor",
+        "prompt-edit.local",
         "terminal-input.order"
       ],
       "outcomes": [
@@ -148,6 +150,7 @@
         "stress.mixed-soak",
         "terminal-links.browser-open",
         "terminal-links.plain-urls",
+        "terminal-links.oauth-wrap",
         "terminal-links.ipc-boundary",
         "stress.16-visible-terminals-process-100-kib-s-each-for-ten-minutes",
         "throughput.large-terminal-text-remains-interactive-and-bounded-through-1-gib",

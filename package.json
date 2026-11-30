@@ -1,6 +1,6 @@
 {
   "name": "passport",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "private": true,
   "type": "module",
   "description": "로컬 AI와 SSH를 함께 사용하는 터미널 작업 공간",
@@ -68,7 +68,10 @@
         {
           "from": "resources/terminal/autosuggestions",
           "to": "terminal/autosuggestions",
-          "filter": ["enable.zsh", "zsh/**/*"]
+          "filter": [
+            "enable.zsh",
+            "zsh/**/*"
+          ]
         },
         {
           "from": "resources/terminal/helper/darwin-${arch}",
@@ -145,6 +148,10 @@
     "beforePack": "scripts/check-resources.cjs",
     "extraResources": [
       {
+        "from": "resources/terminal/editing",
+        "to": "terminal/editing"
+      },
+      {
         "from": "resources/terminal/runtime-manifest.json",
         "to": "terminal/runtime-manifest.json"
       }
@@ -169,7 +176,7 @@
     "@xterm/addon-unicode11": "0.9.0",
     "@xterm/addon-web-links": "0.12.0",
     "@xterm/xterm": "6.0.0",
-    "basic-ftp": "6.2.1",
+    "basic-ftp": "6.2.4",
     "better-sqlite3": "13.0.3",
     "bonjour-service": "1.4.4",
     "font-list": "2.1.0",
@@ -192,12 +199,15 @@
     "@types/react-dom": "19.3.0",
     "@types/ssh2": "1.15.6",
     "@vitejs/plugin-react": "6.1.1",
-    "electron": "44.10.0",
+    "electron": "44.11.6",
     "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
     "prettier": "3.9.9",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.1": "11.0.1"
   }
 }

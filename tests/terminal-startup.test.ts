@@ -15,6 +15,7 @@ import {
   cmdValue,
 } from "../src/main/startup";
 import { helperPath } from "../src/main/shells";
+import { quotePastePaths } from "../src/shared/paste";
 import {
   defaultTerminalSettings,
   selectedProfiles,
@@ -34,6 +35,32 @@ import {
 } from "../src/main/portable";
 
 const folders: string[] = [];
+it.runIf(process.platform === "win32").each(["windows-powershell", "pwsh"] as const)(
+  "keeps Unicode quotation marks intact in pasted paths and startup profiles on %s", (shell) => {
+    const cwd = directory();
+    const name = "한글 O'Brien ‘책’ ‚‛";
+    const file = path.join(cwd, name);
+    fs.writeFileSync(file, "ok");
+    const settings = defaultTerminalSettings("win32");
+    settings.profiles = [startupProfileSchema.parse({
+      id: "unicode", name, platforms: ["win32"], shells: [shell], entries: [
+        { kind: "env", name: "PASSTESTVALUE", value: name, overwrite: true },
+        { kind: "alias", name: "GetQuoted", command: "Write-Output", args: [name] }
+      ]
+    })];
+    settings.profileIds = ["unicode"];
+    const launch = prepareLaunch({ shell, cwd }, settings, notificationSettingsSchema.parse({}), cwd, {});
+    try {
+      const args = launch.args as string[];
+      const command = args[args.length - 1] + "; [IO.File]::WriteAllText(" + psQuote(path.join(cwd, "result")) +
+        ", ($env:PASSTESTVALUE + [char]10 + (GetQuoted) + [char]10 + [IO.File]::ReadAllText(" + quotePastePaths([file], shell) + ")))";
+      const result = spawnSync(launch.executable, ["-NoProfile", "-NonInteractive", "-Command", command],
+        { cwd, env: launch.env, encoding: "utf8", timeout: 20000 });
+      expect(result.status, result.stderr).toBe(0);
+      expect(fs.readFileSync(path.join(cwd, "result"), "utf8")).toBe(name + "\n" + name + "\nok");
+    } finally { launch.cleanup(); }
+  }, 25000
+);
 const directory = () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "passport-startup-"));
   folders.push(folder);
@@ -66,7 +93,9 @@ it
       cwd,
       {},
     );
-    expect(plain.args).toEqual(["-NoLogo"]);
+    expect(plain.args).toContain("-NoLogo");
+    expect(plain.args).not.toContain("-ExecutionPolicy");
+    expect(plain.snapshot.status).toBe("ready");
     settings.inlineAutosuggestions = true;
     const launch = prepareLaunch(
       config,

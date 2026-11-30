@@ -6,12 +6,16 @@ import { StringDecoder } from "node:string_decoder";
 import type { AppEvent, Host, Secret } from "../shared/model";
 import type { Store } from "./store";
 import { TerminalInputQueue } from "./terminal-input";
-import { terminalOutputChunk } from "./terminal-output";
+import {
+  drainTerminalOutput,
+  outputHighWater,
+  outputLowWater,
+} from "./terminal-output";
 
 export type TrustPrompt = (host: Host, fingerprint: string) => Promise<boolean>;
 const sshAlgorithms: Algorithms = {
   kex: {
-    // Keep modern algorithms first while allowing legacy-only servers.
+    // Used only for explicitly opted-in endpoints.
     append: [
       "diffie-hellman-group14-sha1",
       "diffie-hellman-group-exchange-sha1",
@@ -49,7 +53,7 @@ export function connectSSH(
         const message = /no matching key exchange algorithm/i.test(
           error.message,
         )
-          ? "서버와 공통 키 교환 방식이 없습니다. 구형 방식까지 지원하지만 서버가 제공하는 방식과 일치하지 않습니다. 서버의 SSH 설정을 확인하거나 업데이트하세요."
+          ? "서버와 공통 키 교환 방식이 없습니다. 서버의 SSH 설정 또는 호스트의 구형 키 교환 허용 여부를 확인하세요."
           : error.message;
         reject(new Error(rejection || `SSH 연결 실패: ${message}`));
       }
@@ -66,7 +70,7 @@ export function connectSSH(
       readyTimeout: 15000,
       keepaliveInterval: 30000,
       keepaliveCountMax: 3,
-      algorithms: sshAlgorithms,
+      algorithms: host.allowLegacyKex ? sshAlgorithms : undefined,
       ...(secret.type === "key"
         ? {
             privateKey: secret.privateKey,
@@ -83,9 +87,19 @@ export function connectSSH(
           callback(known === fingerprint);
           return;
         }
+        const acceptFirstKey = () => {
+          try {
+            store.trust(host.address, host.port, fingerprint);
+            const matches = store.fingerprint(host.address, host.port) === fingerprint;
+            if (!matches) rejection = "호스트 키가 변경되었습니다. 연결을 차단했습니다.";
+            callback(matches);
+          } catch {
+            rejection = "호스트 키를 저장할 수 없어 연결을 차단했습니다.";
+            callback(false);
+          }
+        };
         if (!store.read().settings.confirmNewHostKeys) {
-          store.trust(host.address, host.port, fingerprint);
-          callback(true);
+          acceptFirstKey();
           return;
         }
         void confirm(host, fingerprint)
@@ -94,9 +108,11 @@ export function connectSSH(
               callback(false);
               return;
             }
-            if (accepted) store.trust(host.address, host.port, fingerprint);
-            else rejection = "호스트 키 등록을 취소했습니다.";
-            callback(accepted);
+            if (accepted) acceptFirstKey();
+            else {
+              rejection = "호스트 키 등록을 취소했습니다.";
+              callback(false);
+            }
           })
           .catch(() => callback(false));
       },
@@ -115,7 +131,7 @@ type Session = {
   stderrDecoder: StringDecoder;
   queue: string;
   inFlight: number;
-  flush?: ReturnType<typeof setTimeout>;
+  flush?: ReturnType<typeof setImmediate>;
   retry?: ReturnType<typeof setTimeout>;
   attempts: number;
   intentional: boolean;
@@ -182,7 +198,7 @@ export class Sessions {
   private async connect(s: Session, startup?: string) {
     if (s.intentional) return;
     s.inputQueue?.dispose();
-    clearTimeout(s.flush);
+    if (s.flush) clearImmediate(s.flush);
     s.flush = undefined;
     s.queue = "";
     s.inFlight = 0;
@@ -331,7 +347,7 @@ export class Sessions {
           return;
         const decoded = s.decoder.write(data);
         s.queue += s.filter ? s.filter.push(decoded) : decoded;
-        if (s.inFlight + Buffer.byteLength(s.queue) >= 256 * 1024) {
+        if (s.inFlight + Buffer.byteLength(s.queue) >= outputHighWater) {
           stream.pause();
           stream.stderr.pause();
         }
@@ -342,7 +358,7 @@ export class Sessions {
           return;
         const decoded = s.stderrDecoder.write(data);
         s.queue += s.filter ? s.filter.push(decoded) : decoded;
-        if (s.inFlight + Buffer.byteLength(s.queue) >= 256 * 1024) {
+        if (s.inFlight + Buffer.byteLength(s.queue) >= outputHighWater) {
           stream.pause();
           stream.stderr.pause();
         }
@@ -355,17 +371,18 @@ export class Sessions {
         s.queue += s.filter ? s.filter.push(tail) + s.filter.end() : tail;
         clearTimeout(s.readyTimer);
         void s.cleanup?.();
-        clearTimeout(s.flush);
+        if (s.flush) clearImmediate(s.flush);
         s.flush = undefined;
         // Closing streams can leave more than one ACK's IPC limit queued.
         // Preserve the normal Unicode-safe chunk boundary while draining.
-        while (s.queue && !s.intentional) {
-          const data = terminalOutputChunk(s.queue);
-          s.queue = s.queue.slice(data.length);
-          const bytes = Buffer.byteLength(data);
-          s.inFlight += bytes;
-          this.emit({ kind: "output", id: s.id, generation, data, bytes });
-        }
+        if (!s.intentional)
+          drainTerminalOutput(
+            s,
+            (data, bytes) => {
+              this.emit({ kind: "output", id: s.id, generation, data, bytes });
+            },
+            true,
+          );
         client.end();
       });
       if (startup && !prepared) s.inputQueue.input(startup + "\r");
@@ -410,29 +427,26 @@ export class Sessions {
     }, delay);
   }
   private schedule(s: Session) {
-    if (!s.flush)
-      s.flush = setTimeout(() => {
+    if (!s.flush && s.queue && s.inFlight < outputHighWater)
+      s.flush = setImmediate(() => {
         s.flush = undefined;
-        if (s.intentional || !s.queue || s.inFlight >= 256 * 1024) return;
-        const data = terminalOutputChunk(s.queue);
-        s.queue = s.queue.slice(data.length);
-        const bytes = Buffer.byteLength(data);
-        s.inFlight += bytes;
-        this.emit({
-          kind: "output",
-          id: s.id,
-          generation: s.generation,
-          data,
-          bytes,
+        if (s.intentional) return;
+        drainTerminalOutput(s, (data, bytes) => {
+          this.emit({
+            kind: "output",
+            id: s.id,
+            generation: s.generation,
+            data,
+            bytes,
+          });
         });
-        if (s.queue) this.schedule(s);
-      }, 8);
+      });
   }
   ack(id: string, bytes: number, generation?: string) {
     const s = this.sessions.get(id);
     if (!s || (generation !== undefined && s.generation !== generation)) return;
     s.inFlight = Math.max(0, s.inFlight - bytes);
-    if (s.inFlight + Buffer.byteLength(s.queue) < 128 * 1024) {
+    if (s.inFlight + Buffer.byteLength(s.queue) < outputLowWater) {
       s.stream?.resume();
       s.stream?.stderr.resume();
     }
@@ -468,7 +482,7 @@ export class Sessions {
     clearTimeout(s.readyTimer);
     void s.cleanup?.();
     clearTimeout(s.retry);
-    clearTimeout(s.flush);
+    if (s.flush) clearImmediate(s.flush);
     s.controller.abort();
     s.stream?.close();
     s.client?.end();

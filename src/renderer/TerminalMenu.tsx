@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Copy,
   ClipboardPaste,
+  Eraser,
   Send,
   SquarePen,
 } from "lucide-react";
@@ -244,6 +245,18 @@ export function TerminalMenu({
         >
           <ClipboardPaste size={15} />
           붙여넣기
+        </button>
+        <button
+          role="menuitem"
+          disabled={!request.canClearPrompt}
+          onMouseEnter={() => setSubmenu(false)}
+          onClick={() => {
+            if (request.valid()) request.clearPrompt();
+            close(true);
+          }}
+        >
+          <Eraser size={15} />
+          입력 전체 지우기
         </button>
         <div className="menu-divider" role="separator" />
         <button

@@ -12,6 +12,7 @@ coverage/
 build/icon.png
 build/icon.ico
 build/runtime-downloads/
+build/runtime-tuning-*/
 build/toolchains/
 native/helper/target/
 resources/terminal/helper/

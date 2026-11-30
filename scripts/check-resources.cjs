@@ -13,6 +13,9 @@ module.exports = async (context) => {
     path.join(context.packager.projectDir, "node_modules/node-pty"),
   );
   const root = path.resolve("resources/terminal");
+  for (const name of platform === "darwin" ? ["enable.zsh", "enable.bash"] : ["enable.bash", "enable.ps1"]) {
+    fs.accessSync(path.join(root, "editing", name), fs.constants.R_OK);
+  }
   const helper = path.join(
     root,
     "helper",

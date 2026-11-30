@@ -190,16 +190,19 @@ export function terminalMessageCodeBlock(text: string) {
   return `${fence}\n${text}${text.endsWith("\n") ? "" : "\n"}${fence}`;
 }
 
-export function shareFileName(value: string) {
+export function windowsDeviceName(value: string) {
   const device = value.normalize("NFKC").split(".")[0].trimEnd();
+  return /^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9]|lpt[0-9])$/i.test(
+    device,
+  );
+}
+export function shareFileName(value: string) {
   if (
     !value ||
     value.length > 180 ||
     /[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(value) ||
     /^[. ]|[. ]$/.test(value) ||
-    /^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9]|lpt[0-9])$/i.test(
-      device,
-    )
+    windowsDeviceName(value)
   )
     throw new Error("안전하게 저장할 수 없는 파일 이름입니다.");
   const ext = value.split(".").pop()!.toLowerCase();

@@ -36,6 +36,13 @@ export function resolveHostSettings(
 export function effectiveHost(document: PassportDocument, host: Host): Host {
   return hostSchema.parse(resolveHostSettings(document, host));
 }
+export function connectionAuthId(host: Host, sftp = false) {
+  if (sftp && (host.protocol === "ssh" || host.protocol === "sftp"))
+    return host.sftpRequiresAuthSelection
+      ? null
+      : (host.sftpAuthId ?? host.authId);
+  return host.authId;
+}
 export function connectionHost(
   document: PassportDocument,
   host: Host,
@@ -46,11 +53,7 @@ export function connectionHost(
   const fileAccount =
     sftp && (resolved.protocol === "ssh" || resolved.protocol === "sftp");
   const profile = profiles.find(
-    (p) =>
-      p.id ===
-      (fileAccount
-        ? (resolved.sftpAuthId ?? resolved.authId)
-        : resolved.authId),
+    (p) => p.id === connectionAuthId(resolved, sftp),
   );
   if (profile?.username) {
     if (fileAccount) resolved.sftpUsername = profile.username;

@@ -8,6 +8,8 @@ import {
 import { promisify } from "node:util";
 import { z } from "zod";
 import { cloneWorkspaces } from "../shared/workspace-templates";
+import { connectionAuthId, connectionHost } from "../shared/advanced";
+import { panes } from "../shared/layout";
 import { legacyTemplateCount, migrateDocument } from "../shared/migration";
 import {
   documentSchema,
@@ -17,6 +19,7 @@ import {
   profileUsernameSchema,
   type PassportDocument,
   type AuthProfile,
+  type Host,
   type Secret,
 } from "../shared/model";
 
@@ -141,7 +144,8 @@ export async function decodePortable(
     } finally {
       key.fill(0);
     }
-  }
+  } else if (value && typeof value === "object" && "secrets" in value)
+    throw new Error("인증 정보는 암호화된 백업에서만 가져올 수 있습니다.");
   return packageSchema.parse(value);
 }
 export const hostIdentity = (h: {
@@ -155,6 +159,7 @@ export function mergePortable(
   profiles: AuthProfile[],
   incoming: Portable,
   conflict: "skip" | "overwrite",
+  applyExecutionSettings = false,
 ): {
   document: PassportDocument;
   profiles: AuthProfile[];
@@ -164,12 +169,21 @@ export function mergePortable(
     resultProfiles = structuredClone(profiles),
     hostMap = new Map<string, string>();
   incoming = structuredClone(incoming);
+  const applyExecution = conflict === "overwrite" && applyExecutionSettings;
   const startupProfiles = structuredClone(current.settings.terminal.profiles);
   const profileMap = new Map<string, string>();
+  const referenced = new Set(current.settings.terminal.profileIds);
+  for (const workspace of [
+    ...current.workspaces,
+    ...current.workspaceTemplates.flatMap((t) => t.workspaces),
+  ])
+    for (const pane of panes(workspace.root))
+      for (const id of pane.local?.profiles?.ids ?? []) referenced.add(id);
   for (const profile of incoming.document.settings.terminal.profiles) {
     const existing = startupProfiles.find((p) => p.id === profile.id);
-    if (!existing) startupProfiles.push(profile);
-    else if (conflict === "overwrite")
+    if (!existing && (applyExecution || !referenced.has(profile.id)))
+      startupProfiles.push(profile);
+    else if (existing && applyExecution)
       startupProfiles[startupProfiles.indexOf(existing)] = profile;
     else if (JSON.stringify(existing) !== JSON.stringify(profile)) {
       const id = randomUUID();
@@ -210,10 +224,66 @@ export function mergePortable(
       else if (conflict === "overwrite") list[index] = item;
     }
   }
+  const secrets: Record<string, Secret> = {};
+  const credentialMap = new Map<string, string>();
+  const neededForNewHost = new Set<string | null>();
+  if (conflict === "skip") {
+    for (const host of incoming.document.hosts) {
+      if (
+        current.hosts.some(
+          (h) => h.id === host.id || hostIdentity(h) === hostIdentity(host),
+        )
+      )
+        continue;
+      const resolved = connectionHost(
+        incoming.document,
+        host,
+        incoming.profiles,
+      );
+      neededForNewHost.add(connectionAuthId(resolved));
+      neededForNewHost.add(connectionAuthId(resolved, true));
+    }
+  }
+  for (const profile of incoming.profiles) {
+    const existing = profiles.find((p) => p.id === profile.id);
+    const secret = incoming.secrets?.[profile.id];
+    if (secret && secret.type !== profile.type)
+      throw new Error("인증 프로필 종류가 일치하지 않습니다.");
+    if (
+      existing &&
+      (!secret || (conflict === "skip" && !neededForNewHost.has(profile.id)))
+    )
+      continue;
+    const id = existing ? randomUUID() : profile.id;
+    credentialMap.set(profile.id, id);
+    resultProfiles.push({ ...profile, id });
+    if (secret) secrets[id] = secret;
+  }
+  const remapCredential = (id?: string | null) =>
+    id ? (credentialMap.get(id) ?? id) : null;
+  for (const group of incoming.document.groups) {
+    if (!group.defaults.authId) continue;
+    const id = remapCredential(group.defaults.authId)!;
+    const previous = current.groups.find((g) => g.id === group.id);
+    group.defaults.authId =
+      secrets[id] || previous?.defaults.authId === id ? id : null;
+  }
   merge(document.groups, incoming.document.groups);
+  if (!applyExecution) {
+    const activeSnippets = new Set(
+      current.hosts.map((h) => h.startupSnippetId),
+    );
+    for (const snippet of incoming.document.snippets)
+      if (
+        activeSnippets.has(snippet.id) &&
+        JSON.stringify(current.snippets.find((s) => s.id === snippet.id)) !==
+          JSON.stringify(snippet)
+      )
+        snippet.id = randomUUID();
+  }
   merge(document.snippets, incoming.document.snippets);
-  merge(resultProfiles, incoming.profiles);
   const authIds = new Set(resultProfiles.map((p) => p.id));
+  const applied = new Set<string>();
   for (const item of incoming.document.hosts) {
     const existing = document.hosts.find(
       (h) => h.id === item.id || hostIdentity(h) === hostIdentity(item),
@@ -221,15 +291,75 @@ export function mergePortable(
     const h = {
       ...item,
       id: existing?.id ?? item.id,
-      authId: item.authId && authIds.has(item.authId) ? item.authId : null,
-      sftpAuthId:
-        item.sftpAuthId && authIds.has(item.sftpAuthId)
-          ? item.sftpAuthId
-          : null,
+      authId: remapCredential(item.authId),
+      sftpAuthId: remapCredential(item.sftpAuthId),
     };
+    if (h.authId && !authIds.has(h.authId)) h.authId = null;
+    if (item.sftpAuthId && !authIds.has(h.sftpAuthId!)) {
+      h.sftpAuthId = null;
+      h.sftpRequiresAuthSelection = true;
+    }
     hostMap.set(item.id, h.id);
+    if (existing && conflict === "skip") continue;
+    applied.add(h.id);
     if (!existing) document.hosts.push(h);
-    else if (conflict === "overwrite") Object.assign(existing, h);
+    else document.hosts[document.hosts.indexOf(existing)] = h;
+  }
+  function binding(
+    doc: PassportDocument,
+    host: Host,
+    credentials: AuthProfile[],
+    file: boolean,
+  ) {
+    const resolved = connectionHost(doc, host, credentials, file);
+    return {
+      id: connectionAuthId(resolved, file),
+      endpoint: hostIdentity(
+        file
+          ? {
+              ...resolved,
+              port: resolved.sftpPort ?? resolved.port,
+              username: resolved.sftpUsername || resolved.username,
+            }
+          : resolved,
+      ),
+    };
+  }
+  for (const host of document.hosts) {
+    const previous = current.hosts.find((h) => h.id === host.id);
+    const checks = [false, true].map((file) => {
+      const before = previous && binding(current, previous, profiles, file);
+      const after = binding(document, host, resultProfiles, file);
+      const same = before?.endpoint === after.endpoint;
+      return {
+        ...after,
+        same,
+        allowed:
+          !after.id ||
+          (same && before?.id === after.id) ||
+          (applied.has(host.id) && !!secrets[after.id]),
+      };
+    });
+    const [terminal, file] = checks;
+    if (!terminal.allowed) {
+      host.authId = null;
+      host.inherit = host.inherit.filter((key) => key !== "authId");
+    }
+    if (host.protocol === "ssh" || host.protocol === "sftp") {
+      if (!file.allowed) {
+        host.sftpAuthId = null;
+        host.sftpRequiresAuthSelection = true;
+      } else if (!terminal.allowed && file.id) host.sftpAuthId = file.id;
+    }
+    if (!applyExecution && (applied.has(host.id) || !terminal.same)) {
+      host.startupSnippetId = terminal.same ? previous!.startupSnippetId : null;
+      host.environment = terminal.same
+        ? structuredClone(previous!.environment)
+        : {};
+    }
+    if (previous?.allowLegacyKex && terminal.same && file.same)
+      host.allowLegacyKex = true;
+    else delete host.allowLegacyKex;
   }
   // Imported layout IDs must not collide with other live layouts. Restored panes never connect automatically.
   for (const item of incoming.document.workspaces) {
@@ -272,6 +402,14 @@ export function mergePortable(
   const customThemes = structuredClone(document.settings.customThemes);
   merge(customThemes, incoming.document.settings.customThemes);
   if (conflict === "overwrite") document.settings = incoming.document.settings;
+  document.settings.confirmNewHostKeys = current.settings.confirmNewHostKeys;
+  if (!applyExecution) {
+    document.settings.terminal = structuredClone(current.settings.terminal);
+    document.settings.sessionResume = current.settings.sessionResume;
+    document.settings.notifications = structuredClone(
+      current.settings.notifications,
+    );
+  }
   document.settings = { ...document.settings, customThemes };
   document.settings.terminal = {
     ...document.settings.terminal,
@@ -284,10 +422,6 @@ export function mergePortable(
       hostId: hostMap.get(t.hostId) ?? t.hostId,
     })),
   );
-  const secrets: Record<string, Secret> = {};
-  for (const [id, secret] of Object.entries(incoming.secrets ?? {}))
-    if (conflict === "overwrite" || !profiles.some((p) => p.id === id))
-      secrets[id] = secret;
   return {
     document: documentSchema.parse(document),
     profiles: resultProfiles,

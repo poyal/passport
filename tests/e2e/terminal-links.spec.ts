@@ -5,6 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { reusableApp } from "../fixtures/reusable-app";
+import { LOCAL_HOST_ID } from "../../src/shared/advanced";
 
 let application: ElectronApplication, page: Page, paneId: string;
 const errors: string[] = [];
@@ -59,7 +60,7 @@ async function showLink(url: string, label: string) {
   );
 }
 
-async function showOutput(data: string, label: string | RegExp) {
+async function writeOutput(data: string) {
   const generation = await page.evaluate(
     async (id) =>
       (await window.passport.call("bootstrap", undefined)).sessionStates.find(
@@ -83,6 +84,10 @@ async function showOutput(data: string, label: string | RegExp) {
     },
     { id: paneId, data, generation },
   );
+}
+
+async function showOutput(data: string, label: string | RegExp) {
+  await writeOutput(data);
   const link = page
     .locator(".xterm-rows")
     .getByText(label, { exact: true })
@@ -213,6 +218,102 @@ test("plain terminal URLs in tables and wrapped lines open their exact web desti
   expect((await state()).prompts.at(-1).detail).toBe(destination);
   expect(page.url()).toBe(originalURL);
   expect(await application.windows()).toHaveLength(1);
+});
+
+test("split OAuth output opens the complete URL from every row including an already hovered prefix", async () => {
+  const screen = page.locator(".view:not([hidden]) .xterm-screen");
+  const rows = screen.locator(".xterm-rows > div");
+  const home = "\x1b[2J\x1b[H";
+  await writeOutput(home + "x".repeat(620));
+  await expect(rows.first()).toHaveText(/^x+$/);
+  const cols = (await rows.first().innerText()).trimEnd().length;
+  const start = "https://accounts.google.com/o/oauth2/auth?state=";
+  const scope = "&scope=https://www.googleapis.com/auth/userinfo.email%20https";
+  const prefix =
+    start +
+    "s".repeat((cols - ((start.length + scope.length) % cols)) % cols) +
+    scope;
+  const url =
+    prefix +
+    "://www.googleapis.com/auth/drive&redirect_uri=http://localhost:2314/&client_id=" +
+    "q".repeat(165) +
+    "#end";
+  await application.evaluate(() => {
+    (globalThis as any).__links.response = 1;
+  });
+  await writeOutput(home + prefix);
+  await expect(rows.nth(prefix.length / cols - 1)).toContainText("%20https");
+  const rowHeight = (await rows.first().boundingBox())!.height;
+  const point = (row: number) => ({ x: 14, y: (row + 0.5) * rowHeight });
+  await screen.hover({ position: point(0) });
+  await expect(screen).toHaveClass(/xterm-cursor-pointer/);
+  await writeOutput(url.slice(prefix.length) + "\r\n");
+  await expect(rows.nth(Math.ceil(url.length / cols) - 1)).toContainText("end");
+  for (let row = 0; row < Math.ceil(url.length / cols); row++) {
+    await screen.click({ position: point(row) });
+    await expect.poll(async () => (await state()).prompts.length).toBe(row + 1);
+    expect((await state()).prompts.at(-1).detail).toBe(url);
+    expect((await state()).opened.at(-1)).toBe(url);
+  }
+  const separate = [
+    "https://one.example/a",
+    "https://two.example/b",
+    "https://three.example/c",
+  ];
+  await writeOutput(
+    home + separate[0] + " " + separate[1] + "\r\n" + separate[2] + "\r\n",
+  );
+  await expect(rows.nth(1)).toContainText(separate[2]);
+  const cellWidth = (await screen.boundingBox())!.width / cols;
+  for (const [i, destination] of separate.entries()) {
+    const column = i === 1 ? separate[0].length + 3 : 2;
+    const before = (await state()).opened.length;
+    await clickLink({ x: cellWidth * column, y: point(i === 2 ? 1 : 0).y });
+    await expect
+      .poll(async () => (await state()).opened.length)
+      .toBe(before + 1);
+    expect((await state()).opened.at(-1)).toBe(destination);
+  }
+  // Exercise the real PTY as well as controlled renderer chunk boundaries.
+  await page.evaluate(
+    ({ id, hostId }) => window.passport.call("session.connect", { id, hostId }),
+    { id: paneId, hostId: LOCAL_HOST_ID },
+  );
+  await expect(page.locator(".view:not([hidden]) .pill").first()).toHaveText(
+    "1 / 1 연결",
+  );
+  await expect(
+    rows.filter({ has: page.locator(".xterm-cursor") }),
+  ).toContainText(/[$%#>]\s*$/);
+  await page.evaluate(
+    ({ id, url }) =>
+      window.passport.call("session.input", {
+        id,
+        data: "printf '\\033[2J\\033[H%s\\n' '" + url + "'\r",
+      }),
+    { id: paneId, url },
+  );
+  await expect(rows.first()).toContainText("https://accounts.google.com/");
+  for (const row of [
+    0,
+    Math.floor(url.length / cols / 2),
+    Math.ceil(url.length / cols) - 1,
+  ]) {
+    const before = (await state()).opened.length;
+    await clickLink(point(row));
+    await expect
+      .poll(async () => (await state()).opened.length)
+      .toBe(before + 1);
+    expect((await state()).opened.at(-1)).toBe(url);
+  }
+  await application.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setContentSize(1000, 800),
+  );
+  await expect(rows.first()).not.toHaveText(url.slice(0, cols));
+  const before = (await state()).opened.length;
+  await clickLink(point(0));
+  await expect.poll(async () => (await state()).opened.length).toBe(before + 1);
+  expect((await state()).opened.at(-1)).toBe(url);
 });
 
 test("terminal link IPC rejects unsafe destinations and panes owned by another window", async () => {

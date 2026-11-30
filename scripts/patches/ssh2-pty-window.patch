@@ -1,0 +1,95 @@
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -556,7 +556,7 @@ class Client extends EventEmitter {
+           const instance = (
+             isSFTP
+             ? new SFTP(this, chanInfo, { debug })
+-            : new Channel(this, chanInfo)
++            : new Channel(this, chanInfo, { interactive: channel.interactive })
+           );
+           this._chanMgr.update(info.recipient, instance);
+           channel(undefined, instance);
+@@ -1198,7 +1198,7 @@ class Client extends EventEmitter {
+       opts = {};
+     }
+ 
+-    const extraOpts = { allowHalfOpen: (opts.allowHalfOpen !== false) };
++    const extraOpts = { allowHalfOpen: (opts.allowHalfOpen !== false), pty: opts.pty };
+ 
+     openChannel(this, 'session', extraOpts, (err, chan) => {
+       if (err) {
+@@ -1262,7 +1262,7 @@ class Client extends EventEmitter {
+       wndopts = undefined;
+     }
+ 
+-    openChannel(this, 'session', (err, chan) => {
++    openChannel(this, 'session', { pty: wndopts !== false }, (err, chan) => {
+       if (err) {
+         cb(err);
+         return;
+@@ -1655,6 +1655,7 @@ function openChannel(self, type, opts, cb) {
+     cb(err, stream);
+   };
+   wrapper.type = type;
++  wrapper.interactive = type === 'session' && Boolean(opts.pty);
+ 
+   const localChan = self._chanMgr.add(wrapper);
+ 
+--- a/lib/Channel.js
++++ b/lib/Channel.js
+@@ -14,6 +14,7 @@ const { bufferSlice } = require('./protocol/utils.js');
+ const PACKET_SIZE = 32 * 1024;
+ const MAX_WINDOW = 2 * 1024 * 1024;
+ const WINDOW_THRESHOLD = MAX_WINDOW / 2;
++const PTY_WINDOW = 256 * 1024;
+ 
+ class ClientStderr extends ReadableStream {
+   constructor(channel, streamOpts) {
+@@ -85,13 +86,21 @@ class ServerStderr extends WritableStream {
+ 
+ class Channel extends DuplexStream {
+   constructor(client, info, opts) {
++    const interactive = Boolean(opts && opts.interactive);
+     const streamOpts = {
+-      highWaterMark: MAX_WINDOW,
++      readableHighWaterMark: interactive ? PTY_WINDOW : MAX_WINDOW,
++      writableHighWaterMark: MAX_WINDOW,
+       allowHalfOpen: (!opts || (opts && opts.allowHalfOpen !== false)),
+       emitClose: false,
+     };
+     super(streamOpts);
+     this.allowHalfOpen = streamOpts.allowHalfOpen;
++    if (interactive) {
++      // Repeated pauses mean the terminal renderer is the bottleneck.
++      this.on('pause', () => {
++        this._ptyPressureUntil = performance.now() + 1000;
++      });
++    }
+ 
+     const server = !!(opts && opts.server);
+ 
+@@ -126,7 +135,9 @@ class Channel extends DuplexStream {
+     if (server)
+       this.stderr = new ServerStderr(this);
+     else
+-      this.stderr = new ClientStderr(this, streamOpts);
++      this.stderr = new ClientStderr(this, {
++        ...streamOpts, highWaterMark: streamOpts.readableHighWaterMark
++      });
+ 
+     // Outgoing data
+     this._waitWindow = false; // SSH-level backpressure
+@@ -279,7 +290,12 @@ function onEnd() {
+ function windowAdjust(self) {
+   if (self.outgoing.state === 'closed')
+     return;
+-  const amt = MAX_WINDOW - self.incoming.window;
++  let target = MAX_WINDOW;
++  if (self._ptyPressureUntil && performance.now() < self._ptyPressureUntil) {
++    target = PTY_WINDOW;
++    if (self.incoming.window > target / 2) return;
++  }
++  const amt = target - self.incoming.window;
+   if (amt <= 0)
+     return;
+   self.incoming.window += amt;

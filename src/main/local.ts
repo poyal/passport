@@ -10,7 +10,11 @@ import { platform } from "./platform";
 import type { PtyBehavior } from "./platform/contracts";
 import { localTerminalEnv } from "./terminal-env";
 import { TerminalInputQueue, ptyInputWriter } from "./terminal-input";
-import { terminalOutputChunk } from "./terminal-output";
+import {
+  drainTerminalOutput,
+  outputHighWater,
+  outputLowWater,
+} from "./terminal-output";
 type LocalSession = {
   generation: string;
   pty: pty.IPty;
@@ -18,7 +22,7 @@ type LocalSession = {
   queue: string;
   alive: boolean;
   dataListener: pty.IDisposable;
-  timer?: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setImmediate>;
   launch?: LaunchSpec;
   startupTimer?: ReturnType<typeof setTimeout>;
   behavior: PtyBehavior;
@@ -92,7 +96,7 @@ export class LocalSessions {
       if (this.sessions.get(id) !== entry) return;
       entry.behavior.observeOutput(data);
       entry.queue += data;
-      if (Buffer.byteLength(entry.queue) + entry.inFlight >= 262144)
+      if (Buffer.byteLength(entry.queue) + entry.inFlight >= outputHighWater)
         terminal.pause();
       this.flush(id);
     });
@@ -116,21 +120,21 @@ export class LocalSessions {
       if (this.sessions.get(id) === entry) {
         // Logs and resume state stop on disconnected. Deliver the bounded
         // remaining queue first, even when the renderer still owes old ACKs.
-        clearTimeout(entry.timer);
+        if (entry.timer) clearImmediate(entry.timer);
         entry.timer = undefined;
-        while (entry.queue) {
-          const data = terminalOutputChunk(entry.queue);
-          entry.queue = entry.queue.slice(data.length);
-          const bytes = Buffer.byteLength(data);
-          entry.inFlight += bytes;
-          this.emit({
-            kind: "output",
-            id,
-            generation: entry.generation,
-            data,
-            bytes,
-          });
-        }
+        drainTerminalOutput(
+          entry,
+          (data, bytes) => {
+            this.emit({
+              kind: "output",
+              id,
+              generation: entry.generation,
+              data,
+              bytes,
+            });
+          },
+          true,
+        );
         this.emit({
           kind: "session",
           state: { id, generation: entry.generation, status: "disconnected" },
@@ -189,18 +193,20 @@ export class LocalSessions {
   }
   private flush(id: string) {
     const s = this.sessions.get(id);
-    if (!s || s.timer) return;
-    s.timer = setTimeout(() => {
+    if (!s || s.timer || !s.queue || s.inFlight >= outputHighWater) return;
+    s.timer = setImmediate(() => {
       s.timer = undefined;
       if (this.sessions.get(id) !== s) return;
-      if (!s.queue || s.inFlight >= 262144) return;
-      const data = terminalOutputChunk(s.queue);
-      s.queue = s.queue.slice(data.length);
-      const bytes = Buffer.byteLength(data);
-      s.inFlight += bytes;
-      this.emit({ kind: "output", id, generation: s.generation, data, bytes });
-      if (s.queue) this.flush(id);
-    }, 8);
+      drainTerminalOutput(s, (data, bytes) => {
+        this.emit({
+          kind: "output",
+          id,
+          generation: s.generation,
+          data,
+          bytes,
+        });
+      });
+    });
   }
   input(id: string, data: string) {
     const s = this.sessions.get(id);
@@ -228,7 +234,7 @@ export class LocalSessions {
     const s = this.sessions.get(id);
     if (!s || (generation !== undefined && s.generation !== generation)) return;
     s.inFlight = Math.max(0, s.inFlight - bytes);
-    if (s.alive && s.inFlight + Buffer.byteLength(s.queue) < 131072)
+    if (s.alive && s.inFlight + Buffer.byteLength(s.queue) < outputLowWater)
       s.pty.resume();
     this.flush(id);
   }
@@ -237,7 +243,7 @@ export class LocalSessions {
     if (!s) return;
     this.sessions.delete(id);
     s.inputQueue.dispose();
-    clearTimeout(s.timer);
+    if (s.timer) clearImmediate(s.timer);
     clearTimeout(s.startupTimer);
     s.dataListener.dispose();
     s.queue = "";

@@ -197,9 +197,12 @@ it("sets Windows Bash launch state without overwriting an explicit CLI Bash path
     "D:\\runtime\\runtime\\x64\\bin\\bash.exe",
   );
   expect(normal.MSYSTEM).toBeUndefined();
-  const unchanged = { PATH: "/bin" };
+  const unchanged = { PATH: "/bin", LC_CTYPE: "ko_KR.UTF-8" };
   createDarwinTerminal().configureEnvironment(unchanged, identity, "/tmp");
-  expect(unchanged).toEqual({ PATH: "/bin" });
+  expect(unchanged).toEqual({ PATH: "/bin", LC_CTYPE: "ko_KR.UTF-8" });
+  const gui: NodeJS.ProcessEnv = {};
+  createDarwinTerminal().configureEnvironment(gui, identity, "/tmp");
+  expect(gui.LANG).toBe("en_US.UTF-8");
 });
 
 it("isolates per-session Bash resize correction and recognizes chunked prompt markers", () => {

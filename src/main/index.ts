@@ -102,6 +102,7 @@ import { Tunnels } from "./tunnels";
 import {
   effectiveHost,
   connectionHost,
+  connectionAuthId,
   executableCommand,
   validateShortcuts,
 } from "../shared/advanced";
@@ -188,7 +189,7 @@ let window: BrowserWindow | undefined,
   logPruneTimer: ReturnType<typeof setInterval>;
 const previews = new Map<
   string,
-  { data: Portable; warnings: string[]; kind: ImportPreview["kind"] }
+  { data: Portable; owner: number; kind: ImportPreview["kind"]; settingsBefore: string }
 >();
 const encryptedImports = new Map<string, { text: string; owner: number }>();
 let fonts: string[] = [];
@@ -754,6 +755,7 @@ const schemas: Record<Call, z.ZodType> = {
   "data.apply": z.object({
     token: idSchema,
     conflict: z.enum(["skip", "overwrite"]),
+    applyExecutionSettings: z.boolean().optional(),
   }),
   "backup.list": z.undefined(),
   "backup.preview": z.object({
@@ -767,15 +769,16 @@ const schemas: Record<Call, z.ZodType> = {
   }),
 };
 function preview(
+  owner: number,
   data: Portable,
   warnings: string[] = [],
   kind: ImportPreview["kind"] = "passport",
 ): ImportPreview {
-  previews.clear();
+  for (const [key, item] of previews) if (item.owner === owner) previews.delete(key);
   const token = randomUUID();
-  previews.set(token, { data, warnings, kind });
-  setTimeout(() => previews.delete(token), 5 * 60 * 1000).unref();
   const current = store.read();
+  previews.set(token, { data, owner, kind, settingsBefore: JSON.stringify(current.settings) });
+  setTimeout(() => previews.delete(token), 5 * 60 * 1000).unref();
   if (data.omittedTemplates)
     warnings.push(
       `여러 탭을 묶은 기존 템플릿 ${data.omittedTemplates}개를 제외했습니다.`,
@@ -785,6 +788,8 @@ function preview(
       (c) => c.id === h.id || hostIdentity(c) === hostIdentity(h),
     ),
   ).length;
+  if (data.document.hosts.length)
+    warnings.push("대상 주소·포트·계정이 달라진 SSH·파일 연결은 저장된 인증을 다시 선택해야 합니다. 암호화된 백업에 포함된 인증은 별도로 복원됩니다.");
   if (data.document.hosts.some((h) => h.startPath))
     warnings.push("가져온 시작 경로를 서버에서 확인해 주세요.");
   const availableFonts = new Set([...bundledFonts, ...fonts]);
@@ -844,10 +849,7 @@ function secretFor(hostId: string, override?: Secret, sftp = false) {
       )
     : undefined;
   if (!host) throw new Error("호스트를 찾을 수 없습니다.");
-  const authId =
-    sftp && (host.protocol === "ssh" || host.protocol === "sftp")
-      ? (host.sftpAuthId ?? host.authId)
-      : host.authId;
+  const authId = connectionAuthId(host, sftp);
   const secret = override ?? store.getSecret(authId);
   if (!secret) throw new Error("인증 정보를 입력해 주세요.");
   return { host, secret };
@@ -1645,6 +1647,7 @@ async function call<K extends Call>(
       if (i.kind === "ssh") {
         const parsed = parseSSHConfig(text);
         return preview(
+          caller.id,
           {
             format: "passport",
             version: 2,
@@ -1664,6 +1667,7 @@ async function call<K extends Call>(
           })
           .parse(safeJson(text));
         return preview(
+          caller.id,
           {
             format: "passport",
             version: 2,
@@ -1684,7 +1688,7 @@ async function call<K extends Call>(
           needsPassword: true,
         };
       }
-      return preview(await decodePortable(text, i.password));
+      return preview(caller.id, await decodePortable(text, i.password));
     }
     case "data.unlock": {
       const pending = encryptedImports.get(i.token);
@@ -1698,9 +1702,10 @@ async function call<K extends Call>(
           "선택한 파일이 만료되었습니다. 파일을 다시 선택해 주세요.",
         );
       encryptedImports.delete(i.token);
-      return preview(data);
+      return preview(caller.id, data);
     }
     case "data.cancel": {
+      if (previews.get(i.token)?.owner === caller.id) previews.delete(i.token);
       const pending = encryptedImports.get(i.token);
       if (pending?.owner === caller.id) encryptedImports.delete(i.token);
       return;
@@ -1709,12 +1714,15 @@ async function call<K extends Call>(
       if (moves.size)
         throw new Error("창 이동이 완료된 후 다시 시도해 주세요.");
       const item = previews.get(i.token);
-      if (!item) throw new Error("가져오기 미리보기가 만료되었습니다.");
+      if (!item || item.owner !== caller.id) throw new Error("가져오기 미리보기가 만료되었습니다.");
+      if (i.applyExecutionSettings && item.settingsBefore !== JSON.stringify(store.read().settings))
+        throw new Error("기존 설정이 변경되었습니다. 가져오기 미리보기를 다시 열어 주세요.");
       const merged = mergePortable(
         store.read(),
         store.profiles(),
         item.data,
         i.conflict,
+        item.kind === "passport" && i.applyExecutionSettings === true,
       );
       if (item.kind !== "passport") {
         merged.document.settings = store.read().settings;
@@ -2007,7 +2015,7 @@ async function call<K extends Call>(
     case "backup.list":
       return store.backups();
     case "backup.preview":
-      return preview(store.readBackup(i.name));
+      return preview(caller.id, store.readBackup(i.name));
   }
 }
 function addLocalTerminal(caller: BrowserWindow) {
@@ -2228,6 +2236,8 @@ async function createWindow({
       });
   });
   win.on("closed", () => {
+    for (const [token, item] of previews)
+      if (item.owner === win.id) previews.delete(token);
     focusedPanes.delete(win.id);
     initialTerminals.delete(win.id);
     for (const [token, pending] of encryptedImports)

@@ -1,4 +1,5 @@
 import type { ShellId } from "./terminal-config";
+import { psQuote } from "./powershell";
 import { InputBudget, pasteTextLimit } from "./terminal-input";
 
 export const sshFileDropMessage =
@@ -29,7 +30,7 @@ export function quotePastePaths(paths: string[], shell: ShellId): string {
         return `"${file}"`;
       }
       if (["powershell", "windows-powershell", "pwsh"].includes(shell))
-        return `'${file.replace(/'/g, "''")}'`;
+        return psQuote(file);
       if (!["zsh", "bash", "passport-bash"].includes(shell))
         throw new Error("이 셸의 파일 경로 붙여넣기를 지원하지 않습니다.");
       return `'${file.replace(/'/g, `'\\''`)}'`;

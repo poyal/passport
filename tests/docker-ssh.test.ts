@@ -87,6 +87,7 @@ it.skipIf(!manifest)(
         const host = hostSchema.parse({
           id: randomUUID(),
           name: entry.name,
+          allowLegacyKex: !!entry.legacyKex,
           address: "127.0.0.1",
           port: entry.port,
           username: "passport",

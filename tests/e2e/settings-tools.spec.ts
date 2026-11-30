@@ -228,6 +228,8 @@ test("imports ask after file selection, allow password retry, cancel tickets, an
   await expect(
     page.getByRole("dialog", { name: "파일 암호 입력" }),
   ).toHaveCount(0);
+  await page.getByLabel(/중복 항목 처리/).selectOption("overwrite");
+  await expect(page.getByLabel(/SSH 시작 명령과 실행 환경 변경 허용/)).not.toBeChecked();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "취소", exact: true })

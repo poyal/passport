@@ -6,7 +6,7 @@ import path from "node:path";
 import { sshFixture } from "../fixtures/ssh-server";
 import { closeCleanly } from "../fixtures/electron-exit";
 
-test("legacy SSH works without a host option for terminal and SFTP, and first-key confirmation can be disabled", async ({}, info) => {
+test("legacy SSH requires host opt-in for terminal and SFTP", async ({}, info) => {
   const directory = await fs.mkdtemp(
     path.join(os.tmpdir(), "passport-legacy-ui-"),
   );
@@ -70,7 +70,9 @@ test("legacy SSH works without a host option for terminal and SFTP, and first-ke
     await page
       .getByLabel("비밀번호", { exact: true })
       .fill("test-only-password");
-    await expect(page.getByLabel("SSH 알고리즘")).toHaveCount(0);
+    const optIn = page.getByLabel("이 호스트에서 구형 SSH 키 교환(SHA-1) 허용");
+    await expect(optIn).not.toBeChecked();
+    await optIn.check();
     await page
       .getByRole("button", { name: "호스트 저장", exact: true })
       .click();
@@ -104,6 +106,7 @@ test("legacy SSH works without a host option for terminal and SFTP, and first-ke
       window.passport.call("bootstrap", undefined),
     );
     expect(saved.document.hosts[0]).not.toHaveProperty("legacySSH");
+    expect(saved.document.hosts[0].allowLegacyKex).toBe(true);
     expect(saved.document.settings.confirmNewHostKeys).toBe(false);
     expect(errors).toEqual([]);
   } finally {

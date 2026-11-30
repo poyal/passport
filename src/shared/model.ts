@@ -151,6 +151,8 @@ export const hostSchema = z.object({
   sftpPort: z.number().int().min(1).max(65535).optional(),
   sftpUsername: short.refine((v) => !/[\r\n\0]/.test(v)).optional(),
   sftpAuthId: idSchema.nullable().optional(),
+  sftpRequiresAuthSelection: z.boolean().optional(),
+  allowLegacyKex: z.boolean().optional(),
   autoReconnect: z.boolean().default(false),
   lastConnected: z.number().default(0),
   appearance: appearanceOverridesSchema.default({}),
@@ -849,7 +851,7 @@ export interface Calls {
   };
   "data.cancel": { input: { token: string }; output: void };
   "data.apply": {
-    input: { token: string; conflict: "skip" | "overwrite" };
+    input: { token: string; conflict: "skip" | "overwrite"; applyExecutionSettings?: boolean };
     output: Bootstrap;
   };
   "backup.list": { input: undefined; output: string[] };

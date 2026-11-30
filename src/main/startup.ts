@@ -16,11 +16,12 @@ import { localTerminalEnv } from "./terminal-env";
 import { platform } from "./platform";
 import type { AgentResume } from "../shared/session-resume";
 import { agentResumeCommand } from "./agent-resume";
+import { psQuote } from "../shared/powershell";
 export { bashPromptMarkers } from "./platform/shared/terminal";
 
 export const shQuote = (value: string) =>
   "'" + value.split("'").join("'\"'\"'") + "'";
-export const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
+export { psQuote };
 export const bashFile = (file: string) => platform.terminal.posixPath(file);
 export type LaunchSpec = {
   executable: string;
@@ -129,22 +130,39 @@ function unixEntries(profiles: StartupProfile[], helper: string) {
     )
     .join("\n");
 }
-function powershellEntries(profiles: StartupProfile[], helper: string) {
-  const q = psQuote;
-  const result = (label: string) => `& ${q(helper)} result ${q(label)}`;
-  return profiles
-    .flatMap((p) =>
-      p.entries.map((e) => {
-        const label = `${p.name} · ${e.kind === "path" ? e.value : e.name}`;
-        if (e.kind === "alias")
-          return `if (${e.overwrite ? "$true" : `-not (Get-Command ${q(e.name)} -ErrorAction SilentlyContinue)`}) { Remove-Item ${q(`Alias:${e.name}`)} -ErrorAction SilentlyContinue; function global:${e.name} { & ${[e.command, ...e.args].map(q).join(" ")} @args }; ${result(`${label}: 적용`)} } else { ${result(`${label}: 기존 명령 유지`)} }`;
-        if (e.kind === "env")
-          return `if (${e.overwrite ? "$true" : `-not (Test-Path Env:${e.name})`}) { $env:${e.name} = ${q(e.value)}; ${result(`${label}: 적용`)} } else { ${result(`${label}: 기존 값 유지`)} }`;
-        return `if (($env:PATH -split ';') -notcontains ${q(e.value)}) { $env:PATH = ${e.position === "prepend" ? `${q(e.value + ";")} + $env:PATH` : `$env:PATH + ${q(";" + e.value)}`}; ${result(`${label}: 적용`)} } else { ${result(`${label}: 중복 생략`)} }`;
-      }),
-    )
-    .join("\r\n");
-}
+// User values are read as data. Alias arguments stay separate even when the
+// command is invoked after the startup script has finished.
+const powershellProfiles = `param($file, $helper)
+$profiles = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($file, [Text.Encoding]::UTF8))
+foreach ($profileEntry in $profiles) {
+  foreach ($entry in $profileEntry.entries) {
+    $name = $entry.name
+    $status = '적용'
+    switch ($entry.kind) {
+      'alias' {
+        if ($entry.overwrite -or !(Get-Command -Name $name -ErrorAction SilentlyContinue)) {
+          Remove-Item -LiteralPath ("Alias:" + $name) -ErrorAction SilentlyContinue
+          $command = $entry.command
+          $fixedArgs = @($entry.args)
+          Set-Item -LiteralPath ("Function:global:" + $name) -Value ({ & $command @fixedArgs @args }.GetNewClosure())
+        } else { $status = '기존 명령 유지' }
+      }
+      'env' {
+        $variable = "Env:" + $name
+        if ($entry.overwrite -or !(Test-Path -LiteralPath $variable)) {
+          Set-Item -LiteralPath $variable -Value $entry.value
+        } else { $status = '기존 값 유지' }
+      }
+      'path' {
+        $name = $entry.value
+        if (($env:PATH -split ';') -contains $name) { $status = '중복 생략' }
+        elseif ($entry.position -eq 'prepend') { $env:PATH = $name + ';' + $env:PATH }
+        else { $env:PATH = $env:PATH + ';' + $name }
+      }
+    }
+    & $helper result ($profileEntry.name + ' · ' + $name + ': ' + $status)
+  }
+}`;
 // cmd expands percent expressions even inside double quotes. Delayed expansion
 // is disabled for this launch, and unrepresentable quote/newline input is rejected.
 export function cmdValue(value: string) {
@@ -215,17 +233,29 @@ export function prepareLaunch(
       ? shell === "zsh"
       : ["passport-bash", "pwsh", "windows-powershell"].includes(shell));
   const assets = path.join(resourceRoot(), "autosuggestions");
-  if (!profiles.length && !config.agent && !resume.enabled && !suggestions) {
-    // A plain shell needs no loader or execution-policy exception. In particular,
-    // Bash keeps its native login/logout semantics when injection is disabled.
+  const editing = path.join(resourceRoot(), "editing");
+  const bashEditor = `source ${shQuote(bashFile(path.join(editing, "enable.bash")))} ${shQuote(snapshot.sessionInstanceId)}`;
+  const powerShell = shell === "pwsh" || shell === "windows-powershell";
+  const psEditor = `& ${psQuote(path.join(editing, "enable.ps1"))} ${psQuote(snapshot.sessionInstanceId)}`;
+  if (
+    !profiles.length &&
+    !config.agent &&
+    !resume.enabled &&
+    !suggestions &&
+    shell !== "zsh"
+  ) {
+    // Preserve native Bash login/logout startup. A profile which replaces
+    // PROMPT_COMMAND retains ownership; no edit marker means no synthetic input.
+    if (shell === "bash" || shell === "passport-bash")
+      env.PROMPT_COMMAND = `${env.PROMPT_COMMAND ? env.PROMPT_COMMAND + "; " : ""}${bashEditor}`;
     snapshot.status = "ready";
     return {
       executable: snapshot.executable,
       args:
         snapshot.shell === "cmd"
           ? []
-          : ["pwsh", "windows-powershell"].includes(snapshot.shell)
-            ? ["-NoLogo"]
+          : powerShell
+            ? ["-NoLogo", "-NoExit", "-Command", psEditor]
             : ["-l"],
       cwd: snapshot.cwd,
       env,
@@ -330,6 +360,10 @@ export function prepareLaunch(
       const script = shell === "zsh" ? "enable.zsh" : "enable.bash";
       body += `source ${q(bashFile(path.join(assets, script)))} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
     }
+    body +=
+      shell === "zsh"
+        ? `source ${q(bashFile(path.join(editing, "enable.zsh")))} ${q(snapshot.sessionInstanceId)}\n`
+        : `${bashEditor}\n`;
     body += `${q(helperUnix)} ready\n`;
     if (launchAgent) body += `${q(helperUnix)} ${launchAgent}\n`;
     body = `if [ "$PASSPORT_INIT_FAILED" != 1 ]; then\n${body}else\n${q(helperUnix)} result '!error:사용자 시작 파일에서 오류가 발생했습니다. AI 자동 실행을 생략했습니다.'\nfi\n`;
@@ -356,7 +390,12 @@ export function prepareLaunch(
       args = ["--rcfile", bashFile(loader), "-i"];
     }
   } else if (shell === "pwsh" || shell === "windows-powershell") {
-    let body = powershellEntries(profiles, helper) + "\r\n";
+    let body = "";
+    if (profiles.length) {
+      const data = write("profiles.json", JSON.stringify(profiles));
+      const loader = write("profiles.ps1", "\ufeff" + powershellProfiles);
+      body += `& ${psQuote(loader)} ${psQuote(data)} ${psQuote(helper)}\r\n`;
+    }
     if (resume.restoreCwd)
       body += `Set-Location -LiteralPath ${psQuote(snapshot.cwd)}\r\n`;
     if (resume.enabled)
@@ -366,6 +405,7 @@ export function prepareLaunch(
         body += `function global:${agent} { & ${psQuote(helper)} run ${agent} @args }\r\n`;
     if (suggestions)
       body += `try { & ${psQuote(path.join(assets, "powershell", "enable.ps1"))} } catch { & ${psQuote(helper)} result '인라인 자동완성을 시작하지 못했습니다.' }\r\n`;
+    body += psEditor + "\r\n";
     body += `& ${psQuote(helper)} ready\r\n`;
     if (launchAgent) body += `& ${psQuote(helper)} ${launchAgent}\r\n`;
     const file = write(

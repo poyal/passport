@@ -335,7 +335,14 @@ fn codex_hook_command(helper: &std::path::Path) -> String {
     if cfg!(windows) {
         // Codex executes Windows command hooks with PowerShell. A quoted path
         // alone is a string expression, not an invocation.
-        format!("& '{}' codex-hook", helper.to_string_lossy().replace('\'', "''"))
+        let mut literal = String::new();
+        for ch in helper.to_string_lossy().chars() {
+            if matches!(ch, '\'' | '\u{2018}'..='\u{201b}') {
+                literal.push(ch);
+            }
+            literal.push(ch);
+        }
+        format!("& '{literal}' codex-hook")
     } else {
         format!("'{}' codex-hook", helper.to_string_lossy().replace('\'', "'\"'\"'"))
     }
@@ -630,7 +637,7 @@ mod tests {
     #[test]
     fn codex_hook_path_executes_in_the_platform_shell() {
         let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = env::temp_dir().join(format!("passport-hook-{}-{unique}-한글 O'Brien &", std::process::id()));
+        let dir = env::temp_dir().join(format!("passport-hook-{}-{unique}-한글 O'Brien ‘책’ ‚‛ &", std::process::id()));
         fs::create_dir(&dir).unwrap();
         // The test binary accepts an unmatched test filter and exits normally;
         // this checks real shell invocation and escaping without running a CLI.

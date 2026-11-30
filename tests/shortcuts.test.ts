@@ -34,6 +34,36 @@ const event = (key: string, fields = {}) => ({
   ...fields,
 });
 describe("platform shortcut settings", () => {
+  it("preserves existing edit bindings and removals when importing pre-editing backups", async () => {
+    const doc = emptyDocument();
+    const old = doc.settings.shortcuts as any;
+    delete old.darwin.deleteToLineStart;
+    delete old.win32.clearPrompt;
+    old.darwin.copy = ["Meta+Backspace"];
+    const backup = await decodePortable(
+      JSON.stringify({
+        format: "passport",
+        version: 2,
+        document: doc,
+        profiles: [],
+      }),
+    );
+    expect(backup.document.settings.shortcuts.darwin.deleteToLineStart).toEqual(
+      [],
+    );
+    expect(backup.document.settings.shortcuts.darwin.copy).toEqual([
+      "Meta+Backspace",
+    ]);
+    expect(backup.document.settings.shortcuts.win32.clearPrompt).toEqual([]);
+    old.darwin.copy = [];
+    expect(shortcutSettingsSchema.parse(old).darwin.deleteToLineStart).toEqual([
+      "Meta+Backspace",
+    ]);
+    old.darwin.deleteToLineStart = [];
+    expect(shortcutSettingsSchema.parse(old).darwin.deleteToLineStart).toEqual(
+      [],
+    );
+  });
   it("adds newline to v1.2.1 OS maps without mutating or resetting custom bindings", async () => {
     const old = structuredClone(defaultShortcuts) as any;
     delete old.darwin.newline;
@@ -99,8 +129,13 @@ describe("platform shortcut settings", () => {
     expect(settings.win32.copy).toEqual(["Ctrl+C"]);
     expect(settings.win32.interrupt).toEqual(["Ctrl+Shift+C"]);
     expect(settings.darwin.copy).toEqual(["Meta+C"]);
-    for (const lane of Object.values(settings))
-      for (const keys of Object.values(lane)) expect(keys).toHaveLength(1);
+    for (const [platform, lane] of Object.entries(settings))
+      for (const [action, keys] of Object.entries(lane)) {
+        const unassigned =
+          action === "clearPrompt" ||
+          (action === "deleteToLineStart" && platform === "win32");
+        expect(keys).toHaveLength(unassigned ? 0 : 1);
+      }
     const key = event("c", { ctrlKey: true });
     expect(shortcutMatch(key, settings.win32.copy, false)).toBe(true);
     expect(shortcutMatch(key, settings.win32.interrupt, false)).toBe(false);

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Sessions } from "../src/main/ssh";
 import { hostSchema, type AppEvent } from "../src/shared/model";
 import type { Store } from "../src/main/store";
+import { outputHighWater } from "../src/main/terminal-output";
 
 const clients = vi.hoisted(() => [] as any[]);
 vi.mock("ssh2", async () => {
@@ -55,7 +56,10 @@ it("drains a closing SSH stream in bounded Unicode-safe events that can each be 
     });
     clients[0].emit("ready");
     await opening;
-    const text = "a".repeat(32767) + "💻" + "한".repeat(100000);
+    const text =
+      "한".repeat(Math.floor(outputHighWater / 3) - 1) +
+      "💻" +
+      "한".repeat(100000);
     clients[0].channel.emit("data", Buffer.from(text));
     clients[0].channel.emit("close");
     const output = events.filter((event) => event.kind === "output");

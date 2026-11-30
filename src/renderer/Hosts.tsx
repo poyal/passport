@@ -710,6 +710,18 @@ export function Hosts() {
                   : "이름에서 OS를 추정하고 SSH 연결 후 실제 운영체제를 확인합니다."}
             </small>
             <HostExtras host={draft} onChange={setDraft} />
+            {(draft.protocol === "ssh" || draft.protocol === "sftp") && (
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={!!draft.allowLegacyKex}
+                  onChange={(e) =>
+                    setDraft({ ...draft, allowLegacyKex: e.target.checked })
+                  }
+                />
+                이 호스트에서 구형 SSH 키 교환(SHA-1) 허용
+              </label>
+            )}
             <label>
               파일 시작 경로
               <input
@@ -720,18 +732,20 @@ export function Hosts() {
                 }
               />
             </label>
-            {draft.protocol === "ssh" && (
+            {(draft.protocol === "ssh" || draft.protocol === "sftp") && (
               <>
-                <label className="check-label">
-                  <input
-                    type="checkbox"
-                    checked={draft.autoReconnect}
-                    onChange={(e) =>
-                      setDraft({ ...draft, autoReconnect: e.target.checked })
-                    }
-                  />
-                  연결 끊김 시 최대 3회 재접속
-                </label>
+                {draft.protocol === "ssh" && (
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={draft.autoReconnect}
+                      onChange={(e) =>
+                        setDraft({ ...draft, autoReconnect: e.target.checked })
+                      }
+                    />
+                    연결 끊김 시 최대 3회 재접속
+                  </label>
+                )}
                 <details>
                   <summary>SFTP 연결 설정</summary>
                   <label>
@@ -765,15 +779,24 @@ export function Hosts() {
                   <label>
                     별도 인증
                     <select
-                      value={draft.sftpAuthId ?? ""}
+                      value={
+                        draft.sftpRequiresAuthSelection
+                          ? "ask"
+                          : (draft.sftpAuthId ?? "")
+                      }
                       onChange={(e) =>
                         setDraft({
                           ...draft,
-                          sftpAuthId: e.target.value || null,
+                          sftpRequiresAuthSelection: e.target.value === "ask",
+                          sftpAuthId:
+                            e.target.value === "ask"
+                              ? null
+                              : e.target.value || null,
                         })
                       }
                     >
-                      <option value="">SSH와 동일</option>
+                      <option value="">기본 인증 사용</option>
+                      <option value="ask">연결할 때 입력</option>
                       {app.boot.profiles.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}

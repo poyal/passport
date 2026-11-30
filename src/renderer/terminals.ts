@@ -26,6 +26,7 @@ import {
 import { readControlText } from "../shared/terminal-control";
 import { resumeScreenLimit, type ResumeScreen } from "../shared/session-resume";
 import { bindTerminalMouse } from "./terminal-mouse";
+import { bindPromptEditor } from "./prompt-edit";
 type Entry = {
   term: Terminal;
   fit: FitAddon;
@@ -33,6 +34,9 @@ type Entry = {
   element: HTMLDivElement;
   resize?: ResizeObserver;
   disposeMouse?: () => void;
+  editor?: ReturnType<typeof bindPromptEditor>;
+  localShell?: string;
+  activeAgent?: "claude" | "codex";
   connected: boolean;
   connectionRevision: number;
   sessionInstanceId?: string;
@@ -124,6 +128,8 @@ export type TerminalMenuRequest = {
   y: number;
   selection: string;
   canPaste: boolean;
+  canClearPrompt: boolean;
+  clearPrompt(): void;
   valid(): boolean;
   copy(): void;
   paste(): void;
@@ -142,7 +148,8 @@ export function configureTerminals(
 export function ensureTerminal(id: string) {
   const existing = terminals.get(id);
   if (existing) return existing;
-  const openLink = (_event: MouseEvent, url: string) => {
+  const openLink = (event: MouseEvent, url: string) => {
+    if (event.defaultPrevented) return;
     void api.call("terminal.link", { id, url }).catch(errorHandler);
   };
   const term = new Terminal({
@@ -190,6 +197,25 @@ export function ensureTerminal(id: string) {
     () => settings?.customThemes || [],
   );
   terminals.set(id, entry);
+  const editor = (entry.editor = bindPromptEditor(
+    term,
+    element,
+    () => ({
+      generation: entry.sessionInstanceId,
+      ready:
+        entry.connected &&
+        !entry.hydrating &&
+        !entry.transferring &&
+        !entry.composing,
+      local: !!entry.localShell,
+      agent: entry.activeAgent,
+    }),
+    (data, sessionInstanceId) => {
+      void api
+        .call("session.input", { id, data, sessionInstanceId })
+        .catch(errorHandler);
+    },
+  ));
   element.addEventListener(
     "compositionstart",
     () => {
@@ -275,12 +301,18 @@ export function ensureTerminal(id: string) {
   const openMenu = (x: number, y: number) => {
     const selection = term.getSelection();
     const revision = entry.connectionRevision;
+    const prompt = editor.prompt();
     menuHandler({
       id,
       x,
       y,
       selection,
       canPaste: entry.connected && !entry.hydrating && !entry.transferring,
+      canClearPrompt: editor.available(),
+      clearPrompt: () => {
+        if (entry.connectionRevision === revision && prompt === editor.prompt())
+          editor.apply("clearPrompt");
+      },
       valid: () =>
         terminals.get(id) === entry &&
         !entry.transferring &&
@@ -330,8 +362,17 @@ export function ensureTerminal(id: string) {
         "suspend",
         "cliImage",
         "newline",
+        "deleteToLineStart",
+        "clearPrompt",
       ] as const
     ).find((action) => shortcutMatch(event, keys[action], mac));
+    if (action === "deleteToLineStart" || action === "clearPrompt") {
+      if (!editor.canApply(action)) return true;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === "keydown" && !event.repeat) editor.apply(action);
+      return false;
+    }
     // Windows copy follows the terminal convention: without a selection Ctrl+C
     // interrupts. Keep custom copy keys and explicitly disabled bindings intact.
     if (
@@ -521,6 +562,7 @@ export function disposeMissing(ids: Set<string>) {
       e.pasteQueue.cancel();
       e.resize?.disconnect();
       e.disposeMouse?.();
+      e.editor?.dispose();
       e.highlights?.dispose();
       e.term.dispose();
       e.element.remove();
@@ -588,6 +630,7 @@ export function hydrateTerminals(snapshots: TerminalSnapshot[]) {
     const hydration = (e.hydrationRevision = (e.hydrationRevision ?? 0) + 1);
     e.connected = false;
     e.hydrating = true;
+    e.editor?.reset();
     e.checkpointReady = false;
     e.sessionInstanceId = s.sessionInstanceId;
     e.term.resize(s.cols, s.rows);
@@ -666,6 +709,7 @@ export async function restoreTerminal(
   const hydration = (e.hydrationRevision = (e.hydrationRevision ?? 0) + 1);
   e.connected = false;
   e.hydrating = true;
+  e.editor?.reset();
   e.checkpointReady = false;
   const { cols, rows } = e.term;
   e.term.reset();

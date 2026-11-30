@@ -11,6 +11,15 @@ import type { Client, SFTPWrapper } from "ssh2";
 import type { Host, Secret, FileEntry, Endpoint } from "../shared/model";
 import { connectSSH, type TrustPrompt } from "./ssh";
 import type { Store } from "./store";
+import { windowsDeviceName } from "../shared/share";
+
+export function validEntryName(name: string, destination: Endpoint) {
+  if (!name || name === "." || name === ".." || /[/\\\r\n\0]/.test(name))
+    return false;
+  if (destination.protocol === "local" && path.sep === "\\")
+    return !/[<>:"|?*\x00-\x1f]|[ .]$/.test(name) && !windowsDeviceName(name);
+  return true;
+}
 
 export interface FileAdapter {
   endpoint: Endpoint;
@@ -424,6 +433,10 @@ export class Files {
       } else {
         if (secret.type !== "password")
           throw new Error("FTP는 비밀번호 인증을 사용합니다.");
+        if (/[\r\n\0]/.test(secret.password) || /[\r\n\0]/.test(host.username))
+          throw new Error(
+            "FTP 계정과 비밀번호에는 줄바꿈과 NUL을 사용할 수 없습니다.",
+          );
         const ftp = new FTP(15000);
         try {
           await ftp.access({
@@ -473,7 +486,7 @@ export class Files {
       const normalized = paths.map((p) => a.normalize(p));
       if (!normalized.length) throw new Error("대상을 선택해 주세요.");
       if (action === "mkdir" || action === "touch" || action === "rename")
-        if (!name || /[\/\\\r\n\0]/.test(name) || name === "." || name === "..")
+        if (!name || !validEntryName(name, a.endpoint))
           throw new Error("올바른 이름을 입력해 주세요.");
       if (action === "delete") {
         for (const p of normalized) {

@@ -1,10 +1,8 @@
 import { PassThrough, Transform } from "node:stream";
 import { randomUUID } from "node:crypto";
 import type { AppEvent, TransferJob } from "../shared/model";
-import { Files, type FileAdapter } from "./files";
+import { Files, validEntryName, type FileAdapter } from "./files";
 
-const safeName = (name: string) =>
-  name !== "." && name !== ".." && !/[\/\\\r\n\0]/.test(name);
 export function isWithin(parent: string, child: string, insensitive = false) {
   const clean = (v: string) => {
     const s = v.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -118,10 +116,8 @@ export class Transfers {
           if (depth > 128) throw new Error("폴더 깊이 제한을 초과했습니다.");
           const stat = await source.stat(src);
           if (!stat) throw new Error("원본 파일을 찾을 수 없습니다.");
-          if (!safeName(stat.name))
-            throw new Error(
-              "경로 구분자가 포함된 파일 이름은 복사할 수 없습니다.",
-            );
+          if (!validEntryName(stat.name, dest.endpoint))
+            throw new Error("대상에 저장할 수 없는 파일 이름입니다.");
           if (stat.kind === "link") {
             job.skipped++;
             return;
@@ -160,7 +156,7 @@ export class Transfers {
             )
               throw new Error("대상 경로가 전송 폴더 밖을 가리킵니다.");
             for (const child of await source.list(src)) {
-              if (!safeName(child.name))
+              if (!validEntryName(child.name, dest.endpoint))
                 throw new Error("올바르지 않은 원격 파일 이름입니다.");
               await copy(
                 source.join(src, child.name),
@@ -172,7 +168,14 @@ export class Transfers {
           }
           if (exists?.kind === "directory")
             throw new Error("대상 이름이 폴더와 충돌합니다.");
+          if (
+            !Number.isSafeInteger(stat.size) ||
+            stat.size < 0 ||
+            !Number.isSafeInteger(job.total + stat.size)
+          )
+            throw new Error("원본 파일 크기가 올바르지 않습니다.");
           job.total += stat.size;
+          let received = 0;
           temp = dest.join(
             dest.parent(to),
             `.passport-${job.id}-${randomUUID()}.part`,
@@ -181,6 +184,11 @@ export class Transfers {
           const meter = new Transform({
             highWaterMark: 64 * 1024,
             transform: (chunk: Buffer, _encoding, callback) => {
+              if (chunk.length > stat.size - received) {
+                callback(new Error("전송 크기가 원본과 다릅니다."));
+                return;
+              }
+              received += chunk.length;
               job.bytes += chunk.length;
               const now = Date.now();
               if (now - last > 200) {
@@ -218,7 +226,11 @@ export class Transfers {
           if (failed) throw failed.reason;
           check();
           const written = await dest.stat(temp);
-          if (!written || written.size !== stat.size)
+          if (
+            received !== stat.size ||
+            written?.kind !== "file" ||
+            written.size !== stat.size
+          )
             throw new Error("전송 크기가 원본과 다릅니다.");
           const current = await dest.stat(to);
           if (current && job.conflict !== "overwrite")
@@ -260,6 +272,8 @@ export class Transfers {
           check();
           const stat = await source.stat(p);
           if (!stat) throw new Error("원본을 찾을 수 없습니다.");
+          if (!validEntryName(stat.name, dest.endpoint))
+            throw new Error("대상에 저장할 수 없는 파일 이름입니다.");
           const to = dest.join(target, stat.name);
           if (this.sameStorage(source, dest)) {
             const canonical =

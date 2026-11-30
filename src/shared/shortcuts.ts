@@ -10,6 +10,8 @@ export const shortcutActions = {
   suspend: { label: "일시 정지", scope: "terminal" },
   cliImage: { label: "CLI 이미지 입력", scope: "terminal" },
   newline: { label: "줄바꿈", scope: "terminal" },
+  deleteToLineStart: { label: "줄 처음까지 지우기", scope: "terminal" },
+  clearPrompt: { label: "입력 전체 지우기", scope: "terminal" },
   zoomIn: { label: "터미널 글자 확대", scope: "terminal" },
   zoomOut: { label: "터미널 글자 축소", scope: "terminal" },
   zoomReset: { label: "터미널 글자 크기 복원", scope: "terminal" },
@@ -43,6 +45,8 @@ const defaults = (platform: ShortcutPlatform): ShortcutMap => {
     suspend: ["Ctrl+Z"],
     cliImage: [platform === "darwin" ? "Ctrl+V" : "Alt+V"],
     newline: ["Shift+Enter"],
+    deleteToLineStart: platform === "darwin" ? ["Meta+Backspace"] : [],
+    clearPrompt: [],
     zoomIn: [`${mod}+Equal`],
     zoomOut: [`${mod}+Minus`],
     zoomReset: [`${mod}+0`],
@@ -276,22 +280,35 @@ export function migrateShortcuts(raw: unknown): unknown {
   if (raw === undefined) return structuredClone(defaultShortcuts);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
   if ("darwin" in raw || "win32" in raw) {
-    // v1.2.1 already stores separate OS maps. Add only the new action;
-    // malformed existing fields must still fail validation, not be reset.
+    // Fill actions introduced after OS maps. Preserve removals and give
+    // previously assigned shortcuts precedence over new defaults.
     const result = { ...raw } as Record<string, unknown>;
     for (const platform of ["darwin", "win32"] as const) {
       const lane = result[platform];
-      if (
-        lane &&
-        typeof lane === "object" &&
-        !Array.isArray(lane) &&
-        !Object.hasOwn(lane, "newline")
-      ) {
-        result[platform] = {
-          ...lane,
-          newline: [...defaultShortcuts[platform].newline],
-        };
+      if (!lane || typeof lane !== "object" || Array.isArray(lane)) continue;
+      const updated: Record<string, unknown> = { ...lane };
+      for (const action of [
+        "newline",
+        "deleteToLineStart",
+        "clearPrompt",
+      ] as const) {
+        if (Object.hasOwn(updated, action)) continue;
+        updated[action] = defaultShortcuts[platform][action].filter(
+          (binding) =>
+            !Object.entries(updated).some(
+              ([other, keys]) =>
+                Object.hasOwn(shortcutActions, other) &&
+                overlaps(action, other as ShortcutAction) &&
+                Array.isArray(keys) &&
+                keys.some(
+                  (key) =>
+                    typeof key === "string" &&
+                    normalizeShortcut(key, platform) === binding,
+                ),
+            ),
+        );
       }
+      result[platform] = updated;
     }
     return result;
   }
@@ -391,6 +408,7 @@ export const shortcutSettingsSchema = z.preprocess(
 // former secondary defaults must stay suppressed after migration or removal.
 const nativeTerminalKeys: Record<ShortcutPlatform, readonly string[]> = {
   darwin: [
+    "Meta+Backspace",
     "Shift+Enter",
     "Ctrl+C",
     "Ctrl+D",

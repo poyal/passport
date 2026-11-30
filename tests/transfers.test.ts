@@ -3,7 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomBytes, createHash } from "node:crypto";
-import { Files, LocalAdapter, Reservations } from "../src/main/files";
+import {
+  Files,
+  LocalAdapter,
+  Reservations,
+  validEntryName,
+} from "../src/main/files";
 import { Transfers, isWithin } from "../src/main/transfers";
 import type { Store } from "../src/main/store";
 import type { TransferJob } from "../src/shared/model";
@@ -37,6 +42,43 @@ async function completed(manager: Transfers, id: string): Promise<TransferJob> {
   throw new Error("timeout");
 }
 describe("streaming transfers", () => {
+  it("checks names against the destination filesystem", () => {
+    const local = new LocalAdapter().endpoint;
+    const remote = { ...local, protocol: "sftp" as const };
+    for (const name of ["", ".", "..", "a/b"])
+      expect(validEntryName(name, remote)).toBe(false);
+    for (const name of ["budget:notes", "NUL.txt", "draft."]) {
+      expect(validEntryName(name, local)).toBe(process.platform !== "win32");
+      expect(validEntryName(name, remote)).toBe(true);
+    }
+    expect(validEntryName(".gitignore", local)).toBe(true);
+  });
+  it("stops a growing source before the extra bytes reach the destination", async () => {
+    const { dir, a, b, transfers } = await setup();
+    const source = path.join(dir, "in", "growing");
+    await fs.writeFile(source, "abcd");
+    await fs.writeFile(path.join(dir, "out", "growing"), "keep");
+    const stat = a.stat.bind(a);
+    a.stat = async (p) => {
+      const entry = await stat(p);
+      return p === source && entry ? { ...entry, size: 2 } : entry;
+    };
+    const job = transfers.add({
+      source: a.endpoint.id,
+      destination: b.endpoint.id,
+      paths: [source],
+      target: path.join(dir, "out"),
+      conflict: "overwrite",
+    });
+    expect(await completed(transfers, job.id)).toMatchObject({
+      state: "error",
+      bytes: 0,
+    });
+    expect(await fs.readdir(path.join(dir, "out"))).toEqual(["growing"]);
+    expect(await fs.readFile(path.join(dir, "out", "growing"), "utf8")).toBe(
+      "keep",
+    );
+  });
   it("copies a directory byte-for-byte and skips symlink recursion", async () => {
     const { dir, a, b, transfers } = await setup();
     const data = randomBytes(1024 * 1024 * 4);

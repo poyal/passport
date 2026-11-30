@@ -14,7 +14,7 @@ import { connectSSH, Sessions } from "../src/main/ssh";
 import { Files, LocalAdapter } from "../src/main/files";
 import { Transfers } from "../src/main/transfers";
 import type { Store } from "../src/main/store";
-import type { Algorithms } from "ssh2";
+import type { Algorithms, ClientChannel } from "ssh2";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
@@ -56,8 +56,10 @@ async function setup(algorithms?: Algorithms) {
   const store = {
     fingerprint: (address: string, port: number) =>
       known.get(`${address}:${port}`),
-    trust: (address: string, port: number, fingerprint: string) =>
-      known.set(`${address}:${port}`, fingerprint),
+    trust: (address: string, port: number, fingerprint: string) => {
+      const key = `${address}:${port}`;
+      if (!known.has(key)) known.set(key, fingerprint);
+    },
     read: () => document,
   } as unknown as Store;
   const secret: Secret = {
@@ -69,7 +71,7 @@ async function setup(algorithms?: Algorithms) {
   return { root, server, host, store, secret, known, document };
 }
 it.each(["diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"] as const)(
-  "automatically supports %s and retains authentication and fingerprint checks",
+  "requires explicit opt-in for %s and retains authentication and fingerprint checks",
   async (kex) => {
     const { host, store, secret, known, server } = await setup({
       kex: [kex],
@@ -80,6 +82,8 @@ it.each(["diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"] as const)(
     // Hosts saved by 0.3.2 can still contain the old disabled flag.
     const saved = hostSchema.parse({ ...host, legacySSH: false });
     expect(saved).not.toHaveProperty("legacySSH");
+    await expect(connectSSH(saved, secret, store, async () => true)).rejects.toThrow("키 교환");
+    saved.allowLegacyKex = true;
     const client = await connectSSH(saved, secret, store, async () => true);
     expect(server.negotiated.at(-1)?.kex).toBe(kex);
     expect(known.size).toBe(1);
@@ -98,11 +102,19 @@ it.each(["diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"] as const)(
     ).rejects.toThrow("키가 변경");
   },
 );
+it("preserves the pin registered while first-key approval is pending", async () => {
+  const { host, store, secret, known } = await setup();
+  await expect(connectSSH(host, secret, store, async () => {
+    store.trust(host.address, host.port, "SHA256:previous");
+    return true;
+  })).rejects.toThrow("키가 변경");
+  expect([...known.values()]).toEqual(["SHA256:previous"]);
+});
 it("prefers modern key exchange when the server offers both modern and legacy algorithms", async () => {
   const { host, store, secret, server } = await setup({
     kex: ["diffie-hellman-group1-sha1", "curve25519-sha256"],
   });
-  const client = await connectSSH(host, secret, store, async () => true);
+  const client = await connectSSH({ ...host, allowLegacyKex: true }, secret, store, async () => true);
   expect(server.negotiated.at(-1)?.kex).toBe("curve25519-sha256");
   client.end();
 });
@@ -164,6 +176,59 @@ it("opens an interactive SSH terminal and routes output and input", async () => 
   manager.close(id);
   expect(manager.sessions.size).toBe(0);
 });
+it("reduces PTY receive credit under pressure and restores it after the reader catches up", async () => {
+  const { host, store, secret, server } = await setup();
+  const client = await connectSSH(host, secret, store, async () => true);
+  try {
+    const open = (pty: boolean) =>
+      new Promise<ClientChannel>((resolve, reject) =>
+        client.shell(pty ? { term: "xterm" } : false, (err, stream) =>
+          err ? reject(err) : resolve(stream),
+        ),
+      );
+    const tty = await open(true);
+    const peer = server.shells[0];
+    const plain = await open(false);
+    const bulkWindow = 2 * 1024 ** 2,
+      ttyWindow = 256 * 1024;
+    expect(plain.readableHighWaterMark).toBe(bulkWindow);
+    expect(tty.readableHighWaterMark).toBe(ttyWindow);
+    expect(tty.stderr.readableHighWaterMark).toBe(ttyWindow);
+    expect(tty.writableHighWaterMark).toBe(bulkWindow);
+    tty.resume();
+    const credit = () => (tty.incoming as { window: number }).window;
+    const transfer = async (size: number, pressure: boolean) => {
+      const payload = randomBytes(size);
+      const received: Buffer[] = [];
+      let count = 0;
+      await new Promise<void>((resolve) => {
+        const read = (chunk: Buffer) => {
+          if (pressure) {
+            tty.pause();
+            tty.resume();
+          }
+          received.push(chunk);
+          count += chunk.length;
+          if (count >= size) {
+            tty.stderr.off("data", read);
+            resolve();
+          }
+        };
+        tty.stderr.on("data", read);
+        peer.stderr.write(payload);
+      });
+      expect(Buffer.concat(received).equals(payload)).toBe(true);
+    };
+    await transfer(2 * bulkWindow, true);
+    expect(credit()).toBeLessThanOrEqual(ttyWindow);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await transfer(ttyWindow, false);
+    expect(credit()).toBeGreaterThan(ttyWindow);
+  } finally {
+    client.end();
+  }
+});
+
 it("bounds stalled SSH paste input and preserves two 4 MiB messages through resume", async () => {
   const { host, store, secret, server } = await setup();
   const manager = new Sessions(

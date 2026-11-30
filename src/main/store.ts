@@ -229,20 +229,20 @@ export class Store {
     return this.profiles();
   }
   fingerprint(address: string, port: number): string | undefined {
-    return (
-      this.db
-        .prepare(
-          "SELECT fingerprint FROM known_hosts WHERE address=? AND port=?",
-        )
-        .get(address, port) as { fingerprint: string } | undefined
-    )?.fingerprint;
+    const rows = this.db
+      .prepare(
+        "SELECT DISTINCT fingerprint FROM known_hosts WHERE port=? AND rtrim(address,'.')=rtrim(?,'.') COLLATE NOCASE LIMIT 2",
+      )
+      .all(port, address) as { fingerprint: string }[];
+    // Conflicting historical spellings cannot authenticate either key.
+    return rows.length > 1 ? "호스트 키 충돌" : rows[0]?.fingerprint;
   }
   trust(address: string, port: number, fingerprint: string) {
     this.db
       .prepare(
-        "INSERT INTO known_hosts(address,port,fingerprint) VALUES(?,?,?) ON CONFLICT(address,port) DO UPDATE SET fingerprint=excluded.fingerprint",
+        "INSERT INTO known_hosts(address,port,fingerprint) SELECT lower(rtrim(?,'.')),?,? WHERE NOT EXISTS (SELECT 1 FROM known_hosts WHERE port=? AND rtrim(address,'.')=rtrim(?,'.') COLLATE NOCASE) ON CONFLICT(address,port) DO NOTHING",
       )
-      .run(address, port, fingerprint);
+      .run(address, port, fingerprint, port, address);
   }
   portable(includeSecrets = false): Portable {
     const result: Portable = {

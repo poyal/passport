@@ -135,6 +135,7 @@ export function Settings() {
     [importError, setImportError] = useState(""),
     [kind, setKind] = useState<"passport" | "ssh" | "snippets">("passport"),
     [preview, setPreview] = useState<ImportPreview | null>(null),
+    [executionApproval, setExecutionApproval] = useState(""),
     [conflict, setConflict] = useState<"skip" | "overwrite">("skip"),
     [backups, setBackups] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
@@ -158,6 +159,11 @@ export function Settings() {
     setEncryptedImport(null);
     setImportPassword("");
     setImportError("");
+  };
+  const closePreview = () => {
+    if (busy || !preview) return;
+    void api.call("data.cancel", { token: preview.token }).catch(app.notify);
+    setPreview(null);
   };
   return (
     <div className="settings-view">
@@ -828,7 +834,7 @@ export function Settings() {
         </Modal>
       )}
       {preview && (
-        <Modal title="가져오기 미리보기" onClose={() => setPreview(null)} wide>
+        <Modal title="가져오기 미리보기" onClose={closePreview} wide>
           <div className="import-summary">
             <span>
               호스트 <b>{preview.document.hosts.length}</b>
@@ -866,17 +872,95 @@ export function Settings() {
               onChange={(e) => setConflict(e.target.value as typeof conflict)}
             >
               <option value="skip">기존 항목 유지</option>
-              <option value="overwrite">
-                가져온 항목으로 덮어쓰기 · 전체 설정도 적용
-              </option>
+              <option value="overwrite">가져온 항목으로 덮어쓰기</option>
             </select>
           </label>
+          {preview.kind === "passport" && conflict === "overwrite" && (
+            <fieldset>
+              <legend>실행 설정 변경</legend>
+              {(
+                [
+                  ["현재", app.boot.document],
+                  ["가져올 값", preview.document],
+                ] as const
+              ).map(([label, document]) => {
+                const settings = document.settings;
+                return (
+                  <details key={label}>
+                    <summary>
+                      {label} · 셸 {settings.terminal.shell} · CLI 접근{" "}
+                      {settings.terminal.cliAccess}
+                    </summary>
+                    <p>
+                      시작 폴더 {settings.terminal.cwd || "홈"} · 기본 프로파일{" "}
+                      {settings.terminal.profileIds.join(", ") || "없음"}
+                    </p>
+                    <p>
+                      세션 복원 {settings.sessionResume ? "켬" : "끔"} · Claude
+                      알림 {settings.notifications.claude ? "켬" : "끔"} · Codex
+                      알림 {settings.notifications.codex ? "켬" : "끔"}
+                    </p>
+                    {settings.terminal.profiles.map((p) => (
+                      <div key={p.id}>
+                        <strong>{p.name}</strong>
+                        {p.entries.map((e, index) => (
+                          <div key={index}>
+                            {e.kind === "env"
+                              ? `환경 변수 ${e.name}`
+                              : e.kind === "path"
+                                ? `PATH ${e.position} · ${e.value}`
+                                : `${e.name} → ${e.command} ${e.args.join(" ")}`}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                    {document.hosts
+                      .filter(
+                        (h) =>
+                          h.startupSnippetId ||
+                          Object.keys(h.environment).length,
+                      )
+                      .map((h) => (
+                        <div key={h.id}>
+                          <strong>{h.name}</strong>
+                          {h.startupSnippetId && (
+                            <pre>
+                              {
+                                document.snippets.find(
+                                  (s) => s.id === h.startupSnippetId,
+                                )?.content
+                              }
+                            </pre>
+                          )}
+                          {Object.keys(h.environment).length > 0 && (
+                            <p>
+                              SSH 환경 변수{" "}
+                              {Object.keys(h.environment).join(", ")}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                  </details>
+                );
+              })}
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={executionApproval === preview.token}
+                  onChange={(e) =>
+                    setExecutionApproval(e.target.checked ? preview.token : "")
+                  }
+                />
+                기본 터미널·프로파일·SSH 시작 명령과 실행 환경 변경 허용
+              </label>
+            </fieldset>
+          )}
           <p className="hint">
             동일 ID와 주소·포트·계정을 기준으로 중복을 확인합니다. 저장된 작업
             배치는 연결 전 상태로 복원됩니다.
           </p>
           <div className="modal-actions">
-            <button onClick={() => setPreview(null)}>취소</button>
+            <button onClick={closePreview}>취소</button>
             <button
               className="primary"
               disabled={busy}
@@ -887,6 +971,9 @@ export function Settings() {
                     await api.call("data.apply", {
                       token: preview.token,
                       conflict,
+                      applyExecutionSettings:
+                        conflict === "overwrite" &&
+                        executionApproval === preview.token,
                     });
                     await app.refresh();
                     setPreview(null);

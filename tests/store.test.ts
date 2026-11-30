@@ -17,6 +17,22 @@ const vault: Vault = {
   encryptString: (s) => Buffer.from(s.split("").reverse().join("")),
   decryptString: (b) => b.toString().split("").reverse().join(""),
 };
+it("retains the first host key across DNS case variants and older stored spellings", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "passport-host-pin-"));
+  const store = new Store(dir, vault);
+  try {
+    store.db
+      .prepare("INSERT INTO known_hosts VALUES(?,?,?)")
+      .run("Host.Example", 22, "SHA256:first");
+    store.trust("host.example.", 22, "SHA256:second");
+    expect(store.fingerprint("HOST.EXAMPLE.", 22)).toBe("SHA256:first");
+    store.trust("host.example", 2222, "SHA256:other");
+    expect(store.fingerprint("host.example", 2222)).toBe("SHA256:other");
+  } finally {
+    store.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
 it("loads old multi-key shortcut settings and persists one binding across reopen", async () => {
   const dir = await fs.mkdtemp(
     path.join(os.tmpdir(), "passport-shortcut-migration-"),
