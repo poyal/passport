@@ -168,6 +168,7 @@ test("restores history and cwd only when a saved tab is selected and preserves e
             await window.passport.call("logs.read", {
               id: group.segments.at(-1)!.id,
               plain: true,
+              query: "AFTER_A",
             })
           ).text;
         }, originalGroup.id),
@@ -235,11 +236,21 @@ test("restores history and cwd only when a saved tab is selected and preserves e
     await page.getByRole("button", { name: "설정", exact: true }).click();
     await page.getByRole("button", { name: "세션 로그", exact: true }).click();
     await page.locator(`[data-log-group-id="${originalGroup.id}"]`).click();
-    await expect(page.getByLabel("세션 로그 내용")).toContainText("HISTORY_A");
-    await expect(page.getByLabel("세션 로그 내용")).toContainText("AFTER_A");
-    await expect(page.getByLabel("세션 로그 내용")).toContainText(
-      "이전 터미널 복원 후 연결",
-    );
+    const logContent = page.getByLabel("세션 로그 내용");
+    await expect(logContent).toContainText("HISTORY_A");
+    await expect(logContent).toContainText("이전 터미널 복원 후 연결");
+    // Real shell redraws can put the restored output beyond the first log page.
+    while (!(await logContent.textContent())?.includes("AFTER_A")) {
+      await expect(
+        page.getByText("뒤에 기록이 더 있습니다.", { exact: false }),
+      ).toBeVisible();
+      const previousPage = await logContent.textContent();
+      await page
+        .locator(".log-reader")
+        .getByRole("button", { name: "다음", exact: true })
+        .click();
+      await expect.poll(() => logContent.textContent()).not.toBe(previousPage);
+    }
     await page.getByLabel("로그 검색").fill("AFTER_A");
     await page
       .locator(".log-reader")
