@@ -11,6 +11,7 @@ fi
 [[ $__passport_edit_kind != disabled ]] || return "$__passport_edit_status"
 if [[ ${__passport_edit_bound-} != "$1" ]]; then
   __passport_edit_bound=$1
+  __passport_edit_prompt_kind=$__passport_edit_kind
   __passport_edit_line() {
     local left=${READLINE_LINE:0:READLINE_POINT}
     local remove=${left##*$'\n'}
@@ -18,12 +19,32 @@ if [[ ${__passport_edit_bound-} != "$1" ]]; then
     (( READLINE_POINT -= ${#remove} )) || :
   }
   if [[ -n ${BLE_VERSION-} ]] && declare -F ble-bind >/dev/null; then
+    __passport_edit_prompt_kind=ble
     function ble/widget/passport-clear { ble/widget/kill-backward-text; ble/widget/kill-forward-text; }
+    # Read one decimal distance, terminated by ';', as part of a single widget.
+    # Sending one key chord per character can lose a movement in a ConPTY burst.
+    function ble/widget/passport-move {
+      __passport_edit_direction=$1
+      __passport_edit_distance=0
+      _ble_decode_char__hook=ble/widget/passport-move-char
+    }
+    function ble/widget/passport-move-char {
+      local char=$1
+      if (( char >= 48 && char <= 57 )); then
+        ((__passport_edit_distance = __passport_edit_distance * 10 + char - 48)) || :
+        if (( __passport_edit_distance <= 262144 )); then
+          _ble_decode_char__hook=ble/widget/passport-move-char
+        fi
+      elif (( char == 59 )); then
+        ble/widget/.forward-char "$((__passport_edit_direction * __passport_edit_distance))" || :
+      fi
+    }
     for __passport_map in emacs vi_imap vi_nmap; do
-      ble-bind -m "$__passport_map" -f 'C-S-f12 C-S-f9' backward-char
-      ble-bind -m "$__passport_map" -f 'C-S-f12 C-S-f10' forward-char
-      ble-bind -m "$__passport_map" -f 'C-S-f12 C-S-f11' kill-backward-logical-line
-      ble-bind -m "$__passport_map" -f 'C-S-f12 C-S-f12' passport-clear
+      # Repeated modified function keys can split into literal CSI text in ConPTY.
+      ble-bind -m "$__passport_map" -f 'C-x C-] C-b' 'passport-move -1'
+      ble-bind -m "$__passport_map" -f 'C-x C-] C-f' 'passport-move 1'
+      ble-bind -m "$__passport_map" -f 'C-x C-] C-u' kill-backward-logical-line
+      ble-bind -m "$__passport_map" -f 'C-x C-] C-k' passport-clear
     done
   else
     for __passport_map in emacs-standard vi-insert vi-command; do
@@ -46,9 +67,9 @@ if [[ ${__passport_edit_bound-} != "$1" ]]; then
   fi
 fi
 if [[ $PS2 != *"133;B;passport=$1;"* ]]; then
-  PS2+='\[\e]133;B;passport='"$1;editor=$__passport_edit_kind"'\a\]'
+  PS2+='\[\e]133;B;passport='"$1;editor=$__passport_edit_prompt_kind"'\a\]'
 fi
 if [[ $PS1 != *"133;B;passport=$1;"* ]]; then
-  PS1+='\[\e]133;B;passport='"$1;editor=$__passport_edit_kind"'\a\]'
+  PS1+='\[\e]133;B;passport='"$1;editor=$__passport_edit_prompt_kind"'\a\]'
 fi
 return "$__passport_edit_status"

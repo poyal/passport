@@ -14,16 +14,17 @@ type Prompt = {
   column: number;
   marker: IMarker;
   continuation: string;
-  leader: string;
+  keys: Record<Edit | "left" | "right", string>;
 };
 
-// One offset per printed cell cluster. Wide trailing cells and the empty
-// padding before a wrapped wide character are not editor cursor stops.
+// Wide trailing cells and the empty padding before a wrap are not cursor stops.
+// ble.sh indexes Bash strings by code point, including combining characters.
 function offset(
   term: Terminal,
   origin: Point,
   point: Point,
   continuation: string,
+  countCodePoints: boolean,
 ) {
   const buffer = term.buffer.active;
   if (point.y < origin.y || (point.y === origin.y && point.x < origin.x))
@@ -52,7 +53,9 @@ function offset(
     if (end < line.length && line.getCell(end)?.getWidth() === 0) end--;
     for (let x = start; x < end; x++) {
       const cell = line.getCell(x);
-      if (cell?.getWidth() && cell.getChars()) total++;
+      const chars = cell?.getChars();
+      if (cell?.getWidth() && chars)
+        total += countCodePoints ? Array.from(chars).length : 1;
     }
   }
   return { total, lineStart };
@@ -81,7 +84,7 @@ export function bindPromptEditor(
     if (kind === "C" || kind === "A") reset();
     if (
       kind !== "B" ||
-      !/^editor=(?:zsh|bash|bash-legacy|powershell)$/.test(mode ?? "") ||
+      !/^editor=(?:zsh|bash|bash-legacy|ble|powershell)$/.test(mode ?? "") ||
       !["24", "23", "21", "20"].includes(key)
     )
       return false;
@@ -94,13 +97,27 @@ export function bindPromptEditor(
       } catch {
         /* optional prompt */
       }
+      const leader = "\x1b[" + key + ";6~";
       active = {
         generation: state.generation,
         editor: mode.slice(7),
         column: term.buffer.active.cursorX,
         marker,
         continuation,
-        leader: "\x1b[" + key + ";6~",
+        keys:
+          mode === "editor=ble"
+            ? {
+                left: "\x18\x1d\x02",
+                right: "\x18\x1d\x06",
+                deleteToLineStart: "\x18\x1d\x15",
+                clearPrompt: "\x18\x1d\x0b",
+              }
+            : {
+                left: leader + "\x1b[20;6~",
+                right: leader + "\x1b[21;6~",
+                deleteToLineStart: leader + "\x1b[23;6~",
+                clearPrompt: leader + "\x1b[24;6~",
+              },
       };
     }
     return true;
@@ -129,6 +146,7 @@ export function bindPromptEditor(
       { x: active.column, y: active.marker.line },
       point,
       active.continuation,
+      active.editor === "ble",
     );
   const canApply = (action: Edit) => {
     const state = context();
@@ -149,8 +167,7 @@ export function bindPromptEditor(
       return true;
     }
     if (!active) return false;
-    let data =
-      active.leader + (action === "clearPrompt" ? "\x1b[24;6~" : "\x1b[23;6~");
+    let data = active.keys[action];
     if (action === "deleteToLineStart" && active.editor === "bash-legacy") {
       const at = position(cursor());
       if (!at) return false;
@@ -213,9 +230,14 @@ export function bindPromptEditor(
       if (!from || !to) return;
       e.preventDefault();
       const delta = to.total - from.total;
-      const step = active.leader + (delta < 0 ? "\x1b[20;6~" : "\x1b[21;6~");
-      if (delta && step.length * Math.abs(delta) <= 262144)
-        input(step.repeat(Math.abs(delta)), active.generation);
+      const step = active.keys[delta < 0 ? "left" : "right"];
+      const distance = Math.abs(delta);
+      if (!distance || distance > 262144) return;
+      if (active.editor === "ble") {
+        input(step + distance + ";", active.generation);
+      } else if (step.length * distance <= 262144) {
+        input(step.repeat(distance), active.generation);
+      }
     },
     options,
   );

@@ -271,7 +271,7 @@ DB 7의 `session_log_groups`·`session_log_segments`는 원본 `session_logs` �
 
 ### 로컬 프롬프트 편집
 
-로컬 프롬프트 편집은 `resources/terminal/editing/`의 ZLE·Readline·PSReadLine 바인딩을 사용합니다. 셸이 OSC 133으로 알린 편집 구간과 세션 세대가 일치할 때 해당 패널에만 입력을 보냅니다. IME 조합과 TUI 마우스 입력은 기존 입력 경로에서 처리합니다. 두 OS에서 `tests/e2e/prompt-edit.spec.ts`로 실제 셸 버퍼와 실행 결과를 확인합니다.
+로컬 프롬프트 편집은 `resources/terminal/editing/`의 셸별 바인딩을 사용합니다. 셸이 OSC 133으로 알린 편집 구간과 세션 세대가 일치할 때 해당 패널에만 입력을 보냅니다. ble.sh는 `editor=ble`로 자신의 바인딩을 알립니다. Windows ConPTY에서 연속된 기능 키의 일부가 문자로 입력되는 것을 막기 위해 이 모드의 커서 이동과 삭제에는 제어 키 조합을 사용합니다. IME 조합과 TUI 마우스 입력은 기존 입력 경로에서 처리합니다. 두 OS에서 `tests/e2e/prompt-edit.spec.ts`로 실제 셸 버퍼와 실행 결과를 확인합니다.
 
 ### 터미널 쪽지 메뉴 계약
 

@@ -176,6 +176,8 @@ try {
         });
       const { document } = await window.passport.call("bootstrap");
       document.settings.terminal.profileIds = ["unix-shortcuts"];
+      document.settings.shortcuts.darwin.zoomReset = [];
+      document.settings.shortcuts.win32.zoomReset = [];
       document.hosts = [
         {
           id: hostId,
@@ -302,6 +304,16 @@ try {
   );
   if (Object.hasOwn(restored.settings, "updateCheckIntervalHours"))
     before.settings.updateCheckIntervalHours ??= 1;
+  if (manifest.version.localeCompare("1.4.5", "en", { numeric: true }) >= 0) {
+    // The old release did not store prompt editing shortcuts. Preserve every
+    // existing binding, and check the documented defaults for newly added ones.
+    for (const platform of ["darwin", "win32"]) {
+      const shortcuts = before.settings.shortcuts[platform];
+      shortcuts.deleteToLineStart ??=
+        platform === "darwin" ? ["Meta+Backspace"] : [];
+      shortcuts.clearPrompt ??= [];
+    }
+  }
   assert.deepEqual(restored, before);
   if (!flowOnly) {
     assert.equal(

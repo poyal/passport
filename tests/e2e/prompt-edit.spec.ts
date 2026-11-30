@@ -106,7 +106,10 @@ test("native shell editors delete and position the cursor in the real draft", as
             });
           }, data);
         await send("echo '가나다라'");
-        const draft = rows.filter({ hasText: "가나다라" }).last();
+        const draft = rows.filter({
+          has: page.locator(".xterm-cursor"),
+          hasText: "가나다라'",
+        });
         await expect(draft).toBeVisible();
         // Hit the second cell of 다. Browser ranges work across syntax-coloured spans.
         const point = await draft.evaluate((el) => {
@@ -131,6 +134,7 @@ test("native shell editors delete and position the cursor in the real draft", as
         } finally {
           await page.keyboard.up("Alt");
         }
+        await expect(screen.locator(".xterm-cursor")).toHaveText("다");
         await textarea.press("X");
         await textarea.press("Enter");
         await expect(rows.filter({ hasText: /^가나X다라\s*$/ })).toHaveCount(1);
