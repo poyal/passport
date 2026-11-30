@@ -34,6 +34,10 @@ import {
 } from "../scripts/release-publish.mjs";
 import { runCommand } from "../scripts/release-process.mjs";
 import { verifyEncryption } from "../scripts/prepare-mac-keychain.mjs";
+import {
+  claimMacKeychainBatch,
+  preparedMacInstaller,
+} from "../scripts/mac-keychain-batch.mjs";
 import { patchPtyInput } from "../scripts/patch-pty-input.mjs";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
@@ -365,6 +369,53 @@ async function fixture(t, target = "mac-arm64") {
   };
   return { root, receipt, bytes, git };
 }
+
+test("concurrent Mac batches and a rebuilt candidate get one launch opportunity for the version", async (t) => {
+  const { root, receipt } = await fixture(t);
+  const claim = (id) =>
+    claimMacKeychainBatch(root, receipt.version, receipt.source.commit, id);
+  const results = await Promise.allSettled([claim("first"), claim("second")]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.match(
+    results.find((r) => r.status === "rejected").reason.message,
+    /already started/,
+  );
+  await assert.rejects(
+    claimMacKeychainBatch(root, receipt.version, "another-commit", "rebuild"),
+    /already started/,
+  );
+});
+
+test("the final Mac batch reuses only the prepared clean source and exact DMG", async (t) => {
+  const { root, receipt } = await fixture(t);
+  const file = "release/checks/test/verification.json";
+  const save = () =>
+    fs.writeFile(path.join(root, file), JSON.stringify(receipt));
+  receipt.status = "awaiting-mac-keychain-batch";
+  receipt.desktopChecks = true;
+  await save();
+  const load = (source = receipt.source) =>
+    preparedMacInstaller(root, file, receipt.version, source);
+  assert.equal((await load()).sha256, receipt.artifact.sha256);
+  await assert.rejects(
+    validateReceipt(root, receipt, receipt.source),
+    /completed/,
+  );
+  await assert.rejects(
+    load({ ...receipt.source, commit: "different" }),
+    /commit changed/,
+  );
+  receipt.preview = true;
+  await save();
+  await assert.rejects(load());
+  receipt.preview = false;
+  await save();
+  await fs.writeFile(
+    path.join(root, receipt.artifact.path),
+    Buffer.alloc(receipt.artifact.bytes),
+  );
+  await assert.rejects(load(), /DMG changed/);
+});
 
 function fakeGitHub(commit) {
   let sequence = 10;

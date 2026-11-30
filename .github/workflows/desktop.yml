@@ -41,7 +41,7 @@ jobs:
         run: npm.cmd run release:verify -- --desktop
       - name: Verify on the isolated macOS desktop
         if: runner.os == 'macOS'
-        run: npm run release:verify -- --desktop
+        run: npm run release:verify -- --desktop --mac-keychain-batch
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -5,33 +5,36 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { closeCleanly } from "../tests/fixtures/electron-exit.ts";
+import { prepareMacKeychain } from "./prepare-mac-keychain.mjs";
 const executable = process.argv[2];
 if (!executable) throw new Error("패키징된 실행 파일 경로를 입력하세요.");
 const directory = await fs.mkdtemp(path.join(os.tmpdir(), "passport-package-"));
 let app, page;
 let phase = "launch";
-const watchdog = setTimeout(() => {
-  console.error("패키지 실행 검증이 45초 안에 끝나지 않았습니다.", {
-    phase,
-    directory,
-  });
-  if (process.platform === "win32") {
-    // Only the verification-owned process tree is terminated. If launch has
-    // not returned yet, Electron is still a child of this harness process.
-    spawnSync(
-      path.join(
-        process.env.SystemRoot || "C:\\Windows",
-        "System32/taskkill.exe",
-      ),
-      ["/PID", String(app?.process().pid || process.pid), "/T", "/F"],
-      { windowsHide: true, stdio: "ignore", timeout: 5000 },
-    );
-  } else app?.process().kill("SIGKILL");
-  // A killed Electron process can leave pending Playwright protocol calls.
-  // Fail the harness even when close() never resolves.
-  process.exit(1);
-}, 45000);
-watchdog.unref();
+const startWatchdog = (timeout) =>
+  setTimeout(() => {
+    console.error("패키지 실행 검증이 45초 안에 끝나지 않았습니다.", {
+      phase,
+      directory,
+    });
+    if (process.platform === "win32") {
+      // Only the verification-owned process tree is terminated. If launch has
+      // not returned yet, Electron is still a child of this harness process.
+      spawnSync(
+        path.join(
+          process.env.SystemRoot || "C:\\Windows",
+          "System32/taskkill.exe",
+        ),
+        ["/PID", String(app?.process().pid || process.pid), "/T", "/F"],
+        { windowsHide: true, stdio: "ignore", timeout: 5000 },
+      );
+    } else app?.process().kill("SIGKILL");
+    // A killed Electron process can leave pending Playwright protocol calls.
+    // Fail the harness even when close() never resolves.
+    process.exit(1);
+  }, timeout).unref();
+const started = performance.now();
+let watchdog = startWatchdog(45000);
 try {
   app = await electron.launch({
     executablePath: executable,
@@ -43,6 +46,15 @@ try {
     },
     timeout: 30000,
   });
+  if (
+    process.platform === "darwin" &&
+    process.argv.includes("--mac-keychain-batch")
+  ) {
+    clearTimeout(watchdog);
+    const remaining = Math.max(1, 45000 - (performance.now() - started));
+    await prepareMacKeychain(app);
+    watchdog = startWatchdog(remaining);
+  }
   phase = "first window";
   page = await app.firstWindow({ timeout: 30000 });
   // Install the close-dialog answer before assertions so failures can also

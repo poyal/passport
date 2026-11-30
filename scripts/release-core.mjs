@@ -510,6 +510,7 @@ export function parseArguments(args) {
       [
         "--preview",
         "--desktop",
+        "--mac-keychain-batch",
         "--execute",
         "--help",
         "--replace-windows-icon",

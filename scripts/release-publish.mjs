@@ -546,7 +546,7 @@ async function main() {
     return;
   }
   assert.ok(
-    !options.preview && !options.desktop,
+    !options.preview && !options.desktop && !options["mac-keychain-batch"],
     "--preview and --desktop belong to release:verify, not release:publish",
   );
   assert.ok(

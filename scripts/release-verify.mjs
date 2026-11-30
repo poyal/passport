@@ -18,6 +18,10 @@ import {
 import { runCommand } from "./release-process.mjs";
 import { beginWindowsPtyAudit } from "./windows-pty-audit.mjs";
 import { prepareUpdatePackage } from "./update-package.mjs";
+import {
+  claimMacKeychainBatch,
+  preparedMacInstaller,
+} from "./mac-keychain-batch.mjs";
 import { summarizeElectronLifecycle } from "./e2e-lifecycle.mjs";
 import {
   loadGuiPolicy,
@@ -29,12 +33,13 @@ const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const options = parseArguments(process.argv.slice(2));
 if (options.help) {
   console.log(
-    "npm run release:verify -- --preview [--desktop]\nnpm run release:verify -- --desktop\nPreview defaults to hidden GUI. --desktop also runs native focus/clipboard checks and explicitly permits desktop interruption. Formal verification requires --desktop; preview receipts cannot be published.",
+    "npm run release:verify -- --preview [--desktop]\nnpm run release:verify -- --desktop [--mac-keychain-batch]\nOn macOS the default runs noninteractive preparation. Add --mac-keychain-batch once for the final candidate to run GUI, native Keychain and update checks together. Formal verification requires --desktop.",
   );
 } else {
   assert.ok(
     !options.execute &&
-      !options.manifests.length &&
+      (!options.manifests.length ||
+        (options["mac-keychain-batch"] && options.manifests.length === 1)) &&
       !options["replace-windows-icon"],
     "Verification accepts --preview, --desktop, or --help",
   );
@@ -46,6 +51,15 @@ if (options.help) {
 
 async function verify() {
   process.chdir(root);
+  const mac = process.platform === "darwin";
+  assert.ok(
+    mac || !options["mac-keychain-batch"],
+    "--mac-keychain-batch requires macOS",
+  );
+  assert.ok(
+    !options["mac-keychain-batch"] || (options.desktop && !options.preview),
+    "The Mac Keychain batch requires a formal --desktop run",
+  );
   assert.ok(
     options.preview || options.desktop,
     "Formal release verification includes native focus/clipboard checks. Use --desktop on a dedicated desktop, or --preview for hidden checks while working.",
@@ -62,6 +76,14 @@ async function verify() {
   const target = `${process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : "unsupported"}-${process.arch}`;
   const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
   const name = installerName(pkg.version, target);
+  const prepared = options.manifests.length
+    ? await preparedMacInstaller(
+        root,
+        options.manifests[0],
+        pkg.version,
+        source,
+      )
+    : undefined;
   const cargo = process.env.PASSPORT_CARGO || "cargo";
   let rustVersion;
   try {
@@ -358,13 +380,33 @@ async function verify() {
     await step("release-tests", () =>
       npm("release-tests", ["run", "test:release"]),
     );
-    await step("source-gui", () => gui("source-gui"));
-    if (options.desktop)
-      await step("source-desktop", () =>
-        gui("source-desktop", undefined, "desktop"),
-      );
-    await step("package", () =>
-      node(
+    const sourceGui = async () => {
+      await step("source-gui", () => gui("source-gui"));
+      if (options.desktop)
+        await step("source-desktop", () =>
+          gui("source-desktop", undefined, "desktop"),
+        );
+    };
+    if (!mac) await sourceGui();
+    const installer = path.join(build, name);
+    await step("package", async () => {
+      if (prepared) {
+        await fs.copyFile(
+          prepared.installer,
+          installer,
+          fs.constants.COPYFILE_EXCL,
+        );
+        assert.equal(await hashFile(installer), prepared.sha256);
+        const log = path.join(checks, "package.log");
+        await fs.copyFile(prepared.packageLog, log, fs.constants.COPYFILE_EXCL);
+        record.evidence.push({
+          path: relative(log),
+          sha256: await hashFile(log),
+        });
+        record.preparedFrom = options.manifests[0];
+        return;
+      }
+      await node(
         "package",
         "node_modules/electron-builder/cli.js",
         [
@@ -379,9 +421,8 @@ async function verify() {
           `--config.directories.output=${build}`,
         ],
         { timeout: 15 * 60 * 1000 },
-      ),
-    );
-    const installer = path.join(build, name);
+      );
+    });
     const installerHash = await hashFile(installer);
     let executable;
     await step("installer", async () => {
@@ -453,22 +494,8 @@ async function verify() {
         }
       }
       await fs.access(executable);
-      if (process.platform === "darwin")
-        await node(
-          "mac-keychain",
-          "scripts/prepare-mac-keychain.mjs",
-          [executable],
-          {
-            timeout: 240000,
-          },
-        );
     });
-    await step("packaged-smoke", () =>
-      node("packaged-smoke", "scripts/packaged-smoke.mjs", [executable], {
-        timeout: 90000,
-      }),
-    );
-    await step("packaged-gui", () => gui("packaged-gui", executable));
+    const output = path.join(build, "updates");
     if (process.env.PASSPORT_UPDATE_PUBLIC_KEY) {
       assert.ok(
         process.env.PASSPORT_UPDATE_PRIVATE_KEY_FILE,
@@ -478,11 +505,11 @@ async function verify() {
         process.env.PASSPORT_UPDATE_PREVIOUS_APP,
         "A previous packaged app with the same update key is required for an actual version-to-version update test",
       );
+      await fs.access(process.env.PASSPORT_UPDATE_PREVIOUS_APP);
       const appDirectory =
         process.platform === "darwin"
           ? path.resolve(executable, "../../..")
           : path.dirname(executable);
-      const output = path.join(build, "updates");
       const names = await prepareUpdatePackage({
         app: appDirectory,
         output,
@@ -504,6 +531,41 @@ async function verify() {
           timeout: 300000,
         }),
       );
+    }
+    if (mac && !options["mac-keychain-batch"]) {
+      assertSameSource(source, await sourceState(root));
+      record.artifact = {
+        name,
+        path: relative(installer),
+        bytes: (await fs.stat(installer)).size,
+        sha256: installerHash,
+      };
+      record.status = "awaiting-mac-keychain-batch";
+      await save();
+      console.log(
+        `Mac DMG prepared without launching Passport. Final batch: npm run release:verify -- --desktop --mac-keychain-batch --manifest ${relative(manifest)}`,
+      );
+      return;
+    }
+    if (mac) {
+      await claimMacKeychainBatch(root, pkg.version, source.commit, id);
+      console.log(
+        "[local release] Starting the single Mac Keychain batch for this version.",
+      );
+      await sourceGui();
+    }
+    await step("packaged-smoke", () =>
+      node(
+        "packaged-smoke",
+        "scripts/packaged-smoke.mjs",
+        [executable, ...(mac ? ["--mac-keychain-batch"] : [])],
+        {
+          timeout: mac ? 270000 : 90000,
+        },
+      ),
+    );
+    await step("packaged-gui", () => gui("packaged-gui", executable));
+    if (process.env.PASSPORT_UPDATE_PUBLIC_KEY) {
       const updateReport = path.join(checks, "installed-update.json");
       const legacyWindows =
         process.platform === "win32" && pkg.version === "1.4.2";
@@ -583,7 +645,10 @@ async function verify() {
       await fs.symlink(
         path.relative(
           path.dirname(link),
-          path.join(build, "mac-arm64/Passport.app"),
+          path.join(
+            prepared ? path.dirname(prepared.installer) : build,
+            "mac-arm64/Passport.app",
+          ),
         ),
         pending,
       );
