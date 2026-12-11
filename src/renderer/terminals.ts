@@ -219,21 +219,33 @@ export function ensureTerminal(id: string) {
     },
   ));
   let compositionEnd: ReturnType<typeof setTimeout> | undefined;
+  // The IME can open a composition before it has any text to commit.
+  let hasMarkedText = false;
   element.addEventListener(
     "compositionstart",
-    () => {
+    (event) => {
       clearTimeout(compositionEnd);
       compositionEnd = undefined;
+      hasMarkedText = !!event.data;
       entry.composing = true;
     },
     true,
   );
   element.addEventListener(
+    "compositionupdate",
+    (event) => {
+      hasMarkedText = !!event.data;
+    },
+    true,
+  );
+  element.addEventListener(
     "compositionend",
-    () => {
+    (event) => {
+      hasMarkedText = !!event.data;
       clearTimeout(compositionEnd);
       compositionEnd = setTimeout(() => {
         compositionEnd = undefined;
+        hasMarkedText = false;
         entry.composing = false;
       }, 0);
     },
@@ -289,7 +301,7 @@ export function ensureTerminal(id: string) {
       .catch(errorHandler);
   });
   const finishComposition = () =>
-    platform === "darwin" && entry.composing
+    platform === "darwin" && entry.composing && hasMarkedText
       ? commitMacComposition(term, compositionEnd === undefined)
       : undefined;
   const readPaste = () => {
@@ -357,7 +369,7 @@ export function ensureTerminal(id: string) {
     if (composing && platform === "darwin" && event.key === "Meta")
       return false;
     const imeAction =
-      composing && platform === "darwin"
+      composing && platform === "darwin" && hasMarkedText
         ? macCompositionAction(event, settings.shortcuts.darwin)
         : undefined;
     if (composing && !imeAction) return true;
