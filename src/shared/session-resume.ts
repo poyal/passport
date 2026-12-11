@@ -21,6 +21,8 @@ export const agentResumeSchema = z.object({
   agent: z.enum(["codex", "claude"]),
   args: z.array(z.string().max(8192)).max(128),
   cwd: z.string().min(1).max(4096),
+  // Verified logical PWD of a Unix Claude launch (e.g. a symlink to cwd).
+  pwd: z.string().min(1).max(4096).optional(),
   session: z.string().regex(nativeSessionId).optional(),
   // A native session ID can exist before the CLI has saved any conversation.
   hasConversation: z.boolean().optional(),

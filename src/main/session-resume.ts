@@ -44,6 +44,7 @@ export type ResumeAgentEvent = {
   sessionSource?: "startup" | "resume" | "clear" | "compact";
   transcript?: string;
   cwd?: string;
+  pwd?: string;
   args?: string[];
   home?: string;
   detail?: string;
@@ -276,6 +277,7 @@ export class SessionResume {
         previous?.hasConversation === true &&
         previous.agent === event.source &&
         previous.cwd === event.cwd &&
+        previous.pwd === event.pwd &&
         previous.home === event.home &&
         event.args &&
         JSON.stringify(event.args) ===
@@ -290,6 +292,7 @@ export class SessionResume {
           : {}),
         agent: event.source,
         cwd: event.cwd,
+        pwd: event.pwd,
         home: event.home,
         running: true,
         ...parsed,
@@ -323,7 +326,13 @@ export class SessionResume {
           record.agent.hasConversation !== true
         )
           record.agent.hasConversation = false;
-        if (event.cwd && !/[\0\r\n\x1b]/.test(event.cwd))
+        // Claude hooks can report a directory visited during a turn. Its
+        // workspace trust and relative launch options belong to the launch cwd.
+        if (
+          event.source === "codex" &&
+          event.cwd &&
+          !/[\0\r\n\x1b]/.test(event.cwd)
+        )
           record.agent.cwd = event.cwd;
       }
     } else return;

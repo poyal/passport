@@ -8,6 +8,7 @@ import { highlightTerminal } from "./highlights";
 import {
   shortcutMatch,
   managedTerminalKey,
+  macCompositionAction,
   type ShortcutPlatform,
 } from "../shared/shortcuts";
 import type { PassportDocument, TerminalSnapshot } from "../shared/model";
@@ -26,6 +27,7 @@ import {
 import { readControlText } from "../shared/terminal-control";
 import { resumeScreenLimit, type ResumeScreen } from "../shared/session-resume";
 import { bindTerminalMouse } from "./terminal-mouse";
+import { commitMacComposition } from "./terminal-composition";
 import { bindPromptEditor } from "./prompt-edit";
 type Entry = {
   term: Terminal;
@@ -216,9 +218,12 @@ export function ensureTerminal(id: string) {
         .catch(errorHandler);
     },
   ));
+  let compositionEnd: ReturnType<typeof setTimeout> | undefined;
   element.addEventListener(
     "compositionstart",
     () => {
+      clearTimeout(compositionEnd);
+      compositionEnd = undefined;
       entry.composing = true;
     },
     true,
@@ -226,7 +231,9 @@ export function ensureTerminal(id: string) {
   element.addEventListener(
     "compositionend",
     () => {
-      setTimeout(() => {
+      clearTimeout(compositionEnd);
+      compositionEnd = setTimeout(() => {
+        compositionEnd = undefined;
         entry.composing = false;
       }, 0);
     },
@@ -281,11 +288,22 @@ export function ensureTerminal(id: string) {
       })
       .catch(errorHandler);
   });
+  const finishComposition = () =>
+    platform === "darwin" && entry.composing
+      ? commitMacComposition(term, compositionEnd === undefined)
+      : undefined;
   const readPaste = () => {
-    if (!entry.connected || entry.hydrating) return;
+    if (!entry.connected || entry.hydrating || entry.transferring) return;
     const revision = entry.connectionRevision;
+    const commit = finishComposition();
     void entry.pasteQueue.enqueue(
-      () => api.call("clipboard.terminal", { id }),
+      async () => {
+        const [clipboard] = await Promise.all([
+          api.call("clipboard.terminal", { id }),
+          commit,
+        ]);
+        return clipboard;
+      },
       () =>
         terminals.get(id) === entry &&
         entry.connected &&
@@ -331,14 +349,18 @@ export function ensureTerminal(id: string) {
   };
   let suppressNativePaste = false;
   term.attachCustomKeyEventHandler((event) => {
-    if (
-      !settings ||
-      !platform ||
-      event.isComposing ||
-      entry.composing ||
-      event.keyCode === 229
-    )
-      return true;
+    if (!settings || !platform) return true;
+    const composing =
+      event.isComposing || entry.composing || event.keyCode === 229;
+    // xterm otherwise finalizes marked text on the Command keydown, before
+    // AppKit delivers the shortcut and its own compositionend.
+    if (composing && platform === "darwin" && event.key === "Meta")
+      return false;
+    const imeAction =
+      composing && platform === "darwin"
+        ? macCompositionAction(event, settings.shortcuts.darwin)
+        : undefined;
+    if (composing && !imeAction) return true;
     if (
       event.key === "ContextMenu" ||
       (event.key === "F10" && event.shiftKey)
@@ -353,19 +375,21 @@ export function ensureTerminal(id: string) {
     }
     const mac = platform === "darwin";
     const keys = settings.shortcuts[platform];
-    let action = (
-      [
-        "copy",
-        "paste",
-        "interrupt",
-        "eof",
-        "suspend",
-        "cliImage",
-        "newline",
-        "deleteToLineStart",
-        "clearPrompt",
-      ] as const
-    ).find((action) => shortcutMatch(event, keys[action], mac));
+    let action =
+      imeAction ??
+      (
+        [
+          "copy",
+          "paste",
+          "interrupt",
+          "eof",
+          "suspend",
+          "cliImage",
+          "newline",
+          "deleteToLineStart",
+          "clearPrompt",
+        ] as const
+      ).find((action) => shortcutMatch(event, keys[action], mac));
     if (action === "deleteToLineStart" || action === "clearPrompt") {
       if (!editor.canApply(action)) return true;
       event.preventDefault();
@@ -412,7 +436,24 @@ export function ensureTerminal(id: string) {
         }[action];
         // Control actions and CLI image input belong to this pane, even during broadcast.
         if (data === "\x03") entry.pasteQueue.cancel();
-        void api.call("session.input", { id, data }).catch(errorHandler);
+        const sessionInstanceId = entry.sessionInstanceId;
+        const write = () =>
+          api
+            .call("session.input", { id, data, sessionInstanceId })
+            .catch(errorHandler);
+        const commit = action === "newline" && finishComposition();
+        if (commit)
+          void commit.then(() => {
+            if (
+              entry.connected &&
+              !entry.hydrating &&
+              !entry.transferring &&
+              terminals.get(id) === entry &&
+              entry.sessionInstanceId === sessionInstanceId
+            )
+              void write();
+          });
+        else void write();
       }
       return false;
     }
@@ -424,6 +465,15 @@ export function ensureTerminal(id: string) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!suppressNativePaste) readPaste();
+    },
+    true,
+  );
+  element.addEventListener(
+    "mousedown",
+    () => {
+      if (platform === "darwin")
+        term.options.macOptionClickForcesSelection =
+          term.modes.mouseTrackingMode !== "none";
     },
     true,
   );

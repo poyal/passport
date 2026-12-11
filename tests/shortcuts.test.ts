@@ -10,6 +10,7 @@ import {
   normalizeShortcut,
   shortcutFromEvent,
   managedTerminalKey,
+  macCompositionAction,
   managedFileMenuKey,
   ignoreShortcutMenu,
 } from "../src/shared/shortcuts";
@@ -34,6 +35,29 @@ const event = (key: string, fields = {}) => ({
   ...fields,
 });
 describe("platform shortcut settings", () => {
+  it("recognizes configured Mac paste and newline gestures while the IME owns printable keys", () => {
+    const keys = defaultShortcuts.darwin;
+    const composing = { isComposing: true, keyCode: 229 };
+    const paste = event("Process", {
+      ...composing,
+      code: "KeyV",
+      metaKey: true,
+    });
+    expect(macCompositionAction(paste, keys)).toBe("paste");
+    expect(macCompositionAction(paste, { ...keys, paste: [] })).toBeUndefined();
+    expect(
+      macCompositionAction(
+        event("Process", { ...composing, code: "Enter", shiftKey: true }),
+        keys,
+      ),
+    ).toBe("newline");
+    expect(
+      macCompositionAction(event("ㅣ", { ...composing, code: "KeyL" }), keys),
+    ).toBeUndefined();
+    expect(
+      ignoreShortcutMenu("terminal", paste, defaultShortcuts, "darwin"),
+    ).toBe(true);
+  });
   it("preserves existing edit bindings and removals when importing pre-editing backups", async () => {
     const doc = emptyDocument();
     const old = doc.settings.shortcuts as any;

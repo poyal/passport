@@ -145,6 +145,33 @@ it("preserves explicit Codex policies and config while replacing selectors and e
     ]).args,
   ).toEqual(["--model", "sonnet", "--permission-mode", "plan"]);
 });
+it("resumes Claude in its launch workspace after a hook reports another directory", () => {
+  const f = fixture();
+  const run = {
+    source: "claude" as const,
+    generation: f.generation,
+    agentRun: "one",
+  };
+  const pwd = path.join(f.directory, "logical-name");
+  f.resume.agentEvent(f.id, {
+    ...run,
+    event: "run-start",
+    cwd: f.directory,
+    pwd,
+    args: [],
+  });
+  f.resume.agentEvent(f.id, {
+    ...run,
+    event: "turn-start",
+    cwd: path.join(f.directory, "nested"),
+    session: "original",
+  });
+  const reopened = new SessionResume(f.store, f.transport);
+  cleanup.push(() => reopened.close());
+  const agent = reopened.get(f.id)?.agent;
+  expect(agent).toMatchObject({ cwd: f.directory, pwd, session: "original" });
+  expect(agentResumeCommand(agent!)).toEqual(["--resume", "original"]);
+});
 it("persists each pane's native ID and encrypted argv, retains shutdown eligibility, and clears explicit exits", () => {
   const f = fixture();
   const base = {

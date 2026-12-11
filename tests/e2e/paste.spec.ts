@@ -131,6 +131,42 @@ async function paste() {
   await page.keyboard.press(pasteKey);
 }
 
+test("Mac paste and newline commit marked text before the terminal command", async () => {
+  test.skip(
+    process.platform !== "darwin",
+    "Requires the Mac keyboard bindings.",
+  );
+  const area = page.locator(".view:not([hidden]) .xterm-helper-textarea");
+  await area.focus();
+  await inject({ "text/plain": " 붙인 본문" });
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    for (const [key, text] of [
+      ["Meta+v", " 붙인 본문"],
+      ["Shift+Enter", "\x1b[13;2u"],
+    ]) {
+      const start = (await inputs()).length;
+      await cdp.send("Input.imeSetComposition", {
+        text: "거",
+        selectionStart: 1,
+        selectionEnd: 1,
+      });
+      await page.keyboard.press(key);
+      const payload = async () =>
+        (await inputs())
+          .slice(start)
+          .map((v) => v.data)
+          .join("")
+          .replace(/\x1b\[(?:200~|201~|I|O)/g, "");
+      await expect.poll(payload).toBe("거" + text);
+      await page.keyboard.type("Z");
+      await expect.poll(payload).toBe("거" + text + "Z");
+    }
+  } finally {
+    await cdp.detach();
+  }
+});
+
 test("terminal paste preserves literal text and file paths without duplicate input or Enter", async () => {
   await inject({ "text/plain": "echo {{literal}}\n" });
   await paste();

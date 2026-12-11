@@ -5,6 +5,7 @@ import path from "node:path";
 import { electron } from "../../scripts/e2e-electron.mjs";
 import { closeCleanly } from "../fixtures/electron-exit";
 import { aiServer } from "../fixtures/ai-server";
+import { verifyClaudeComposition } from "../fixtures/claude-composition";
 import type { AgentResume } from "../../src/shared/session-resume";
 
 const sh = (s: string) => "'" + s.replaceAll("'", "'\"'\"'") + "'";
@@ -326,6 +327,26 @@ trust_level="trusted"
     expect((await stored(emptyCodexId))?.session).toBeTruthy();
     expect((await stored(emptyCodexId))?.session).not.toBe(emptyCodex.session);
     await expect(rows()).not.toContainText("No conversation found");
+    const checkClaudeInput = async (stage: "automatic" | "manual") => {
+      await expect
+        .poll(() => stored(claudeId), { timeout: 20000 })
+        .toMatchObject({
+          session: originalClaude.session,
+          running: true,
+          cwd,
+          home: claude,
+        });
+      const config = JSON.parse(
+        await fs.readFile(path.join(claude, ".claude.json"), "utf8"),
+      );
+      expect(config.projects[cwd]?.hasTrustDialogAccepted).toBe(true);
+      await verifyClaudeComposition(page, server.histories, (phase, body) =>
+        info.attach(`claude-${stage}-${phase}`, {
+          body,
+          contentType: "image/png",
+        }),
+      );
+    };
     for (const [name, id, original] of [
       ["Native Codex", codexId, originalCodex],
       ["Native Codex Options", optionsId, originalOptions],
@@ -354,7 +375,10 @@ trust_level="trusted"
         .poll(async () => (await stored(id))?.hasConversation)
         .toBe(true);
       const before = server.requests();
-      await submit(id, "passport fixture second");
+      const checkKorean = id === claudeId && process.platform === "darwin";
+      const second = checkKorean ? "이거" : "passport fixture second";
+      if (checkKorean) await checkClaudeInput("automatic");
+      else await submit(id, second);
       await expect
         .poll(() => server.requests(), { timeout: 20000 })
         .toBeGreaterThan(before);
@@ -374,7 +398,7 @@ trust_level="trusted"
                       : "passport fixture first",
                   ) &&
                   history.includes("PASSPORT_NATIVE_REPLY") &&
-                  history.includes("passport fixture second"),
+                  history.includes(second),
               ),
           { timeout: 20000 },
         )
@@ -384,7 +408,7 @@ trust_level="trusted"
         .poll(() => fs.readFile(original.transcript!, "utf8"), {
           timeout: 10000,
         })
-        .toContain("passport fixture second");
+        .toContain(second);
       await expect
         .poll(async () => (await stored(id))?.hasConversation)
         .toBe(true);
@@ -394,6 +418,30 @@ trust_level="trusted"
       await expect(rows()).not.toContainText(
         "This conversation is open in another app",
       );
+    }
+    if (process.platform === "darwin") {
+      await submit(claudeId, "/exit");
+      await expect
+        .poll(async () => (await stored(claudeId))?.running)
+        .toBe(false);
+      await page.evaluate((id) => {
+        (window as any).__nativeResumeOutput[id] = "";
+      }, claudeId);
+      await submit(
+        claudeId,
+        `claude --permission-mode plan --resume ${originalClaude.session}`,
+      );
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              (id) => (window as any).__nativeResumeOutput[id] || "",
+              claudeId,
+            ),
+          { timeout: 20000 },
+        )
+        .toContain("PASSPORT_NATIVE_REPLY");
+      await checkClaudeInput("manual");
     }
   } catch (error) {
     await info.attach("native-terminal", {

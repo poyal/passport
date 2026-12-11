@@ -347,7 +347,13 @@ fn codex_hook_command(helper: &std::path::Path) -> String {
         format!("'{}' codex-hook", helper.to_string_lossy().replace('\'', "'\"'\"'"))
     }
 }
-fn run(agent: &str, args: &[String]) -> i32 {
+#[cfg(unix)]
+fn same_directory(alias: &std::path::Path, cwd: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    alias.is_absolute() && matches!((fs::metadata(alias), fs::metadata(cwd)),
+        (Ok(a), Ok(b)) if a.is_dir() && a.dev() == b.dev() && a.ino() == b.ino())
+}
+fn run(agent: &str, args: &[String], restored_pwd: Option<&str>) -> i32 {
     if agent != "claude" && agent != "codex" {
         return 2;
     }
@@ -436,6 +442,16 @@ fn run(agent: &str, args: &[String]) -> i32 {
     // Never invoke arbitrary shell text. Windows npm launchers use cmd's native
     // argument escaping provided by std::process for .cmd/.bat executables.
     let mut command = Command::new(executable);
+    let cwd = env::current_dir().unwrap_or_default();
+    #[cfg(unix)]
+    let pwd = restored_pwd.map(PathBuf::from).or_else(|| env::var_os("PWD").map(PathBuf::from))
+        .filter(|p| agent == "claude" && same_directory(p, &cwd));
+    #[cfg(unix)]
+    if restored_pwd.is_some() {
+        command.env("PWD", pwd.as_deref().unwrap_or(&cwd));
+    }
+    #[cfg(not(unix))]
+    let _ = restored_pwd;
     command
         .args(cli_args)
         .stdin(Stdio::inherit())
@@ -454,7 +470,11 @@ fn run(agent: &str, args: &[String]) -> i32 {
     let mut start = event(agent, "run-start", &Value::Null);
     start["agentRun"] = run.clone().into();
     if env::var("PASSPORT_RESUME").as_deref() == Ok("1") {
-        start["cwd"] = env::current_dir().unwrap_or_default().to_string_lossy().into_owned().into();
+        start["cwd"] = cwd.to_string_lossy().into_owned().into();
+        #[cfg(unix)]
+        if let Some(pwd) = pwd.filter(|p| p != &cwd) {
+            start["pwd"] = pwd.to_string_lossy().into_owned().into();
+        }
         let home = env::var(if agent == "codex" { "CODEX_HOME" } else { "CLAUDE_CONFIG_DIR" }).unwrap_or_default();
         start["home"] = home.into();
         if args.len() <= 128 && serde_json::to_vec(args).is_ok_and(|v| v.len() <= 8192) { start["args"] = json!(args); }
@@ -501,7 +521,7 @@ fn main() {
     let invoked = env::current_exe().unwrap_or_default();
     let invoked_name = invoked.file_stem().and_then(|name| name.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(invoked_name.as_str(), "codex" | "claude") {
-        std::process::exit(run(&invoked_name, &args));
+        std::process::exit(run(&invoked_name, &args, None));
     }
     let mode = args.first().map(String::as_str).unwrap_or("");
     if mode == "path-contains" {
@@ -595,9 +615,11 @@ fn main() {
             if agent != "codex" && agent != "claude" { return None; }
             let current_home = env::var(if agent == "codex" { "CODEX_HOME" } else { "CLAUDE_CONFIG_DIR" }).unwrap_or_default();
             if value["home"].as_str().unwrap_or("") != current_home { return None; }
-            env::set_current_dir(value["cwd"].as_str()?).ok()?;
+            let cwd = value["cwd"].as_str()?;
+            if !std::path::Path::new(cwd).is_absolute() { return None; }
+            env::set_current_dir(cwd).ok()?;
             let arguments: Vec<String> = value["args"].as_array()?.iter().map(|v| v.as_str().map(String::from)).collect::<Option<_>>()?;
-            Some(run(agent, &arguments))
+            Some(run(agent, &arguments, Some(value["pwd"].as_str().unwrap_or(cwd))))
         })();
         match result {
             Some(code) => std::process::exit(code),
@@ -608,6 +630,7 @@ fn main() {
         std::process::exit(run(
             args.get(1).map(String::as_str).unwrap_or(""),
             args.get(2..).unwrap_or(&[]),
+            None,
         ));
     }
     if mode == "ready" {

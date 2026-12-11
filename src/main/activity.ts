@@ -47,6 +47,7 @@ const wire = z.object({
   summary: z.string().max(800).optional(),
   exitCode: z.number().int().optional(),
   cwd: z.string().max(4096).optional(),
+  pwd: z.string().max(4096).optional(),
   home: z.string().max(4096).optional(),
   args: z.array(z.string().max(8192)).max(128).optional(),
 });

@@ -93,6 +93,7 @@ export function App() {
     [localFocus, setLocalFocus] = useState<{
       workspaceId: string;
       paneId: string;
+      restored?: boolean;
     } | null>(null),
     [states, setStates] = useState<Record<string, SessionState>>({}),
     [jobs, setJobs] = useState<TransferJob[]>([]),
@@ -193,11 +194,17 @@ export function App() {
             data.workspaceOwners[w.id] === data.windowId,
         );
         if (workspace) {
-          setActive(workspace.id);
-          setActivePane(
+          const paneId =
             panes(workspace.root).find((p) => p.id === selected?.pane)?.id ||
-              panes(workspace.root)[0].id,
-          );
+            panes(workspace.root)[0].id;
+          setActive(workspace.id);
+          setActivePane(paneId);
+          if (resumeCandidates.current.has(paneId))
+            setLocalFocus({
+              workspaceId: workspace.id,
+              paneId,
+              restored: true,
+            });
         }
       } catch {
         /* selection is optional */
@@ -841,7 +848,10 @@ export function App() {
   }, [activation]);
   useEffect(() => {
     if (!localFocus) return;
-    if (active !== localFocus.workspaceId) {
+    if (
+      active !== localFocus.workspaceId ||
+      (localFocus.restored && activePane !== localFocus.paneId)
+    ) {
       setLocalFocus(null);
       return;
     }
@@ -850,17 +860,26 @@ export function App() {
     // connection promise alone may run while the terminal is still detached.
     const entry = terminals.get(localFocus.paneId);
     if (!entry?.term.element?.isConnected) return;
-    const frame = requestAnimationFrame(() => {
+    const focus = () => {
       if (
-        document.hasFocus() &&
         entry.term.element?.offsetParent &&
+        (!localFocus.restored || document.activeElement === document.body) &&
         !document.querySelector('[role="dialog"]')
       )
         entry.term.focus();
       setLocalFocus(null);
+    };
+    const frame = requestAnimationFrame(() => {
+      if (document.hasFocus()) focus();
+      else if (localFocus.restored)
+        window.addEventListener("focus", focus, { once: true });
+      else setLocalFocus(null);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [localFocus, active, boot?.document, boot?.workspaceOwners]);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("focus", focus);
+    };
+  }, [localFocus, active, activePane, boot?.document, boot?.workspaceOwners]);
   const activateLocalTerminal = async (target: {
     workspaceId: string;
     paneId: string;

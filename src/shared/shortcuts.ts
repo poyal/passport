@@ -204,6 +204,25 @@ export function shortcutMatch(
     return false;
   }
 }
+// AppKit can report Process/229 instead of a key while marked text is active.
+// Only take explicit command gestures away from the input method.
+export function macCompositionAction(event: ShortcutEvent, keys: ShortcutMap) {
+  if (
+    !event.code ||
+    !(event.metaKey || (event.shiftKey && event.code === "Enter"))
+  )
+    return;
+  const physical = {
+    key: event.code,
+    code: event.code,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+  };
+  if (shortcutMatch(physical, keys.paste, true)) return "paste";
+  if (shortcutMatch(physical, keys.newline, true)) return "newline";
+}
 export function formatShortcut(
   binding: string,
   platform: ShortcutPlatform,
@@ -472,6 +491,12 @@ export function ignoreShortcutMenu(
   if (context === "recording") return true;
   if (context === "dialog" || context === "editing") return false;
   const mac = platform === "darwin";
+  if (
+    context === "terminal" &&
+    mac &&
+    macCompositionAction(event, settings.darwin)
+  )
+    return true;
   if (context === "terminal" && managedTerminalKey(event, platform))
     return true;
   // Electron's Edit menu would otherwise consume shell/TUI control characters.

@@ -445,6 +445,12 @@
       "title": "image paste saves readable PNG and pending paste stays with its original connected pane"
     },
     {
+      "id": "paste.mac-composition",
+      "file": "paste.spec.ts",
+      "title": "Mac paste and newline commit marked text before the terminal command",
+      "platforms": ["darwin"]
+    },
+    {
       "id": "paste.finder-native-full-paths",
       "file": "paste.spec.ts",
       "title": "Finder app and folder copy inserts absolute paths when Electron exposes only names",

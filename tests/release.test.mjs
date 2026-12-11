@@ -578,7 +578,7 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     platform: "darwin",
     mode: "hidden",
   });
-  assert.equal(coverage.passed, 115);
+  assert.equal(coverage.passed, 116);
   assert.equal(coverage.skipped, 11);
   assert.equal(
     coverage.tests.filter(
@@ -596,12 +596,12 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     platform: "win32",
     mode: "hidden",
   });
-  assert.equal(windows.skipped, 10);
+  assert.equal(windows.skipped, 11);
   assert.equal(
     windows.tests.filter(
       (test) => test.skipReason === "not applicable on win32",
     ).length,
-    5,
+    6,
   );
   assert.ok(
     windows.tests
