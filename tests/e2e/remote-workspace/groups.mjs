@@ -248,6 +248,26 @@ try {
     await until(() => restored.available(a.id) && a.available(restored.id));
     assert(!restored.active(b.id));
     console.log("PASS client reconnect after guide crash with original group");
+    const healthy = restored.socket;
+    restored.checkAfterDisconnect();
+    const probe = restored.probe;
+    assert(probe);
+    restored.checkAfterDisconnect();
+    assert.equal(restored.probe, probe);
+    await until(() => !restored.probe);
+    assert.equal(restored.socket, healthy);
+    healthy.pause();
+    const lost = Date.now();
+    restored.checkAfterDisconnect();
+    await until(() => healthy.destroyed, 6000);
+    await until(() => restored.available(a.id) && a.available(restored.id));
+    assert.notEqual(restored.socket, healthy);
+    assert(!restored.active(b.id));
+    console.log(
+      "PASS direct loss with stalled guide, same device",
+      Date.now() - lost,
+      "ms",
+    );
     // The fixture alone stops reading. Writes and the OS network stay up.
     const old = restored.socket;
     old.pause();

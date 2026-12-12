@@ -33,6 +33,7 @@ type Peer = {
 type Viewer = {
   win: BrowserWindow;
   device: string;
+  online: boolean;
   tab?: string;
   exchange?: Exchange;
 };
@@ -154,8 +155,15 @@ export class RemoteController {
     for (const p of this.peers.values())
       if (!this.group.active(p.device) || (p.host && !this.group.receiving))
         this.drop(p, "접속 권한이 해제되었습니다.");
-    for (const v of this.viewers.values())
-      if (!this.group.active(v.device)) v.win.close();
+    for (const v of this.viewers.values()) {
+      if (!this.group.active(v.device)) {
+        v.win.close();
+        continue;
+      }
+      const online = this.group.available(v.device);
+      if (online && !v.online) post(v.win, { kind: "peer-online" });
+      v.online = online;
+    }
     this.notify();
   }
   localInput(id: string) {
@@ -362,7 +370,12 @@ export class RemoteController {
         offscreen: this.offscreen,
       },
     });
-    this.viewers.set(win.id, { win, device, tab });
+    this.viewers.set(win.id, {
+      win,
+      device,
+      tab,
+      online: this.group.available(device),
+    });
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
@@ -526,6 +539,7 @@ export class RemoteController {
         }
         return;
       case "closed":
+        if (p.ready) this.group.checkAfterDisconnect();
         return this.drop(p, "직결이 종료되었습니다.");
       case "request":
         if (p.host && p.ready && this.group.receiving) {

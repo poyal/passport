@@ -49,6 +49,7 @@ export class Group {
   private socket?: TLSSocket;
   private retry?: NodeJS.Timeout;
   private timer?: NodeJS.Timeout;
+  private probe?: NodeJS.Timeout;
   private members = new Map<string, Member>();
   private online = new Map<string, string>();
   private requests: Member[] = [];
@@ -237,6 +238,16 @@ export class Group {
     if (this.socket && this.online.size)
       send(this.socket, { kind: "result", status });
   }
+  // Losing WebRTC can be the first sign of a route change. A write to the
+  // old TCP socket can succeed for several heartbeats without a reply.
+  checkAfterDisconnect() {
+    const socket = this.socket;
+    if (!socket || socket.destroyed || !this.online.size || this.probe) return;
+    this.probe = setTimeout(() => {
+      if (this.socket === socket) socket.destroy();
+    }, 3000);
+    send(socket, { kind: "ping" });
+  }
   private setStatus(status: string) {
     this.status = status;
     this.changed();
@@ -244,6 +255,8 @@ export class Group {
   stop() {
     clearTimeout(this.retry);
     clearInterval(this.timer);
+    clearTimeout(this.probe);
+    this.probe = undefined;
     this.socket?.destroy();
     this.socket = undefined;
     this.requests = [];
@@ -314,6 +327,11 @@ export class Group {
             if (Date.now() - lastResponse >= 36000) socket.destroy();
             else send(socket, { kind: "ping" });
           }, 12000);
+          return;
+        }
+        if (msg.kind === "pong") {
+          clearTimeout(this.probe);
+          this.probe = undefined;
           return;
         }
         if (msg.kind === "denied") {

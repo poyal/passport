@@ -25,6 +25,10 @@ export class Client {
   constructor(private event: (msg: RemoteMessage) => void) {
     window.addEventListener("online", this.online);
     this.off = bridge.listen((msg) => {
+      if (msg.kind === "peer-online") {
+        this.online();
+        return;
+      }
       if (msg.kind === "visible") {
         this.event(msg);
         return;

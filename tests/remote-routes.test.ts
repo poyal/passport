@@ -146,10 +146,17 @@ it("keeps trying past a stalled guide heartbeat, never resends input and stops o
     .mockResolvedValueOnce({ sid: "test", name: "test", retired: [] })
     .mockRejectedValue(Error("연결 대기"));
   let endpoint: any;
+  let notify!: (msg: { kind: string }) => void;
   vi.stubGlobal(
     "window",
     Object.assign(target, {
-      remotePassport: { listen: () => () => {}, request },
+      remotePassport: {
+        listen(callback: typeof notify) {
+          notify = callback;
+          return () => {};
+        },
+        request,
+      },
       setTimeout,
       clearTimeout,
     }),
@@ -175,9 +182,15 @@ it("keeps trying past a stalled guide heartbeat, never resends input and stops o
     const c = new Client(() => {});
     await c.connect();
     endpoint.receive({ kind: "workspace" });
+    notify({ kind: "peer-online" });
+    expect(request).toHaveBeenCalledTimes(1);
     const pending = c.call("input", "one");
     endpoint.end("기기 간 연결 끊김");
     await expect(pending).rejects.toThrow(/결과를 확인/);
+    notify({ kind: "peer-online" });
+    notify({ kind: "peer-online" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(55000);
     const attempts = request.mock.calls.length;
     expect(attempts).toBeGreaterThan(4);
@@ -185,6 +198,7 @@ it("keeps trying past a stalled guide heartbeat, never resends input and stops o
     await vi.advanceTimersByTimeAsync(0);
     expect(request).toHaveBeenCalledTimes(attempts + 1);
     c.close();
+    notify({ kind: "peer-online" });
     target.dispatchEvent(new Event("online"));
     await vi.advanceTimersByTimeAsync(90000);
     expect(request).toHaveBeenCalledTimes(attempts + 1);
