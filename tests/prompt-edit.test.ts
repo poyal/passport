@@ -47,16 +47,25 @@ function fixture() {
 const begin = "\x1b]133;B;passport=session;editor=powershell;%3E%20;23\x07";
 it("sends ble.sh editor bindings without escape sequences through ConPTY", async () => {
   const f = fixture();
+  f.state.shell = "passport-bash";
   await f.write("$ \x1b]133;B;passport=session;editor=ble\x07다라e\u0301");
   f.click(3, 0);
-  expect(f.input).toHaveBeenLastCalledWith("\x18\x1d\x024;", "session");
+  expect(f.input).toHaveBeenLastCalledWith("\x00\x18\x1d\x024;", "session");
   await f.write("\x1b[5D");
   f.click(5, 0);
-  expect(f.input).toHaveBeenLastCalledWith("\x18\x1d\x061;", "session");
+  expect(f.input).toHaveBeenLastCalledWith("\x00\x18\x1d\x061;", "session");
   f.editor.apply("deleteToLineStart");
   expect(f.input).toHaveBeenLastCalledWith("\x18\x1d\x15", "session");
   f.editor.apply("clearPrompt");
   expect(f.input).toHaveBeenLastCalledWith("\x18\x1d\x0b", "session");
+});
+
+it("does not prefix ble.sh movements outside bundled Windows Bash", async () => {
+  const f = fixture();
+  f.state.shell = "bash";
+  await f.write("$ \x1b]133;B;passport=session;editor=ble\x07다라e\u0301");
+  f.click(3, 0);
+  expect(f.input).toHaveBeenLastCalledWith("\x18\x1d\x024;", "session");
 });
 
 it("moves across soft wraps, wide cells, combining marks and a continuation prompt", async () => {

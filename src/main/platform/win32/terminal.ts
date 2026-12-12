@@ -125,7 +125,7 @@ export function createWindowsTerminal(
             data &&
             !["\x1b[I", "\x1b[O", "\x1b[?1;2c"].includes(data)
           ) {
-            data = "\x00" + data;
+            if (!data.startsWith("\x00")) data = "\x00" + data;
             prime = false;
           }
           if (data.includes("\r") || data.includes("\n")) prompt = false;

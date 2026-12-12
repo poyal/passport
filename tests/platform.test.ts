@@ -250,6 +250,10 @@ it("isolates per-session Bash resize correction and recognizes chunked prompt ma
   expect(first.input("R")).toBe("R");
   first.observeOutput(markers.prompt);
   expect(first.input("x")).toBe("\x00x");
+  first.resized();
+  const move = "\x00\x18\x1d\x023;";
+  expect(first.input(move)).toBe(move);
+  expect(first.input("X")).toBe("X");
   const plain = win.createPtyBehavior({ ...identity, shell: "pwsh" });
   plain.observeOutput(markers.prompt);
   plain.resized();

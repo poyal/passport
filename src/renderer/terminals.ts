@@ -213,6 +213,7 @@ export function ensureTerminal(id: string) {
         !entry.transferring &&
         !entry.composing,
       local: !!entry.localShell,
+      shell: entry.localShell,
       agent: entry.activeAgent,
     }),
     (data, sessionInstanceId) => {

@@ -24,6 +24,9 @@ if [[ ${__passport_edit_bound-} != "$1" ]]; then
     # Read one decimal distance, terminated by ';', as part of a single widget.
     # Sending one key chord per character can lose a movement in a ConPTY burst.
     function ble/widget/passport-move {
+      # A guard NUL that reaches ble.sh sets the mark (C-@). A click
+      # moves the cursor without selecting the intervening text.
+      _ble_edit_mark_active=
       __passport_edit_direction=$1
       __passport_edit_distance=0
       _ble_decode_char__hook=ble/widget/passport-move-char

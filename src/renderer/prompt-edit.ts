@@ -4,6 +4,7 @@ type Point = { x: number; y: number };
 type Edit = "deleteToLineStart" | "clearPrompt";
 type Context = {
   generation?: string;
+  shell?: string;
   local: boolean;
   agent?: "claude" | "codex";
   ready: boolean;
@@ -234,7 +235,10 @@ export function bindPromptEditor(
       const distance = Math.abs(delta);
       if (!distance || distance > 262144) return;
       if (active.editor === "ble") {
-        input(step + distance + ";", active.generation);
+        // ConPTY can consume the first byte after a click. Losing Ctrl-X
+        // would leave the decimal distance and ';' in the user's draft.
+        const prefix = context().shell === "passport-bash" ? "\x00" : "";
+        input(prefix + step + distance + ";", active.generation);
       } else if (step.length * distance <= 262144) {
         input(step.repeat(distance), active.generation);
       }
