@@ -14,7 +14,11 @@ export function macStation(host, macPath, macNode) {
   );
   const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
   const remoteDir = path.posix.dirname(macPath);
-  const shell = `cd ${quote(remoteDir)} && export HOME=${quote(remoteDir + "/home")} TMPDIR=${quote(remoteDir + "/temp")} PATH=${quote(path.posix.dirname(macNode))}:/usr/bin:/bin:/usr/sbin:/sbin && exec ${quote(macNode)} ${quote(macPath + "/station.mjs")} --product-host`;
+  const packaged = process.env.PASSPORT_MAC_E2E_EXECUTABLE;
+  const executable = packaged
+    ? " PASSPORT_E2E_EXECUTABLE=" + quote(path.posix.resolve(macPath, packaged))
+    : "";
+  const shell = `cd ${quote(remoteDir)} && export HOME=${quote(remoteDir + "/home")} TMPDIR=${quote(remoteDir + "/temp")} PATH=${quote(path.posix.dirname(macNode))}:/usr/bin:/bin:/usr/sbin:/sbin${executable} && exec ${quote(macNode)} ${quote(macPath + "/station.mjs")} --product-host`;
   const ssh = spawn(
     "ssh",
     [

@@ -18,7 +18,10 @@ probe.listen(0, "127.0.0.1");
 await once(probe, "listening");
 const { port } = probe.address();
 await new Promise((resolve) => probe.close(resolve));
-const audit = await beginWindowsPtyAudit(process.cwd());
+const audit = await beginWindowsPtyAudit(
+  process.cwd(),
+  process.env.PASSPORT_E2E_EXECUTABLE,
+);
 const apps = [];
 const launch = async () => {
   const instance = await product();

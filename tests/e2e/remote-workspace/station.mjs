@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import readline from "node:readline";
 import { closeCleanly } from "../../fixtures/electron-exit.ts";
+import { assertBackgroundCapable } from "../../../scripts/e2e-electron.mjs";
 
 const payload = path.dirname(fileURLToPath(import.meta.url));
 export async function startStation(product = false, presentation = "hidden") {
@@ -23,13 +24,25 @@ async function launchProfile(dir, product, presentation) {
   }
   try {
     await fs.mkdir(path.join(home, "Downloads"), { recursive: true });
+    const executablePath = product
+      ? process.env.PASSPORT_E2E_EXECUTABLE
+      : undefined;
+    if (executablePath) {
+      if (!path.isAbsolute(executablePath) || presentation !== "hidden")
+        throw Error(
+          "A packaged station requires a hidden, absolute executable",
+        );
+      await assertBackgroundCapable(executablePath);
+    }
     app = await _electron.launch({
+      executablePath,
       args: [
-        payload,
+        ...(executablePath ? [] : [payload]),
         ...(product && process.platform === "darwin"
           ? ["--use-mock-keychain"]
           : []),
         "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
         "--disable-renderer-backgrounding",
       ],
       cwd: payload,
@@ -42,6 +55,14 @@ async function launchProfile(dir, product, presentation) {
         PASSPORT_DISABLE_UPDATE_CHECK: "1",
       },
     });
+    if (executablePath) {
+      const verified = await app.evaluate(
+        ({ app }, profile) =>
+          app.isPackaged && app.getPath("userData") === profile,
+        path.join(dir, "profile"),
+      );
+      if (!verified) throw Error("Expected an isolated packaged application");
+    }
     const page = await app.firstWindow();
     await page.waitForSelector(".home-view");
     const win = process.platform === "win32";

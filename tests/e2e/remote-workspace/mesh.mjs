@@ -17,7 +17,10 @@ assert(
 const { product, expected } = await import(
   pathToFileURL(path.resolve(local, "station.mjs"))
 );
-const audit = await beginWindowsPtyAudit(process.cwd());
+const audit = await beginWindowsPtyAudit(
+  process.cwd(),
+  process.env.PASSPORT_E2E_EXECUTABLE,
+);
 const peers = [];
 let win;
 const ms = async (step, f) => {
@@ -52,6 +55,7 @@ async function open(from, to) {
     identity: to.initial.identity,
   });
   assert.match(label, /직결/);
+  console.log(from.name, "→", to.name, label);
 }
 async function control(from, to) {
   await open(from, to);
@@ -64,11 +68,13 @@ async function run() {
     a = mac("Mac two", aHost, aDir, aNode);
   const all = [w, m, a];
   const lanOnly = process.argv.includes("--lan-only");
-  const opts = { address, port, lanOnly };
+  const externalStun = lanOnly || process.argv.includes("--external-stun");
+  const opts = { address, port, externalStun };
   if (lanOnly) {
     await each(all, (d) => d.request("onlyLanCandidates"));
-    console.log("Testing private srflx candidates only, using Cloudflare STUN");
+    console.log("Testing private srflx candidates only");
   }
+  console.log("STUN", externalStun ? "Cloudflare" : "local guide");
   const key = await m.request("guide", opts);
   m.id = await m.request("join", { name: m.name, text: key });
   await poll(async () => (await m.state()).status).toBe("온라인");

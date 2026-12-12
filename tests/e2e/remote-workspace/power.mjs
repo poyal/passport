@@ -10,7 +10,10 @@ import { beginWindowsPtyAudit } from "../../../scripts/windows-pty-audit.mjs";
 
 const root = path.resolve(process.argv[2]);
 const { product } = await import(pathToFileURL(path.join(root, "station.mjs")));
-const audit = await beginWindowsPtyAudit(process.cwd());
+const audit = await beginWindowsPtyAudit(
+  process.cwd(),
+  process.env.PASSPORT_E2E_EXECUTABLE,
+);
 const probe = createServer();
 probe.listen(0, "127.0.0.1");
 await once(probe, "listening");

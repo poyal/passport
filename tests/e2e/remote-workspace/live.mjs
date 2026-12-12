@@ -28,7 +28,10 @@ assert(
 const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
 const root = path.resolve(localPath);
 const trialStarted = Date.now();
-const audit = await beginWindowsPtyAudit(process.cwd());
+const audit = await beginWindowsPtyAudit(
+  process.cwd(),
+  process.env.PASSPORT_E2E_EXECUTABLE,
+);
 const { product } = await import(pathToFileURL(path.join(root, "station.mjs")));
 const remoteDir = path.posix.dirname(macPath);
 const shell = `cd ${quote(remoteDir)} && export PASSPORT_LAB_ACCOUNT="$HOME" HOME=${quote(remoteDir + "/home")} TMPDIR=${quote(remoteDir + "/temp")} PATH=${quote(path.posix.dirname(macNode))}:/usr/bin:/bin:/usr/sbin:/sbin && exec ${quote(macNode)} ${quote(macPath + "/live-host.mjs")} ${mode}`;

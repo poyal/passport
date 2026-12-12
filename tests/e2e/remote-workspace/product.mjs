@@ -17,7 +17,10 @@ assert(
   "Usage: node tests/e2e/remote-workspace/product.mjs <local build> <SSH alias> <absolute Mac build> <absolute Mac node> <Mac LAN address> <port>",
 );
 const root = path.resolve(localPath);
-const audit = await beginWindowsPtyAudit(process.cwd());
+const audit = await beginWindowsPtyAudit(
+  process.cwd(),
+  process.env.PASSPORT_E2E_EXECUTABLE,
+);
 const { product, expected } = await import(
   pathToFileURL(path.join(root, "station.mjs"))
 );

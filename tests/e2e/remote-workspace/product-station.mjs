@@ -252,7 +252,7 @@ function attach(station) {
     },
     start: station.commands.start,
     info: station.commands.info,
-    async guide({ address, port, lanOnly = false }) {
+    async guide({ address, port, externalStun = false }) {
       server = spawn(
         process.execPath,
         [
@@ -267,7 +267,9 @@ function attach(station) {
           env: {
             ...process.env,
             PASSPORT_BIND: address,
-            PASSPORT_STUN: lanOnly ? "stun:stun.cloudflare.com:3478" : "self",
+            PASSPORT_STUN: externalStun
+              ? "stun:stun.cloudflare.com:3478"
+              : "self",
           },
         },
       );
