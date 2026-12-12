@@ -96,6 +96,10 @@ export interface ActivityEndpoint {
 }
 export interface PlatformServices {
   readonly id: PlatformId;
+  waitForDeviceStorage?(directory: string): Promise<void>;
+  batteryPercent(): Promise<number | null>;
+  // Optional second source on systems where AC events can be missed.
+  powerSource?(): Promise<"battery" | "ac" | "desktop" | null>;
   readonly terminal: TerminalPlatform;
   readonly clipboard: ClipboardPlatform;
   readonly desktop: DesktopPlatform;

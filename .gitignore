@@ -15,5 +15,6 @@ build/runtime-downloads/
 build/runtime-tuning-*/
 build/toolchains/
 native/helper/target/
+passport-group/
 resources/terminal/helper/
 resources/terminal/runtime/

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import type { Bridge, RemoteMessage } from "../shared/remote";
 import type {
   AppEvent,
   Calls,
@@ -128,4 +129,19 @@ const api: PassportAPI = {
     return () => ipcRenderer.removeListener("passport:event", handler);
   },
 };
-contextBridge.exposeInMainWorld("passport", api);
+if (!process.argv.includes("--passport-remote-viewer"))
+  contextBridge.exposeInMainWorld("passport", api);
+const remote: Bridge = {
+  async request(message) {
+    const reply = await ipcRenderer.invoke("remote:request", message);
+    if (reply.error) throw Error(reply.error);
+    return reply.value;
+  },
+  listen(listener) {
+    const handler = (_event: Electron.IpcRendererEvent, msg: RemoteMessage) =>
+      listener(msg);
+    ipcRenderer.on("remote:event", handler);
+    return () => ipcRenderer.removeListener("remote:event", handler);
+  },
+};
+contextBridge.exposeInMainWorld("remotePassport", remote);

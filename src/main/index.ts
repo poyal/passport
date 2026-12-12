@@ -48,6 +48,8 @@ import {
   type Activity,
 } from "../shared/model";
 import { Store } from "./store";
+import { RemoteController } from "./remote/controller";
+import { terminalReport } from "../shared/remote";
 import { SessionResume } from "./session-resume";
 import { ResumeOutput } from "./ssh-resume";
 import {
@@ -227,6 +229,7 @@ function trackBanner(banner: Notification) {
   banners.track(banner);
 }
 const windows = new Map<number, BrowserWindow>();
+let remote: RemoteController | undefined;
 const closingWindows = new Set<number>();
 const keyboardContexts = new Map<number, ShortcutContext>();
 const initialTerminals = new Map<
@@ -242,6 +245,7 @@ const moves = new Map<
     token: string;
     source: number;
     target: number;
+    remote?: boolean;
     events: AppEvent[];
     timer: ReturnType<typeof setTimeout>;
   }
@@ -293,6 +297,7 @@ function isPaneViewed(paneId: string) {
 }
 function publishDocument(document = store.read()) {
   documentCache = document;
+  remote?.update();
   updates?.setIntervalHours(document.settings.updateCheckIntervalHours);
   resume?.configure(document);
   terminalControl?.configure(document.settings.terminal.cliAccess);
@@ -353,6 +358,7 @@ let shutdown: Promise<void> | undefined;
 let shutdownComplete = false;
 const emit = (event: AppEvent, replay = false) => {
   if (shutdown) return;
+  if (event.kind !== "output") remote?.update(event);
   if (event.kind === "session") {
     event.state.generation ??=
       event.state.environment?.sessionInstanceId ??
@@ -409,6 +415,7 @@ const emit = (event: AppEvent, replay = false) => {
       event = { ...event, data };
     }
     resume?.dirty(event.id);
+    remote?.update(event);
     logs?.append(event.id, event.data);
     activity?.observe(event.id, event.data);
   }
@@ -858,6 +865,7 @@ async function call<K extends Call>(
   name: K,
   input: Calls[K]["input"],
   caller: BrowserWindow,
+  fromRemote = false,
 ): Promise<unknown> {
   // Every channel is validated before dispatch; operation-specific types are narrowed here.
   const i = input as any;
@@ -1943,6 +1951,7 @@ async function call<K extends Call>(
       }, 15000);
       moves.set(workspace.id, {
         token,
+        remote: fromRemote,
         source: caller.id,
         target: target.id,
         events: [],
@@ -2008,7 +2017,7 @@ async function call<K extends Call>(
       }
       for (const event of moving.events)
         target.webContents.send("passport:event", event);
-      if (!e2eWindowMode) target.focus();
+      if (!e2eWindowMode && !moving.remote) target.focus();
       return;
     }
 
@@ -2084,6 +2093,7 @@ async function createWindow({
       });
   }
   windows.set(win.id, win);
+  remote?.windowChanged();
   if (!window) window = win;
   for (const w of store.read().workspaces)
     if (!owners.has(w.id)) owners.set(w.id, win.id);
@@ -2135,7 +2145,10 @@ async function createWindow({
         endpointOwners.delete(id);
       }
   };
-  win.webContents.on("render-process-gone", releaseConnections);
+  win.webContents.on("render-process-gone", () => {
+    remote?.windowChanged(win);
+    releaseConnections();
+  });
   win.webContents.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
       keyboardContexts.delete(win.id);
@@ -2244,6 +2257,7 @@ async function createWindow({
       if (pending.owner === win.id) encryptedImports.delete(token);
     releaseConnections();
     windows.delete(win.id);
+    remote?.windowChanged(win);
     closingWindows.delete(win.id);
     window = windows.values().next().value;
     for (const [workspace, id] of owners)
@@ -2466,6 +2480,39 @@ void app
     });
     files = new Files(store, confirm, detectedOS);
     transfers = new Transfers(files, emit);
+    remote = new RemoteController(
+      {
+        windows,
+        owners,
+        states,
+        document: () => (documentCache ??= store.read()),
+        moving: (id) => moves.has(id),
+        jobs: () => transfers.jobs,
+        protect: platform.protectDownload,
+        filesClosed: (id) => {
+          const finish = () => {
+            if (shutdown) return;
+            if (transfers.busy(id)) {
+              setTimeout(finish, 1000).unref();
+              return;
+            }
+            endpointOwners.delete(id);
+            void files.close(id).catch(() => {});
+          };
+          finish();
+        },
+        invoke: <K extends Call>(
+          name: K,
+          input: Calls[K]["input"],
+          win: BrowserWindow,
+        ) =>
+          call(name, schemas[name].parse(input) as never, win, true) as Promise<
+            Calls[K]["output"]
+          >,
+      },
+      !!e2eWindowMode,
+      e2eWindowMode === "hidden" && platform.desktop.offscreenForHiddenWindows,
+    );
     nativeTheme.themeSource = store.read().settings.colorMode;
     const renderer = path.join(__dirname, "../renderer");
     protocol.handle("passport", (request) => {
@@ -2498,6 +2545,14 @@ void app
         if (!Object.hasOwn(schemas, name))
           throw new Error("알 수 없는 요청입니다.");
         const parsed = schemas[name].parse(raw);
+        if (name === "session.input" || name === "session.paste") {
+          const { id, data } = parsed as { id: string; data?: string };
+          if (ownerOf(id) === caller.id && !(data && terminalReport(data)))
+            remote?.localInput(id);
+        }
+        if (name === "session.broadcast" || name === "session.execute")
+          for (const id of (parsed as { ids: string[] }).ids)
+            remote?.localInput(id);
         return { ok: true, value: await call(name, parsed as never, caller) };
       } catch (error) {
         return {
@@ -2660,6 +2715,7 @@ app.on("will-quit", (event) => {
   event.preventDefault();
   if (shutdown) return;
   shutdown = (async () => {
+    remote?.dispose();
     terminalControl?.configure("off");
     updates?.dispose();
     updateDownload?.cancel();

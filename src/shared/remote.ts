@@ -1,0 +1,87 @@
+import type { Layout, SessionState } from "./model";
+import type { ShareSnapshot } from "./share";
+export function isLanAddress(value?: string) {
+  if (!value || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
+  const octets = value.split(".").map(Number);
+  const [a, b] = octets;
+  return (
+    octets.join(".") === value &&
+    octets.every((v) => v < 256) &&
+    (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168))
+  );
+}
+
+// xterm itself answers device, cursor, focus, mode and colour queries. Only
+// the authoritative terminal should reply. These are not local keystrokes.
+export function terminalReport(data: string) {
+  return (
+    data.startsWith("\x1b") &&
+    (/^\x1b\[(?:[IO]|[?>][\d;]*c|\??\d+;\d+R|\??\d+n|\??\d+;\d+\$y|\d+;\d+;\d+t)$/.test(
+      data,
+    ) ||
+      /^\x1b\](?:4;\d+|1[012]);rgb:[a-f\d/]+(?:\x07|\x1b\\)$/i.test(data) ||
+      /^\x1bP(?:[01]\$r|>\|)[^\x1b]{0,256}\x1b\\$/.test(data))
+  );
+}
+export type Device = { id: string; name: string };
+export const sleepPolicies = ["always", "connected", "off"] as const;
+export const batteryLimits = [10, 20, 30, 50, 0] as const;
+export type SleepPolicy = (typeof sleepPolicies)[number];
+export type PowerSettings = {
+  ac: SleepPolicy;
+  battery: SleepPolicy;
+  limit: (typeof batteryLimits)[number];
+  wake: boolean;
+};
+export type PowerState = {
+  onBattery: boolean;
+  percent: number | null;
+  preventing: boolean;
+  protected: boolean;
+  warning: string;
+};
+export type WakeTarget = { mac: string; network: string };
+export type WakeNetwork = { id: string; name: string };
+export type GroupState = {
+  registered: boolean;
+  id?: string;
+  name?: string;
+  status: string;
+  receiving?: boolean;
+  power?: PowerSettings;
+  powerState: PowerState;
+  devices: (Device & { online: boolean; wakeTarget?: WakeTarget })[];
+  requests: Device[];
+  connections: {
+    sid: string;
+    device: string;
+    name: string;
+    incoming: boolean;
+    ready: boolean;
+    panes: number;
+  }[];
+};
+export type RemoteWorkspace = {
+  windows: number[];
+  tabs: { id: string; name: string; window: number; root: Layout }[];
+  sessions: Record<
+    string,
+    Pick<SessionState, "status" | "generation" | "activeAgent">
+  >;
+  hosts: (Device & { protocol: string })[];
+  templates: Device[];
+};
+export type Inbox = Pick<ShareSnapshot, "messages" | "transfers" | "error"> & {
+  peers: Device[];
+  enabled: boolean;
+};
+export type RemoteMessage = { kind: string; [key: string]: any };
+export type Bridge = {
+  request: (message: RemoteMessage) => Promise<any>;
+  listen: (listener: (message: RemoteMessage) => void) => () => void;
+};
+declare global {
+  interface Window {
+    remotePassport: Bridge;
+  }
+}

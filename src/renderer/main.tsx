@@ -5,4 +5,11 @@ import "@fontsource/jetbrains-mono/700.css";
 import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import { App } from "./App";
-createRoot(document.getElementById("root")!).render(<App />);
+import { Viewer } from "./remote/Viewer";
+import { listenForSessions } from "./remote/host";
+import "./remote/styles.css";
+const viewer = location.hash === "#remote";
+if (!viewer) listenForSessions();
+createRoot(document.getElementById("root")!).render(
+  viewer ? <Viewer /> : <App />,
+);

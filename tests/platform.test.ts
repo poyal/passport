@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import { powerMonitor } from "electron";
+import { powerMonitor, safeStorage } from "electron";
 import { resolveAppIdentity } from "../src/main/app-identity";
 import fs from "node:fs";
 
@@ -27,6 +27,10 @@ import type {
 
 vi.mock("electron", () => ({
   powerMonitor: { getSystemIdleTime: vi.fn() },
+  safeStorage: {
+    isEncryptionAvailable: vi.fn(() => true),
+    encryptString: vi.fn(() => Buffer.alloc(0)),
+  },
 }));
 
 afterEach(() => {
@@ -60,6 +64,28 @@ it.each([
   },
 );
 
+it("waits for Windows profile metadata only during device enrollment", async () => {
+  const prepare = selectPlatform("win32").waitForDeviceStorage!;
+  expect(selectPlatform("darwin").waitForDeviceStorage).toBeUndefined();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "passport-new-device-"));
+  try {
+    vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false);
+    await expect(prepare(root)).rejects.toThrow("OS 보안 저장소");
+    let done = false;
+    const waiting = prepare(root).then(() => {
+      done = true;
+    });
+    fs.writeFileSync(path.join(root, "Local State"), "");
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(done).toBe(false);
+    fs.writeFileSync(path.join(root, "Local State"), "{}");
+    await waiting;
+    expect(done).toBe(true);
+    expect(safeStorage.encryptString).toHaveBeenCalledTimes(1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 it("selects explicit desktop implementations and never maps an unknown OS to macOS", () => {
   expect(selectPlatform("darwin").terminal.id).toBe("darwin");
   expect(selectPlatform("win32").terminal.id).toBe("win32");

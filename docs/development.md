@@ -4,7 +4,7 @@
 
 ## 환경 준비
 
-저장소·앱·버전·lockfile은 하나이며 대상은 **macOS 14 이상 Apple Silicon과 Windows 11 x64**입니다. 각 OS의 네이티브 빌드 환경을 사용합니다. 다른 OS·아키텍처에서 만든 네이티브 모듈을 가져와 재사용하지 않습니다.
+데스크톱 앱은 하나의 버전과 lockfile로 **macOS 14 이상 Apple Silicon과 Windows 11 x64**를 지원합니다. 각 OS의 네이티브 빌드 환경을 사용합니다. 다른 OS·아키텍처에서 만든 네이티브 모듈을 가져와 재사용하지 않습니다. 원격 접속 안내 서버는 별도 저장소에서 독립적으로 빌드합니다.
 
 | 공통 | macOS | Windows |
 | --- | --- | --- |
@@ -159,6 +159,62 @@ node scripts/lan-verify.mjs --role initiator --address <Windows-LAN-IPv4> --dire
 
 제어용 파일 복사에 SSH를 사용해도 앱 쪽지 경로는 별개입니다. 스크립트는 같은 주소·루프백·같은 OS를 거부합니다. 두 `result.json`의 성공과 정상 종료 감사를 함께 확인하고 복사한 등록키를 삭제합니다. 이 검사는 Wi-Fi·유선 환경 전체, 공용 인터넷, 최소 지원 OS를 대표하지 않습니다.
 
+#### 실행 중인 터미널 한 개를 공유하는 LAN 실기
+
+[원격 작업공간 시험](../tests/e2e/remote-workspace/run.mjs)은 Windows의 숨김 Passport에서 별도 보기 창을 열고 Mac의 기존 시험 PTY에 연결합니다. 이 기능은 전용 시험 빌드에서만 로드됩니다. SSH는 대상 확인, WebRTC 접속 정보 교환과 시험 판정에 사용하고 터미널 화면·입력은 데이터 채널로 보냅니다.
+
+1. 두 기기에 같은 소스의 Node·Electron 의존성과 해당 OS의 Passport helper를 준비합니다. 각 기기의 작업 폴더는 새로 만들고, 그 폴더 또는 상위 작업 복사본에서 해당 OS의 `node_modules`를 찾을 수 있어야 합니다. Mac 작업 폴더에는 시험 전용 `home`과 `temp` 디렉터리도 준비합니다.
+2. 저장소 루트에서 `node tests/e2e/remote-workspace/build.mjs <작업폴더>/trial`을 실행합니다. 생성한 `trial`을 Mac 작업 폴더로 복사하고 두 기기 각각의 `trial/resources/terminal/helper/<플랫폼-아키텍처>/`에 준비한 도우미를 둡니다.
+3. Windows에서 `node tests/e2e/remote-workspace/run.mjs <Windows-trial> <Mac-SSH-별칭> <Mac-trial-절대경로> <Mac-node-절대경로>`를 실행합니다. 등록된 SSH 호스트 키와 비대화형 기기 인증을 사용합니다. 두 앱 모두 격리 프로필에서 숨김으로 실행하며 시험 입력기는 Chromium 조합 이벤트와 격리한 클립보드 이벤트를 사용합니다.
+4. 출력의 직접 연결 경로와 송수신 바이트, PTY 수신 해시 검사, 창 종료·통신 단절 이후 세션과 입력권, 두 앱의 정상 종료를 확인합니다. 지연은 Windows 렌더러가 입력을 보내는 시점부터 Mac의 수신 결과를 같은 렌더러의 xterm이 처리할 때까지입니다. 결과를 회수한 뒤 양쪽의 시험 전용 빌드·캐시·작업 폴더와 남은 프로세스를 확인해 정리합니다.
+
+<a id="remote-guide"></a>
+
+#### 원격 접속 안내 서버와 제품 실기
+
+- [poyal/passport-server](https://github.com/poyal/passport-server)를 앱 저장소와 같은 상위 폴더에 복제합니다. 이 기능과 함께 검증한 [서버 소스](https://github.com/poyal/passport-server/tree/beb053452d709b15a8ee95be39a8a1e712b04e19)는 `feat/remote-workspace` 브랜치에 있습니다. **서버 저장소**에서 해당 버전을 선택하고 `npm ci`, `npm run build`를 차례로 실행하면 관리 화면이 포함된 `release/passport-guide.cjs`가 생성됩니다. 실행에는 Node.js 24 이상, 최초 인증서 생성에는 OpenSSL이 필요합니다. [사용자 매뉴얼](../README.md#remote)에서 시작 방법과 권한 범위를 확인하세요. 한 서버는 그룹 하나를 관리합니다. 데이터 폴더는 사용자별 비공개 경로로 지정하고 등록키와 관리 주소를 로그나 Git에 저장하지 않습니다.
+- 앱의 일반 빌드·실행·단위 시험에는 서버 저장소가 필요 없습니다. `groups.mjs`와 `build.mjs --product`는 기본적으로 앱 루트 기준 `../passport-server/release/passport-guide.cjs`를 사용합니다. 다른 위치라면 `PASSPORT_GUIDE_PATH`에 신뢰하는 서버 배포 파일의 절대 경로를 지정합니다. 제품 실기 폴더에는 이 파일을 `guide.cjs`로 복사합니다. 변경한 서버를 검사할 때는 서버와 해당 실기 폴더를 다시 빌드합니다.
+- 인자는 광고할 주소, TCP 포트, 데이터 폴더 순서입니다. `PASSPORT_BIND`는 바인딩할 로컬 주소입니다. 기본 설정은 STUN을 사용하지 않습니다. `PASSPORT_STUN=self`는 같은 번호의 UDP 포트에서 TLS 접속 중인 승인 기기의 IPv4 출발지에만 [STUN Binding](https://www.rfc-editor.org/rfc/rfc8489.html#section-14.2)을 제공합니다. 별도 서버를 쓰는 경우 `stun:호스트:포트`를 지정합니다. TURN은 지원하지 않습니다. 공인 주소로 전환해도 등록 데이터와 인증서를 유지하고 기기마다 주소를 갱신하세요.
+- 안내 경로에서는 고정한 TLS 인증서, 기기별 Ed25519 서명과 이전 등록 기록을 확인합니다. WebRTC 접속 정보는 수신 기기와 연결 시도에 묶어 서명합니다. 직접 연결된 경우에만 선택한 패널의 현재 화면과 후속 출력을 보냅니다. 원격 창은 일반 앱 IPC를 사용할 수 없고 호스트는 원격 작업 목록과 터미널 세대·조작권을 다시 검사합니다. 사용자 설정·인증·친구 편집과 원격 승인 우회 경로를 추가하지 마세요.
+- 앱 저장소에서 `node tests/e2e/remote-workspace/groups.mjs`는 루프백 임시 그룹 두 개로 등록·해제·키 재발급·오프라인 동기화와 STUN 응답을 검사합니다. `--ui`를 추가하면 설치된 Chrome을 숨김 모드로 열어 기기 수, 이력 필터와 키 발급·취소를 확인합니다. 복사 동작은 시험 페이지 안에서만 확인합니다. `node scripts/test.mjs tests/remote-workspace.test.ts`는 위조·재전송·권한·파일 충돌을 검사합니다. 두 저장소는 `Passport-v1`의 직렬화와 서명 규격을 각각 구현하므로 규격을 바꿀 때는 실제 배포 파일로 상호운용성을 확인합니다.
+- 그룹 시험은 보안 저장소 쓰기가 차단돼도 해제된 기기의 권한을 즉시 회수하고 저장소 복구 후 변경을 보존하는지 확인합니다. `node tests/e2e/remote-workspace/groups.mjs --recovery --ui`는 서버 프로세스를 강제 종료하고 동일한 포트와 데이터 폴더로 다시 시작해 앱의 재접속을 확인합니다. 이어서 앱이 서버 응답을 읽지 못하게 해 무응답 감지와 재시도를 검사합니다. macOS 자동 재시작은 서버 저장소의 `npm run test:launchd`로 따로 확인합니다.
+- 위의 한 패널 시험과 같이 두 OS의 의존성·도우미와 시험 폴더를 준비합니다. `node tests/e2e/remote-workspace/build.mjs <작업폴더>/product --product`로 만든 `product`를 Mac으로 복사한 뒤 각 플랫폼의 helper를 넣으세요. 이 모드는 시험용 렌더러를 삽입하지 않습니다. Windows에서 `node tests/e2e/remote-workspace/product.mjs <Windows-product> <Mac-SSH-별칭> <Mac-product-절대경로> <Mac-node-절대경로> <Mac-LAN-IPv4> <사용하지-않는-포트>`를 실행합니다. 지정한 Mac 주소에서 해당 번호의 TCP·UDP 포트를 잠시 사용합니다. 제어 경로에 SSH를 쓰고 작업 데이터는 제품의 WebRTC로 전송합니다.
+- 시험은 숨김 앱 세 개, Mac의 Chromium 시험 키체인, 격리된 PTY, 시험용 파일 선택 경로, 로컬 SSH와 루프백 쪽지 친구를 사용합니다. 실제 OS 화면 잠금·키체인 잠금·물리 IME·외부 인터넷은 별도 검증 대상입니다. 양쪽 작업 리소스를 회수·정리하고 실제 종료를 확인합니다.
+- [전원 관리 실기](../tests/e2e/remote-workspace/power.mjs)는 `node tests/e2e/remote-workspace/power.mjs <로컬-product>`로 실행합니다. 루프백 안내 서버와 숨김 앱 두 개에서 충전 상태·배터리 잔량을 주입하고 깨우기 패킷을 소켓 전송 전에 가로챕니다. 연결이 성립된 수신 세션만 세며 마지막 연결이 닫히면 접속 중 정책을 해제합니다. 배터리 경고와 원격 설정 변경 차단, 깨우기 대기·취소와 상대가 온라인으로 돌아올 때의 접속을 검증합니다. 물리 배터리·실제 네트워크 기상은 별도 확인합니다.
+- 전원 정책과 깨우기 대상은 기기별 암호화된 그룹 등록 파일에 저장합니다. 이전 `awake` 값은 전원 연결 정책으로 변환합니다. MAC 주소를 안내 서버·그룹 명단·원격 창에 보내지 않습니다. 깨우기는 로컬 창의 명시적인 요청에 한해 저장 시와 같은 인터페이스·사설 IPv4 서브넷에서 브로드캐스트합니다. 시험용 네트워크를 실제 사무실이나 가정의 장비에 적용하지 마세요.
+- [재접속과 단절 검사](../tests/e2e/remote-workspace/reliability.mjs)는 `node tests/e2e/remote-workspace/reliability.mjs <로컬-product>`로 실행합니다. 숨김 프로필 세 개에서 호스트의 종료 통지 한 건을 지연시키고 즉시 재접속, 별도 창·다른 기기의 조작권 유지, Enter 직후 단절, 업로드·다운로드 중단과 처음부터 재전송을 확인합니다. 실제 어댑터는 유지하고 시험 연결에만 WebRTC 연결 끊김을 주입합니다.
+- 위 `product.mjs`의 마지막 인자 뒤에 `--reliability`를 추가하면 Mac에서 Windows로 조합·붙여넣기 8회를 반복한 뒤 두 기기 사이에서 [64 MiB 이상 파일의 단절과 해시](../tests/e2e/remote-workspace/transfer-check.mjs)를 확인합니다. `--echo`는 입력을 40회 반복합니다. `--soak 35`는 [35분 동안](../tests/e2e/remote-workspace/soak.mjs) 5초 간격으로 원격 PTY에 합성 문자열을 보내고 창을 재개방합니다. 양쪽 Electron 프로세스의 작업 집합 합계와 CPU를 30초마다 표본 추출합니다. 트래픽은 보기 창의 선택된 WebRTC 후보 쌍 통계이고 지연은 키 입력 요청부터 원격 바이트 수가 화면에 반영될 때까지입니다.
+- [MacBook 현장 시험](../tests/e2e/remote-workspace/air.mjs)은 Mac의 독립된 `--product` 빌드에 이 파일을 복사하고 시험용 HOME·TMPDIR에서 실행합니다. 기본 `node air.mjs`는 숨김 모드로 모의 CLI를 사용합니다. 사용자가 실제 화면과 계정 사용을 요청한 경우에만 `PASSPORT_AIR_HOME`에 실제 로그인 홈을 지정하고 `node air.mjs --show`로 충전기 전환, 재접속 후 물리 한글 입력과 Claude Code 단일 응답을 확인합니다. `--show --ime-only`는 충전기 전환이나 Claude 실행 없이 물리 입력을 재검사합니다. `--claude-only`는 숨김 모드에서 자동 입력 후 실제 Claude를 호출합니다. 실제 호출은 계정 사용량이 발생합니다. 사용자 IME 입력은 지정된 두 글자와 편집 키만 판별하고 임시 프로필은 종료 시 삭제합니다.
+- 보기 창이 이미 종료된 직결의 식별자만 로컬 메모리에 최대 48개·60초 동안 유지합니다. 같은 상대에게 새로 직결한 뒤 첫 작업공간을 받으면 패널 구독 전에 종료 목록을 보냅니다. 수신 측은 첫 요청에서만 현재 연결과 다른 동일 기기의 수신 연결을 정리합니다. 새 창에 이전 조작권이나 미확인 입력은 전달하지 않습니다.
+
+- [세 기기 동시 접속](../tests/e2e/remote-workspace/mesh.mjs)은 `product.mjs` 대신 `mesh.mjs`를 지정하고 같은 인자 뒤에 두 번째 Mac의 SSH 별칭, product 절대 경로, Node 절대 경로를 추가합니다. 안내 서버는 첫 번째 Mac에서 실행합니다. 세 기기를 고리 모양으로 동시 연결한 뒤 방향을 바꿔 여섯 경로에서 입력 해시를 비교합니다. 서버가 멈춘 동안 기존 연결은 입력을 계속 받고 새 접속은 거부해야 합니다. 같은 서버를 다시 시작하고 조작 창 렌더러 종료·기기 회수·조작권 충돌도 확인합니다.
+- `mesh.mjs`의 마지막 인자로 `--lan-only`를 추가하면 Cloudflare STUN에 시험 기기들의 주소와 포트가 전달됩니다. 이 모드는 시험 렌더러가 상대 SDP를 적용할 때 사설 IPv4의 `srflx` 후보만 남깁니다. mDNS나 공유기의 공인 주소를 통해 우회하지 않고도 연결되어야 합니다. 기본 시험은 내장 STUN을 씁니다.
+- [내부망 후보](../src/main/remote/lan.ts)는 서명이 검증된 제안에 응답할 때 수집합니다. 안내 서버 연결에 쓰인 자기 사설 IPv4에서만 임시 UDP 소켓을 열고 같은 주소의 요청에만 답합니다. 수집이 끝나거나 연결이 폐기되면 즉시 닫고 최대 수명은 6.5초입니다. 두 SDP에서 공통으로 확인된 외부 IPv4가 없으면 추가한 사설 주소를 서명 전에 제거합니다. 주소 일치 여부는 기기 승인이나 인증에 쓰지 않습니다.
+- `reliability.mjs <로컬-product> --extended`는 시험 서버와 직결을 함께 끊고 55초 후 같은 그룹의 서버를 재시작합니다. 자동 재접속 후 조작권을 다시 요청하고 원래 PTY와 입력 해시를 대조합니다. 기본 재시도 간격은 3·6·9·12·15·15·15초입니다. 네트워크 복구 이벤트가 재시도를 앞당길 수 있으며 시도마다 소요되는 접속 시간은 별도입니다.
+- [프로세스 재시작](../tests/e2e/remote-workspace/crash.mjs)은 `node tests/e2e/remote-workspace/crash.mjs <로컬-product>`로 실행합니다. 루프백 호스트는 살려 두고 일회용 프로필 경로를 대조한 뒤 조작 앱의 실제 메인 프로세스만 세 번 강제 종료합니다. 재가입 없이 기존 등록, 보기 상태, 첫 조작 요청, 입력 원문과 원격 PTY를 확인합니다. 시험 중 강제로 종료한 앱을 정상 종료 통계에 넣지 않습니다.
+- 연결 종료 신호는 등록 기기가 상대·연결 ID·상대의 일회용 연결값과 함께 서명하며 작업 데이터가 없습니다. 호스트는 보낸 기기와 ID가 일치하는 수신 연결만 닫습니다. 안내 서버가 끊겼거나 조작 앱이 갑자기 종료되면 다음 직결의 첫 요청에서 최근에 닫은 연결 ID와 앱 실행별 난수를 대조합니다. 같은 기기의 이전 실행과 종료된 창만 정리하며 조작권은 새로 요청합니다.
+
+#### Mac 잠금과 크롬 원격 전송량 실기
+
+[실기 스크립트](../tests/e2e/remote-workspace/live.mjs)는 위의 `--product` 빌드와 접속 인자를 사용합니다. Windows에서 `node tests/e2e/remote-workspace/live.mjs <Windows-product> <Mac-SSH-별칭> <Mac-product-절대경로> <Mac-node-절대경로> <Mac-LAN-IPv4> <사용하지-않는-포트> <hidden|desktop|locked|tui>`를 실행합니다. Mac에 Python 3와 Git이 필요하며, 지정한 Node 옆의 `codex`가 로그인돼 있어야 합니다. **실제 계정의 사용량이 발생합니다.** `tui`는 11건을 전송하고 나머지 모드는 `codex exec --ephemeral`로 1건을 전송합니다. 계정 정보와 Chrome 원격 PIN은 수집하지 않습니다.
+
+- [Claude 대화형 화면](../tests/e2e/remote-workspace/claude.mjs)은 같은 명령의 마지막 모드로 `claude`를 지정합니다. Codex는 필요하지 않습니다. Mac 로그인 계정의 `~/.local/bin/claude`와 GUI 세션이 필요합니다. 앱은 숨김 모드로 실행하며 [일회용 실행 항목](../tests/e2e/remote-workspace/claude-host.sh)은 작업 폴더 안에서만 만들고 종료 시 해제합니다. 폴더와 Node 경로에는 영문·숫자·마침표·밑줄·하이픈을 사용합니다. 신뢰 확인은 직접 만든 빈 시험 폴더에 한정합니다.
+- 실제 계정 사용이 허용된 경우에만 실행합니다. `claude --smoke`는 질문을 제출하지 않고 초안 편집·재접속·취소를 한 번씩 검사합니다. `claude`는 30분간 도구·MCP·프롬프트 기록을 끄고 한글 질문 7회, 혼합 150줄 붙여넣기 2회, 초안 수정·취소 54회, 창 재접속 5회를 진행합니다. 프로세스와 세션 세대, 응답 표식, 처음 보낸 단어의 재현을 확인합니다. 송수신량은 조작권 획득 이후 연결별 WebRTC 카운터 증분을 더합니다. Claude의 서비스 통신이나 화면에 넣은 모든 문자의 원문 일치까지 측정하지는 않습니다.
+- Windows의 종료 검사는 같은 설치 경로에서 새로 시작한 터미널 프로세스를 모두 대조합니다. 같은 실행 파일을 쓰는 실기는 순서대로 실행하세요.
+- `crash.mjs <로컬-product> --repeat-input`은 프로세스 종료 없이 조합 취소 직후 한글·영문·이모지 입력과 Backspace를 200회 반복합니다. `reliability.mjs <로컬-product> --local-input`은 로컬에서 한글 조합 직후 영문 입력을 500회 대조합니다. 전원 검사의 잠금·절전·복귀는 시험 프로세스에 주입한 이벤트이며 실제 OS 잠금과 구분합니다.
+
+- `hidden`은 두 시험 앱을 숨겨 Codex 응답, 로컬 터미널과 루프백 SSH의 한영 입력·150줄 붙여넣기를 대조합니다.
+- `desktop`은 사용자가 실제 화면 비교를 요청했을 때만 사용합니다. Mac 시험 창을 표시하고 Windows의 크롬 원격 데스크톱에서 해당 Mac에 접속합니다. `WAITING_FOR_CHROME` 이후 창이 보이면 Windows에서 `New-Item -Path '<Windows-product>/chrome-ready' -ItemType File -Force`로 이번 실행의 준비를 알립니다. 시험이 끝날 때까지 화면 조작을 멈춥니다. 입력은 Passport에서만 발생합니다. 두 앱의 Mac `nettop` 송수신 합계를 비교하고 초기 접속과 유휴 구간은 따로 기록합니다. 소켓 변화나 WebRTC 전송량 누락으로 실패한 구간은 폐기합니다.
+- `locked`는 사용자가 Mac을 직접 잠근 뒤 실행하거나 `WAITING_FOR_LOCK`에서 3분 안에 잠급니다. 잠금 표시 두 가지를 확인하고 입력·보기 창 종료·4초 대기·재접속 후 세 작업을 검사합니다. 잠금 전환과 이미 잠긴 상태에서 시작한 시험을 구분합니다. 시험은 화면 잠금을 해제하지 않습니다.
+- [`tui` 장시간 시험](../tests/e2e/remote-workspace/tui.mjs)은 30분간 하나의 대화형 Codex를 유지합니다. Mac의 새 비공개 시험 디렉터리에만 설정과 대화 기록을 만들고 기존 파일 로그인을 심볼릭 링크로 참조합니다. 한영 입력·수정, 150줄 붙여넣기 두 번, 응답 도중과 초안 편집 중 보기 창 닫기·재접속을 검사합니다. 질문 원문의 SHA-256을 시험 대화의 수신 기록과 대조하고 답변별 표식과 마지막 답변의 첫 요청 기억 여부를 확인합니다. `control blocked`는 첫 조작 요청 실패입니다. 이전 창이 사라진 뒤 재시도가 성공해도 최초 실패를 따로 보고합니다. 연결별 WebRTC 카운터 차이를 합산하며, 첫 화면을 받기 전의 전송량과 연결 사이 공백은 제외합니다.
+
+**키체인 확인**에는 별도의 [Mac용 검사](../tests/e2e/remote-workspace/keychain.mjs)를 사용합니다. 실제 계정의 HOME을 유지한 채 Mac에서 `node <Mac-product-절대경로>/keychain.mjs --locked-login <사용하지-않는-포트>`를 실행합니다. 해당 실행 세션에서 기본 로그인 키체인의 잠금 상태를 먼저 확인합니다. 이 검사는 사용자 키체인을 잠그거나 해제하지 않습니다.
+
+- Playwright의 Electron 실행기는 시험 키체인을 강제로 사용합니다. 로그인 키체인 검사는 Electron을 직접 실행해 모의 스위치가 없는지 확인하고 제품의 `Group`과 `safeStorage`로 새 등록을 시도합니다. 거절 시 시험 프로필에 기기 파일이 없어야 합니다.
+- [임시 키체인 시험](../tests/e2e/remote-workspace/private-keychain.mjs)은 독립된 macOS 키체인을 만들고 두 시험 기기를 루프백 안내 서버에 등록합니다. 제품의 `Group`에 시험용 저장소를 연결해 실제 키체인 잠금 뒤 서명 교환, 기기 키 읽기와 설정 쓰기 거절, 등록 데이터 유지, 해제 뒤 재시작을 검사합니다. 일반 앱의 GUI 로그인 세션과 SSH 세션의 키체인 상태는 구분합니다. 종료할 때 임시 키체인을 삭제하고 검색 목록이 그대로인지 확인합니다.
+
+잠자기를 확인할 때는 `pmset -g assertions`와 `pmset -g log`를 함께 확인합니다. 화면 잠금, 본체 잠자기, 네트워크에 반응하는 부분 기상(DarkWake), 일반 기상을 구분합니다. 준비용 `caffeinate` 등 외부 절전 방지가 켜진 구간은 Passport 자체의 절전 방지 검증에서 제외합니다. 각 시험이 끝나면 양쪽의 시험 프로세스와 포트를 확인하고 작업에 만든 준비 파일, 시험 빌드, 의존성과 임시 프로필을 정리합니다.
+
 ## E2E 실행과 작성
 
 GUI 시험 소스는 **`tests/e2e/` 하나**입니다. 릴리즈는 같은 시험을 소스 앱과 최종 설치 파일에서 각각 실행합니다. `tests/release.test.mjs`는 manifest·해시·GUI 판정·게시 정책을 검사하는 Node 회귀 시험이며 별도의 GUI E2E가 아닙니다.
@@ -211,6 +267,9 @@ OS 기능은 `src/main/platform/contracts.ts`의 타입 계약과 `darwin/`·`wi
 | `PtyBehavior` | PTY마다 새 인스턴스 생성. 출력은 큐에 넣기 전에 observe, input은 동기 문자열 변환이며 직접 PTY write 금지. 실제 크기 변경 때 resized 호출. terminate 반환을 네이티브 종료 완료로 보지 않음 |
 | `ClipboardPlatform` | 파일 형식 없음은 `undefined`, 빈 목록은 `[]`, 읽기 실패는 reject. 파일·이미지·텍스트 순서와 비동기 전후 소유 창·세대 재검사 유지 |
 | `DesktopPlatform` | Windows AppUserModelID 설정 → 숨김 생성 → ICO·setAppDetails → ready-to-show → 표시. 숨김 시험의 offscreen 렌더링 여부를 OS 구현이 정하며 표시·포커스 차단 정책을 마지막에 적용 |
+| `batteryPercent` | Windows의 PowerStatus 또는 macOS의 pmset에서 정수 백분율을 읽고 측정 불가 시 null을 사용합니다. 전원 공급원은 Electron의 powerMonitor로 확인합니다. 배터리 사용 중 수신 연결이 있거나 배터리 정책이 ‘항상’일 때만 최초 및 30초마다 조회합니다. 전원 전환·절전·종료 전의 늦은 응답은 폐기합니다. |
+| `powerSource` | Windows는 Electron 전원 이벤트를 사용합니다. Mac은 무인 접속이 활성화된 동안 pmset으로 전원 공급원을 추가 확인합니다. 내장 배터리가 있으면 5초마다 확인하고 데스크톱에서는 최초 확인 뒤 주기 조회를 멈춥니다. |
+| `waitForDeviceStorage` | Windows에서 사용자가 그룹 가입을 요청할 때만 암호화 가능 여부와 프로필의 `Local State` 파일 생성을 확인합니다. 초기화가 15초를 넘으면 등록 정보를 쓰기 전에 중단합니다. Mac은 기존 키체인 처리 경로를 사용합니다. |
 | `ActivityEndpoint` | 생성 → 서버 listen → listening(권한 설정), 연결·서버 종료 → dispose. Mac 소켓과 Windows pipe 차이만 분리; DB 정책은 공통 계층에 둠 |
 | `protectDownload` | Mac quarantine, Windows IAttachmentExecute의 Save와 ZoneId 3 적용 후 파일 해시 재검사. 보호 실패 시 파일 공개 중단; 자동 실행 금지 |
 | `UpdatePlatform` | 설치 루트·helper 이름·업데이트 대상만 OS별로 결정. 설치된 앱의 업데이트는 사용자가 적용을 선택한 경우에만 별도 updater가 수행하며 공유 첨부파일의 `protectDownload` 계약과 혼용하지 않음 |

@@ -11,12 +11,17 @@ import { createDarwinDownload } from "./darwin/download";
 import { createWindowsDownload } from "./win32/download";
 import { darwinUpdate } from "./darwin/update";
 import { windowsUpdate } from "./win32/update";
+import { darwinBatteryPercent, darwinPowerSource } from "./darwin/power";
+import { windowsBatteryPercent } from "./win32/power";
+import { waitForWindowsDeviceStorage } from "./win32/device-storage";
 
 // Factories only capture dependencies. Reading shells, opening OS services and
 // creating sockets must wait for an explicit call by the owning service.
 const services: Record<string, PlatformServices> = {
   darwin: {
     id: "darwin",
+    batteryPercent: darwinBatteryPercent,
+    powerSource: darwinPowerSource,
     terminal: createDarwinTerminal(),
     clipboard: createDarwinClipboard(),
     desktop: darwinDesktop,
@@ -27,6 +32,8 @@ const services: Record<string, PlatformServices> = {
   },
   win32: {
     id: "win32",
+    waitForDeviceStorage: waitForWindowsDeviceStorage,
+    batteryPercent: windowsBatteryPercent,
     terminal: createWindowsTerminal(),
     clipboard: createWindowsClipboard(),
     desktop: windowsDesktop,

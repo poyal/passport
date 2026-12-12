@@ -3,4 +3,5 @@ resources/terminal/autosuggestions/zsh/** -text
 resources/terminal/autosuggestions/*.bash text eol=lf
 resources/terminal/autosuggestions/*.zsh text eol=lf
 resources/terminal/editing/*.bash text eol=lf
+tests/e2e/remote-workspace/*.sh text eol=lf
 resources/terminal/editing/*.zsh text eol=lf

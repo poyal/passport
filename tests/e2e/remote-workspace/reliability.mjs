@@ -1,0 +1,266 @@
+// Exercise the production controller and real WebRTC peers with disposable
+// profiles. Only delay the host's close notification for one specific link.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { interrupt, reconnect, observe, largeFile } from "./transfer-check.mjs";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { expect } from "@playwright/test";
+import { beginWindowsPtyAudit } from "../../../scripts/windows-pty-audit.mjs";
+
+const root = path.resolve(process.argv[2]);
+const { product } = await import(pathToFileURL(path.join(root, "station.mjs")));
+const probe = createServer();
+probe.listen(0, "127.0.0.1");
+await once(probe, "listening");
+const { port } = probe.address();
+await new Promise((resolve) => probe.close(resolve));
+const audit = await beginWindowsPtyAudit(process.cwd());
+const apps = [];
+const launch = async () => {
+  const instance = await product();
+  apps.push(instance);
+  return instance;
+};
+const digest = (text) => createHash("sha256").update(text).digest("hex");
+const button = (p, name) => p.getByRole("button", { name, exact: true });
+async function take(page) {
+  await button(page, "조작하기").first().click();
+  await expect(
+    page.locator(".controlled, .remote-alert").first(),
+  ).toBeVisible();
+  assert.equal(
+    await page.locator(".controlled").count(),
+    1,
+    "First control request was rejected: " +
+      (await page.locator(".remote-alert").allTextContents()),
+  );
+}
+async function delayClose(host, sid) {
+  await host.station.app.evaluate(({ ipcMain }, sid) => {
+    const handlers = ipcMain._invokeHandlers;
+    const original = handlers.get("remote:request");
+    if (typeof original !== "function") throw Error("Cannot delay close");
+    handlers.set("remote:request", (event, msg) => {
+      if (msg.kind === "closed" && msg.sid === sid) return { value: undefined };
+      return original(event, msg);
+    });
+    globalThis.restoreLabClose = () => handlers.set("remote:request", original);
+  }, sid);
+}
+async function main() {
+  const host = await launch(),
+    viewer = await launch();
+  const h = host.commands,
+    w = viewer.commands;
+  const text = await h.guide({ address: "127.0.0.1", port });
+  const id = await h.join({ text, name: "Lab host" });
+  await expect.poll(async () => (await h.state()).status).toBe("온라인");
+  async function join(c, name) {
+    const who = await c.join({ text, name });
+    await expect
+      .poll(async () => (await h.state()).requests.some((d) => d.id === who))
+      .toBe(true);
+    await h.approve(who);
+    await expect.poll(async () => (await c.state()).status).toBe("온라인");
+    return who;
+  }
+  const first = await join(w, "Lab viewer");
+  const initial = await h.start();
+  const target = { id, identity: initial.identity };
+  let transcript = "작성 중";
+  const local = host.station.page;
+  await local.locator(".xterm-helper-textarea").last().focus();
+  const ime = await local.context().newCDPSession(local);
+  try {
+    const iterations = process.argv[3] === "--local-input" ? 500 : 40;
+    for (let i = 0; i < iterations; i++) {
+      for (const [composition, text] of [
+        ["ㅇ", "이"],
+        ["ㄱ", "거"],
+      ]) {
+        await ime.send("Input.imeSetComposition", {
+          text: composition,
+          selectionStart: 1,
+          selectionEnd: 1,
+        });
+        await ime.send("Input.insertText", { text });
+      }
+      await local.keyboard.insertText("P");
+      await local.keyboard.insertText("assport ");
+      transcript += "이거Passport ";
+    }
+    await expect
+      .poll(async () => host.station.commands.mismatch(transcript), {
+        timeout: 10000,
+      })
+      .toMatchObject({ index: Buffer.byteLength(transcript), delta: 0 });
+    console.log(
+      "PASS",
+      iterations,
+      "local Korean composition to immediate plain-text transitions",
+    );
+  } finally {
+    await ime.detach();
+  }
+  if (process.argv[3] === "--local-input") return;
+  await observe(viewer);
+  async function open() {
+    const event = viewer.station.app.waitForEvent("window");
+    await w.open(target);
+    return await event;
+  }
+  let page = await open();
+  await take(page);
+  const incoming = async () =>
+    (await h.state()).connections.filter((c) => c.incoming);
+  const old = (await incoming()).find(
+    (c) => c.device === first && c.panes === 1,
+  );
+  assert(old);
+  await delayClose(host, old.sid);
+  // Keep the second, signed close path offline as well. A subsequent
+  // same-device connection should still retire its own defunct link.
+  await h.stop();
+  await expect.poll(async () => (await w.state()).status).not.toBe("온라인");
+  await w.closeView();
+  assert((await incoming()).some((c) => c.sid === old.sid && c.panes === 1));
+  await h.guide({ address: "127.0.0.1", port });
+  await expect
+    .poll(
+      async () => (await w.state()).devices.filter((d) => d.online).length,
+      { timeout: 18000 },
+    )
+    .toBe(2);
+  const start = Date.now();
+  page = await open();
+  await take(page);
+  assert(!(await incoming()).some((c) => c.sid === old.sid));
+  await host.station.app.evaluate(() => {
+    globalThis.restoreLabClose();
+    delete globalThis.restoreLabClose;
+  });
+  console.log(
+    "PASS stale ownership released before first click",
+    Date.now() - start,
+    "ms",
+  );
+  const exact = async () => {
+    await expect
+      .poll(async () => (await h.info()).hash, { timeout: 10000 })
+      .toBe(digest(transcript));
+    const state = await h.info();
+    assert.equal(state.generation, initial.generation);
+    assert.equal(state.pid, initial.pid);
+  };
+  for (let i = 0; i < 5; i++) {
+    if (i) {
+      page = await open();
+      await take(page);
+    }
+    await page.keyboard.insertText("한글" + i);
+    transcript += "한글" + i;
+    await exact();
+    await w.closeView();
+  }
+  page = await open();
+  await take(page);
+  console.log("PASS five immediate reopenings, first click, original PTY");
+  const other = await launch();
+  const third = await join(other.commands, "Lab third");
+  await other.commands.open(target);
+  await other.commands.conflict();
+  const next = viewer.station.app.waitForEvent("window");
+  await button(page, "별도 창").click();
+  const pop = await next;
+  await button(pop, "조작하기").click({ timeout: 20000 });
+  await expect(pop.locator(".remote-alert")).toContainText("다른 기기");
+  await button(pop, "닫기").click();
+  await button(page, "조작 중 · 반납").click();
+  await w.released();
+  await take(pop);
+  await w.closeView();
+  page = await open();
+  await w.conflict();
+  await expect(pop.locator(".controlled")).toHaveCount(1);
+  await pop.keyboard.insertText("팝업");
+  transcript += "팝업";
+  await exact();
+  await h.reclaim();
+  await expect(pop.locator(".controlled")).toHaveCount(0);
+  await other.commands.take();
+  await w.closeView();
+  page = await open();
+  await w.conflict();
+  assert((await incoming()).some((c) => c.device === third && c.panes === 1));
+  await other.commands.submit();
+  transcript += "\r";
+  await exact();
+  await h.reclaim();
+  await other.commands.released();
+  await other.commands.closeView();
+  await pop.evaluate(() => window.close());
+  await button(page, "닫기").click();
+  await take(page);
+  console.log(
+    "PASS independent popout and other device keep live ownership across reconnects",
+  );
+  for (let i = 0; i < 3; i++) {
+    const marker = "단절확인" + i;
+    await page.keyboard.insertText(marker);
+    transcript += marker;
+    await exact();
+    await w.submit();
+    await interrupt(page);
+    await page.keyboard.insertText("offline");
+    await reconnect(page);
+    await expect(button(page, "조작하기")).toBeEnabled();
+    const arrived = (await h.info()).hash;
+    if (arrived === digest(transcript + "\r")) transcript += "\r";
+    else assert.equal(arrived, digest(transcript));
+    const alert = page.locator(".remote-alert");
+    if (await alert.count()) {
+      await expect(alert).toContainText("실행 결과를 확인하세요.");
+      await button(page, "닫기").click();
+    }
+    await take(page);
+    await delay(200);
+    await exact();
+  }
+  console.log(
+    "PASS three interrupted submits with no replay, fresh control and original PTY",
+  );
+  if (process.argv.includes("--extended")) {
+    // Outlast the guide heartbeat timeout. Only the disposable guide and
+    // this viewer lose connectivity. Leave both system adapters untouched.
+    await h.stop();
+    await interrupt(page);
+    await page.keyboard.insertText("must not arrive");
+    await delay(55000);
+    await expect(page.locator(".remote-body")).toHaveCount(0);
+    await exact();
+    await h.guide({ address: "127.0.0.1", port });
+    await expect(page.locator(".remote-body")).toBeVisible({ timeout: 35000 });
+    await expect(page.locator(".controlled")).toHaveCount(0);
+    await take(page);
+    await page.keyboard.insertText("접속복구");
+    transcript += "접속복구";
+    await exact();
+    console.log("PASS automatic recovery after 55s offline without replay");
+  }
+  await largeFile((op) => h[op](), viewer, page);
+  await exact();
+  for (const app of apps) assert(!(await app.commands.visible()));
+  await w.closeView();
+}
+try {
+  await main();
+} finally {
+  const exits = await Promise.allSettled(apps.reverse().map((a) => a.close()));
+  for (const result of exits)
+    if (result.status === "rejected") throw result.reason;
+  if (audit) assert((await audit()).passed);
+}

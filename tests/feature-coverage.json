@@ -10,6 +10,47 @@
   ],
   "features": [
     {
+      "id": "remote-workspace",
+      "name": "그룹 승인과 별도 원격 창",
+      "outcomes": [
+        "등록·해제 서명을 확인하고 승인된 기기만 직결합니다.",
+        "원격 창에서 기존 PTY와 등록 호스트, 쪽지, 파일을 사용하고 로컬 설정 접근을 차단합니다.",
+        "전원별 절전 방지와 배터리 보호 기준을 기기별로 유지하고 원격 창에 잔량 경고를 표시합니다.",
+        "저장된 LAN의 오프라인 등록 기기만 깨우기를 시도하고 온라인 복귀 시 접속합니다.",
+        "다른 창과 기기의 유효한 조작권을 유지하며 닫은 창의 조작권은 재접속 시 정리합니다.",
+        "한영 혼합 입력의 순서, 단절 후 중복 입력 방지 및 중단한 대용량 파일의 재전송 결과를 검증합니다."
+      ],
+      "calls": [
+        "window.move",
+        "session.input",
+        "session.paste",
+        "session.connect",
+        "files.connect",
+        "share.approve",
+        "share.send"
+      ],
+      "unit": [
+        "tests/remote-workspace.test.ts",
+        "tests/remote-routes.test.ts",
+        "tests/remote-power.test.ts"
+      ],
+      "scenario": [
+        "tests/e2e/remote-workspace/product.mjs",
+        "tests/e2e/remote-workspace/mesh.mjs",
+        "tests/e2e/remote-workspace/crash.mjs",
+        "tests/e2e/remote-workspace/claude.mjs",
+        "tests/e2e/remote-workspace/groups.mjs",
+        "tests/e2e/remote-workspace/power.mjs",
+        "tests/e2e/remote-workspace/reliability.mjs",
+        "tests/e2e/remote-workspace/transfer-check.mjs",
+        "tests/e2e/remote-workspace/soak.mjs",
+        "tests/e2e/remote-workspace/air.mjs"
+      ],
+      "e2e": [
+        "background.isolated-windows-accept-terminal-input-and-move-workspaces-withou"
+      ]
+    },
+    {
       "id": "lifecycle",
       "name": "실행·종료·격리",
       "calls": [

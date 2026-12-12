@@ -37,6 +37,7 @@ import { ActivityView } from "./Activity";
 import { Hosts } from "./Hosts";
 import { FilesView } from "./FilesView";
 import { WorkspaceTemplates } from "./WorkspaceTemplates";
+import { GroupMenu } from "./remote/GroupMenu";
 import { WorkspaceView } from "./Workspaces";
 import { Settings, SecretEditor, blankSecret } from "./Settings";
 import { IconButton, Modal, Tooltips } from "./components";
@@ -1012,6 +1013,7 @@ export function App() {
             {boot.document.workspaces.find((w) => w.id === active)?.name ||
               "로컬 AI · SSH 작업 공간"}
           </span>
+          <GroupMenu />
           <button
             className={`activity-button ${active === "activity" ? "active" : ""}`}
             aria-label="알림함"

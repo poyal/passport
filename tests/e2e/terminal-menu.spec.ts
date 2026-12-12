@@ -106,6 +106,19 @@ async function setup() {
     )
     .toBe("ready");
   await waitForLocalPrompt(page);
+  if (process.platform === "darwin") {
+    // zsh redraws its prompt on resize even after the first prompt appears.
+    // Use a quiet foreground process for the synthetic output in this PTY.
+    await page.evaluate(
+      (id) =>
+        window.passport.call("session.input", {
+          id,
+          data: "printf 'MENU_%s\\n' READY; exec /bin/cat\r",
+        }),
+      target.paneId,
+    );
+    await expect(terminal(page)).toContainText("MENU_READY");
+  }
   return target;
 }
 

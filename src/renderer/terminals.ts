@@ -27,7 +27,10 @@ import {
 import { readControlText } from "../shared/terminal-control";
 import { resumeScreenLimit, type ResumeScreen } from "../shared/session-resume";
 import { bindTerminalMouse } from "./terminal-mouse";
-import { commitMacComposition } from "./terminal-composition";
+import {
+  commitMacComposition,
+  orderCompositionInput,
+} from "./terminal-composition";
 import { bindPromptEditor } from "./prompt-edit";
 type Entry = {
   term: Terminal;
@@ -547,7 +550,10 @@ export function attachTerminal(
 ) {
   const entry = ensureTerminal(id);
   container.append(entry.element);
-  if (!entry.term.element) entry.term.open(entry.element);
+  if (!entry.term.element) {
+    entry.term.open(entry.element);
+    orderCompositionInput(entry.term);
+  }
   applyAppearance(id, appearance);
   entry.resize?.disconnect();
   const fit = () => {

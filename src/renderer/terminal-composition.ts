@@ -1,5 +1,88 @@
 import type { Terminal } from "@xterm/xterm";
 
+// xterm commits the textarea suffix on the next task. Chromium can append
+// plain insertText in the same task after compositionend. In that case the
+// suffix already contains the new text, so a separate input event would put
+// it before the committed syllable and then repeat it.
+export function orderCompositionInput(term: Terminal) {
+  const field = term.textarea!;
+  let committed: string | undefined;
+  let cancelled = false;
+  let prefix = "";
+  let end: ReturnType<typeof setTimeout> | undefined;
+  const reset = () => {
+    committed = undefined;
+    cancelled = false;
+    clearTimeout(end);
+  };
+  // Two syllables can complete before the first callback runs. That callback
+  // then flushes both, leaving the second timer pending after the actual send.
+  term.onData((data) => {
+    if (
+      !cancelled &&
+      committed !== undefined &&
+      data &&
+      committed.endsWith(data)
+    )
+      reset();
+  });
+  field.addEventListener("compositionstart", () => {
+    reset();
+    prefix = field.value;
+  });
+  field.addEventListener("compositionend", (e) => {
+    reset();
+    if (field.value.endsWith(e.data)) {
+      committed = field.value;
+      cancelled = !e.data && field.value === prefix;
+      end = setTimeout(reset, 0);
+    }
+  });
+  term.element!.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.target !== field ||
+        e.isComposing ||
+        [16, 17, 18, 20, 229].includes(e.keyCode)
+      )
+        return;
+      // xterm finalizes synchronously on Backspace/Enter. After cancellation
+      // its end offset may still point inside an earlier, already-sent prefix.
+      // Clear that stale range before xterm's capturing keydown listener.
+      if (cancelled && field.value === committed) field.value = "";
+      reset();
+    },
+    true,
+  );
+  // xterm registers its own capturing input listener on the textarea.
+  term.element!.addEventListener(
+    "input",
+    (e) => {
+      if (
+        e.target !== field ||
+        committed === undefined ||
+        !(e instanceof InputEvent) ||
+        e.isComposing ||
+        e.inputType !== "insertText" ||
+        !e.data ||
+        field.value !== committed + e.data
+      )
+        return;
+      if (cancelled) {
+        // An empty commit has nothing to send. Keep the cancelled suffix
+        // empty until xterm's deferred read (or an intervening Backspace).
+        // Its regular input handler still sends the new text exactly once.
+        field.value = committed;
+        return;
+      }
+      committed = field.value;
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+}
+
 /** Finish AppKit marked text before sending a paste or a modified Return. */
 export function commitMacComposition(term: Terminal, active: boolean) {
   const textarea = term.textarea;

@@ -82,7 +82,7 @@
         }
       ],
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "등록한 Passport 친구와 승인한 쪽지·파일을 주고받기 위해 로컬 네트워크를 사용합니다.",
+        "NSLocalNetworkUsageDescription": "같은 네트워크에서 승인한 내 기기에 직접 연결하고 등록한 친구와 쪽지·파일을 주고받는 데 사용합니다.",
         "NSBonjourServices": [
           "_passport-share._tcp"
         ]
