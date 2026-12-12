@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   AppWindow,
   ArrowUpRight,
-  FileText,
+  Mail,
+  Plus,
+  WifiOff,
   FolderOpen,
   Bell,
   Terminal,
@@ -12,7 +14,7 @@ import type { RemoteWorkspace, RemoteMessage } from "../../shared/remote";
 import type { Activity, TransferJob } from "../../shared/model";
 import { Client } from "./client";
 import { Panels } from "./Workspace";
-import { Files, Notes } from "./Tools";
+import { Files, Notes, type NoteDraft, type SentNote } from "./Tools";
 
 export function Viewer() {
   const [client, setClient] = useState<Client>(),
@@ -29,7 +31,29 @@ export function Viewer() {
     [revision, setRevision] = useState(0),
     [activities, setActivities] = useState<Activity[]>([]),
     [visible, setVisible] = useState(true);
+  // Use only the viewing PC's color preference. Never accept a theme from a peer.
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    let mode = "system";
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        mode === "system" ? (media.matches ? "dark" : "light") : mode;
+    };
+    const stop = window.remotePassport.listen((msg) => {
+      if (msg.kind !== "viewer-color") return;
+      mode = msg.mode;
+      apply();
+    });
+    apply();
+    media.addEventListener("change", apply);
+    return () => {
+      stop();
+      media.removeEventListener("change", apply);
+    };
+  }, []);
   const initialized = useRef(false);
+  const [draft, setDraft] = useState<NoteDraft>({ to: "", text: "", file: "" });
+  const [sent, setSent] = useState<SentNote[]>([]);
   const [adding, setAdding] = useState(false);
   const [unread, setUnread] = useState(new Set<string>());
   const error = (e: Error) => setMessage(e.message);
@@ -129,10 +153,16 @@ export function Viewer() {
   };
   return (
     <div className="remote-view">
-      <header className="remote-line">
+      <header className="app-titlebar remote-heading">
         <AppWindow size={19} />
-        <strong>원격 · {name || "Passport"}</strong>
-        <span>{state ? "직결 · " + stats : status}</span>
+        <strong title={name}>원격 · {name || "Passport"}</strong>
+        <span className={state ? "connected" : ""} role="status">
+          {state
+            ? stats
+              ? "직결 · " + stats
+              : "직결"
+            : status || "연결 준비 중"}
+        </span>
         <button
           onClick={() =>
             void window.remotePassport
@@ -156,9 +186,15 @@ export function Viewer() {
       )}
       {!state || !client ? (
         <div className="remote-empty">
-          <h3>{status}</h3>
+          {status && status !== "직결 시도 중" ? (
+            <WifiOff size={24} />
+          ) : (
+            <AppWindow size={24} />
+          )}
+          <h3>{status || "연결 준비 중"}</h3>
           <button
-            disabled={status === "직결 시도 중"}
+            className="primary"
+            disabled={!client || !status || status === "직결 시도 중"}
             onClick={() => client?.connect()}
           >
             다시 연결
@@ -166,7 +202,7 @@ export function Viewer() {
         </div>
       ) : (
         <div className="remote-body">
-          <aside>
+          <aside aria-label="원격 작업공간">
             <button
               className={active === "files" ? "chosen" : ""}
               onClick={() => setActive("files")}
@@ -178,7 +214,7 @@ export function Viewer() {
               className={active === "notes" ? "chosen" : ""}
               onClick={() => setActive("notes")}
             >
-              <FileText size={15} />
+              <Mail size={15} />
               쪽지
             </button>
             <button
@@ -205,6 +241,7 @@ export function Viewer() {
                   .map((t) => (
                     <button
                       key={t.id}
+                      title={t.name}
                       className={active === t.id ? "chosen" : ""}
                       onClick={() => setActive(t.id)}
                     >
@@ -222,7 +259,7 @@ export function Viewer() {
             ))}
           </aside>
           <main>
-            <div className="remote-tools">
+            <div className="remote-tools workspace-actions">
               <select
                 aria-label="터미널 종류"
                 value={host}
@@ -242,7 +279,7 @@ export function Viewer() {
                 className="primary"
                 onClick={() => add()}
               >
-                새 탭
+                <Plus size={14} /> 새 탭
               </button>
               {!!state.templates.length && (
                 <select
@@ -323,6 +360,10 @@ export function Viewer() {
               error={error}
             />
             <Notes
+              sent={sent}
+              setSent={setSent}
+              draft={draft}
+              setDraft={setDraft}
               client={client}
               revision={revision}
               hidden={active !== "notes"}
@@ -330,7 +371,9 @@ export function Viewer() {
             />
             {active === "activity" && (
               <div className="remote-page">
-                <h2>알림함</h2>
+                <h2>
+                  <Bell size={17} /> 알림함
+                </h2>
                 {!activities.length && <p>새 알림이 없습니다.</p>}
                 {activities.map((a) => (
                   <div className="remote-line" key={a.id}>

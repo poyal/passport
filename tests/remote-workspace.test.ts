@@ -205,6 +205,7 @@ function fixture() {
     invoke: invoke as Environment["invoke"],
     filesClosed: vi.fn(),
     jobs: () => new Map(),
+    shareStatus: vi.fn(() => "delivered" as const),
     protect: vi.fn(),
   };
   const access = new Access();
@@ -241,6 +242,30 @@ function fixture() {
   };
   return { env, invoke, id, tab, access, open };
 }
+it("limits note receipts to sends from this direct session", async () => {
+  const { env, invoke, open } = fixture();
+  const a = open(),
+    b = open(),
+    id = randomUUID();
+  const mock = vi.mocked(env.invoke);
+  mock.mockResolvedValueOnce({ id, state: "preparing" });
+  await a.request("share.send", { text: "test" });
+  const read = async (session: typeof a) => {
+    invoke.mockResolvedValueOnce({
+      peers: [],
+      transfers: [],
+      messages: [],
+    } as never);
+    return (await session.request("inbox", { id })).value.receipts;
+  };
+  expect(await read(b)).toEqual([]);
+  expect(env.shareStatus).not.toHaveBeenCalled();
+  expect(await read(a)).toEqual([{ id, state: "delivered" }]);
+  vi.mocked(env.shareStatus).mockImplementation(() => {
+    throw Error("private details");
+  });
+  expect(await read(a)).toEqual([{ id, state: "unknown" }]);
+});
 it("accepts bounded previous link IDs only at the start of an authenticated session", async () => {
   const { env, access } = fixture();
   const retire = vi.fn();

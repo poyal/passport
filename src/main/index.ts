@@ -2488,6 +2488,7 @@ void app
         document: () => (documentCache ??= store.read()),
         moving: (id) => moves.has(id),
         jobs: () => transfers.jobs,
+        shareStatus: (id) => sharing.status(id).state,
         protect: platform.protectDownload,
         filesClosed: (id) => {
           const finish = () => {

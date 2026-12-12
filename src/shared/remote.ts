@@ -1,5 +1,5 @@
 import type { Layout, SessionState } from "./model";
-import type { ShareSnapshot } from "./share";
+import type { ShareSnapshot, ShareTransferState } from "./share";
 export function isLanAddress(value?: string) {
   if (!value || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
   const octets = value.split(".").map(Number);
@@ -79,6 +79,7 @@ export type RemoteWorkspace = {
 export type Inbox = Pick<ShareSnapshot, "messages" | "transfers" | "error"> & {
   peers: Device[];
   enabled: boolean;
+  receipts?: { id: string; state: ShareTransferState | "unknown" }[];
 };
 export type RemoteMessage = { kind: string; [key: string]: any };
 export type Bridge = {

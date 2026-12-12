@@ -54,6 +54,7 @@ export class RemoteController {
   // remote host. Keep only recently closed outbound link IDs, never live ones.
   private retired = new Map<string, { device: string; until: number }>();
   private viewers = new Map<number, Viewer>();
+  private viewerColor?: string;
   private lastTab = new Map<string, string>();
   private access = new Access();
   private lastWake = 0;
@@ -180,6 +181,14 @@ export class RemoteController {
     this.update();
   }
   update(event?: AppEvent) {
+    if (!event && this.viewers.size) {
+      const mode = this.env.document().settings.colorMode;
+      if (mode !== this.viewerColor) {
+        this.viewerColor = mode;
+        for (const { win } of this.viewers.values())
+          post(win, { kind: "viewer-color", mode });
+      }
+    }
     if (!this.peers.size) return;
     if (event?.kind === "output") {
       for (const p of this.peers.values())
@@ -433,6 +442,10 @@ export class RemoteController {
         return;
       }
       if (msg.kind === "open") {
+        post(win, {
+          kind: "viewer-color",
+          mode: this.env.document().settings.colorMode,
+        });
         for (const p of this.peers.values())
           if (p.win === win) this.drop(p, "다시 연결 중");
         if (!this.group.available(viewer.device))

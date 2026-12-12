@@ -108,6 +108,7 @@ export function GroupMenu() {
               setCreate(false);
               setText("");
               setConfirm("");
+              setError("");
             }}
             className="remote-menu"
           >
@@ -117,7 +118,7 @@ export function GroupMenu() {
                 <span>{live.map((c) => c.name).join(", ")}</span>
               </div>
             )}
-            <div className="remote-line">
+            <div className="remote-line remote-identity">
               <ShieldCheck size={17} />
               <strong>{state?.name || "내 기기"}</strong>
               <code>{state?.id?.slice(0, 12)}</code>
@@ -139,12 +140,17 @@ export function GroupMenu() {
                   });
                 }}
               >
-                <div className="enroll-mode">
+                <div
+                  className="segmented enroll-mode"
+                  role="group"
+                  aria-label="등록 방법"
+                >
                   <button
                     type="button"
                     disabled={joining}
                     aria-pressed={!create}
                     onClick={() => {
+                      if (!create) return;
                       setCreate(false);
                       setText("");
                       setError("");
@@ -157,6 +163,7 @@ export function GroupMenu() {
                     disabled={joining}
                     aria-pressed={create}
                     onClick={() => {
+                      if (create) return;
                       setCreate(true);
                       setText("");
                       setError("");
@@ -204,7 +211,11 @@ export function GroupMenu() {
                     maxLength={1024}
                     disabled={joining}
                     value={text}
-                    placeholder={create ? "passport-create1.…" : "passport1.…"}
+                    placeholder={
+                      create
+                        ? "passport-create1.…"
+                        : "passport-link1.… 또는 passport1.…"
+                    }
                     onChange={(e) => setText(e.target.value)}
                   />
                 </label>
@@ -212,13 +223,15 @@ export function GroupMenu() {
                   승인한 기기끼리는 화면이 잠겨 있어도 이 계정의 셸과 파일을
                   사용할 수 있습니다. 본인이 관리하는 기기만 등록하세요.
                 </p>
-                <button className="primary" type="submit" disabled={joining}>
-                  {joining
-                    ? "기기 등록 준비 중…"
-                    : create
-                      ? "계정 만들고 등록"
-                      : "그룹 가입"}
-                </button>
+                <div className="modal-actions">
+                  <button className="primary" type="submit" disabled={joining}>
+                    {joining
+                      ? "기기 등록 준비 중…"
+                      : create
+                        ? "계정 만들고 등록"
+                        : "그룹 가입"}
+                  </button>
+                </div>
               </form>
             ) : (
               <>
@@ -266,7 +279,10 @@ export function GroupMenu() {
                       </div>
                     ))}
                     {!!live.length && (
-                      <button onClick={() => act("reclaim")}>
+                      <button
+                        className="remote-reclaim"
+                        onClick={() => act("reclaim")}
+                      >
                         모든 패널 조작권 회수
                       </button>
                     )}
@@ -275,59 +291,61 @@ export function GroupMenu() {
                 {state.devices.length > 0 && (
                   <>
                     <h3>내 계정의 기기</h3>
-                    <div className="remote-line">
-                      <i className={state.serverOnline ? "online" : ""} />
-                      <strong>{state.name}</strong>
-                      <code>{state.id?.slice(0, 12)}</code>
-                      <span>이 기기</span>
-                    </div>
-                    {state.devices
-                      .filter((d) => d.id !== state.id)
-                      .map((d) => (
-                        <div className="remote-line" key={d.id}>
-                          <i className={d.online ? "online" : ""} />
-                          <strong>{d.name}</strong>
-                          <code>{d.id.slice(0, 12)}</code>
-                          <span>
-                            {!state.serverOnline
-                              ? "상태 미확인"
-                              : d.online
-                                ? "온라인"
-                                : "오프라인"}
-                          </span>
-                          {!d.online && d.wakeTarget && state.power?.wake ? (
-                            waking === d.id ? (
-                              <button onClick={() => setWaking("")}>
-                                대기 취소
-                              </button>
+                    <div className="device-list">
+                      <div className="remote-line">
+                        <i className={state.serverOnline ? "online" : ""} />
+                        <strong>{state.name}</strong>
+                        <code>{state.id?.slice(0, 12)}</code>
+                        <span>이 기기</span>
+                      </div>
+                      {state.devices
+                        .filter((d) => d.id !== state.id)
+                        .map((d) => (
+                          <div className="remote-line" key={d.id}>
+                            <i className={d.online ? "online" : ""} />
+                            <strong>{d.name}</strong>
+                            <code>{d.id.slice(0, 12)}</code>
+                            <span>
+                              {!state.serverOnline
+                                ? "상태 미확인"
+                                : d.online
+                                  ? "온라인"
+                                  : "오프라인"}
+                            </span>
+                            {!d.online && d.wakeTarget && state.power?.wake ? (
+                              waking === d.id ? (
+                                <button onClick={() => setWaking("")}>
+                                  대기 취소
+                                </button>
+                              ) : (
+                                <button
+                                  disabled={!!waking}
+                                  onClick={() => act("wake", { id: d.id })}
+                                >
+                                  깨우고 접속
+                                </button>
+                              )
                             ) : (
                               <button
-                                disabled={!!waking}
-                                onClick={() => act("wake", { id: d.id })}
+                                disabled={!state.serverOnline || !d.online}
+                                onClick={() => act("connect", { id: d.id })}
                               >
-                                깨우고 접속
+                                접속 <ArrowUpRight size={14} />
                               </button>
-                            )
-                          ) : (
+                            )}
                             <button
-                              disabled={!d.online}
-                              onClick={() => act("connect", { id: d.id })}
+                              className="danger"
+                              onClick={() =>
+                                confirm === d.id
+                                  ? act("remove", { id: d.id })
+                                  : setConfirm(d.id)
+                              }
                             >
-                              접속 <ArrowUpRight size={14} />
+                              {confirm === d.id ? "해제 확인" : "등록 해제"}
                             </button>
-                          )}
-                          <button
-                            className="danger"
-                            onClick={() =>
-                              confirm === d.id
-                                ? act("remove", { id: d.id })
-                                : setConfirm(d.id)
-                            }
-                          >
-                            {confirm === d.id ? "해제 확인" : "등록 해제"}
-                          </button>
-                        </div>
-                      ))}
+                          </div>
+                        ))}
+                    </div>
                     {waking && (
                       <p role="status">
                         깨우기 신호를 보냈습니다. 1분 안에 온라인이 되면

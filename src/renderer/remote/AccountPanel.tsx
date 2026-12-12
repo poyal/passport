@@ -82,7 +82,9 @@ export function AccountPanel({ state }: { state: GroupState }) {
         <code>{state.server || "주소 확인 필요"}</code>
         <button
           aria-expanded={show}
+          disabled={!!busy}
           onClick={() => {
+            if (show) setUrl(state.server || "");
             setShow(!show);
             setError("");
             setMessage("");
@@ -167,7 +169,7 @@ export function AccountPanel({ state }: { state: GroupState }) {
         </div>
       )}
       {key && (
-        <div className="guide-edit">
+        <div className="guide-edit invite-key">
           <p>
             한 기기만 사용 가능 · 10분 유효 · 60초 뒤 숨김. 새로 발급하면 이
             기기에서 발급한 이전 연결키는 취소됩니다.
@@ -192,8 +194,10 @@ export function AccountPanel({ state }: { state: GroupState }) {
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(key);
+                  setError("");
                   setMessage("연결키를 복사했습니다.");
                 } catch {
+                  setMessage("");
                   setError("연결키를 선택하고 복사하세요.");
                 }
               }}

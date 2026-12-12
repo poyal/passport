@@ -18,7 +18,7 @@ import type {
   RemoteMessage,
   Inbox,
 } from "../../shared/remote";
-import type { ShareSnapshot } from "../../shared/share";
+import type { ShareSnapshot, ShareTransferState } from "../../shared/share";
 import { errorMessage } from "../../shared/errors";
 import { Exchange, safeName } from "./exchange";
 import path from "node:path";
@@ -29,6 +29,7 @@ export type Environment = {
   document: () => PassportDocument;
   moving: (id: string) => boolean;
   jobs: () => Map<string, TransferJob>;
+  shareStatus: (id: string) => ShareTransferState;
   filesClosed: (id: string) => void;
   protect: (file: string) => Promise<void>;
   invoke: <K extends Call>(
@@ -113,6 +114,7 @@ export class Access {
   }
 }
 export class WorkspaceSession {
+  private readonly sentNotes: string[] = [];
   private watches = new Map<string, Watch>();
   private unread = new Set<string>();
   private endpoints = new Map<string, number>();
@@ -424,9 +426,24 @@ export class WorkspaceSession {
         await invoke("save", doc, win);
         return;
       }
-      case "inbox":
-        return inbox(await invoke("share.state", undefined, first()));
-      case "share.send":
+      case "inbox": {
+        const box = inbox(await invoke("share.state", undefined, first()));
+        // Only report this session's sends. No paths, error text or arbitrary ID queries.
+        box.receipts = this.sentNotes.map((id) => {
+          try {
+            return { id, state: env.shareStatus(id) };
+          } catch {
+            return { id, state: "unknown" as const };
+          }
+        });
+        return box;
+      }
+      case "share.send": {
+        const result = await invoke("share.send", i, first());
+        this.sentNotes.unshift(result.id);
+        this.sentNotes.length = Math.min(this.sentNotes.length, 8);
+        return result;
+      }
       case "share.approve":
       case "share.cancel":
       case "share.message":
