@@ -133,7 +133,15 @@ export function Viewer() {
         <AppWindow size={19} />
         <strong>원격 · {name || "Passport"}</strong>
         <span>{state ? "직결 · " + stats : status}</span>
-        <button onClick={() => window.close()}>원격 창 닫기</button>
+        <button
+          onClick={() =>
+            void window.remotePassport
+              .request({ kind: "closeViewer" })
+              .catch(() => window.close())
+          }
+        >
+          원격 창 닫기
+        </button>
       </header>
       {batteryWarning && state && (
         <div className="remote-alert" role="alert">

@@ -118,6 +118,11 @@ try {
   const main = await guide("main");
   const a = create("A", main.key);
   await until(() => a.snapshot().devices.length === 1);
+  const personal = process.argv.includes("--accounts")
+    ? await (
+        await import("./accounts.mjs")
+      ).checkAccounts({ guide: main, create, until, other: a })
+    : undefined;
   const udp = createSocket("udp4");
   try {
     const tx = randomBytes(12);
@@ -245,6 +250,12 @@ try {
     assert(restored.active(a.id));
     const restart = await guide("main", main.port);
     assert(restart.key === rotated);
+    if (personal) {
+      await until(() => personal.snapshot().serverOnline);
+      assert.equal(personal.snapshot().accountName, "개인 작업실");
+      assert(!personal.active(a.id) && !a.active(personal.id));
+      console.log("PASS multiple accounts persisted across guide restart");
+    }
     await until(() => restored.available(a.id) && a.available(restored.id));
     assert(!restored.active(b.id));
     console.log("PASS client reconnect after guide crash with original group");
@@ -257,9 +268,17 @@ try {
     await until(() => !restored.probe);
     assert.equal(restored.socket, healthy);
     healthy.pause();
+    let wasAvailableAtDestroy;
+    const destroy = healthy.destroy.bind(healthy);
+    healthy.destroy = (...args) => {
+      const result = destroy(...args);
+      wasAvailableAtDestroy ??= restored.available(a.id);
+      return result;
+    };
     const lost = Date.now();
     restored.checkAfterDisconnect();
     await until(() => healthy.destroyed, 6000);
+    assert.equal(wasAvailableAtDestroy, false);
     await until(() => restored.available(a.id) && a.available(restored.id));
     assert.notEqual(restored.socket, healthy);
     assert(!restored.active(b.id));

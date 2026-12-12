@@ -284,11 +284,42 @@ function attach(station) {
       return key();
     },
     stop,
-    async join({ name, text }) {
+    async createAccount(name) {
+      server.stdin.write("ui\n");
+      for (;;) {
+        const { done, value } = await lines.next();
+        if (done) throw Error("Test guide closed");
+        if (!value.startsWith("관리 화면 ")) continue;
+        const url = new URL(value.split(" ").at(-1));
+        assert.equal(url.hostname, "127.0.0.1");
+        const r = await fetch(url.origin + "/api/provision", {
+          method: "POST",
+          headers: {
+            Origin: url.origin,
+            Authorization: "Bearer " + url.hash.slice(1),
+          },
+        });
+        assert.equal(r.status, 200);
+        const { key } = await r.json();
+        return commands.join({ name, text: key, accountName: "테스트 작업실" });
+      }
+    },
+    invite: () => group("guide.invite"),
+    live: () => page.locator(".remote-launch.live").count(),
+    async join({ name, text, accountName }) {
       await button(page, "원격 접속").click();
+      if (accountName) {
+        await button(page, "계정 만들기").click();
+        await page.getByPlaceholder("예) 내 작업실").fill(accountName);
+      }
       await page.getByPlaceholder("예) 집 Mac").fill(name);
-      await page.getByPlaceholder("passport1.…").fill(text);
-      await button(page, "그룹 가입").click();
+      await page
+        .getByPlaceholder(accountName ? "passport-create1.…" : "passport1.…")
+        .fill(text);
+      await button(
+        page,
+        accountName ? "계정 만들고 등록" : "그룹 가입",
+      ).click();
       await expect
         .poll(
           async () =>
@@ -457,6 +488,10 @@ function attach(station) {
     },
     async closeView() {
       await viewer.evaluate(() => window.close());
+      await expect.poll(() => viewer.isClosed()).toBe(true);
+    },
+    async closeWithButton() {
+      await button(viewer, "원격 창 닫기").click();
       await expect.poll(() => viewer.isClosed()).toBe(true);
     },
     async split() {

@@ -102,10 +102,13 @@ export function listenForSessions() {
       case "offer": {
         const link = new Link(
           sid,
-          (data) =>
+          (data) => {
+            if (data.kind === "leave")
+              return link.close("상대 원격 창이 닫혔습니다.");
             void bridge
               .request({ kind: "request", sid, data })
-              .catch(() => link.close()),
+              .catch(() => link.close());
+          },
           () => links.delete(sid),
           undefined,
           msg.stun,

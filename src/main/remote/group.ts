@@ -1,3 +1,10 @@
+import {
+  displayEndpoint,
+  enrollment,
+  linkKey,
+  parseEndpoint,
+  verifyEndpoint,
+} from "./endpoint";
 import { connect, type TLSSocket } from "node:tls";
 import {
   existsSync,
@@ -8,6 +15,7 @@ import {
 } from "node:fs";
 import {
   hash,
+  random,
   check,
   validId,
   validName,
@@ -30,6 +38,8 @@ import { normalizeMac, wakeNetworks } from "./wake";
 import type { PowerSettings, WakeTarget } from "../../shared/remote";
 type Registration = {
   address: Address;
+  accountName?: string;
+  enrolling?: "create" | "link";
   token?: string;
   id: string;
   secret: string;
@@ -46,6 +56,9 @@ type Vault = {
 };
 export class Group {
   private data?: Registration;
+  private invitation?: { digest: string; done: (valid: boolean) => void };
+  private lastOnline?: number;
+  private inviteUntil?: number;
   private socket?: TLSSocket;
   private retry?: NodeJS.Timeout;
   private timer?: NodeJS.Timeout;
@@ -88,13 +101,25 @@ export class Group {
     );
   }
   available(id: string) {
-    return this.active(id) && this.online.has(id);
+    return this.connected && this.active(id) && this.online.has(id);
+  }
+  // destroy() happens before the close event clears the cached roster.
+  // Do not offer a route through that socket during the gap.
+  private get connected() {
+    return !!this.socket?.writable && !this.socket.destroyed;
   }
   snapshot() {
     const { status, id, requests } = this;
     return {
       id,
       status,
+      accountName: this.data?.accountName,
+      server: this.data ? displayEndpoint(this.data.address) : undefined,
+      serverOnline:
+        this.connected &&
+        (status === "온라인" || status === "기존 기기에서 승인 대기"),
+      lastOnline: this.lastOnline,
+      inviteUntil: this.inviteUntil,
       requests,
       registered: !!this.data || existsSync(this.file),
       name: this.data?.name,
@@ -102,7 +127,7 @@ export class Group {
       power: this.power,
       devices: [...this.members.values()].map((m) => ({
         ...m,
-        online: this.online.has(m.id),
+        online: this.connected && this.online.has(m.id),
         wakeTarget: this.power?.wake ? this.data?.targets?.[m.id] : undefined,
       })),
     };
@@ -138,14 +163,20 @@ export class Group {
       this.setStatus("기기 키를 읽지 못했습니다. OS 보안 저장소를 확인하세요.");
     }
   }
-  join(text: string, name: string) {
+  join(text: string, name: string, accountName?: string) {
     if (this.data || existsSync(this.file))
       throw Error("이미 등록된 기기입니다.");
     if (!validName(name)) throw Error("기기 이름을 확인하세요.");
-    const { address, key } = readInvitation(text);
+    const { address, key, kind } = enrollment(text);
+    if (kind === "create" ? !validName(accountName) : accountName !== undefined)
+      throw Error(
+        "계정 만들기는 개설키와 계정 이름이 필요합니다. 연결키는 기기 추가에서 입력하세요.",
+      );
     this.save({
       address,
       token: key,
+      enrolling: kind,
+      accountName: accountName?.trim().normalize("NFC"),
       ...generateDevice(),
       name,
       log: [],
@@ -153,6 +184,61 @@ export class Group {
       power: initialPower(true),
     });
     this.open();
+  }
+  async setServer(value: string, checkOnly = false) {
+    const d = this.data;
+    if (!d?.log.length) throw Error("등록된 계정이 필요합니다.");
+    const address = parseEndpoint(value, d.address);
+    await verifyEndpoint(address);
+    if (d !== this.data)
+      throw Error("기기 정보가 바뀌었습니다. 다시 확인하세요.");
+    if (!checkOnly) {
+      this.save({ ...d, address });
+      this.open();
+    }
+  }
+  reconnect() {
+    if (!this.data) throw Error("기기를 먼저 등록하세요.");
+    this.open();
+  }
+  invite() {
+    const d = this.data,
+      socket = this.socket;
+    if (!d || !socket || !this.online.has(d.id) || this.invitation)
+      throw Error("안내 서버 연결 상태를 확인하세요.");
+    const token = random(),
+      digest = hash(token);
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => done(false), 7000);
+      const done = (valid: boolean) => {
+        clearTimeout(timer);
+        this.invitation = undefined;
+        if (valid) resolve(linkKey(d.address, token));
+        else
+          reject(
+            Error("연결키 발급을 확인하지 못했습니다. 다시 발급해 주세요."),
+          );
+      };
+      this.invitation = { digest, done };
+      send(socket, { kind: "invite", digest });
+    });
+  }
+  cancelInvite() {
+    const socket = this.socket;
+    if (!socket || !this.id || !this.online.has(this.id) || this.invitation)
+      throw Error("서버 연결을 확인하세요.");
+    const digest = random();
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => done(false), 7000);
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        this.invitation = undefined;
+        if (ok) resolve();
+        else reject(Error("연결키 취소를 확인하지 못했습니다."));
+      };
+      this.invitation = { digest, done };
+      send(socket, { kind: "cancelInvite", request: digest });
+    });
   }
   relocate(text: string) {
     const { address, key } = readInvitation(text);
@@ -172,6 +258,7 @@ export class Group {
     this.stop();
     if (existsSync(this.file)) unlinkSync(this.file);
     this.data = undefined;
+    this.lastOnline = undefined;
     this.members.clear();
     this.setStatus("등록 전");
   }
@@ -250,9 +337,12 @@ export class Group {
   }
   private setStatus(status: string) {
     this.status = status;
+    if (status === "온라인") this.lastOnline = Date.now();
     this.changed();
   }
   stop() {
+    this.invitation?.done(false);
+    this.inviteUntil = undefined;
     clearTimeout(this.retry);
     clearInterval(this.timer);
     clearTimeout(this.probe);
@@ -265,8 +355,10 @@ export class Group {
   }
   private open() {
     this.stop();
-    const d = this.data!;
-    const { host, port, pin, group } = d.address;
+    let d = this.data!;
+    const { host, port, pin } = d.address;
+    let group = d.address.group,
+      selected = false;
     this.setStatus("연결 중");
     // A self-signed server is trusted only after matching the invite's certificate pin.
     const socket = (this.socket = connect({
@@ -305,12 +397,66 @@ export class Group {
         if (this.socket !== socket) return;
         lastResponse = Date.now();
         if (!challenge) {
+          if (msg.kind === "denied" && d.enrolling) {
+            this.stop();
+            this.setStatus(
+              "키 만료·사용 또는 계정 이름 중복 · 이 기기 초기화 후 다시 시도하세요.",
+            );
+            return;
+          }
           if (
             msg.kind !== "challenge" ||
-            msg.group !== group ||
-            !validId(msg.nonce)
+            !validId(msg.nonce) ||
+            !validId(msg.group)
           )
             throw Error();
+          if (!selected && d.enrolling) {
+            if (msg.accounts !== true || !d.token) {
+              this.stop();
+              this.setStatus("안내 서버 업데이트가 필요합니다.");
+              return;
+            }
+            selected = true;
+            const { id, secret, token, name, enrolling: mode } = d;
+            const label = d.accountName ?? "";
+            send(socket, {
+              kind: "enroll",
+              mode,
+              token,
+              id,
+              name,
+              group,
+              label,
+              first:
+                mode === "create"
+                  ? endorse(group, [], id, secret, d)
+                  : undefined,
+              sig: signature(
+                secret,
+                "enroll",
+                msg.nonce,
+                mode,
+                hash(token),
+                id,
+                name,
+                group,
+                label,
+              ),
+            });
+            return;
+          }
+          if (msg.group !== group) {
+            if (!selected && msg.accounts === true) {
+              selected = true;
+              send(socket, { kind: "select", group });
+              return;
+            }
+            if (!selected || d.enrolling !== "link" || d.log.length)
+              throw Error();
+            group = msg.group;
+            d = { ...this.data!, address: { ...this.data!.address, group } };
+            this.save(d);
+          }
           challenge = msg.nonce;
           problem = "기기 서명 확인 실패 · 재시도 중";
           const { id, name, secret, token } = d;
@@ -318,8 +464,11 @@ export class Group {
             kind: "hello",
             id,
             name,
-            token,
-            first: token ? endorse(group, [], id, secret, d) : undefined,
+            token: d.enrolling ? undefined : token,
+            first:
+              token && !d.enrolling
+                ? endorse(group, [], id, secret, d)
+                : undefined,
             sig: signature(secret, "hello", group, challenge, id, name),
           });
           this.timer = setInterval(() => {
@@ -327,6 +476,14 @@ export class Group {
             if (Date.now() - lastResponse >= 36000) socket.destroy();
             else send(socket, { kind: "ping" });
           }, 12000);
+          return;
+        }
+        if (
+          (msg.kind === "invited" || msg.kind === "cancelled") &&
+          this.invitation &&
+          this.invitation.digest === msg.digest
+        ) {
+          this.invitation.done(true);
           return;
         }
         if (msg.kind === "pong") {
@@ -341,6 +498,8 @@ export class Group {
           return;
         }
         if (msg.kind === "waiting") {
+          if (validName(msg.accountName) && this.data)
+            this.data.accountName = msg.accountName;
           this.setStatus("기존 기기에서 승인 대기");
           return;
         }
@@ -349,7 +508,11 @@ export class Group {
           const current = this.data!,
             log: Entry[] = msg.log;
           if (!Array.isArray(log) || !log.length) throw Error();
+          const accountName = validName(msg.accountName)
+            ? msg.accountName
+            : current.accountName;
           if (
+            accountName !== current.accountName ||
             log.length !== current.log.length ||
             log.at(-1)?.sig !== current.log.at(-1)?.sig
           ) {
@@ -361,7 +524,14 @@ export class Group {
               ),
             );
             try {
-              this.save({ ...current, token: undefined, log, targets });
+              this.save({
+                ...current,
+                accountName,
+                enrolling: undefined,
+                token: undefined,
+                log,
+                targets,
+              });
             } catch {
               // A verified revocation closes existing WebRTC peers even if
               // the vault is locked. New privileges wait for a durable save.
@@ -382,6 +552,9 @@ export class Group {
             if (this.members.has(p.id) && validId(p.nonce))
               this.online.set(p.id, p.nonce);
           if (this.online.get(current.id) !== challenge) throw Error();
+          this.inviteUntil = Number.isSafeInteger(msg.inviteUntil)
+            ? msg.inviteUntil
+            : undefined;
           this.requests = msg.requests.filter(
             (m: Member) =>
               validId(m.id) && validName(m.name) && !this.members.has(m.id),

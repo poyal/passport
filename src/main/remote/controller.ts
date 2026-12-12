@@ -382,6 +382,29 @@ export class RemoteController {
     win.on("page-title-updated", (e) => e.preventDefault());
     win.on("minimize", () => post(win, { kind: "visible", value: false }));
     win.on("restore", () => post(win, { kind: "visible", value: true }));
+    // Without the guide we cannot send the signed close. Give the direct
+    // channel one bounded chance to release control before renderer teardown.
+    let finishing = false;
+    win.on("close", (event) => {
+      if (
+        finishing ||
+        this.suspended ||
+        win.webContents.isDestroyed() ||
+        win.webContents.isCrashed() ||
+        this.group.available(device)
+      )
+        return;
+      const peer = [...this.peers.values()].find(
+        (p) => p.win === win && p.ready && !p.host,
+      );
+      if (!peer) return;
+      event.preventDefault();
+      finishing = true;
+      post(win, { kind: "leave", sid: peer.sid });
+      setTimeout(() => {
+        if (!win.isDestroyed()) win.close();
+      }, 350).unref();
+    });
     win.webContents.on("render-process-gone", () => win.close());
     win.on("closed", () => {
       this.windowChanged(win);
@@ -405,6 +428,10 @@ export class RemoteController {
   private async request(win: BrowserWindow, msg: RemoteMessage) {
     const viewer = this.viewers.get(win.id);
     if (viewer) {
+      if (msg.kind === "closeViewer") {
+        win.close();
+        return;
+      }
       if (msg.kind === "open") {
         for (const p of this.peers.values())
           if (p.win === win) this.drop(p, "다시 연결 중");
@@ -448,7 +475,20 @@ export class RemoteController {
           await platform.waitForDeviceStorage?.(app.getPath("userData"));
           if (win.isDestroyed() || this.suspended)
             throw Error("기기 등록이 중단되었습니다.");
-          return this.group.join(msg.text.trim(), msg.name.trim());
+          return this.group.join(
+            msg.text.trim(),
+            msg.name.trim(),
+            msg.accountName?.trim(),
+          );
+        case "guide.update":
+        case "guide.verify":
+          return this.group.setServer(msg.url, msg.kind === "guide.verify");
+        case "guide.reconnect":
+          return this.group.reconnect();
+        case "guide.invite":
+          return this.group.invite();
+        case "guide.cancel":
+          return this.group.cancelInvite();
         case "relocate":
           return this.group.relocate(msg.text.trim());
         case "forget":

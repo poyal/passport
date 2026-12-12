@@ -18,12 +18,16 @@ export class Client {
   private connecting = false;
   private prior?: { ids: string[]; instance: string };
   private retry?: number;
+  private leave = () => {
+    if (this.established) this.link?.send({ kind: "leave" });
+  };
   private online = () => {
     if (this.retry !== undefined && !this.closed) void this.connect();
   };
   listeners = new Map<string, (msg: RemoteMessage) => void>();
   constructor(private event: (msg: RemoteMessage) => void) {
     window.addEventListener("online", this.online);
+    window.addEventListener("beforeunload", this.leave);
     this.off = bridge.listen((msg) => {
       if (msg.kind === "peer-online") {
         this.online();
@@ -34,6 +38,7 @@ export class Client {
         return;
       }
       if (msg.sid !== this.link?.sid) return;
+      if (msg.kind === "leave") this.leave();
       if (msg.kind === "answer") this.link?.accept(msg.sdp);
       if (msg.kind === "stop") this.link?.close(msg.reason);
     });
@@ -132,6 +137,7 @@ export class Client {
   close() {
     this.closed = true;
     window.removeEventListener("online", this.online);
+    window.removeEventListener("beforeunload", this.leave);
     clearTimeout(this.retry);
     this.off();
     this.link?.close();

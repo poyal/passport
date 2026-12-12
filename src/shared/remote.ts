@@ -43,6 +43,11 @@ export type PowerState = {
 export type WakeTarget = { mac: string; network: string };
 export type WakeNetwork = { id: string; name: string };
 export type GroupState = {
+  accountName?: string;
+  server?: string;
+  serverOnline?: boolean;
+  lastOnline?: number;
+  inviteUntil?: number;
   registered: boolean;
   id?: string;
   name?: string;

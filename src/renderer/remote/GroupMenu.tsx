@@ -1,3 +1,4 @@
+import { AccountPanel } from "./AccountPanel";
 import { useEffect, useState } from "react";
 import { MonitorSmartphone, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -8,6 +9,8 @@ import { PowerOptions } from "./PowerOptions";
 export function GroupMenu() {
   const [state, setState] = useState<GroupState>(),
     [open, setOpen] = useState(false),
+    [create, setCreate] = useState(false),
+    [label, setLabel] = useState(""),
     [text, setText] = useState(""),
     [name, setName] = useState(""),
     [error, setError] = useState(""),
@@ -66,18 +69,33 @@ export function GroupMenu() {
       if (kind === "join") setJoining(false);
     }
   };
-  const live = state?.connections.filter((c) => c.incoming) ?? [];
-  const count = state?.requests.length || live.length;
+  const live = state?.connections.filter((c) => c.incoming && c.ready) ?? [];
+  const count = state?.requests.length;
+  const viewers = new Set(live.map((c) => c.device)).size;
+  const liveText = viewers ? "LIVE · " + viewers + "대에 스트리밍 중" : "";
   return (
     <>
       <button
         className={"remote-launch " + (live.length ? "live" : "")}
         aria-label="원격 접속"
+        aria-description={liveText || undefined}
+        title={
+          liveText
+            ? liveText + " · " + live.map((c) => c.name).join(", ")
+            : "원격 접속"
+        }
         onClick={() => setOpen(true)}
       >
-        <MonitorSmartphone size={16} />{" "}
-        {live.length ? "원격 접속 중" : "원격 접속"}
-        {count > 0 && <b>{count}</b>}
+        {viewers ? (
+          <span role="status" className="live-label">
+            {liveText}
+          </span>
+        ) : (
+          <>
+            <MonitorSmartphone size={16} /> 원격 접속
+          </>
+        )}
+        {!!count && <b>{count}</b>}
       </button>
       {open &&
         createPortal(
@@ -86,11 +104,19 @@ export function GroupMenu() {
             wide
             onClose={() => {
               setOpen(false);
+              setLabel("");
+              setCreate(false);
               setText("");
               setConfirm("");
             }}
             className="remote-menu"
           >
+            {!!viewers && (
+              <div className="sharing-alert" role="status">
+                <b>● {liveText}</b>
+                <span>{live.map((c) => c.name).join(", ")}</span>
+              </div>
+            )}
             <div className="remote-line">
               <ShieldCheck size={17} />
               <strong>{state?.name || "내 기기"}</strong>
@@ -106,14 +132,58 @@ export function GroupMenu() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void act("join", { name, text });
+                  void act("join", {
+                    name,
+                    text,
+                    ...(create ? { accountName: label } : {}),
+                  });
                 }}
               >
-                <h3>그룹 가입</h3>
+                <div className="enroll-mode">
+                  <button
+                    type="button"
+                    disabled={joining}
+                    aria-pressed={!create}
+                    onClick={() => {
+                      setCreate(false);
+                      setText("");
+                      setError("");
+                    }}
+                  >
+                    기기 추가
+                  </button>
+                  <button
+                    type="button"
+                    disabled={joining}
+                    aria-pressed={create}
+                    onClick={() => {
+                      setCreate(true);
+                      setText("");
+                      setError("");
+                    }}
+                  >
+                    계정 만들기
+                  </button>
+                </div>
+                <h3>{create ? "새 개인 계정" : "내 계정에 기기 추가"}</h3>
                 <p>
-                  안내 서버에서 받은 등록키를 입력하세요. 첫 기기는 그룹을
-                  만들고, 다음 기기는 등록된 기기 한 대의 승인을 받습니다.
+                  {create
+                    ? "서버 관리 화면에서 앱 개설키를 받아 입력하세요. 첫 기기를 이 계정에 등록합니다."
+                    : "등록한 앱에서 발급한 일회용 연결키를 입력하세요. 기존 그룹 등록키도 사용할 수 있습니다. 첫 기기 외에는 승인이 필요합니다."}
                 </p>
+                {create && (
+                  <label>
+                    계정 이름
+                    <input
+                      required
+                      maxLength={48}
+                      disabled={joining}
+                      placeholder="예) 내 작업실"
+                      value={label}
+                      onChange={(e) => setLabel(e.target.value)}
+                    />
+                  </label>
+                )}
                 <label>
                   기기 이름
                   <input
@@ -126,7 +196,7 @@ export function GroupMenu() {
                   />
                 </label>
                 <label>
-                  그룹 등록키
+                  {create ? "개설키" : "연결키 · 그룹 등록키"}
                   <input
                     required
                     type="password"
@@ -134,7 +204,7 @@ export function GroupMenu() {
                     maxLength={1024}
                     disabled={joining}
                     value={text}
-                    placeholder="passport1.…"
+                    placeholder={create ? "passport-create1.…" : "passport1.…"}
                     onChange={(e) => setText(e.target.value)}
                   />
                 </label>
@@ -143,11 +213,16 @@ export function GroupMenu() {
                   사용할 수 있습니다. 본인이 관리하는 기기만 등록하세요.
                 </p>
                 <button className="primary" type="submit" disabled={joining}>
-                  {joining ? "기기 등록 준비 중…" : "그룹 가입"}
+                  {joining
+                    ? "기기 등록 준비 중…"
+                    : create
+                      ? "계정 만들고 등록"
+                      : "그룹 가입"}
                 </button>
               </form>
             ) : (
               <>
+                {state.server && <AccountPanel key={state.id} state={state} />}
                 {!!state.requests.length && (
                   <>
                     <h3>기기 승인 대기</h3>
@@ -199,7 +274,13 @@ export function GroupMenu() {
                 )}
                 {state.devices.length > 0 && (
                   <>
-                    <h3>내 그룹</h3>
+                    <h3>내 계정의 기기</h3>
+                    <div className="remote-line">
+                      <i className={state.serverOnline ? "online" : ""} />
+                      <strong>{state.name}</strong>
+                      <code>{state.id?.slice(0, 12)}</code>
+                      <span>이 기기</span>
+                    </div>
                     {state.devices
                       .filter((d) => d.id !== state.id)
                       .map((d) => (
@@ -207,7 +288,13 @@ export function GroupMenu() {
                           <i className={d.online ? "online" : ""} />
                           <strong>{d.name}</strong>
                           <code>{d.id.slice(0, 12)}</code>
-                          <span>{d.online ? "온라인" : "오프라인"}</span>
+                          <span>
+                            {!state.serverOnline
+                              ? "상태 미확인"
+                              : d.online
+                                ? "온라인"
+                                : "오프라인"}
+                          </span>
                           {!d.online && d.wakeTarget && state.power?.wake ? (
                             waking === d.id ? (
                               <button onClick={() => setWaking("")}>
@@ -249,7 +336,7 @@ export function GroupMenu() {
                     )}
                     {state.devices.length === 1 && (
                       <p>
-                        다른 기기에서 같은 등록키로 가입하면 여기에 승인 요청이
+                        다른 기기에서 연결키로 가입하면 여기에 승인 요청이
                         표시됩니다.
                       </p>
                     )}
@@ -259,7 +346,7 @@ export function GroupMenu() {
                   </>
                 )}
                 <details>
-                  <summary>안내 서버 주소 갱신</summary>
+                  <summary>등록키로 서버 주소와 STUN 갱신</summary>
                   <p>
                     같은 서버의 주소나 STUN 설정이 바뀌었을 때 새 등록키를
                     입력하세요. 기존 기기 승인은 유지됩니다.

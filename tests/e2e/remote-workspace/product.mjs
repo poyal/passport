@@ -30,20 +30,27 @@ const digest = (text) => createHash("sha256").update(text).digest("hex");
 let one, third;
 async function run() {
   const text = await remote("guide", { address, port });
-  const macId = await remote("join", { text, name: "Lab Mac" });
+  const personal = process.argv[8] === "--personal";
+  const macId = personal
+    ? await remote("createAccount", "Lab Mac")
+    : await remote("join", { text, name: "Lab Mac" });
   await expect
     .poll(async () => (await remote("state")).status, { timeout: 9000 })
     .toBe("온라인");
   console.log("PASS Mac guide and first device");
   one = await product();
   const w = one.commands;
-  const winId = await w.join({ text, name: "Lab Windows" });
+  const winId = await w.join({
+    text: personal ? await remote("invite") : text,
+    name: "Lab Windows",
+  });
   await expect
     .poll(async () => (await remote("state")).requests.length)
     .toBe(1);
   assert(await w.denied(macId));
   await remote("approve", winId);
   await expect.poll(async () => (await w.state()).devices.length).toBe(2);
+  if (personal) assert.equal((await w.state()).accountName, "테스트 작업실");
   console.log("PASS approval required");
   if (process.argv[8] === "--soak") {
     const { soak } = await import("./soak.mjs");
@@ -119,6 +126,8 @@ async function run() {
     return;
   }
   console.log("Windows → Mac", await w.open(macView));
+  await expect.poll(() => remote("live")).toBe(1);
+  assert.equal(await w.live(), 0);
   await w.take();
   await w.input();
   await expect
@@ -130,7 +139,10 @@ async function run() {
   );
   third = await product();
   const t = third.commands;
-  const thirdId = await t.join({ text, name: "Lab 3" });
+  const thirdId = await t.join({
+    text: personal ? await w.invite() : text,
+    name: "Lab 3",
+  });
   await expect.poll(async () => (await w.state()).requests.length).toBe(1);
   assert(await t.denied(macId));
   await w.approve(thirdId);
@@ -149,6 +161,8 @@ async function run() {
     await remote("open", { identity: win.identity, id: winId }),
   );
   await remote("take");
+  await expect.poll(() => w.live()).toBe(1);
+  await expect.poll(() => remote("live")).toBe(0);
   await remote("input");
   await expect
     .poll(async () => (await w.info()).hash, { timeout: 10000 })
@@ -201,7 +215,8 @@ async function run() {
     .toBe(digest(expected + "\r"));
   assert.equal(await remote("visible"), false);
   assert.equal(await w.visible(), false);
-  await w.closeView();
+  await w.closeWithButton();
+  await expect.poll(() => remote("live")).toBe(0);
   console.log("PASS key rotation, removal, guide shutdown, hidden-window mode");
 }
 try {
