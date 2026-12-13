@@ -425,7 +425,10 @@ function attach(station) {
       await button(viewer, "조작하기").first().click();
       await expect(viewer.locator(".remote-alert")).toContainText("다른 기기");
     },
-    async input(previousBytes = Buffer.byteLength("작성 중")) {
+    async input(
+      previousBytes = Buffer.byteLength("작성 중"),
+      echoTimeout = 9000,
+    ) {
       const cdp = await viewer.context().newCDPSession(viewer);
       const started = Date.now();
       try {
@@ -467,7 +470,7 @@ function attach(station) {
         await expect(
           viewer.locator(".remote-screen .xterm-rows").first(),
         ).toContainText("bytes=" + target, {
-          timeout: 9000,
+          timeout: echoTimeout,
         });
         const visible = Date.now();
         await viewer.keyboard.press("Enter");

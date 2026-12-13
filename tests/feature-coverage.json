@@ -47,6 +47,7 @@
         "tests/e2e/remote-workspace/interface.mjs",
         "tests/e2e/remote-workspace/power.mjs",
         "tests/e2e/remote-workspace/reliability.mjs",
+          "tests/e2e/remote-workspace/network.mjs",
         "tests/e2e/remote-workspace/transfer-check.mjs",
         "tests/e2e/remote-workspace/soak.mjs",
         "tests/e2e/remote-workspace/air.mjs"

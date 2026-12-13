@@ -482,14 +482,19 @@ it("allocates independent Windows pipe names without filesystem resources", () =
   first.dispose();
 });
 
-it.skipIf(process.platform === "win32")(
-  "secures a Unix notification socket and removes only its owned directory",
-  async () => {
-    // macOS TMPDIR is already long; nested fixture paths exceed sun_path.
-    const root = fs.mkdtempSync("/tmp/passport-endpoint-");
+it.skipIf(process.platform === "win32").each([0, 19, 32])(
+  "secures and removes a Unix notification socket with %i extra Korean characters in TMPDIR",
+  async (length) => {
+    const root = fs.mkdtempSync(
+      "/tmp/passport-endpoint-" + "한".repeat(length),
+    );
     const endpoint = createDarwinActivityEndpoint(root);
     const server = net.createServer();
     try {
+      expect(Buffer.byteLength(endpoint.address)).toBeLessThan(104);
+      expect(path.dirname(path.dirname(endpoint.address))).toBe(
+        length === 32 ? "/tmp" : root,
+      );
       expect(fs.statSync(path.dirname(endpoint.address)).mode & 0o777).toBe(
         0o700,
       );
