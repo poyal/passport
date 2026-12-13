@@ -198,6 +198,12 @@ for (const mixed of [false, true])
         }, 100);
         const samples: number[] = [],
           rendered: number[] = [],
+          stalls: {
+            second: number;
+            ipc: number;
+            rendered: number;
+            afterReload: boolean;
+          }[] = [],
           memory: { second: number; kib: number }[] = [],
           actions: string[] = [];
         for (let i = 0; i < seconds; i++) {
@@ -208,6 +214,12 @@ for (const mixed of [false, true])
           );
           samples.push(delay.ipc);
           rendered.push(delay.rendered);
+          if (delay.rendered >= 250)
+            stalls.push({
+              second: i,
+              ...delay,
+              afterReload: mixed && i > 300 && i % 300 <= 5 && i % 300 !== 0,
+            });
           if (mixed && i % 60 === 30) {
             const filename = `soak-${i}-한글.txt`;
             await page.evaluate(
@@ -369,6 +381,7 @@ for (const mixed of [false, true])
           inputLoopbackP95Ms: p95,
           renderP95Ms: percentile(rendered, 0.95),
           renderMaxMs: Math.max(...rendered),
+          stalls,
           peakWorkingSetMiB: Math.round(
             Math.max(...memory.map((s) => s.kib)) / 1024,
           ),

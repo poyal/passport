@@ -68,8 +68,9 @@ export function highlightTerminal(
       const columns: number[] = [],
         foreground: boolean[] = [],
         background: boolean[] = [];
+      const scratch = buffer.getNullCell();
       for (let x = 0; x < line.length; x++) {
-        const cell = line.getCell(x)!;
+        const cell = line.getCell(x, scratch)!;
         foreground[x] = cell.isFgDefault();
         background[x] = cell.isBgDefault();
         if (cell.getWidth() === 0) continue;

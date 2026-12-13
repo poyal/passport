@@ -15,6 +15,7 @@ import type { Layout } from "../../shared/model";
 import type { RemoteWorkspace } from "../../shared/remote";
 import { terminalReport } from "../../shared/remote";
 import type { Client } from "./client";
+import { RemoteInput } from "./input";
 type Props = {
   client: Client;
   state: RemoteWorkspace;
@@ -102,9 +103,9 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
     const fail = (e: Error) => {
       if (!disposed) error(e);
     };
-    const input = (data: string, binary = false) => {
-      if (!lease || disposed) return;
-      if (!binary && terminalReport(data)) return;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const burst = new RemoteInput((data, binary) => {
+      if (!lease || disposed || !client.listeners.has(stream)) return;
       void client
         .call("input", {
           ...args,
@@ -113,6 +114,10 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
           data: bs && data === "\x7f" ? "\b" : data,
         })
         .catch(fail);
+    });
+    const input = (data: string, binary = false) => {
+      if (!lease || disposed || (!binary && terminalReport(data))) return;
+      burst.push(data, binary);
     };
     term.onData((data) => input(data));
     term.onBinary((data) => input(data, true));
@@ -134,6 +139,7 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
         .then(async () => {
           if (disposed || lease !== current) return;
           pasteBytes(text);
+          burst.flush();
           await client.call("paste", {
             ...args,
             lease,
@@ -160,10 +166,12 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
         return false;
       return true;
     });
-    toggle.current = () =>
+    toggle.current = () => {
+      burst.flush();
       void client
         .call(lease ? "release" : "take", { ...args, lease })
         .catch(fail);
+    };
     client.listeners.set(stream, (msg) => {
       if (disposed || msg.id !== id) return;
       switch (msg.kind) {
@@ -186,18 +194,20 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
           term.write(msg.data);
           break;
         case "control":
+          if (msg.lease !== lease) burst.cancel();
           lease = msg.lease;
           term.options.disableStdin = !lease;
           setControl(!!lease);
           if (lease) term.focus();
           break;
         case "retry":
+          burst.cancel();
           lease = undefined;
           term.options.disableStdin = true;
           setControl(false);
           setReady(false);
           if (attempt < 8)
-            setTimeout(() => {
+            retry ??= setTimeout(() => {
               if (!disposed) setAttempt((n) => n + 1);
             }, 400);
           else
@@ -206,6 +216,11 @@ function Panel({ id, tab, client, state, error, add }: Props & { id: string }) {
     });
     void client.call("watch", { ...args, generation }).catch(fail);
     return () => {
+      // A voluntary tab switch can drain to the old stream. A lost link
+      // clears its listeners before React unmounts and must never replay.
+      if (client.listeners.has(stream)) burst.flush();
+      else burst.cancel();
+      clearTimeout(retry);
       disposed = true;
       client.listeners.delete(stream);
       void client.call("unwatch", args).catch(() => {});

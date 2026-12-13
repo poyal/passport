@@ -61,6 +61,7 @@ export class Group {
   private inviteUntil?: number;
   private socket?: TLSSocket;
   private retry?: NodeJS.Timeout;
+  private failures = 0;
   private timer?: NodeJS.Timeout;
   private probe?: NodeJS.Timeout;
   private members = new Map<string, Member>();
@@ -204,7 +205,13 @@ export class Group {
   invite() {
     const d = this.data,
       socket = this.socket;
-    if (!d || !socket || !this.online.has(d.id) || this.invitation)
+    if (
+      !d ||
+      !socket ||
+      !this.connected ||
+      !this.online.has(d.id) ||
+      this.invitation
+    )
       throw Error("안내 서버 연결 상태를 확인하세요.");
     const token = random(),
       digest = hash(token);
@@ -225,7 +232,13 @@ export class Group {
   }
   cancelInvite() {
     const socket = this.socket;
-    if (!socket || !this.id || !this.online.has(this.id) || this.invitation)
+    if (
+      !socket ||
+      !this.connected ||
+      !this.id ||
+      !this.online.has(this.id) ||
+      this.invitation
+    )
       throw Error("서버 연결을 확인하세요.");
     const digest = random();
     return new Promise<void>((resolve, reject) => {
@@ -293,7 +306,7 @@ export class Group {
   }
   manage(action: "approve" | "reject" | "remove", id: string) {
     const d = this.data;
-    if (!d || !this.socket || !this.online.has(d.id))
+    if (!d || !this.socket || !this.connected || !this.online.has(d.id))
       throw Error("안내 서버 연결을 확인하세요.");
     const remove = action === "remove",
       target = remove
@@ -332,7 +345,7 @@ export class Group {
     if (!socket || socket.destroyed || !this.online.size || this.probe) return;
     this.probe = setTimeout(() => {
       if (this.socket === socket) socket.destroy();
-    }, 3000);
+    }, 2000);
     send(socket, { kind: "ping" });
   }
   private setStatus(status: string) {
@@ -370,7 +383,7 @@ export class Group {
     let lastResponse = Date.now(),
       challenge = "",
       problem = "안내 서버 TLS 연결 끊김 · 재시도 중";
-    socket.setTimeout(35000, () => socket.destroy());
+    socket.setTimeout(15000, () => socket.destroy());
     socket.on("error", (e: NodeJS.ErrnoException) => {
       const detail =
         e.code === "EHOSTUNREACH" || e.code === "EACCES"
@@ -383,7 +396,15 @@ export class Group {
       if (this.socket !== socket) return;
       this.stop();
       this.setStatus(problem);
-      this.retry = setTimeout(() => this.open(), 5000);
+      // Recover a lost route quickly, then back off if the guide stays down.
+      // Only an authenticated response resets the backoff.
+      const delay = [1000, 2000, 4000, 8000, 12000][
+        Math.min(4, this.failures++)
+      ];
+      this.retry = setTimeout(
+        () => this.open(),
+        delay + Math.floor(Math.random() * 250),
+      );
     });
     socket.once("secureConnect", () => {
       if (this.socket !== socket) return;
@@ -473,9 +494,9 @@ export class Group {
           });
           this.timer = setInterval(() => {
             // TCP writes can keep the idle timer alive on a half-open link.
-            if (Date.now() - lastResponse >= 36000) socket.destroy();
+            if (Date.now() - lastResponse >= 12000) socket.destroy();
             else send(socket, { kind: "ping" });
-          }, 12000);
+          }, 4000);
           return;
         }
         if (
@@ -498,6 +519,7 @@ export class Group {
           return;
         }
         if (msg.kind === "waiting") {
+          this.failures = 0;
           if (validName(msg.accountName) && this.data)
             this.data.accountName = msg.accountName;
           this.setStatus("기존 기기에서 승인 대기");
@@ -560,6 +582,7 @@ export class Group {
               validId(m.id) && validName(m.name) && !this.members.has(m.id),
           );
           problem = "안내 서버 연결 끊김 · 재시도 중";
+          this.failures = 0;
           this.setStatus("온라인");
           return;
         }

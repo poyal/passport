@@ -129,6 +129,19 @@ async function main() {
   // same-device connection should still retire its own defunct link.
   await h.stop();
   await expect.poll(async () => (await w.state()).status).not.toBe("온라인");
+  const hp = host.station.page;
+  await button(hp, "원격 접속").click();
+  await expect(
+    hp.getByText("기존 직결은 유지됩니다.", { exact: false }),
+  ).toBeVisible();
+  await expect(button(hp, "등록 해제")).toBeDisabled();
+  await button(hp, "모든 패널 조작권 회수").click();
+  await w.released();
+  await hp.keyboard.press("Escape");
+  await take(page);
+  console.log(
+    "PASS offline guide, live direct link, local reclaim and fresh lease",
+  );
   await w.closeView();
   assert((await incoming()).some((c) => c.sid === old.sid && c.panes === 1));
   await h.guide({ address: "127.0.0.1", port });
@@ -236,13 +249,18 @@ async function main() {
   console.log(
     "PASS three interrupted submits with no replay, fresh control and original PTY",
   );
-  if (process.argv.includes("--extended")) {
+  const longOutage = process.argv.includes("--long-outage");
+  if (process.argv.includes("--extended") || longOutage) {
     // Outlast the guide heartbeat timeout. Only the disposable guide and
     // this viewer lose connectivity. Leave both system adapters untouched.
     await h.stop();
     await interrupt(page);
     await page.keyboard.insertText("must not arrive");
-    await delay(55000);
+    if (longOutage)
+      await expect(
+        page.getByRole("heading", { name: /네트워크 복구 대기 중/ }),
+      ).toBeVisible({ timeout: 100000 });
+    else await delay(55000);
     await expect(page.locator(".remote-body")).toHaveCount(0);
     await exact();
     await h.guide({ address: "127.0.0.1", port });
@@ -252,10 +270,41 @@ async function main() {
     await page.keyboard.insertText("접속복구");
     transcript += "접속복구";
     await exact();
-    console.log("PASS automatic recovery after 55s offline without replay");
+    console.log(
+      "PASS automatic recovery without replay",
+      longOutage ? "after retry exhaustion" : "after 55s offline",
+    );
   }
   await largeFile((op) => h[op](), viewer, page);
   await exact();
+  await h.stop();
+  await expect.poll(async () => (await h.state()).serverOnline).toBe(false);
+  await button(hp, "원격 접속").click();
+  await button(hp, "연결 끊기").click();
+  await expect.poll(async () => (await incoming()).length).toBe(0);
+  await expect(hp.locator(".remote-launch.live")).toHaveCount(0);
+  await expect(page.locator(".remote-body")).toHaveCount(0);
+  await exact();
+  console.log(
+    "PASS offline emergency disconnect clears LIVE and preserves PTY",
+  );
+  await h.guide({ address: "127.0.0.1", port });
+  await expect
+    .poll(
+      async () => (await w.state()).devices.filter((d) => d.online).length,
+      {
+        timeout: 20000,
+      },
+    )
+    .toBe(3);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await delay(2000);
+  assert.equal((await incoming()).length, 0);
+  assert.equal((await w.state()).connections.length, 0);
+  await expect(page.locator(".remote-body")).toHaveCount(0);
+  console.log(
+    "PASS deliberate disconnect stays closed on guide and OS recovery",
+  );
   for (const app of apps) assert(!(await app.commands.visible()));
   await w.closeView();
 }

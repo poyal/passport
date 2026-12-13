@@ -73,6 +73,8 @@ export function Viewer() {
           break;
         case "offline":
           setState(undefined);
+          setUnread(new Set());
+          setActivities([]);
           setBatteryWarning("");
           setJobs([]);
           setStats("");
@@ -115,12 +117,15 @@ export function Viewer() {
         .catch(() => {});
   }, [tab?.id]);
   useEffect(() => {
-    if (tab && visible && unread.size) {
-      const next = new Set(unread);
-      for (const pane of panes(tab.root)) next.delete(pane.id);
+    if (state && unread.size) {
+      const next = new Set<string>();
+      for (const t of state.tabs) {
+        if (visible && t === tab) continue;
+        for (const p of panes(t.root)) if (unread.has(p.id)) next.add(p.id);
+      }
       if (next.size !== unread.size) setUnread(next);
     }
-  }, [tab, visible, unread]);
+  }, [state, tab, visible, unread]);
   useEffect(() => {
     if (!state) return;
     const id = state.windows.includes(selected) ? selected : state.windows[0];

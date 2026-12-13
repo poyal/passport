@@ -1,9 +1,8 @@
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
 const bridge = window.remotePassport;
-// A guide socket that still accepts writes may take four 12s heartbeat
-// intervals to expire. Keep retrying past its next authentication attempt.
-const reconnectDelays = [3000, 6000, 9000, 12000, 15000, 15000, 15000];
+// Recover short route changes quickly and still cover a minute-long outage.
+const reconnectDelays = [1000, 2000, 4000, 8000, 12000, 15000, 15000, 15000];
 export class Client {
   private link?: Link;
   private seq = 0;
@@ -15,6 +14,7 @@ export class Client {
   private closed = false;
   private attempt = 0;
   private established = false;
+  private waitingForNetwork = false;
   private connecting = false;
   private prior?: { ids: string[]; instance: string };
   private retry?: number;
@@ -22,7 +22,8 @@ export class Client {
     if (this.established) this.link?.send({ kind: "leave" });
   };
   private online = () => {
-    if (this.retry !== undefined && !this.closed) void this.connect();
+    if ((this.retry !== undefined || this.waitingForNetwork) && !this.closed)
+      void this.connect();
   };
   listeners = new Map<string, (msg: RemoteMessage) => void>();
   constructor(private event: (msg: RemoteMessage) => void) {
@@ -53,16 +54,24 @@ export class Client {
     this.pending.clear();
     this.listeners.clear();
     if (this.closed) return;
-    this.event({ kind: "offline", reason });
-    if (
+    const retryable =
       this.established &&
       ![
         "접속 종료",
         "접속 권한이 해제되었습니다.",
         "기기 간 연결 종료",
-      ].includes(reason) &&
-      this.attempt < reconnectDelays.length
-    )
+      ].includes(reason);
+    // Stop polling after the bounded schedule. A later OS/guide online
+    // event can start a fresh link, never restore the old lease or commands.
+    this.waitingForNetwork =
+      retryable && this.attempt >= reconnectDelays.length;
+    this.event({
+      kind: "offline",
+      reason: this.waitingForNetwork
+        ? "네트워크 복구 대기 중 · " + reason
+        : reason,
+    });
+    if (retryable && !this.waitingForNetwork)
       this.retry = window.setTimeout(
         () => this.connect(),
         reconnectDelays[this.attempt++],
@@ -71,6 +80,8 @@ export class Client {
   async connect() {
     if (this.link || this.closed || this.connecting) return;
     this.connecting = true;
+    if (this.waitingForNetwork) this.attempt = 0;
+    this.waitingForNetwork = false;
     clearTimeout(this.retry);
     this.retry = undefined;
     this.event({ kind: "offline", reason: "직결 시도 중" });

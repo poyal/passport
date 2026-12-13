@@ -153,6 +153,11 @@ export class RemoteController {
   }
   private changed() {
     this.power();
+    for (const id of this.lastTab.keys())
+      if (!this.group.active(id)) this.lastTab.delete(id);
+    for (const [sid, item] of this.retired)
+      if (item.until <= Date.now() || !this.group.active(item.device))
+        this.retired.delete(sid);
     for (const p of this.peers.values())
       if (!this.group.active(p.device) || (p.host && !this.group.receiving))
         this.drop(p, "접속 권한이 해제되었습니다.");

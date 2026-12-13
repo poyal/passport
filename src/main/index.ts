@@ -251,11 +251,23 @@ const moves = new Map<
   }
 >();
 const ownerRecord = () => Object.fromEntries(owners);
-let documentCache: ReturnType<Store["read"]> | undefined;
-const workspaceFor = (id: string) =>
-  (documentCache ??= store.read()).workspaces.find((w) =>
-    panes(w.root).some((p) => p.id === id),
-  );
+type SavedDocument = ReturnType<Store["read"]>;
+let documentCache: SavedDocument | undefined;
+const currentDocument = () => (documentCache ??= store.read());
+// Output and its ACK follow the same routing table. Window ownership can
+// change independently, so only index the layout, never the window or lease.
+let indexedLayout: SavedDocument["workspaces"] | undefined;
+const workspaceByPane = new Map<string, SavedDocument["workspaces"][number]>();
+function workspaceFor(id: string) {
+  const layout = currentDocument().workspaces;
+  if (indexedLayout !== layout) {
+    workspaceByPane.clear();
+    for (const w of layout)
+      for (const p of panes(w.root)) workspaceByPane.set(p.id, w);
+    indexedLayout = layout;
+  }
+  return workspaceByPane.get(id);
+}
 const ownerOf = (id: string) => owners.get(workspaceFor(id)?.id || "");
 function controlPanels(): ControlPanel[] {
   return (documentCache ??= store.read()).workspaces.flatMap((workspace) =>
@@ -297,6 +309,8 @@ function isPaneViewed(paneId: string) {
 }
 function publishDocument(document = store.read()) {
   documentCache = document;
+  indexedLayout = undefined;
+  workspaceByPane.clear();
   remote?.update();
   updates?.setIntervalHours(document.settings.updateCheckIntervalHours);
   resume?.configure(document);
@@ -416,7 +430,7 @@ const emit = (event: AppEvent, replay = false) => {
     }
     resume?.dirty(event.id);
     remote?.update(event);
-    logs?.append(event.id, event.data);
+    logs?.append(event.id, event.data, currentDocument().settings);
     activity?.observe(event.id, event.data);
   }
   if (
@@ -431,7 +445,7 @@ const emit = (event: AppEvent, replay = false) => {
       moving.events.push(event);
       return;
     }
-    const destination = windows.get(ownerOf(id) ?? -1);
+    const destination = windows.get(owners.get(workspace?.id || "") ?? -1);
     if (destination && !destination.isDestroyed())
       destination.webContents.send("passport:event", event);
     else if (event.kind === "output") {
@@ -443,7 +457,7 @@ const emit = (event: AppEvent, replay = false) => {
       if (!w.isDestroyed()) w.webContents.send("passport:event", event);
 };
 function shouldAutoLog(id: string) {
-  const document = store.read();
+  const document = currentDocument();
   const pane = document.workspaces
     .flatMap((w) => panes(w.root))
     .find((p) => p.id === id);
@@ -844,8 +858,12 @@ function preview(
     kind,
   };
 }
-function secretFor(hostId: string, override?: Secret, sftp = false) {
-  const document = store.read();
+function secretFor(
+  hostId: string,
+  override?: Secret,
+  sftp = false,
+  document = store.read(),
+) {
   const raw = document.hosts.find((h) => h.id === hostId);
   const host = raw
     ? connectionHost(
@@ -1048,6 +1066,8 @@ async function call<K extends Call>(
         ),
       }));
       const saved = store.save(doc);
+      // Make the new layout visible to ticket checks before asynchronous file cleanup.
+      documentCache = saved;
       resume.configure(saved);
       if (doc.settings.sessionResume && !previous.settings.sessionResume)
         for (const [id, state] of states)
@@ -1101,7 +1121,7 @@ async function call<K extends Call>(
           }
         }
       }
-      logs.prune();
+      logs.prune(saved.settings);
       const allowed = new Set(
         doc.workspaces.flatMap((w) => panes(w.root).map((p) => p.id)),
       );
@@ -1143,12 +1163,12 @@ async function call<K extends Call>(
       return await fs.readFile(result.filePaths[0], "utf8");
     }
     case "session.connect": {
-      let current = store.read();
-      if (
-        !current.workspaces
-          .flatMap((w) => panes(w.root))
-          .some((p) => p.id === i.id && p.hostId === i.hostId)
-      )
+      const findPane = () => {
+        const workspace = workspaceFor(i.id);
+        return workspace && panes(workspace.root).find((p) => p.id === i.id);
+      };
+      const pane = findPane();
+      if (!pane || pane.hostId !== i.hostId)
         throw new Error("현재 작업 배치에 없는 터미널입니다.");
       assertOwned(i.id, caller);
       // Reserve the pane before waiting for a renderer checkpoint or SSH auth.
@@ -1158,22 +1178,13 @@ async function call<K extends Call>(
         ["connected", "connecting"].includes(states.get(i.id)?.status || "")
       )
         return;
-      const pane = current.workspaces
-        .flatMap((w) => panes(w.root))
-        .find((p) => p.id === i.id)!;
       const ticket = randomUUID();
       connectionTickets.set(i.id, ticket);
       const check = () => {
         if (
           connectionTickets.get(i.id) !== ticket ||
           ownerOf(i.id) !== caller.id ||
-          !store
-            .read()
-            .workspaces.flatMap((w) => panes(w.root))
-            .some(
-              (p) =>
-                p.id === i.id && JSON.stringify(p) === JSON.stringify(pane),
-            )
+          JSON.stringify(findPane()) !== JSON.stringify(pane)
         )
           throw new Error("터미널 연결 요청이 취소되거나 변경되었습니다.");
       };
@@ -1182,7 +1193,7 @@ async function call<K extends Call>(
         check();
         closeSession(i.id, true, true);
         resumeMessages.delete(i.id);
-        current = store.read();
+        const current = currentDocument();
         const generation = randomUUID();
         resume.begin(i.id, generation);
         logs.beginConnection(
@@ -1301,7 +1312,7 @@ async function call<K extends Call>(
           }
           return;
         }
-        const { host, secret } = secretFor(i.hostId, i.secret);
+        const { host, secret } = secretFor(i.hostId, i.secret, false, current);
         const startup = host.startupSnippetId
           ? current.snippets.find((s) => s.id === host.startupSnippetId)
               ?.content
@@ -1315,15 +1326,16 @@ async function call<K extends Call>(
           secret,
           startup ? executableCommand(startup) : undefined,
         );
-        const latest = store.read();
-        if (sessions.sessions.get(i.id)?.status === "connected")
-          store.save({
+        if (sessions.sessions.get(i.id)?.status === "connected") {
+          const latest = store.read();
+          const saved = store.save({
             ...latest,
             hosts: latest.hosts.map((h) =>
               h.id === host.id ? { ...h, lastConnected: Date.now() } : h,
             ),
           });
-        publishDocument();
+          publishDocument(saved);
+        }
         return;
       } catch (error) {
         if (connectionTickets.get(i.id) === ticket) {

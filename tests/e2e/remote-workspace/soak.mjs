@@ -16,6 +16,16 @@ export async function soak(instance, remote, id, minutes) {
   const waits = [],
     observations = [],
     latencies = [];
+  const baseline = await w.metrics();
+  async function closeView() {
+    await w.closeView();
+    await expect
+      .poll(async () => {
+        const { windows, contents } = await w.metrics();
+        return { windows, contents };
+      })
+      .toEqual({ windows: baseline.windows, contents: baseline.contents });
+  }
   await station.page.context().addInitScript(() => {
     const create = RTCPeerConnection.prototype.createDataChannel;
     RTCPeerConnection.prototype.createDataChannel = function (...args) {
@@ -101,7 +111,7 @@ export async function soak(instance, remote, id, minutes) {
       Date.now() + 15000 < start + minutes * 60000
     ) {
       bytes += await traffic();
-      await w.closeView();
+      await closeView();
       await connect();
       nextRestart += 120000;
     }
@@ -112,7 +122,7 @@ export async function soak(instance, remote, id, minutes) {
   } while (Date.now() - start < minutes * 60000);
   await sample();
   assert.equal((await remote("info")).hash, digest(expected));
-  await w.closeView();
+  await closeView();
   await expect
     .poll(async () => (await remote("state")).connections.length, {
       timeout: 28000,

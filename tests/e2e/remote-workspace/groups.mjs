@@ -282,6 +282,7 @@ try {
     await until(() => restored.available(a.id) && a.available(restored.id));
     assert.notEqual(restored.socket, healthy);
     assert(!restored.active(b.id));
+    assert(Date.now() - lost < 6000, "Stalled guide recovery took six seconds");
     console.log(
       "PASS direct loss with stalled guide, same device",
       Date.now() - lost,
@@ -291,9 +292,13 @@ try {
     const old = restored.socket;
     old.pause();
     const at = Date.now();
-    await until(() => old.destroyed && restored.socket !== old, 52000);
+    await until(() => old.destroyed && restored.socket !== old, 18000);
     assert(restored.active(a.id));
     await until(() => restored.available(a.id) && a.available(restored.id));
+    assert(
+      Date.now() - at < 20000,
+      "One-way guide recovery took twenty seconds",
+    );
     console.log(
       "PASS one-way silence and automatic reconnect",
       Date.now() - at,

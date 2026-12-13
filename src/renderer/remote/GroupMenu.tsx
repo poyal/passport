@@ -19,6 +19,9 @@ export function GroupMenu() {
     [confirm, setConfirm] = useState("");
   const bridge = window.remotePassport;
   useEffect(() => {
+    if (!state?.serverOnline) setConfirm("");
+  }, [state?.serverOnline]);
+  useEffect(() => {
     const off = bridge.listen((msg) => {
       if (msg.kind === "group") setState(msg.value);
     });
@@ -236,6 +239,13 @@ export function GroupMenu() {
             ) : (
               <>
                 {state.server && <AccountPanel key={state.id} state={state} />}
+                {!state.serverOnline && state.devices.length > 1 && (
+                  <p role="status">
+                    {state.connections.some((c) => c.ready) &&
+                      "기존 직결은 유지됩니다. 지금 중단하려면 현재 접속에서 연결 끊기를 누르세요. "}
+                    안내 서버에 다시 연결되면 기기 등록을 해제할 수 있습니다.
+                  </p>
+                )}
                 {!!state.requests.length && (
                   <>
                     <h3>기기 승인 대기</h3>
@@ -335,6 +345,7 @@ export function GroupMenu() {
                             )}
                             <button
                               className="danger"
+                              disabled={!state.serverOnline}
                               onClick={() =>
                                 confirm === d.id
                                   ? act("remove", { id: d.id })

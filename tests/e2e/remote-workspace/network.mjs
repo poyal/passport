@@ -13,6 +13,11 @@ import { expect } from "@playwright/test";
 const { product, expected } = await import(
   pathToFileURL(path.resolve(process.argv[2], "station.mjs"))
 );
+// An optional second build exercises both directions of a rolling update.
+const other = process.argv.slice(3).find((arg) => !arg.startsWith("--"));
+const viewerProduct = other
+  ? (await import(pathToFileURL(path.resolve(other, "station.mjs")))).product
+  : product;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 const stations = [];
 
@@ -21,6 +26,7 @@ const sides = [0, 1].map(() => ({
     socket: createSocket("udp4"),
     port: 0,
     seen: 0,
+    udpBytes: 0,
     dropped: 0,
     reordered: 0,
     last: 0,
@@ -60,6 +66,7 @@ async function patchPeer(side, page, init) {
     }
     if (from.port !== a.port || !b.port) return;
     a.seen++;
+    a.udpBytes += bytes.length;
     if (rand() * 100 < loss) {
       a.dropped++;
       return;
@@ -107,15 +114,16 @@ async function patchPeer(side, page, init) {
   else await page.evaluate(local, target);
 }
 function counts() {
-  return sides.map(({ seen, dropped, reordered }) => ({
+  return sides.map(({ seen, udpBytes, dropped, reordered }) => ({
     seen,
+    udpBytes,
     dropped,
     reordered,
   }));
 }
 
-async function launch() {
-  const app = await product();
+async function launch(start = product) {
+  const app = await start();
   stations.push(app);
   return app;
 }
@@ -125,7 +133,7 @@ async function main() {
   const { port } = probe.address();
   await new Promise((resolve) => probe.close(resolve));
   const host = await launch(),
-    viewer = await launch(),
+    viewer = await launch(viewerProduct),
     h = host.commands,
     w = viewer.commands;
   const text = await h.guide({ address: "127.0.0.1", port });
@@ -135,7 +143,9 @@ async function main() {
   await expect.poll(async () => (await h.state()).requests.length).toBe(1);
   await h.approve(peer);
   await expect.poll(async () => (await w.state()).devices.length).toBe(2);
-  const initial = await h.start(),
+  const initial = await h.start({
+      nativePaste: process.argv.includes("--boundaries"),
+    }),
     { identity, generation } = initial;
   await patchPeer(0, host.station.page, false);
   await patchPeer(1, viewer.station.page, true);
@@ -177,6 +187,8 @@ async function main() {
   record += "hold";
   await exact();
   console.log("PASS verified 100% loss with 1.8s stall and exact recovery");
+  const totalBytes = () => sides[0].udpBytes + sides[1].udpBytes;
+  const initialBytes = totalBytes();
   for (const [loss, rtt] of [
     [0, 0],
     [3, 100],
@@ -184,6 +196,7 @@ async function main() {
     ...Array.from({ length: 5 }, () => [10, 320]),
   ]) {
     condition(loss, rtt);
+    const before = totalBytes();
     const start = Date.now();
     const n = Buffer.byteLength(record);
     // Keep the original UI budget visible, but keep checking the same receipt
@@ -199,6 +212,7 @@ async function main() {
         ms: Date.now() - start,
         echoMs,
         over9s: echoMs > 9000,
+        udpBytes: totalBytes() - before,
         bytes: Buffer.byteLength(record),
       }),
     );
@@ -206,8 +220,60 @@ async function main() {
   condition(0);
   await wait(900);
   await exact();
+  console.log(
+    "UDP payload bytes including retransmissions",
+    totalBytes() - initialBytes,
+  );
   assert(sides.every((s) => s.dropped > 0 && s.reordered > 0));
-  await w.closeWithButton();
+  if (process.argv.includes("--boundaries")) {
+    const paste = (text) =>
+      view
+        .locator(".xterm-helper-textarea")
+        .first()
+        .evaluate((el, value) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.setData("text/plain", value);
+          el.dispatchEvent(
+            new ClipboardEvent("paste", {
+              clipboardData,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        }, text);
+    // Test both the asynchronous compressed path and the fragmented fallback.
+    // Submit without waiting for the paste to echo or for the host's reply.
+    const entropy = Array.from({ length: 800 }, (_, n) =>
+      createHash("sha256").update(String(n)).digest("base64"),
+    ).join("\r\n");
+    for (const value of [
+      "한글 🧭\te\u0301\r\n".repeat(1200) + "끝",
+      entropy,
+      "a".repeat(4 * 1024 * 1024 - 3) + "끝",
+    ]) {
+      await paste(value);
+      await view.keyboard.press("Enter");
+      record += "\x1b[200~" + value.replace(/\r?\n/g, "\r") + "\x1b[201~\r";
+      await exact();
+      console.log("PASS paste and immediate Enter", Buffer.byteLength(value));
+    }
+    await paste("b".repeat(4 * 1024 * 1024 + 1));
+    await expect(view.locator(".remote-alert")).toContainText("4 MiB");
+    await view.getByRole("button", { name: "닫기", exact: true }).click();
+    await view.locator(".xterm-helper-textarea").first().focus();
+    await view.keyboard.insertText("유지");
+    record += "유지";
+    await exact();
+    console.log("PASS oversized paste blocked, next input intact");
+    await h.remove(peer);
+    await expect.poll(() => view.isClosed()).toBe(true);
+    await expect.poll(async () => (await h.state()).connections.length).toBe(0);
+    assert(await w.denied(id));
+    await exact();
+    console.log(
+      "PASS live revocation and reconnect denied, original PTY intact",
+    );
+  } else await w.closeWithButton();
   console.log("Final bytes", Buffer.byteLength(record));
 }
 try {

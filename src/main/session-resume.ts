@@ -114,7 +114,10 @@ export class SessionResume {
   configure(document: PassportDocument) {
     const enabled = document.settings.sessionResume;
     this.targets.clear();
-    for (const pane of document.workspaces.flatMap((w) => panes(w.root))) {
+    const profiles = enabled ? this.store.profiles() : [];
+    for (const pane of enabled
+      ? document.workspaces.flatMap((w) => panes(w.root))
+      : []) {
       if (pane.local) {
         if (!pane.local.needsReview)
           this.targets.set(
@@ -129,7 +132,7 @@ export class SessionResume {
       } else {
         const host = document.hosts.find((h) => h.id === pane.hostId);
         if (host) {
-          const h = connectionHost(document, host, this.store.profiles());
+          const h = connectionHost(document, host, profiles);
           this.targets.set(
             pane.id,
             JSON.stringify(["ssh", h.id, h.address, h.port, h.username]),

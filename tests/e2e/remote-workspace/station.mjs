@@ -2,7 +2,8 @@ import { _electron, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import readline from "node:readline";
 import { closeCleanly } from "../../fixtures/electron-exit.ts";
 import { assertBackgroundCapable } from "../../../scripts/e2e-electron.mjs";
@@ -77,7 +78,7 @@ async function launchProfile(dir, product, presentation) {
       win ? "windows-powershell" : "bash",
     );
     let target;
-    async function openFixture() {
+    async function openFixture({ nativePaste = false } = {}) {
       const previous = new Set(
         (
           await page.evaluate(() => window.passport.call("bootstrap"))
@@ -99,13 +100,23 @@ async function launchProfile(dir, product, presentation) {
         (s) => !previous.has(s.id) && s.status === "connected",
       );
       const quote = (s) => "'" + s.replaceAll("'", win ? "''" : "'\\''") + "'";
-      const command = [
-        process.execPath,
-        path.join(payload, "fixture.mjs"),
-        folder,
-      ]
-        .map(quote)
-        .join(" ");
+      let args = [process.execPath, path.join(payload, "fixture.mjs"), folder];
+      if (win && product && nativePaste) {
+        // Node's Windows console reader is too slow for the 4 MiB boundary.
+        const receiver = path.join(folder, "receiver.exe");
+        execFileSync(
+          process.env.PASSPORT_RUSTC || "rustc",
+          ["tests/fixtures/paste-receiver.rs", "-o", receiver],
+          { windowsHide: true, stdio: "pipe" },
+        );
+        args = [
+          receiver,
+          path.join(folder, "received"),
+          path.join(folder, "identity"),
+          randomUUID(),
+        ];
+      }
+      const command = args.map(quote).join(" ");
       async function input(data) {
         await page.evaluate(
           (args) => window.passport.call("session.input", args),

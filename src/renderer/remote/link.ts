@@ -1,9 +1,17 @@
 import { isLanAddress, type RemoteMessage } from "../../shared/remote";
+import {
+  chunk,
+  limit,
+  frames,
+  FrameReader,
+  FrameQueue,
+  pack,
+  worthPacking,
+} from "./frames";
 const bridge = window.remotePassport;
 const direct = (type?: string) =>
   type === "host" || type === "prflx" || type === "srflx";
-const limit = 12 * 1024 * 1024,
-  chunk = 16 * 1024;
+const decoder = new TextDecoder("utf-8", { fatal: true });
 const encoder = new TextEncoder();
 export class Link {
   private pc: RTCPeerConnection;
@@ -13,8 +21,10 @@ export class Link {
   private peerReady = false;
   private outgoing: Uint8Array[] = [];
   private queued = 0;
-  private incoming?: Uint8Array;
-  private offset = 0;
+  private compact = false;
+  private reader = new FrameReader();
+  private decoding = new FrameQueue(() => this.close("전송 형식 오류"));
+  private encoding = new FrameQueue(() => this.close("전송 대기 한도 초과"));
   private timer?: number;
   private last = Date.now();
   private verified = false;
@@ -108,6 +118,8 @@ export class Link {
           e.data instanceof ArrayBuffer &&
           e.data.byteLength === 1
         ) {
+          // Older peers treat any one-byte hello as ready and respond with 1.
+          this.compact = new Uint8Array(e.data)[0] === 2;
           this.peerReady = true;
           return;
         }
@@ -119,25 +131,24 @@ export class Link {
         )
           throw Error();
         this.last = Date.now();
-        if (!this.incoming) {
-          if (e.data.byteLength !== 4) throw Error();
-          const size = new DataView(e.data).getUint32(0);
-          if (!size || size > limit) throw Error();
-          this.incoming = new Uint8Array(size);
-          this.offset = 0;
-          return;
-        }
-        this.incoming.set(new Uint8Array(e.data), this.offset);
-        this.offset += e.data.byteLength;
-        if (this.offset === this.incoming.length) {
-          const packet = JSON.parse(new TextDecoder().decode(this.incoming));
-          this.incoming = undefined;
-          if (packet.kind !== "keepalive") this.receive(packet);
-        }
+        const bytes = new Uint8Array(e.data as ArrayBuffer);
+        this.decoding.push(bytes.length, () => {
+          const result = this.reader.read(bytes, this.compact);
+          if (result instanceof Promise)
+            return result.then((plain) => this.deliver(plain));
+          if (result) this.deliver(result);
+        });
       } catch {
         this.close("전송 형식 오류");
       }
     };
+  }
+  private deliver(bytes: Uint8Array) {
+    if (this.closed) return;
+    if (!this.allowed()) return this.close();
+    const packet = JSON.parse(decoder.decode(bytes));
+    if (typeof packet?.kind !== "string") throw Error();
+    if (packet.kind !== "keepalive") this.receive(packet);
   }
   private async activate() {
     const until = Date.now() + 15000;
@@ -150,7 +161,7 @@ export class Link {
         if (this.allowed()) {
           this.open = true;
           this.last = Date.now();
-          this.channel.send(new Uint8Array([1]));
+          this.channel.send(new Uint8Array([2]));
           while (!this.closed && !this.peerReady && Date.now() < until)
             await new Promise((resolve) => setTimeout(resolve, 10));
           if (!this.peerReady || this.closed) return this.close();
@@ -205,17 +216,26 @@ export class Link {
       return false;
     }
     const bytes = encoder.encode(JSON.stringify(packet));
-    if (bytes.length + this.queued > limit) {
+    const reserved = bytes.length + 4;
+    if (reserved + this.queued > limit) {
       this.close("전송 대기 한도 초과");
       return false;
     }
-    const prefix = new Uint8Array(4);
-    new DataView(prefix.buffer).setUint32(0, bytes.length);
-    this.queued += bytes.length + 4;
-    this.outgoing.push(prefix);
-    for (let i = 0; i < bytes.length; i += chunk)
-      this.outgoing.push(bytes.subarray(i, i + chunk));
-    this.flush();
+    this.queued += reserved;
+    const enqueue = (value: Uint8Array<ArrayBuffer>) => {
+      if (this.closed) return;
+      this.queued -= reserved;
+      for (const part of frames(value, this.compact)) {
+        this.outgoing.push(part);
+        this.queued += part.length;
+      }
+      this.flush();
+    };
+    this.encoding.push(reserved, () => {
+      if (this.compact && worthPacking(packet.kind, bytes.length))
+        return pack(bytes).then(enqueue, () => enqueue(bytes));
+      enqueue(bytes);
+    });
     return !this.closed;
   }
   private flush() {
@@ -237,8 +257,18 @@ export class Link {
     this.closed = true;
     clearInterval(this.timer);
     this.outgoing = [];
-    this.incoming = undefined;
-    this.channel?.close();
+    this.encoding.close();
+    this.decoding.close();
+    this.reader = new FrameReader();
+    const dc = this.channel;
+    if (dc) {
+      dc.onbufferedamountlow = dc.onerror = dc.onclose = dc.onmessage = null;
+      dc.close();
+    }
+    this.channel = undefined;
+    this.pc.onconnectionstatechange = this.pc.ondatachannel = null;
+    const ice = this.pc.sctp?.transport.iceTransport;
+    if (ice) ice.onselectedcandidatepairchange = null;
     this.pc.close();
     void bridge.request({ kind: "closed", sid: this.sid }).catch(() => {});
     this.ended(reason);

@@ -11,7 +11,12 @@ import {
   type LogCursor,
   type LogPage,
   type LogReason,
+  type PassportDocument,
 } from "../shared/model";
+type LogPolicy = Pick<
+  PassportDocument["settings"],
+  "logLimitMiB" | "logRetentionDays"
+>;
 export class SessionLogs {
   active = new Map<string, string>();
   private connections = new Map<
@@ -26,6 +31,9 @@ export class SessionLogs {
   private lastPrune = 0;
   private chunkLimit = 16 * 1024 ** 2;
   private retentionMs = 30 * 86400000;
+  private readonly logInfo;
+  private readonly addBytes;
+  private readonly activePaths = new Map<string, string>();
   readonly folder: string;
   constructor(
     readonly store: Store,
@@ -35,6 +43,10 @@ export class SessionLogs {
     fs.mkdirSync(this.folder, { recursive: true, mode: 0o700 });
     store.db.exec(
       'CREATE TABLE IF NOT EXISTS session_logs(id TEXT PRIMARY KEY, name TEXT NOT NULL, started INTEGER NOT NULL, bytes INTEGER NOT NULL DEFAULT 0, bookmarks TEXT NOT NULL DEFAULT "[]"); CREATE TABLE IF NOT EXISTS command_history(text TEXT PRIMARY KEY, used INTEGER NOT NULL);',
+    );
+    this.logInfo = store.db.prepare("SELECT * FROM session_logs WHERE id=?");
+    this.addBytes = store.db.prepare(
+      "UPDATE session_logs SET bytes=bytes+? WHERE id=?",
     );
     this.prune();
   }
@@ -121,6 +133,7 @@ export class SessionLogs {
     }
     connection.reason = "recording";
     this.active.set(session, id);
+    this.activePaths.set(id, this.file(id));
   }
   stop(session: string) {
     const id = this.active.get(session);
@@ -129,34 +142,36 @@ export class SessionLogs {
         .prepare("UPDATE session_log_segments SET ended=? WHERE id=?")
         .run(Date.now(), id);
     this.active.delete(session);
+    if (id) this.activePaths.delete(id);
   }
-  append(session: string, data: string) {
+  append(session: string, data: string, policy?: LogPolicy) {
     let id = this.active.get(session);
     if (!id) return;
     try {
       if (Date.now() - this.lastPrune > 1000) {
-        this.prune();
+        this.prune(policy);
         id = this.active.get(session);
         if (!id) return;
       }
       let row = this.get(id);
       if (Date.now() - row.started > this.retentionMs) {
-        this.prune();
+        this.prune(policy);
         id = this.active.get(session);
         if (!id) return;
         row = this.get(id);
       }
-      if (row.bytes && row.bytes + Buffer.byteLength(data) > this.chunkLimit) {
+      const bytes = Buffer.byteLength(data);
+      if (row.bytes && row.bytes + bytes > this.chunkLimit) {
         this.stop(session);
         this.start(session, row.name, "rotation");
         id = this.active.get(session)!;
       }
-      fs.appendFileSync(this.file(id), data);
-      this.store.db
-        .prepare("UPDATE session_logs SET bytes=bytes+? WHERE id=?")
-        .run(Buffer.byteLength(data), id);
-      if (Date.now() - this.lastPrune > 1000) this.prune();
+      fs.appendFileSync(this.activePaths.get(id) ?? this.file(id), data);
+      this.addBytes.run(bytes, id);
+      if (Date.now() - this.lastPrune > 1000) this.prune(policy);
     } catch (error) {
+      const active = this.active.get(session);
+      if (active) this.activePaths.delete(active);
       this.active.delete(session);
       this.onError(
         `세션 로그 기록이 중단되었습니다: ${error instanceof Error ? error.message : "저장 오류"}`,
@@ -276,9 +291,7 @@ export class SessionLogs {
     return page;
   }
   get(id: string) {
-    const row = this.store.db
-      .prepare("SELECT * FROM session_logs WHERE id=?")
-      .get(id) as
+    const row = this.logInfo.get(id) as
       | {
           id: string;
           name: string;
@@ -454,6 +467,7 @@ export class SessionLogs {
       .get(id) as { group_id: string };
     for (const [session, log] of this.active)
       if (log === id) this.active.delete(session);
+    this.activePaths.delete(id);
     fs.rmSync(this.file(id), { force: true });
     this.store.db.prepare("DELETE FROM session_logs WHERE id=?").run(id);
     this.store.db
@@ -462,9 +476,8 @@ export class SessionLogs {
       )
       .run(segment.group_id);
   }
-  prune() {
+  prune(settings: LogPolicy = this.store.read().settings) {
     this.lastPrune = Date.now();
-    const settings = this.store.read().settings;
     this.retentionMs = settings.logRetentionDays * 86400000;
     this.chunkLimit = Math.min(
       16 * 1024 ** 2,

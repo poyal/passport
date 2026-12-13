@@ -55,9 +55,16 @@ function attach(station) {
   }
   const commands = {
     metrics: () =>
-      app.evaluate(({ app }) => {
+      app.evaluate(({ app, BrowserWindow, webContents }) => {
         const entries = app.getAppMetrics();
         return {
+          windows: BrowserWindow.getAllWindows().length,
+          contents: webContents.getAllWebContents().length,
+          mainHeapMiB: Math.round(process.memoryUsage().heapUsed / 1048576),
+          byTypeMiB: entries.map((p) => [
+            p.type,
+            Math.round(p.memory.workingSetSize / 1024),
+          ]),
           count: entries.length,
           workingMiB: Math.round(
             entries.reduce((n, p) => n + p.memory.workingSetSize, 0) / 1024,

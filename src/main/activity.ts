@@ -75,6 +75,7 @@ export class OscNotifications {
   private value = "";
   constructor(private receive: (value: string) => void) {}
   push(data: string) {
+    if (this.state === 0 && !data.includes("\x1b")) return;
     for (const char of data) {
       if (this.state === 0) {
         if (char === "\x1b") this.state = 1;
