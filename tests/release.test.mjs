@@ -34,6 +34,7 @@ import {
 } from "../scripts/release-publish.mjs";
 import { runCommand } from "../scripts/release-process.mjs";
 import { verifyEncryption } from "../scripts/prepare-mac-keychain.mjs";
+import { verifyUpdateCompletion } from "./fixtures/update-completion.mjs";
 import {
   claimMacKeychainBatch,
   preparedMacInstaller,
@@ -86,6 +87,24 @@ async function getVips() {
     () => singleFlightVips("unreviewed upstream tool"),
     /Review icon tool/,
   );
+});
+test("installed update waits for the helper and requires its final commit", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "passport-journal-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const lock = path.join(dir, "lock");
+  const journal = path.join(dir, "journal.jsonl");
+  await fs.writeFile(lock, "123");
+  await fs.writeFile(journal, '{"state":"installed"}\n');
+  await assert.rejects(verifyUpdateCompletion(dir, 0), /release its lock/);
+  const pending = verifyUpdateCompletion(dir);
+  await fs.appendFile(journal, '{"state":"complete"}\n');
+  await fs.unlink(lock);
+  await pending;
+  await fs.writeFile(path.join(dir, "error.txt"), "backup cleanup failed");
+  await assert.rejects(verifyUpdateCompletion(dir));
+  await fs.unlink(path.join(dir, "error.txt"));
+  await fs.appendFile(journal, '{"state":"rolled-back"}\n');
+  await assert.rejects(verifyUpdateCompletion(dir), /did not commit/);
 });
 test("Mac Keychain preparation requires encryption availability and a valid round trip", () => {
   assert.throws(

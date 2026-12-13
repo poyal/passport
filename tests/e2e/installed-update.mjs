@@ -8,6 +8,7 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { electron } from "../../scripts/e2e-electron.mjs";
 import { closeCleanly } from "../fixtures/electron-exit.ts";
+import { verifyUpdateCompletion } from "../fixtures/update-completion.mjs";
 
 const flowOnly = process.argv.includes("--flow-only");
 const legacyWindows = process.argv.includes("--win141-from-parent");
@@ -274,10 +275,7 @@ try {
   while (!exited() && Date.now() < exitDeadline)
     await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(exited(), "Updated test app did not shut down before relaunch");
-  assert.match(
-    await fs.readFile(path.join(transaction, "journal.jsonl"), "utf8"),
-    /"state":"complete"/,
-  );
+  await verifyUpdateCompletion(transaction);
   console.log(
     "Updated application reported healthy startup; verifying persisted data",
   );

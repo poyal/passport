@@ -49,6 +49,7 @@ try {
   );
   for (const scenario of [
     "apply",
+    "healthy-fast-exit",
     "startup-rollback",
     "bad-signature",
     "bad-package",
@@ -166,6 +167,11 @@ try {
     let failed = false;
     try {
       execFileSync(updater, [transaction, ...(recovery ? ["--recover"] : [])], {
+        env: {
+          ...process.env,
+          PASSPORT_FIXTURE_FAST_EXIT:
+            scenario === "healthy-fast-exit" ? "1" : "0",
+        },
         cwd: process.platform === "win32" ? target : undefined,
         timeout: 30_000,
         stdio: "pipe",
@@ -175,7 +181,9 @@ try {
       failed = true;
     }
     assert.equal(failed, scenario.startsWith("bad-"), scenario);
-    const applied = scenario === "apply" || scenario === "healthy-recovery";
+    const applied = ["apply", "healthy-fast-exit", "healthy-recovery"].includes(
+      scenario,
+    );
     assert.equal(
       await fs.readFile(path.join(data, "passport.sqlite"), "utf8"),
       applied ? "new-database" : "old-database",

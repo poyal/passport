@@ -21,5 +21,7 @@ fn main() {
         env::var("PASSPORT_UPDATE_TOKEN").unwrap(),
     )
     .unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    if env::var("PASSPORT_FIXTURE_FAST_EXIT").as_deref() != Ok("1") {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
 }

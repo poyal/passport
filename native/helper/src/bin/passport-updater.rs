@@ -330,11 +330,14 @@ fn run(root: &Path, recover: bool) -> Result<()> {
         let mut healthy = false;
         if let Some(child) = child.as_mut() {
             loop {
+                // A short-lived child can publish readiness and exit between
+                // polls. Make the final token read after observing its exit.
+                let exited = child.try_wait()?.is_some();
                 if fs::read_to_string(root.join("healthy")).is_ok_and(|s| s == token) {
                     healthy = true;
                     break;
                 }
-                if child.try_wait()?.is_some() {
+                if exited {
                     break;
                 }
                 // Do not kill an app waiting for a Keychain prompt. Keep its backup
