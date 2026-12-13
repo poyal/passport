@@ -76,6 +76,64 @@ it("drains a closing SSH stream in bounded Unicode-safe events that can each be 
   }
 });
 
+it("limits competing SSH bursts and drains after input moves with older ACKs outstanding", async () => {
+  const events: Extract<AppEvent, { kind: "output" }>[] = [];
+  const manager = new Sessions(
+    {} as Store,
+    async () => true,
+    (event) => {
+      if (event.kind === "output") events.push(event);
+    },
+  );
+  const host = hostSchema.parse({
+    id: randomUUID(),
+    name: "burst",
+    address: "127.0.0.1",
+    username: "test",
+  });
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+  try {
+    for (let i = 0; i < 4; i++) {
+      const opened = manager.open(String(i), host, {
+        type: "password",
+        password: "fixture",
+        privateKey: "",
+        passphrase: "",
+      });
+      clients[i].emit("ready");
+      await opened;
+    }
+    manager.input("0", "A");
+    const burst = "x".repeat(outputHighWater) + "한글🙂".repeat(8000);
+    const slow = clients[1].channel;
+    const pause = vi.spyOn(slow, "pause");
+    const resume = vi.spyOn(slow, "resume");
+    clients[0].channel.emit("data", Buffer.from(burst));
+    slow.stderr.emit("data", Buffer.from(burst));
+    await flush();
+    expect(manager.sessions.get("0")!.inFlight).toBe(outputHighWater);
+    expect(manager.sessions.get("1")!.inFlight).toBe(16 * 1024);
+    expect(pause).toHaveBeenCalled();
+    manager.input("1", "B");
+    const output = ["", ""];
+    for (let i = 0; i < 128 && events.length; i++) {
+      const { id, data, generation, bytes } = events.shift()!;
+      expect(bytes).toBe(Buffer.byteLength(data));
+      output[Number(id)] += data;
+      manager.ack(id, bytes, generation);
+      await flush();
+    }
+    expect(output).toEqual([burst, burst]);
+    expect(resume).toHaveBeenCalled();
+    for (const session of manager.sessions.values()) {
+      expect(session.inFlight).toBe(0);
+      expect(session.queue).toBe("");
+    }
+  } finally {
+    manager.closeAll();
+  }
+});
+
 it("ignores old SSH data, close and error callbacks while the replacement is still connecting", async () => {
   vi.useFakeTimers();
   const events: AppEvent[] = [];

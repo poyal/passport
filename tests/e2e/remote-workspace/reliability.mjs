@@ -250,22 +250,96 @@ async function main() {
     "PASS three interrupted submits with no replay, fresh control and original PTY",
   );
   const longOutage = process.argv.includes("--long-outage");
-  if (process.argv.includes("--extended") || longOutage) {
-    // Outlast the guide heartbeat timeout. Only the disposable guide and
-    // this viewer lose connectivity. Leave both system adapters untouched.
+  const concurrent = process.argv.includes("--concurrent");
+  if (process.argv.includes("--extended") || longOutage || concurrent) {
+    const views = [page];
+    if (concurrent) {
+      await observe(other);
+      const opened = other.station.app.waitForEvent("window");
+      await other.commands.open(target);
+      views.push(await opened);
+      // A guide-only outage must preserve both direct connections, but
+      // only the lease holder can send input. Repeat across guide restarts.
+      for (let n = 0; n < 2; n++) {
+        await h.stop();
+        await Promise.all(
+          [h, w, other.commands].map((device) =>
+            expect
+              .poll(async () => (await device.state()).serverOnline)
+              .toBe(false),
+          ),
+        );
+        await other.commands.conflict();
+        await button(views[1], "닫기").click();
+        await page.keyboard.insertText("직결" + n);
+        transcript += "직결" + n;
+        await exact();
+        await h.guide({ address: "127.0.0.1", port });
+        await expect
+          .poll(
+            async () =>
+              (await h.state()).devices.filter((d) => d.online).length,
+            { timeout: 20000 },
+          )
+          .toBe(3);
+        assert.equal((await incoming()).filter((c) => c.panes).length, 1);
+      }
+      console.log(
+        "PASS two guide restarts with simultaneous viewers and one live owner",
+      );
+    }
+    // Outlast the guide heartbeat timeout. Disconnect only the disposable
+    // guide and lab peers, leaving both system adapters untouched.
     await h.stop();
-    await interrupt(page);
-    await page.keyboard.insertText("must not arrive");
+    await Promise.all(views.map(interrupt));
+    for (const view of views) await view.keyboard.insertText("must not arrive");
     if (longOutage)
-      await expect(
-        page.getByRole("heading", { name: /네트워크 복구 대기 중/ }),
-      ).toBeVisible({ timeout: 100000 });
+      await Promise.all(
+        views.map((view) =>
+          expect(
+            view.getByRole("heading", { name: /네트워크 복구 대기 중/ }),
+          ).toBeVisible({ timeout: 100000 }),
+        ),
+      );
     else await delay(55000);
-    await expect(page.locator(".remote-body")).toHaveCount(0);
+    for (const view of views)
+      await expect(view.locator(".remote-body")).toHaveCount(0);
     await exact();
     await h.guide({ address: "127.0.0.1", port });
-    await expect(page.locator(".remote-body")).toBeVisible({ timeout: 35000 });
-    await expect(page.locator(".controlled")).toHaveCount(0);
+    for (const view of views) {
+      await expect(view.locator(".remote-body")).toBeVisible({
+        timeout: 35000,
+      });
+      await expect(view.locator(".controlled")).toHaveCount(0);
+    }
+    if (concurrent) {
+      await Promise.all(
+        views.map((v) => button(v, "조작하기").first().click()),
+      );
+      await Promise.all(
+        views.map((v) =>
+          expect(v.locator(".controlled, .remote-alert").first()).toBeVisible(),
+        ),
+      );
+      const owners = (await incoming()).filter((c) => c.panes);
+      assert.equal(owners.length, 1);
+      const winner = owners[0].device === first ? 0 : 1;
+      assert.equal(owners[0].device, [first, third][winner]);
+      await expect(views[winner].locator(".controlled")).toHaveCount(1);
+      await expect(views[1 - winner].locator(".remote-alert")).toContainText(
+        "다른 기기",
+      );
+      await button(views[1 - winner], "닫기").click();
+      await views[winner].keyboard.insertText("동시복구");
+      transcript += "동시복구";
+      await exact();
+      await h.reclaim();
+      await expect(views[winner].locator(".controlled")).toHaveCount(0);
+      await other.commands.closeView();
+      console.log(
+        "PASS simultaneous recovery grants one lease and preserves the original PTY",
+      );
+    }
     await take(page);
     await page.keyboard.insertText("접속복구");
     transcript += "접속복구";

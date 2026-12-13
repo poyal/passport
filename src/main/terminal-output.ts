@@ -4,13 +4,10 @@ export const outputLowWater = outputHighWater / 2;
 // The IPC validator limits each ACK to 256 KiB of UTF-8. Most batches fit
 // as-is. In a larger multibyte batch three bytes per UTF-16 unit is a safe
 // upper bound, including surrogate pairs (four bytes for two units).
-function terminalOutputChunk(text: string) {
-  let end = Math.min(text.length, outputHighWater);
-  if (
-    end * 3 > outputHighWater &&
-    Buffer.byteLength(text.slice(0, end)) > outputHighWater
-  )
-    end = Math.floor(outputHighWater / 3);
+function terminalOutputChunk(text: string, limit: number) {
+  let end = Math.min(text.length, limit);
+  if (end * 3 > limit && Buffer.byteLength(text.slice(0, end)) > limit)
+    end = Math.floor(limit / 3);
   if (
     end < text.length &&
     /[\uD800-\uDBFF]/.test(text[end - 1]) &&
@@ -26,11 +23,15 @@ export function drainTerminalOutput(
   state: { queue: string; inFlight: number },
   emit: (data: string, bytes: number) => void,
   atEnd = false,
+  limit = outputHighWater,
 ) {
-  while (state.queue && (atEnd || state.inFlight < outputHighWater)) {
-    const data = terminalOutputChunk(state.queue);
+  // Even the conservative three-byte fallback must fit a surrogate pair.
+  if (!Number.isSafeInteger(limit) || limit < 6 || limit > outputHighWater)
+    throw new RangeError("Invalid output window");
+  while (state.queue && (atEnd || state.inFlight < limit)) {
+    const data = terminalOutputChunk(state.queue, limit);
     const bytes = Buffer.byteLength(data);
-    if (!atEnd && state.inFlight + bytes > outputHighWater) return;
+    if (!atEnd && state.inFlight + bytes > limit) return;
     state.queue = state.queue.slice(data.length);
     state.inFlight += bytes;
     emit(data, bytes);

@@ -148,6 +148,21 @@ try {
   a.manage("approve", b.id);
   await until(() => b.available(a.id));
   const id = b.id;
+  // Simulate a second process opening the same local registration. The
+  // displaced process must regain the unchanged roster on manual retry.
+  const duplicate = create("B");
+  await until(() => duplicate.available(a.id) && !b.snapshot().serverOnline);
+  assert.match(b.snapshot().status, /다른 세션/);
+  assert(!b.active(a.id));
+  duplicate.stop();
+  await until(() => !a.available(id));
+  b.reconnect();
+  await until(() => a.available(id) && b.available(a.id));
+  assert.equal(b.id, id);
+  assert.equal(a.snapshot().requests.length, 0);
+  console.log(
+    "PASS duplicate session releases control and original device can reconnect",
+  );
   const settings = {
     ac: "connected",
     battery: "always",

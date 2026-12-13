@@ -381,9 +381,11 @@ export class RemoteController {
         nodeIntegration: false,
         webSecurity: true,
         backgroundThrottling: false,
-        offscreen: this.offscreen,
+        offscreen: this.offscreen && { useSharedTexture: true },
       },
     });
+    if (this.offscreen)
+      win.webContents.on("paint", ({ texture }) => texture?.release());
     this.viewers.set(win.id, {
       win,
       device,

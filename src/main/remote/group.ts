@@ -534,6 +534,9 @@ export class Group {
             ? msg.accountName
             : current.accountName;
           if (
+            // A displaced connection clears its in-memory privileges. A
+            // manual retry can receive exactly the same signed roster.
+            !this.members.has(current.id) ||
             accountName !== current.accountName ||
             log.length !== current.log.length ||
             log.at(-1)?.sig !== current.log.at(-1)?.sig

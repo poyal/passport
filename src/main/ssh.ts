@@ -6,11 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import type { AppEvent, Host, Secret } from "../shared/model";
 import type { Store } from "./store";
 import { TerminalInputQueue } from "./terminal-input";
-import {
-  drainTerminalOutput,
-  outputHighWater,
-  outputLowWater,
-} from "./terminal-output";
+import { drainTerminalOutput, outputHighWater } from "./terminal-output";
 
 export type TrustPrompt = (host: Host, fingerprint: string) => Promise<boolean>;
 const sshAlgorithms: Algorithms = {
@@ -144,6 +140,14 @@ type Session = {
   inputQueue?: TerminalInputQueue;
 };
 export class Sessions {
+  // Large writes run synchronously inside xterm. Bound competing panes'
+  // unacknowledged data while preserving the input pane's echo throughput.
+  private interactiveGeneration?: string;
+  private outputLimit(s: Session) {
+    return this.sessions.size < 4 || s.generation === this.interactiveGeneration
+      ? outputHighWater
+      : 16 * 1024;
+  }
   readonly sessions = new Map<string, Session>();
   constructor(
     readonly store: Store,
@@ -347,7 +351,7 @@ export class Sessions {
           return;
         const decoded = s.decoder.write(data);
         s.queue += s.filter ? s.filter.push(decoded) : decoded;
-        if (s.inFlight + Buffer.byteLength(s.queue) >= outputHighWater) {
+        if (s.inFlight + Buffer.byteLength(s.queue) >= this.outputLimit(s)) {
           stream.pause();
           stream.stderr.pause();
         }
@@ -358,7 +362,7 @@ export class Sessions {
           return;
         const decoded = s.stderrDecoder.write(data);
         s.queue += s.filter ? s.filter.push(decoded) : decoded;
-        if (s.inFlight + Buffer.byteLength(s.queue) >= outputHighWater) {
+        if (s.inFlight + Buffer.byteLength(s.queue) >= this.outputLimit(s)) {
           stream.pause();
           stream.stderr.pause();
         }
@@ -427,26 +431,31 @@ export class Sessions {
     }, delay);
   }
   private schedule(s: Session) {
-    if (!s.flush && s.queue && s.inFlight < outputHighWater)
+    if (!s.flush && s.queue && s.inFlight < this.outputLimit(s))
       s.flush = setImmediate(() => {
         s.flush = undefined;
         if (s.intentional) return;
-        drainTerminalOutput(s, (data, bytes) => {
-          this.emit({
-            kind: "output",
-            id: s.id,
-            generation: s.generation,
-            data,
-            bytes,
-          });
-        });
+        drainTerminalOutput(
+          s,
+          (data, bytes) => {
+            this.emit({
+              kind: "output",
+              id: s.id,
+              generation: s.generation,
+              data,
+              bytes,
+            });
+          },
+          false,
+          this.outputLimit(s),
+        );
       });
   }
   ack(id: string, bytes: number, generation?: string) {
     const s = this.sessions.get(id);
     if (!s || (generation !== undefined && s.generation !== generation)) return;
     s.inFlight = Math.max(0, s.inFlight - bytes);
-    if (s.inFlight + Buffer.byteLength(s.queue) < outputLowWater) {
+    if (s.inFlight + Buffer.byteLength(s.queue) < this.outputLimit(s) / 2) {
       s.stream?.resume();
       s.stream?.stderr.resume();
     }
@@ -457,12 +466,15 @@ export class Sessions {
     if (!s?.stream || s.status !== "connected")
       throw new Error("연결된 터미널이 아닙니다.");
     s.inputQueue!.input(data, binary);
+    this.interactiveGeneration = s.generation;
   }
   paste(id: string, text: string, bracketed: boolean, generation: string) {
     const s = this.sessions.get(id);
     if (!s?.inputQueue || s.status !== "connected")
       throw new Error("연결된 터미널이 아닙니다.");
-    return s.inputQueue.paste(text, bracketed, generation);
+    const request = s.inputQueue.paste(text, bracketed, generation);
+    this.interactiveGeneration = s.generation;
+    return request;
   }
   inputBusy(id: string) {
     return !!this.sessions.get(id)?.inputQueue?.busy;

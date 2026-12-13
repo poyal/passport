@@ -2090,9 +2090,13 @@ async function createWindow({
       sandbox: true,
       webSecurity: true,
       backgroundThrottling: !e2eWindowMode,
-      offscreen: offscreenWindow,
+      offscreen: offscreenWindow && { useSharedTexture: true },
     },
   });
+  // Hidden windows still paint at full rate. Discard each completed GPU
+  // frame immediately instead of retaining a CPU bitmap until the next GC.
+  if (offscreenWindow)
+    win.webContents.on("paint", ({ texture }) => texture?.release());
   platform.desktop.configureWindow(win, desktopContext, e2eWindowMode);
   if (developmentBuild)
     win.on("page-title-updated", (event) => event.preventDefault());
