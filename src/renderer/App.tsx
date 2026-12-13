@@ -1,22 +1,18 @@
+import {
+  WindowHeading,
+  WorkspaceSidebar,
+  WorkspaceHome,
+} from "./WorkspaceChrome";
 import { SharingView } from "./Sharing";
 import { TerminalMenu, type ShareComposeRequest } from "./TerminalMenu";
 import { shortcutPlatform, type ShortcutContext } from "../shared/shortcuts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Server,
-  Terminal as TerminalIcon,
-  Folder,
-  Plus,
   Settings as SettingsIcon,
   X,
   ShieldCheck,
   Info,
   Download,
-  Layers,
-  Bell,
-  House,
-  PanelLeft,
-  Mail,
 } from "lucide-react";
 import type {
   Appearance,
@@ -998,33 +994,18 @@ export function App() {
       <div
         className={`app ${boot.platform === "darwin" ? "mac" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
       >
-        <header className="app-titlebar">
-          <div className="brand">
-            <img src={icon} alt="" />
-            <span>Passport</span>
-          </div>
-          <IconButton
-            label={sidebarCollapsed ? "작업 목록 펼치기" : "작업 목록 접기"}
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          >
-            <PanelLeft size={17} />
-          </IconButton>
-          <span className="window-caption">
-            {boot.document.workspaces.find((w) => w.id === active)?.name ||
-              "로컬 AI · SSH 작업 공간"}
-          </span>
-          <GroupMenu />
-          <button
-            className={`activity-button ${active === "activity" ? "active" : ""}`}
-            aria-label="알림함"
-            onClick={() => setActive("activity")}
-          >
-            <Bell size={17} />
-            {activities.filter((a) => !a.read).length > 0 && (
-              <small>{activities.filter((a) => !a.read).length}</small>
-            )}
-          </button>
-
+        <WindowHeading
+          caption={
+            boot.document.workspaces.find((w) => w.id === active)?.name ||
+            "로컬 AI · SSH 작업 공간"
+          }
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+          active={active}
+          beforeActivity={<GroupMenu />}
+          unread={activities.filter((a) => !a.read).length}
+          onActivity={() => setActive("activity")}
+        >
           <IconButton
             label="설정"
             className={active === "settings" ? "active" : ""}
@@ -1032,124 +1013,47 @@ export function App() {
           >
             <SettingsIcon size={18} />
           </IconButton>
-        </header>
-        <aside className="workspace-sidebar">
-          {" "}
-          <nav className="tabs" aria-label="작업 목록">
+        </WindowHeading>
+        <WorkspaceSidebar
+          active={active}
+          pending={sharePending}
+          navigate={(id) => {
+            setActive(id);
+            if (id === "sharing") setShareInboxRevision((value) => value + 1);
+          }}
+          onNew={() => void openLocalTerminal()}
+        >
+          {boot.document.workspaces
+            .filter((w) => boot.workspaceOwners[w.id] === boot.windowId)
+            .map((w) => (
+              <WorkspaceTab
+                key={w.id}
+                workspace={w}
+                onEdit={() => setEditingWorkspace((current) => current ?? w.id)}
+                onClose={() => void closeTab(w.id)}
+              />
+            ))}
+        </WorkspaceSidebar>
+        <main className="app-main">
+          <WorkspaceHome
+            hidden={active !== "home"}
+            title="한 작업 공간에서 로컬 AI와 SSH를 함께"
+            description="프로젝트에서 AI 작업을 시작하고, 옆 패널에 서버를 연결하세요."
+            localDetail="선택한 셸로 프로젝트 작업"
+            onLocal={() => void openLocalTerminal()}
+            onHosts={() => setActive("hosts")}
+            onTemplates={() => setActive("workspaceTemplates")}
+            hint="저장한 배치는 자동 실행하지 않습니다. 왼쪽 작업을 선택해 필요한 터미널을 시작하세요."
+          >
             <button
-              className={`app-tab fixed ${active === "home" ? "active" : ""}`}
-              onClick={() => setActive("home")}
-            >
-              <House size={15} />
-              시작
-            </button>
-            <button
-              className={`app-tab fixed ${active === "hosts" ? "active" : ""}`}
-              onClick={() => setActive("hosts")}
-            >
-              <Server size={15} />
-              호스트
-            </button>
-            <button
-              className={`app-tab fixed ${active === "workspaceTemplates" ? "active" : ""}`}
-              onClick={() => setActive("workspaceTemplates")}
-            >
-              <Layers size={15} />
-              템플릿
-            </button>
-            <button
-              className={`app-tab fixed ${active === "files" ? "active" : ""}`}
-              onClick={() => setActive("files")}
-            >
-              <Folder size={15} />
-              파일
-            </button>
-            <button
-              className={`app-tab fixed ${active === "sharing" ? "active" : ""}`}
-              aria-label="쪽지"
               onClick={() => {
-                setActive("sharing");
-                setShareInboxRevision((value) => value + 1);
+                setSettingsSection("terminal");
+                setActive("settings");
               }}
             >
-              <Mail size={15} />
-              쪽지
-              {sharePending > 0 && (
-                <small
-                  className="share-badge"
-                  title={`${sharePending}건 승인 대기`}
-                >
-                  {sharePending}
-                </small>
-              )}
+              터미널 기본 설정
             </button>
-            {boot.document.workspaces
-              .filter((w) => boot.workspaceOwners[w.id] === boot.windowId)
-              .map((w) => (
-                <WorkspaceTab
-                  key={w.id}
-                  workspace={w}
-                  onEdit={() =>
-                    setEditingWorkspace((current) => current ?? w.id)
-                  }
-                  onClose={() => void closeTab(w.id)}
-                />
-              ))}
-            <IconButton
-              label="새 로컬 터미널"
-              onClick={() => void openLocalTerminal()}
-            >
-              <Plus size={18} />
-            </IconButton>
-          </nav>
-        </aside>
-        <main className="app-main">
-          <div className="view home-view" hidden={active !== "home"}>
-            <div className="home-intro">
-              <img src={icon} alt="" />
-              <h1>한 작업 공간에서 로컬 AI와 SSH를 함께</h1>
-              <p>
-                프로젝트에서 AI 작업을 시작하고, 옆 패널에 서버를 연결하세요.
-              </p>
-            </div>
-            <div className="home-actions">
-              {(
-                [
-                  ["local", "로컬 터미널", "선택한 셸로 프로젝트 작업"],
-                  ["ssh", "SSH 연결", "저장한 서버에 연결"],
-                ] as const
-              ).map(([kind, label, detail]) => (
-                <button
-                  key={kind}
-                  onClick={() => {
-                    if (kind === "local") void openLocalTerminal();
-                    else setActive("hosts");
-                  }}
-                >
-                  <TerminalIcon size={22} />
-                  <strong>{label}</strong>
-                  <small>{detail}</small>
-                </button>
-              ))}
-            </div>
-            <div className="row">
-              <button onClick={() => setActive("workspaceTemplates")}>
-                템플릿 불러오기
-              </button>
-              <button
-                onClick={() => {
-                  setSettingsSection("terminal");
-                  setActive("settings");
-                }}
-              >
-                터미널 기본 설정
-              </button>
-            </div>
-            <p className="hint">
-              저장한 배치는 자동 실행하지 않습니다. 왼쪽 작업을 선택해 필요한
-              터미널을 시작하세요.
-            </p>
-          </div>
+          </WorkspaceHome>
           <div className="view" hidden={active !== "sharing"}>
             <SharingView
               onPending={setSharePending}

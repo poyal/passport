@@ -412,7 +412,9 @@ function attach(station) {
           ),
           true,
         );
-        return await viewer.locator(".remote-view>header span").textContent();
+        return await viewer
+          .locator(".remote-view>header [role=status]")
+          .textContent();
       } catch (e) {
         console.error(
           "viewer status",
@@ -532,17 +534,12 @@ function attach(station) {
       await expect(
         viewer.locator("aside section button:not(.remote-window)"),
       ).toHaveCount(2);
-      await expect(button(viewer, "조작하기")).toBeEnabled();
+      // The new tab reaches the sidebar before the host finishes connecting it.
+      // Wait for selection so the old terminal cannot satisfy the ready check.
       await expect(
-        viewer.locator("aside section button.chosen small"),
-      ).toHaveCount(1);
-      assert.equal(
-        await viewer
-          .locator("aside section button:not(.remote-window)")
-          .last()
-          .evaluate((el) => el.classList.contains("chosen")),
-        true,
-      );
+        viewer.locator("aside section .workspace-select").last(),
+      ).toHaveAttribute("aria-current", "page", { timeout: 15000 });
+      await expect(button(viewer, "조작하기")).toBeEnabled();
       await button(viewer, "패널 종료").click();
       await button(viewer, "종료 확인").click();
       await expect(

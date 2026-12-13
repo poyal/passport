@@ -101,7 +101,8 @@ const digest = (text) => createHash("sha256").update(text).digest("hex");
 let one, view;
 const rows = () => view.locator(".remote-screen .xterm-rows");
 const button = (name) => view.getByRole("button", { name, exact: true });
-const status = () => view.locator(".remote-view>header span").textContent();
+const status = () =>
+  view.locator(".remote-view>header [role=status]").textContent();
 async function connect(id) {
   const { app, page } = one.station;
   const next = app.waitForEvent("window");

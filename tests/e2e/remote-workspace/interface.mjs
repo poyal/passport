@@ -59,7 +59,7 @@ async function layout(p) {
   const overflow = await p.evaluate(() =>
     [
       ...document.querySelectorAll(
-        ".remote-menu,.remote-line,.remote-body aside,.remote-tools,.remote-files,.remote-page,.remote-heading,.remote-alert,.device-list,.remote-menu label,.remote-menu .guide-edit,.remote-entries",
+        ".remote-menu,.remote-line,.remote-view .workspace-sidebar,.workspace-actions,.remote-view .pane-header,.remote-tools,.remote-files,.remote-page,.remote-heading,.remote-alert,.device-list,.remote-menu label,.remote-menu .guide-edit,.remote-entries",
       ),
     ]
       .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
@@ -123,6 +123,38 @@ async function main() {
   const view = await created;
   view.on("pageerror", (e) => errors.push(e.name));
   await resize(user, view, 880, 580);
+  const brand = view.locator(".remote-heading .brand span");
+  await expect(brand).toBeVisible();
+  await expect(brand).toHaveText("Passport Orbit");
+  const viewerWin = await user.station.app.browserWindow(view);
+  assert.equal(
+    await viewerWin.evaluate((win) => win.getTitle()),
+    "Passport Orbit · 테스트 기기 " + "가".repeat(40),
+  );
+  await button(view, "작업 목록 접기").click();
+  await expect(view.locator(".remote-view")).toHaveClass(/sidebar-collapsed/);
+  await layout(view);
+  await button(view, "작업 목록 펼치기").click();
+  await button(view, "시작").click();
+  await expect(view.locator(".home-intro")).toBeVisible();
+  await button(view, "호스트").click();
+  await view.getByLabel("호스트 검색").fill("lab");
+  await expect(view.locator(".workspace-template-open")).toContainText(
+    "Lab SSH",
+  );
+  await h.template();
+  await button(view, "템플릿").click();
+  await expect(view.locator(".workspace-template-open")).toContainText(
+    "Lab tab",
+  );
+  await view.locator(".workspace-select").first().click();
+  await expect(view.locator(".remote-screen .xterm-rows")).toContainText(
+    initial.identity,
+  );
+  await button(view, "터미널 검색").click();
+  await view.getByLabel("터미널 출력 검색").fill("작성 중");
+  await expect(view.getByLabel("검색 결과", { exact: true })).toHaveText("1/1");
+  await button(view, "검색 닫기").click();
   await expect(view.locator("html")).toHaveAttribute("data-theme", "light");
   await layout(view);
   await expect(hp.locator(".remote-launch.live")).toHaveCount(1);
@@ -168,6 +200,96 @@ async function main() {
     "viewer working MiB at start and every 6 rounds",
     before.workingMiB,
     memory.join(","),
+  );
+  // Restore the disconnected sibling through the viewer. The original PTY,
+  // its current generation and its input owner must survive the recovery.
+  await button(view, "좌우 분할").click();
+  await expect(view.locator(".remote-pane")).toHaveCount(2, { timeout: 15000 });
+  const sessions = async () => (await call(hp, "bootstrap")).sessionStates;
+  await expect
+    .poll(
+      async () =>
+        (await sessions()).filter((s) => s.status === "connected").length,
+      { timeout: 15000 },
+    )
+    .toBe(2);
+  const sibling = (await sessions()).find(
+    (s) => s.id !== initial.id && s.status === "connected",
+  );
+  assert(sibling);
+  await button(view, "집중 보기").first().click();
+  await expect(view.locator(".remote-pane:visible")).toHaveCount(1);
+  await button(view, "분할 복원").click();
+  await expect(view.locator(".remote-pane:visible")).toHaveCount(2);
+  const originalPane = view.locator(".remote-pane").first();
+  if (await button(originalPane, "조작하기").count())
+    await button(originalPane, "조작하기").click();
+  await expect(originalPane).toHaveClass(/controlled/);
+  await call(hp, "session.close", { id: sibling.id });
+  await expect(view.locator(".workspace-bar .pill")).toHaveText("1 / 2 연결");
+  await layout(view);
+  await button(view, "끊긴 연결 복구 · 1").click();
+  await expect(view.locator(".workspace-bar .pill")).toHaveText("2 / 2 연결", {
+    timeout: 15000,
+  });
+  await expect(
+    view.getByRole("button", { name: /끊긴 연결 복구|연결 복구 중/ }),
+  ).toHaveCount(0);
+  const restored = await sessions();
+  assert.equal(
+    restored.find((s) => s.id === initial.id)?.generation,
+    initial.generation,
+  );
+  assert.notEqual(
+    restored.find((s) => s.id === sibling.id)?.generation,
+    sibling.generation,
+  );
+  await expect(originalPane).toHaveClass(/controlled/);
+  await expect(originalPane.locator(".xterm-rows")).toContainText(
+    initial.identity,
+  );
+  await button(view, "패널 종료").last().click();
+  await button(view, "종료 확인").click();
+  await expect(view.locator(".remote-pane")).toHaveCount(1);
+  console.log(
+    "PASS Orbit navigation, search, focus and disconnected-only recovery with intact live PTY and control",
+  );
+  await button(view, "호스트").click();
+  await view
+    .locator(".workspace-template-open")
+    .filter({ hasText: "Lab SSH" })
+    .click();
+  const sshOutput = view.locator(".remote-screen .xterm-rows");
+  await expect(sshOutput).toContainText("테스트 서버에 연결되었습니다.", {
+    timeout: 15000,
+  });
+  const sshTab = (await call(hp, "bootstrap")).document.workspaces.find(
+    (t) => t.name === "Lab SSH",
+  );
+  assert(sshTab);
+  const sshState = async () =>
+    (await sessions()).find((s) => s.id === sshTab.root.id);
+  const originalSSH = await sshState();
+  assert.equal(originalSSH.status, "connected");
+  await call(hp, "session.close", { id: sshTab.root.id });
+  await button(view, "끊긴 연결 복구 · 1").click();
+  await expect(sshOutput).toContainText("테스트 서버에 연결되었습니다.", {
+    timeout: 15000,
+  });
+  const newSSH = await sshState();
+  assert.equal(newSSH.status, "connected");
+  assert.notEqual(newSSH.generation, originalSSH.generation);
+  await button(view, "패널 종료").click();
+  await button(view, "종료 확인").click();
+  await expect(view.locator(".remote-screen .xterm-rows")).toContainText(
+    initial.identity,
+  );
+  await w.restore();
+  await expect(view.locator(".remote-screen .xterm-rows")).toContainText(
+    initial.identity,
+  );
+  console.log(
+    "PASS saved SSH reconnect and template launch with the first terminal intact",
   );
   await button(view, "파일").click();
   const folder = path.join(host.station.dir, "home", "문서");

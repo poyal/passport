@@ -12,7 +12,11 @@ import path from "node:path";
 import { Group } from "./group";
 import { Access, WorkspaceSession, type Environment } from "./workspace";
 import { random, type Signal } from "./protocol";
-import type { RemoteMessage, GroupState } from "../../shared/remote";
+import {
+  viewerName,
+  type RemoteMessage,
+  type GroupState,
+} from "../../shared/remote";
 import type { AppEvent } from "../../shared/model";
 import { errorMessage } from "../../shared/errors";
 import { platform } from "../platform";
@@ -378,7 +382,7 @@ export class RemoteController {
     }
     if (this.viewers.size >= 12) throw Error("원격 창을 먼저 닫아 주세요.");
     const win = new BrowserWindow({
-      title: "원격 · " + this.group.member(device)!.name,
+      title: viewerName + " · " + this.group.member(device)!.name,
       show: false,
       width: 1360,
       height: 860,

@@ -1,5 +1,6 @@
 import type { Layout, SessionState } from "./model";
 import type { ShareSnapshot, ShareTransferState } from "./share";
+export const viewerName = "Passport Orbit";
 export function isLanAddress(value?: string) {
   if (!value || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
   const octets = value.split(".").map(Number);

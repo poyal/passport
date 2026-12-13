@@ -208,8 +208,7 @@
   }
 }
 .remote-launch b,
-.remote-line > svg,
-.remote-window {
+.remote-line > svg {
   color: var(--accent);
 }
 .remote-menu {
@@ -308,113 +307,129 @@
   background: var(--accent);
 }
 .remote-view {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
   background: var(--bg);
 }
-.remote-heading {
-  color: var(--text);
-  gap: var(--space-control);
-  font-size: 12px;
+.remote-heading .brand {
+  white-space: nowrap;
+  gap: 8px;
+  font-weight: 700;
 }
-.remote-heading svg {
+.remote-heading .brand span {
+  display: inline;
+  font-size: 13px;
+  letter-spacing: 0.15px;
   color: var(--accent);
 }
-.remote-heading strong,
-.remote-heading span {
-  overflow: hidden;
+.remote-heading .window-caption {
+  min-width: 0;
+  color: var(--text);
+}
+.orbit-status {
+  max-width: 44%;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
+  overflow: hidden;
+  -webkit-app-region: no-drag;
 }
-.remote-heading strong {
-  margin-right: auto;
+.remote-view .workspace-sidebar section {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
 }
-.remote-heading span {
+.remote-window {
+  padding: 5px 10px;
+  border: 0;
+  justify-content: flex-start;
+  font-size: 11px;
+  background: transparent;
   color: var(--muted);
-  flex-shrink: 0;
-  max-width: 56%;
 }
-.remote-view button,
-.remote-view select,
-.remote-view input {
+.remote-window[aria-pressed="true"] {
+  color: var(--accent);
+}
+.remote-view.sidebar-collapsed .remote-window {
+  padding: 5px 0;
+  justify-content: center;
+}
+.remote-view.sidebar-collapsed .remote-window span {
+  display: none;
+}
+.remote-view .workspace-mark .unread-dot {
+  background: var(--accent);
+}
+.remote-view .app-main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.remote-view .orbit-offline {
+  grid-column: 1/-1;
+}
+.orbit-content {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.orbit-content .home-intro {
+  overflow-wrap: anywhere;
+}
+.orbit-content .workspace-actions {
+  padding: 6px 12px;
+  gap: 6px;
+  min-height: 46px;
+  height: auto;
+  flex-wrap: wrap;
+}
+.workspace-actions .row {
+  min-width: 0;
+  gap: 6px;
+}
+.workspace-actions .row:first-child {
+  flex: 1 1 136px;
+}
+.workspace-actions strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-actions select {
+  max-width: clamp(100px, 12vw, 170px);
+  padding: 5px 24px 5px 8px;
+  font-size: 11px;
+  background-position: right 5px center;
+}
+.remote-page :is(button, select, input),
+.remote-alert button {
   padding: 6px 9px;
   font-size: 12px;
 }
-.remote-view select {
+.remote-page select {
   padding-right: 30px;
   background-position: right 8px center;
 }
-.remote-body {
-  min-height: 0;
-  flex: 1;
-  display: grid;
-  grid-template-columns: clamp(164px, 16vw, 206px) minmax(0, 1fr);
-}
-.remote-body aside {
-  padding: 12px 8px;
-  overflow: auto;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
-.remote-body aside button {
-  width: 100%;
-  background: none;
-  border: 0;
-  text-align: left;
-  justify-content: start;
-  padding: 9px 10px;
-  min-height: 36px;
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-.remote-body aside button.remote-window {
-  font-size: 12px;
-  color: var(--accent);
-}
-.remote-body aside button:hover {
-  background: var(--hover);
-}
-.remote-body aside button.chosen {
-  color: var(--text);
-  background: var(--surface);
-}
-.remote-body aside span,
-.remote-tools strong {
-  min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.remote-body aside small {
-  margin-left: auto;
-}
-.remote-body aside section {
-  margin-top: 10px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-}
-.remote-body main,
-.remote-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
+.orbit-progress {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
 }
 .remote-tools {
   padding: 8px;
   gap: 6px;
   overflow: auto;
   flex-shrink: 0;
-}
-.workspace-actions {
-  flex-wrap: wrap;
-  padding: 10px var(--space-help);
-}
-.workspace-actions select {
-  max-width: min(185px, 23%);
 }
 .remote-tools select {
   min-width: 0;
@@ -435,42 +450,29 @@
   color: var(--text);
 }
 .remote-split {
-  display: grid;
-  min-height: 0;
-  flex: 1;
-  min-width: 0;
-  gap: 6px;
-}
-.remote-body main > :is(.remote-pane, .remote-split) {
-  margin: 0 10px 10px;
+  gap: 5px;
 }
 .remote-pane {
-  border-radius: 6px;
   background: #13181e;
-  border: 1px solid var(--line);
-  flex: 1;
 }
-.remote-pane.controlled {
-  border-color: var(--accent);
+.remote-pane .pane-title {
+  cursor: default;
 }
-.remote-pane .remote-tools {
-  background: var(--panel);
-  padding: 5px 8px;
+.remote-pane .pane-header button:not(.icon-button) {
+  font-size: 11px;
+  padding: 3px 7px;
 }
-.remote-pane .remote-tools button[aria-label] {
-  padding: 4px;
+/* Focus changes presentation only. Preserve live watches and input ownership. */
+.remote-split:has(.orbit-focused) {
+  display: contents;
 }
-.remote-pane .remote-tools button {
-  padding: 4px 8px;
+.remote-split:has(.orbit-focused)
+  > :not(.orbit-focused):not(:has(.orbit-focused)) {
+  display: none;
 }
-.remote-pane .remote-tools {
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.remote-pane strong {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+.orbit-focused {
+  width: 100%;
+  height: 100%;
 }
 .remote-screen {
   padding: 7px;
@@ -484,6 +486,7 @@
   height: max-content;
 }
 .remote-page {
+  height: 100%;
   overflow: auto;
   min-height: 0;
 }
@@ -494,7 +497,7 @@
   margin: 0 auto 0 0;
 }
 .remote-page {
-  padding: 12px 18px 18px;
+  padding: 24px clamp(20px, 3vw, 42px);
   overflow-wrap: anywhere;
 }
 .remote-page .remote-line {
@@ -604,6 +607,7 @@
   overflow: hidden;
 }
 .remote-alert {
+  overflow-wrap: anywhere;
   padding: 8px 16px;
   color: var(--danger);
   justify-content: space-between;

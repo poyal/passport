@@ -1,3 +1,8 @@
+import {
+  WorkspaceConnections,
+  minimum,
+  TerminalSearch,
+} from "./WorkspaceChrome";
 import { shortcutMatch, shortcutPlatform } from "../shared/shortcuts";
 import { FontPicker } from "./FontPicker";
 import {
@@ -25,9 +30,6 @@ import {
   Trash2,
   Check,
   Wrench,
-  RotateCw,
-  ChevronUp,
-  ChevronDown,
   Save,
   FilePlus2,
   Ban,
@@ -105,14 +107,6 @@ export function startLayoutDrag(
   transfer.effectAllowed = "move";
 }
 type Edge = "left" | "right" | "top" | "bottom";
-const minimum = (n: Layout): [number, number] => {
-  if (n.kind === "pane") return [320, 180];
-  const a = minimum(n.children[0]),
-    b = minimum(n.children[1]);
-  return n.direction === "horizontal"
-    ? [a[0] + b[0] + 5, Math.max(a[1], b[1])]
-    : [Math.max(a[0], b[0]), a[1] + b[1] + 5];
-};
 function Leaf({
   pane,
   workspace,
@@ -536,54 +530,13 @@ function Leaf({
         </IconButton>
       </header>
       {search !== null && (
-        <div className="terminal-search">
-          <Search size={15} />
-          <input
-            aria-label="터미널 출력 검색"
-            autoFocus
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              runSearch(e.target.value, false, true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                runSearch(search, e.shiftKey);
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                closeSearch();
-              }
-            }}
-            placeholder="출력 검색 · Enter 다음 / Shift+Enter 이전"
-          />
-          <span className="search-count" role="status" aria-label="검색 결과">
-            {searchResults.resultIndex < 0 && searchResults.resultCount > 0
-              ? "—"
-              : searchResults.resultIndex + 1}
-            /{searchResults.resultCount}
-            {searchResults.resultCount === 1000 ? "+" : ""}
-          </span>
-          <IconButton
-            label="이전 검색 결과"
-            disabled={!search || !searchResults.resultCount}
-            onClick={() => runSearch(search, true)}
-          >
-            <ChevronUp size={15} />
-          </IconButton>
-          <IconButton
-            label="다음 검색 결과"
-            disabled={!search || !searchResults.resultCount}
-            onClick={() => runSearch(search)}
-          >
-            <ChevronDown size={15} />
-          </IconButton>
-          <IconButton label="검색 닫기" onClick={closeSearch}>
-            <X size={14} />
-          </IconButton>
-        </div>
+        <TerminalSearch
+          search={search}
+          setSearch={setSearch}
+          searchResults={searchResults}
+          runSearch={runSearch}
+          closeSearch={closeSearch}
+        />
       )}
       {split && (
         <TerminalChooser
@@ -1043,7 +996,6 @@ export function WorkspaceView({
 }) {
   const app = useApp(),
     [maximized, setMaximized] = useState<string | null>(null),
-    [recovering, setRecovering] = useState(false),
     [tool, setTool] = useState<"snippets" | "appearance" | "operations" | null>(
       null,
     );
@@ -1065,10 +1017,6 @@ export function WorkspaceView({
   const ids = panes(workspace.root).map((p) => p.id),
     connected = ids.filter(
       (id) => app.sessionStates[id]?.status === "connected",
-    ),
-    disconnected = panes(workspace.root).filter(
-      (p) =>
-        !["connected", "connecting"].includes(app.sessionStates[p.id]?.status),
     );
   useEffect(() => {
     if (app.active === workspace.id && !ids.includes(app.activePane))
@@ -1087,39 +1035,11 @@ export function WorkspaceView({
         <div className="row">
           <strong>{workspace.name}</strong>
           <button onClick={onEdit}>탭 설정</button>
-          <span className="pill">
-            {connected.length} / {ids.length} 연결
-          </span>
-          {(disconnected.length > 0 || recovering) && (
-            <IconButton
-              label={
-                recovering
-                  ? "연결 복구 중"
-                  : `끊긴 연결 복구 · ${disconnected.length}`
-              }
-              disabled={recovering}
-              onClick={() => {
-                if (recovering) return;
-                setRecovering(true);
-                const pending = [...disconnected];
-                const worker = async () => {
-                  for (;;) {
-                    const p = pending.shift();
-                    if (!p) return;
-                    await app.connectPane(p.id, p.hostId, true);
-                  }
-                };
-                void Promise.all(
-                  Array.from({ length: Math.min(4, pending.length) }, worker),
-                ).finally(() => setRecovering(false));
-              }}
-            >
-              <RotateCw
-                size={17}
-                className={recovering ? "update-spinning" : undefined}
-              />
-            </IconButton>
-          )}
+          <WorkspaceConnections
+            root={workspace.root}
+            sessions={app.sessionStates}
+            connect={(pane) => app.connectPane(pane.id, pane.hostId, true)}
+          />
         </div>
         <div className="row">
           <IconButton
