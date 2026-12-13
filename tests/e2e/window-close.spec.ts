@@ -306,19 +306,32 @@ test("macOS last window close preserves tabs when the app is activated again", a
           checkboxChecked: false,
         });
         (globalThis as any).__windowCloseOrder = [];
-        for (const id of [extraId, remainingId])
-          BrowserWindow.fromId(id)!.once("closed", () =>
+        // Confirmation dialogs can settle in either order. Delay whichever
+        // native close is ready first to force the out-of-order completion.
+        let delayed = false;
+        for (const id of [extraId, remainingId]) {
+          const win = BrowserWindow.fromId(id)!;
+          win.once("closed", () =>
             (globalThis as any).__windowCloseOrder.push(id),
           );
+          win.on("close", (event) => {
+            if (event.defaultPrevented || delayed) return;
+            delayed = true;
+            event.preventDefault();
+            setTimeout(() => win.close(), 200);
+          });
+        }
         BrowserWindow.fromId(extraId)!.close();
         BrowserWindow.fromId(remainingId)!.close();
       },
       { extraId: extra.id, remainingId },
     );
     await expect.poll(() => application.windows().length).toBe(0);
-    const lastClosed = await application.evaluate(
-      () => (globalThis as any).__windowCloseOrder.at(-1) as number,
+    const closed = await application.evaluate(
+      () => (globalThis as any).__windowCloseOrder as number[],
     );
+    expect(closed).toHaveLength(2);
+    const lastClosed = closed.at(-1);
     const reopened = application.waitForEvent("window");
     await application.evaluate(({ app }) => app.emit("activate"));
     const final = await reopened;

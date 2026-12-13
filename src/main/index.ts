@@ -230,7 +230,7 @@ function trackBanner(banner: Notification) {
 }
 const windows = new Map<number, BrowserWindow>();
 let remote: RemoteController | undefined;
-const closingWindows = new Set<number>();
+const closingWindows = new Map<number, Promise<void>>();
 const keyboardContexts = new Map<number, ShortcutContext>();
 const initialTerminals = new Map<
   number,
@@ -2191,6 +2191,12 @@ async function createWindow({
   });
   let closePending = false;
   let closeReady = false;
+  let finishClose: (() => void) | undefined;
+  const endClose = () => {
+    closingWindows.delete(win.id);
+    finishClose?.();
+    finishClose = undefined;
+  };
   win.on("close", (event) => {
     if (closeReady) return;
     event.preventDefault();
@@ -2233,7 +2239,21 @@ async function createWindow({
           !other.isDestroyed() &&
           !closingWindows.has(other.id),
       );
-      if (!quitRequested && !quitting && anotherWindow) {
+      const individualClose = !quitRequested && !quitting;
+      // Native closed events can arrive out of order. Keep the window whose
+      // tabs we preserve alive until earlier confirmed closes have finished.
+      // Snapshot before registering this window; never wait on a later close.
+      const earlierCloses =
+        individualClose && !anotherWindow && closingWindows.size
+          ? Promise.all(closingWindows.values())
+          : undefined;
+      closingWindows.set(
+        win.id,
+        new Promise<void>((resolve) => {
+          finishClose = resolve;
+        }),
+      );
+      if (individualClose && anotherWindow) {
         const doc = store.read();
         const remaining = doc.workspaces.filter(
           (w) => owners.get(w.id) !== win.id,
@@ -2244,14 +2264,12 @@ async function createWindow({
           remaining.length === doc.workspaces.length
             ? doc
             : store.save({ ...doc, workspaces: remaining });
-        closingWindows.add(win.id);
         releaseConnections();
         logs.retainConnections(
           new Set(remaining.flatMap((w) => panes(w.root).map((p) => p.id))),
         );
         publishDocument(saved);
       } else {
-        closingWindows.add(win.id);
         cancelMoves();
         if (resume.enabled) {
           const ids = [...states.keys()].filter((id) => ownerOf(id) === win.id);
@@ -2259,6 +2277,7 @@ async function createWindow({
             resume.stop(id, resume.get(id)?.automatic ?? true);
           await Promise.all(ids.map((id) => resume.checkpoint(id)));
         }
+        if (earlierCloses) await earlierCloses;
       }
       // Do not recursively close an idle window inside its original close
       // event. Electron must finish cancelling that event before we retry.
@@ -2270,7 +2289,7 @@ async function createWindow({
       .catch((error) => {
         quitting = false;
         installAfterShutdown = undefined;
-        closingWindows.delete(win.id);
+        endClose();
         if (!win.isDestroyed())
           win.webContents.send("passport:event", {
             kind: "notice",
@@ -2291,7 +2310,7 @@ async function createWindow({
     releaseConnections();
     windows.delete(win.id);
     remote?.windowChanged(win);
-    closingWindows.delete(win.id);
+    endClose();
     window = windows.values().next().value;
     for (const [workspace, id] of owners)
       if (id === win.id) owners.delete(workspace);
