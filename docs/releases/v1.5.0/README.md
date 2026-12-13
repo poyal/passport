@@ -4,7 +4,7 @@
 
 <h1 align="center">Passport 사용자 매뉴얼</h1>
 
-> **1.5.0은 미공개 개발 버전입니다.** 아래의 최신 다운로드는 현재 공개 버전으로 연결됩니다. 개인 계정과 원격 접속에는 해당 기능이 포함된 앱과 안내 서버가 필요합니다.
+> **Passport 1.5.0**의 사용자 매뉴얼입니다. 개인 계정으로 원격 접속을 사용하려면 양쪽 기기에 Passport 1.5.0을 설치하고 별도 안내 서버를 준비하세요.
 
 <p align="center">
   <strong>내 컴퓨터의 AI 작업과 서버 터미널을 한 화면에서.</strong><br />
@@ -28,12 +28,12 @@
 
 ## 설치
 
-아래 플랫폼별 다운로드의 **Assets**에서 컴퓨터에 맞는 설치 파일을 선택하세요.
+아래에서 컴퓨터에 맞는 설치 파일을 선택하세요. [1.5.0 릴리즈](https://github.com/poyal/passport/releases/tag/v1.5.0)에서 변경 내용과 체크섬도 확인할 수 있습니다.
 
-| 컴퓨터                                       | 선택할 파일                | 다운로드 안내                                                                      |
-| -------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------- |
-| Mac · Apple Silicon(M 시리즈), macOS 14 이상 | `Passport-…-mac-arm64.dmg` | Mac 1.5.0 공개 전 |
-| Windows 11 · Intel / AMD(x64)                | `Passport-…-win-x64.exe`   | Windows 1.5.0 공개 전 |
+| 컴퓨터 | 설치 파일 |
+| --- | --- |
+| Mac · Apple Silicon(M 시리즈), macOS 14 이상 | [Passport-1.5.0-mac-arm64.dmg](https://github.com/poyal/passport/releases/download/v1.5.0/Passport-1.5.0-mac-arm64.dmg) |
+| Windows 11 · Intel / AMD(x64) | [Passport-1.5.0-win-x64.exe](https://github.com/poyal/passport/releases/download/v1.5.0/Passport-1.5.0-win-x64.exe) |
 
 이 매뉴얼의 대상 버전은 **Mac·Windows 1.5.0**입니다. 앱을 켜 둔 동안에도 설정한 간격마다 새 버전을 확인합니다. 설정에서 로컬 셸 인라인 자동완성을 켜면 새 터미널에서 명령과 경로 제안을 받을 수 있습니다. 앱 내 업데이트 다운로드·취소·재시작 적용을 지원합니다. UTF-8 기준 4 MiB 붙여넣기, 터미널 입력 순서 보존과 전송 진행 표시·취소를 지원합니다. 이전 세션 복원·로그 묶음·터미널 쪽지 메뉴를 양쪽 OS에서 사용할 수 있습니다. Intel Mac은 지원하지 않습니다. [플랫폼별 배포 상태와 변경 사항](https://github.com/poyal/passport/releases).
 
@@ -83,7 +83,7 @@ Passport는 저장한 인증 정보와 AI 세션 복원 정보를 암호화할 �
 
 ### Windows에서 PC 보호·신뢰할 수 없음 경고가 나올 때
 
-1. [Windows 공식 릴리즈](https://github.com/poyal/passport/releases)에서 받은 `Passport-…-win-x64.exe`인지 확인합니다.
+1. [Windows 공식 릴리즈](https://github.com/poyal/passport/releases/tag/v1.5.0)에서 받은 `Passport-…-win-x64.exe`인지 확인합니다.
 2. 설치 파일을 실행할 때 **Windows의 PC 보호** 또는 인식할 수 없는 앱이라는 SmartScreen 경고가 표시되면 **추가 정보**를 누릅니다.
 3. 앱 이름이 다운로드한 Passport 설치 파일인지 확인한 뒤 **실행**을 선택합니다. 영문 Windows에서는 **More info → Run anyway**입니다. 서명이 없어 게시자는 **알 수 없는 게시자**로 표시될 수 있습니다.
 4. 설치를 마친 뒤 시작 메뉴에서 **Passport**를 실행합니다.
