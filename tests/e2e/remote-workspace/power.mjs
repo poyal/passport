@@ -203,9 +203,23 @@ try {
   console.log(
     "PASS active session, low battery warning, limit, reconnection to AC, viewer permission boundary, release",
   );
-  await page.getByLabel("등록 기기의 무인 접속 허용").uncheck();
+  // Checked state comes from the main process after the encrypted save.
+  // Click once and observe both sides of IPC instead of checking in the click task.
+  const receiving = page.getByLabel("등록 기기의 무인 접속 허용");
+  await expect(receiving).toBeChecked();
+  await receiving.click();
+  await expect
+    .poll(async () => (await host.commands.state()).receiving)
+    .toBe(false);
+  await expect(receiving).not.toBeChecked();
   await expect(ac).toBeDisabled();
-  await page.getByLabel("네트워크 깨우기 시도").check();
+  const wake = page.getByLabel("네트워크 깨우기 시도");
+  await expect(wake).not.toBeChecked();
+  await wake.click();
+  await expect
+    .poll(async () => (await host.commands.state()).power.wake)
+    .toBe(true);
+  await expect(wake).toBeChecked();
   const address = page.getByLabel("상대 MAC 주소");
   await address.fill("ff:ff:ff:ff:ff:ff");
   await button(page, "주소 저장").click();
