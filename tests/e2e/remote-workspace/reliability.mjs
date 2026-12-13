@@ -1,8 +1,9 @@
 // Exercise the production controller and real WebRTC peers with disposable
-// profiles. Only delay the host's close notification for one specific link.
+// profiles. Faults are injected only into the disposable peers.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { interrupt, reconnect, observe, largeFile } from "./transfer-check.mjs";
+import { routeChange } from "./route-change.mjs";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import path from "node:path";
@@ -118,6 +119,13 @@ async function main() {
   }
   let page = await open();
   await take(page);
+  if (process.argv.includes("--route-change")) {
+    await routeChange(host, viewer, page, target, async (text) => {
+      transcript += text;
+      await exact();
+    });
+    return;
+  }
   const incoming = async () =>
     (await h.state()).connections.filter((c) => c.incoming);
   const old = (await incoming()).find(
@@ -164,14 +172,14 @@ async function main() {
     Date.now() - start,
     "ms",
   );
-  const exact = async () => {
+  async function exact() {
     await expect
       .poll(async () => (await h.info()).hash, { timeout: 10000 })
       .toBe(digest(transcript));
     const state = await h.info();
     assert.equal(state.generation, initial.generation);
     assert.equal(state.pid, initial.pid);
-  };
+  }
   for (let i = 0; i < 5; i++) {
     if (i) {
       page = await open();

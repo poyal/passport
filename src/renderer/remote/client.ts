@@ -41,7 +41,12 @@ export class Client {
       if (msg.sid !== this.link?.sid) return;
       if (msg.kind === "leave") this.leave();
       if (msg.kind === "answer") this.link?.accept(msg.sdp);
-      if (msg.kind === "stop") this.link?.close(msg.reason);
+      if (msg.kind === "stop") {
+        this.link?.close(msg.reason);
+        // Replace this specific unanswered offer even on the first open,
+        // before the workspace has enabled ordinary outage retries.
+        if (msg.reroute) void this.connect();
+      }
     });
   }
   private reset(reason: string) {

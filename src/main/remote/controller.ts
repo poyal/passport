@@ -27,6 +27,7 @@ type Peer = {
   win: BrowserWindow;
   host?: WorkspaceSession;
   binding?: LocalBinding;
+  offerRoute?: string;
   ready: boolean;
   timeout: NodeJS.Timeout;
 };
@@ -158,9 +159,16 @@ export class RemoteController {
     for (const [sid, item] of this.retired)
       if (item.until <= Date.now() || !this.group.active(item.device))
         this.retired.delete(sid);
-    for (const p of this.peers.values())
+    for (const p of this.peers.values()) {
       if (!this.group.active(p.device) || (p.host && !this.group.receiving))
         this.drop(p, "접속 권한이 해제되었습니다.");
+      else if (p.offerRoute) {
+        const route = this.group.route(p.device);
+        // The guide can replace either socket without an offline event.
+        if (route && route !== p.offerRoute)
+          this.drop(p, "연결 경로 변경 · 다시 연결 중", true);
+      }
+    }
     for (const v of this.viewers.values()) {
       if (!this.group.active(v.device)) {
         v.win.close();
@@ -230,10 +238,10 @@ export class RemoteController {
     if (this.peers.get(p.sid) === p && p.ready)
       post(p.win, { kind: "send", sid: p.sid, data });
   }
-  private drop(p: Peer, reason: string) {
+  private drop(p: Peer, reason: string, reroute = false) {
     if (this.peers.get(p.sid) !== p) return;
     this.peers.delete(p.sid);
-    if (!p.host && p.ready) {
+    if (!p.host && (p.ready || p.offerRoute)) {
       // A different device can take over before the host detects the lost
       // WebRTC transport. The viewer's main process outlives its renderer.
       // A signed close identifies only this connection, even after a crash.
@@ -245,6 +253,8 @@ export class RemoteController {
           // direct connection can still retire this ID.
         }
       }
+    }
+    if (!p.host && p.ready) {
       this.retired.set(p.sid, { device: p.device, until: Date.now() + 60000 });
       if (this.retired.size > 48)
         this.retired.delete(this.retired.keys().next().value!);
@@ -261,7 +271,7 @@ export class RemoteController {
     p.binding?.close();
     p.host?.close();
     this.viewers.get(p.win.id)?.exchange?.close();
-    post(p.win, { kind: "stop", sid: p.sid, reason });
+    post(p.win, { kind: "stop", sid: p.sid, reason, reroute });
     this.group.result(p.ready ? "closed" : "failed");
     this.power();
     this.notify();
@@ -318,8 +328,10 @@ export class RemoteController {
     }
     if (s.type === "answer") {
       const p = this.peers.get(s.sid);
-      if (p && !p.host && p.device === s.from && !p.ready)
+      if (p?.offerRoute && p.device === s.from) {
+        p.offerRoute = undefined;
         post(p.win, { kind: "answer", sid: s.sid, sdp: s.sdp });
+      }
       return;
     }
     const win = this.env.windows.values().next().value;
@@ -581,15 +593,18 @@ export class RemoteController {
         if (p.ready || typeof msg.sdp !== "string" || msg.sdp.length > 49152)
           throw Error();
         p.binding?.close();
-        return this.group.signal(
+        this.group.signal(
           p.device,
           p.sid,
           p.host ? "answer" : "offer",
           p.binding?.answer(msg.sdp) ?? msg.sdp,
         );
+        if (!p.host) p.offerRoute = this.group.route(p.device);
+        return;
       case "connected":
         if (!p.ready) {
           clearTimeout(p.timeout);
+          p.offerRoute = undefined;
           p.ready = true;
           this.group.result("connected");
           this.notify();

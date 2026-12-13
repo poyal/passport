@@ -104,6 +104,13 @@ export class Group {
   available(id: string) {
     return this.connected && this.active(id) && this.online.has(id);
   }
+  // The offer is addressed to their challenge, the reply to ours. Only
+  // compare routes after a verified sync has restored both online entries.
+  route(id: string) {
+    if (!this.available(id)) return;
+    const local = this.online.get(this.id!);
+    if (local) return local + ":" + this.online.get(id);
+  }
   // destroy() happens before the close event clears the cached roster.
   // Do not offer a route through that socket during the gap.
   private get connected() {
