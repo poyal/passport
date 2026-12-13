@@ -79,8 +79,6 @@ export class Transfers {
       signal = controller.signal;
     let last = Date.now(),
       lastBytes = 0;
-    let temp: string | undefined;
-    let destination: FileAdapter | undefined;
     const check = () => {
       if (signal.aborted) throw new Error("전송을 취소했습니다.");
     };
@@ -88,8 +86,8 @@ export class Transfers {
       await this.files.locks.with([job.source, job.destination], async () => {
         check();
         const source = this.files.get(job.source);
-        destination = this.files.get(job.destination);
-        const dest = destination;
+        const dest = this.files.get(job.destination);
+        let temp: string | undefined;
         if (
           source === dest &&
           (dest.endpoint.protocol === "ftp" ||
@@ -295,7 +293,20 @@ export class Transfers {
                 "같은 경로 또는 원본 폴더의 하위로 복사할 수 없습니다.",
               );
           }
-          await copy(p, to, 0);
+          try {
+            await copy(p, to, 0);
+          } finally {
+            // Keep the endpoints reserved and the job running until cleanup
+            // finishes. A retry or disconnect must not race the old writer.
+            if (temp) {
+              try {
+                await dest.remove(temp);
+                job.cleanup ??= "임시 파일을 정리했습니다.";
+              } catch {
+                job.cleanup = `임시 파일을 수동으로 정리해 주세요: ${temp}`;
+              }
+            }
+          }
         }
       });
       job.state = "completed";
@@ -304,16 +315,6 @@ export class Transfers {
       job.error =
         error instanceof Error ? error.message : "파일 전송에 실패했습니다.";
     } finally {
-      if (temp && destination) {
-        try {
-          await this.files.locks.with([job.destination], () =>
-            destination!.remove(temp!),
-          );
-          job.cleanup = job.cleanup ?? "임시 파일을 정리했습니다.";
-        } catch {
-          job.cleanup = `임시 파일을 수동으로 정리해 주세요: ${temp}`;
-        }
-      }
       job.speed = 0;
       this.notify(job);
       this.controllers.delete(job.id);

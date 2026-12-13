@@ -63,6 +63,15 @@ describe("streaming transfers", () => {
       const entry = await stat(p);
       return p === source && entry ? { ...entry, size: 2 } : entry;
     };
+    const remove = b.remove.bind(b);
+    let duringCleanup;
+    b.remove = async (p) => {
+      duringCleanup = {
+        state: transfers.jobs.get(job.id)?.state,
+        busy: transfers.busy(b.endpoint.id),
+      };
+      await remove(p);
+    };
     const job = transfers.add({
       source: a.endpoint.id,
       destination: b.endpoint.id,
@@ -73,7 +82,10 @@ describe("streaming transfers", () => {
     expect(await completed(transfers, job.id)).toMatchObject({
       state: "error",
       bytes: 0,
+      cleanup: "임시 파일을 정리했습니다.",
     });
+    expect(duringCleanup).toEqual({ state: "running", busy: true });
+    expect(transfers.busy(b.endpoint.id)).toBe(false);
     expect(await fs.readdir(path.join(dir, "out"))).toEqual(["growing"]);
     expect(await fs.readFile(path.join(dir, "out", "growing"), "utf8")).toBe(
       "keep",
@@ -186,8 +198,7 @@ describe("streaming transfers", () => {
     setTimeout(() => transfers.cancel(j.id), 10);
     const done = await completed(transfers, j.id);
     expect(done.state).toBe("cancelled");
-    for (let n = 0; n < 100 && transfers.controllers.has(j.id); n++)
-      await new Promise((r) => setTimeout(r, 10));
+    expect(transfers.controllers.has(j.id)).toBe(false);
     expect(await fs.readdir(path.join(dir, "out"))).toEqual([]);
   });
   it("retries failed work through a replacement connection", async () => {
