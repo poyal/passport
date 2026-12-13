@@ -298,6 +298,7 @@
         "tests/transfers.test.ts"
       ],
       "e2e": [
+        "file-reload.pending-sftp",
         "file-colors.file-types-follow-every-theme-while-server-ansi-input-and-output",
         "windows-files.windows-drive-root-remains-browsable-around-protected-system-file"
       ],

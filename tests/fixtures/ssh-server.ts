@@ -10,7 +10,11 @@ import * as pty from "node-pty";
 export async function sshFixture(
   root: string,
   algorithms?: Algorithms,
-  options: { bracketedPaste: boolean; resumeShell?: "bash" | "zsh" } = {
+  options: {
+    bracketedPaste: boolean;
+    resumeShell?: "bash" | "zsh";
+    beforeRealpath?: () => Promise<void>;
+  } = {
     bracketedPaste: true,
   },
 ) {
@@ -182,6 +186,7 @@ export async function sshFixture(
             void fn().catch((e) => error(id, e));
           sftp.on("REALPATH", (id, p) =>
             run(id, async () => {
+              if (options.beforeRealpath) await options.beforeRealpath();
               const canonical = await fs.realpath(local(p));
               const remote =
                 "/" + path.relative(root, canonical).split(path.sep).join("/");
@@ -334,6 +339,7 @@ export async function sshFixture(
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     port: (server.address() as AddressInfo).port,
+    activeClients: () => clients.size,
     negotiated,
     input,
     shells,

@@ -118,6 +118,7 @@ export class WorkspaceSession {
   private watches = new Map<string, Watch>();
   private unread = new Set<string>();
   private endpoints = new Map<string, number>();
+  private openingFiles = 0;
   private local = new Set<string>();
   private exchange: Exchange;
   private alive = true;
@@ -468,21 +469,30 @@ export class WorkspaceSession {
       case "file.abort":
         return this.exchange.execute(op, i);
       case "files.connect": {
-        if (this.endpoints.size >= 8)
+        if (this.endpoints.size + this.openingFiles >= 8)
           throw Error("먼저 파일 연결을 닫아 주세요.");
         const win = first();
-        const endpoint = await invoke(
-          "files.connect",
-          { hostId: i.hostId },
-          win,
-        );
-        if (!this.alive) {
-          env.filesClosed(endpoint.id);
-          return;
+        this.openingFiles++;
+        try {
+          const endpoint = await invoke(
+            "files.connect",
+            { hostId: i.hostId },
+            win,
+          );
+          if (
+            !this.alive ||
+            win.isDestroyed() ||
+            env.windows.get(win.id) !== win
+          ) {
+            env.filesClosed(endpoint.id);
+            return stale();
+          }
+          if (endpoint.protocol === "local") this.local.add(endpoint.id);
+          this.endpoints.set(endpoint.id, win.id);
+          return endpoint;
+        } finally {
+          this.openingFiles--;
         }
-        if (endpoint.protocol === "local") this.local.add(endpoint.id);
-        this.endpoints.set(endpoint.id, win.id);
-        return endpoint;
       }
       case "files.action":
       case "files.list":

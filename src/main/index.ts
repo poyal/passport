@@ -239,6 +239,7 @@ const initialTerminals = new Map<
 const owners = new Map<string, number>();
 const states = new Map<string, SessionState>();
 const endpointOwners = new Map<string, number>();
+const fileWindowEpoch = new WeakMap<BrowserWindow, number>();
 const moves = new Map<
   string,
   {
@@ -1410,7 +1411,20 @@ async function call<K extends Call>(
         : { host: null, secret: undefined };
       if (previous && endpointOwners.get(previous.endpoint.id) !== caller.id)
         throw new Error("이 창의 파일 연결이 아닙니다.");
+      const epoch = fileWindowEpoch.get(caller);
       const next = await files.open(config.host, config.secret);
+      // A network connection can finish after its window reloaded and
+      // released all endpoints. Never attach it to the new page.
+      if (
+        caller.isDestroyed() ||
+        fileWindowEpoch.get(caller) !== epoch ||
+        (previous &&
+          (endpointOwners.get(previous.endpoint.id) !== caller.id ||
+            transfers.busy(previous.endpoint.id)))
+      ) {
+        await files.close(next.id);
+        throw new Error("파일 연결을 요청한 창이나 연결이 변경되었습니다.");
+      }
       endpointOwners.set(next.id, caller.id);
       if (previous) {
         if (
@@ -1419,6 +1433,7 @@ async function call<K extends Call>(
         )
           transfers.rebind(previous.endpoint.id, next.id);
         await files.close(previous.endpoint.id);
+        endpointOwners.delete(previous.endpoint.id);
       }
       return next;
     }
@@ -1426,6 +1441,7 @@ async function call<K extends Call>(
       if (transfers.busy(i.id))
         throw new Error("전송이 진행 중입니다. 먼저 완료하거나 취소해 주세요.");
       await files.close(i.id);
+      endpointOwners.delete(i.id);
       return;
     case "files.list":
       return files.list(i.id, i.path);
@@ -2145,6 +2161,7 @@ async function createWindow({
       }
   };
   const releaseConnections = () => {
+    fileWindowEpoch.set(win, (fileWindowEpoch.get(win) ?? 0) + 1);
     cancelMoves();
     // Closing a window must release its live resources even if persisted
     // settings have become unreadable. Ownership uses the last accepted layout.

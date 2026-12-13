@@ -22,21 +22,32 @@ it("coalesces a burst of scrolling output into the latest viewport's colors and 
     highlightAddresses: false,
     highlightFiles: false,
   };
+  const makeCell = () => ({
+    index: -1,
+    getChars() {
+      return text[this.index];
+    },
+    getWidth: () => 1,
+    isFgDefault: () => true,
+    isBgDefault: () => true,
+  });
+  const scratch = vi.fn(makeCell);
+  const reused = new Set<ReturnType<typeof makeCell>>();
   const buffer = {
     type: "normal",
     viewportY: 0,
     baseY: 0,
     cursorY: 0,
     length: 1000,
+    getNullCell: scratch,
     getLine: () => ({
       length: text.length,
       translateToString: () => text,
-      getCell: (x: number) => ({
-        getChars: () => text[x],
-        getWidth: () => 1,
-        isFgDefault: () => true,
-        isBgDefault: () => true,
-      }),
+      getCell(x: number, cell = makeCell()) {
+        cell.index = x;
+        reused.add(cell);
+        return cell;
+      },
     }),
   };
   const decorations: { options: any; dispose: ReturnType<typeof vi.fn> }[] = [];
@@ -78,6 +89,8 @@ it("coalesces a burst of scrolling output into the latest viewport's colors and 
   const callback = [...frames.values()][0];
   frames.clear();
   callback(16);
+  expect(scratch).toHaveBeenCalledOnce();
+  expect(reused).toEqual(new Set([scratch.mock.results[0].value]));
   expect(registerMarker).toHaveBeenCalledTimes(1);
   expect(decorations).toHaveLength(1);
   expect(decorations[0].options).toMatchObject({

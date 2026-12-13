@@ -220,12 +220,15 @@ function fixture() {
       kind: string,
       fields: Record<string, unknown> = {},
     ) => {
+      const number = ++seq;
       await session.receive({
         kind,
-        seq: ++seq,
+        seq: number,
         input: { id, stream, generation, ...fields },
       });
-      return messages.at(-1)!;
+      return messages.find(
+        (msg) => msg.kind === "reply" && msg.seq === number,
+      )!;
     };
     const attach = async () => {
       await request("watch");
@@ -339,6 +342,44 @@ it("does not expose the local RPC dispatcher, full document, registrations, auth
     previousId: randomUUID(),
   });
   expect(invoke.mock.calls[0][1]).toEqual({ hostId: null });
+});
+it("counts pending file connections against the per-viewer limit and frees failed slots", async () => {
+  const { invoke, open } = fixture();
+  const view = open();
+  let reject!: (e: Error) => void;
+  invoke.mockImplementationOnce(
+    () =>
+      new Promise<undefined>((_, fail) => {
+        reject = fail;
+      }),
+  );
+  invoke.mockImplementation(
+    async () => ({ id: randomUUID(), protocol: "local" }) as never,
+  );
+  const waiting = view.request("files.connect");
+  const batch = Array.from({ length: 7 }, () => view.request("files.connect"));
+  const overflow = view.request("files.connect");
+  for (const reply of await Promise.all(batch))
+    expect(reply.value.id).toBeTruthy();
+  expect((await overflow).error).toContain("파일 연결");
+  expect(invoke).toHaveBeenCalledTimes(8);
+  reject(new Error("Connection cancelled"));
+  await waiting;
+  expect((await view.request("files.connect")).value.id).toBeTruthy();
+  expect((await view.request("files.connect")).error).toContain("파일 연결");
+  view.session.close();
+});
+it("closes a late file connection when its owner window disappeared", async () => {
+  const { env, invoke, open } = fixture();
+  const view = open();
+  const id = randomUUID();
+  invoke.mockResolvedValueOnce({ id, protocol: "local" } as never);
+  const pending = view.request("files.connect");
+  env.windows.clear();
+  expect((await pending).error).toBeTruthy();
+  expect(env.filesClosed).toHaveBeenCalledWith(id);
+  view.session.close();
+  expect(env.filesClosed).toHaveBeenCalledOnce();
 });
 it("requires a current exclusive lease and session generation and never replays Enter or paste", async () => {
   const { env, id, open, access, invoke } = fixture();

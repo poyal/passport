@@ -152,6 +152,11 @@
       "optional": "docker"
     },
     {
+      "id": "file-reload.pending-sftp",
+      "file": "file-reload.spec.ts",
+      "title": "reload closes an unfinished SFTP connection and allows a fresh connection"
+    },
+    {
       "id": "file-colors.file-types-follow-every-theme-while-server-ansi-input-and-output",
       "file": "file-colors.spec.ts",
       "title": "file types follow every theme while server ANSI, input and output text stay intact"
