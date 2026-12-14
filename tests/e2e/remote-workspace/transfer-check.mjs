@@ -28,7 +28,6 @@ export async function interrupt(page) {
 }
 export async function reconnect(page) {
   await expect(page.locator(".remote-body")).toBeVisible({ timeout: 20000 });
-  await expect(page.locator(".controlled")).toHaveCount(0);
 }
 export async function largeFile(host, viewer, page) {
   const folder = await host("filesDir");
@@ -54,10 +53,9 @@ export async function largeFile(host, viewer, page) {
   );
   async function enter() {
     await button(page, "파일").click();
-    await button(page, "연결").first().click();
-    const field = page.locator(".remote-files form input").first();
+    const field = page.getByLabel("오른쪽 경로");
     await field.fill(folder);
-    await button(page, "열기").first().click();
+    await field.press("Enter");
     await expect(button(page, "원격지 PC로 보내기")).toBeEnabled();
   }
   const state = (side) =>
@@ -104,15 +102,15 @@ export async function largeFile(host, viewer, page) {
   const before = Date.now();
   await send.click();
   await check("host");
-  const file = page.getByLabel(name, { exact: true });
-  await file.check();
+  const file = page.getByText(name, { exact: true });
+  await file.click();
   await receive.click();
   await expect.poll(() => partial("viewer")).toBe(true);
   await interrupt(page);
   await reconnect(page);
   await clear("viewer");
   await enter();
-  await file.check();
+  await file.click();
   await receive.click();
   await check("viewer");
   await check("host");

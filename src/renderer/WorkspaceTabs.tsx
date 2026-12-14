@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from "react";
 import {
   Terminal,
   X,
@@ -28,7 +34,7 @@ import { useApp } from "./context";
 import { OSIcon } from "./HostIcon";
 import { LocalIcon } from "./LocalIcon";
 import { IconButton, Modal } from "./components";
-import { dragMime, dragWorkspaceMime, startLayoutDrag } from "./Workspaces";
+import { dragMime, dragWorkspaceMime, startLayoutDrag } from "./layout-drag";
 
 const emojiGroups = [
   {
@@ -101,16 +107,18 @@ const emojiGroups = [
   },
 ] as const;
 
-function tabStyle(color?: string): CSSProperties {
+export function tabStyle(color?: string): CSSProperties {
   return color ? ({ "--tab-color": color } as CSSProperties) : {};
 }
 export function WorkspaceMark({
   workspace,
   document,
   sessionState,
+  automatic,
 }: {
   workspace: Workspace;
-  document: PassportDocument;
+  document?: PassportDocument;
+  automatic?: ReactNode;
   sessionState?: SessionState;
 }) {
   const icon = workspace.icon;
@@ -125,6 +133,7 @@ export function WorkspaceMark({
   if (icon?.kind === "os")
     return <OSIcon compact kind={icon.os} label={hostIconNames[icon.os]} />;
   if (icon?.kind === "local") return <LocalIcon kind={icon.local} />;
+  if (!document) return <>{automatic}</>;
   const first = panes(workspace.root)[0];
   if (
     workspace.root.kind === "pane" &&
@@ -149,8 +158,85 @@ export function WorkspaceTab({
   onEdit: () => void;
   onClose: () => void;
 }) {
-  const app = useApp(),
-    button = useRef<HTMLButtonElement>(null),
+  const app = useApp();
+  const all = panes(w.root),
+    ids = new Set(all.map((p) => p.id));
+  const pending = app.activities.some(
+    (a) =>
+      ids.has(a.paneId) &&
+      a.available &&
+      !a.resolved &&
+      ["permission", "input", "failed"].includes(a.kind),
+  );
+  const unread = app.activities.some((a) => ids.has(a.paneId) && !a.read);
+  const tooltip = `${w.name}\n${all.map((p) => (p.local ? "로컬 터미널" : app.document.hosts.find((h) => h.id === p.hostId)?.name || "서버")).join(" · ")}${pending ? "\n확인할 요청이 있습니다" : ""}`;
+
+  return (
+    <WorkspaceTabView
+      workspace={w}
+      active={app.active === w.id}
+      tooltip={tooltip}
+      pending={pending}
+      unread={unread}
+      onSelect={() => {
+        app.setActive(w.id);
+        app.setActivePane(all[0].id);
+      }}
+      onHover={() => app.setActive(w.id)}
+      onReorder={(workspace) => {
+        void app.update((d) => {
+          const from = d.workspaces.findIndex((x) => x.id === workspace),
+            to = d.workspaces.findIndex((x) => x.id === w.id);
+          if (from < 0 || to < 0) return d;
+          const next = [...d.workspaces];
+          next.splice(to, 0, next.splice(from, 1)[0]);
+          return { ...d, workspaces: next };
+        });
+      }}
+      onEdit={onEdit}
+      onClose={onClose}
+      mark={
+        <WorkspaceMark
+          workspace={w}
+          document={app.document}
+          sessionState={app.sessionStates[all[0].id]}
+        />
+      }
+    />
+  );
+}
+
+export function WorkspaceTabView({
+  workspace: w,
+  active,
+  tooltip,
+  pending,
+  unread,
+  onSelect,
+  onHover = onSelect,
+  onReorder,
+  onEdit,
+  onClose,
+  mark,
+  extraMenu,
+  unreadLabel = "읽지 않은 알림",
+}: {
+  workspace: Workspace;
+  active: boolean;
+  tooltip: string;
+  pending?: boolean;
+  unread?: boolean;
+  onSelect: () => void;
+  onHover?: () => void;
+  onReorder?: (source: string) => void;
+  onEdit?: () => void;
+  onClose?: () => void;
+  mark: ReactNode;
+  extraMenu?: (dismiss: () => void) => ReactNode;
+  unreadLabel?: string;
+}) {
+  const all = panes(w.root);
+  const button = useRef<HTMLButtonElement>(null),
     menuRef = useRef<HTMLDivElement>(null);
   const hover = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -171,26 +257,16 @@ export function WorkspaceTab({
       window.removeEventListener("scroll", dismiss, true);
     };
   }, [menu]);
-  const all = panes(w.root),
-    ids = new Set(all.map((p) => p.id));
-  const pending = app.activities.some(
-    (a) =>
-      ids.has(a.paneId) &&
-      a.available &&
-      !a.resolved &&
-      ["permission", "input", "failed"].includes(a.kind),
-  );
-  const unread = app.activities.some((a) => ids.has(a.paneId) && !a.read);
-  const tooltip = `${w.name}\n${all.map((p) => (p.local ? "로컬 터미널" : app.document.hosts.find((h) => h.id === p.hostId)?.name || "서버")).join(" · ")}${pending ? "\n확인할 요청이 있습니다" : ""}`;
+
   const clearHover = () => {
     clearTimeout(hover.current);
     hover.current = undefined;
   };
   return (
     <div
-      className={`app-tab workspace-tab ${app.active === w.id ? "active" : ""} ${w.color ? "colored" : ""}`}
+      className={`app-tab workspace-tab ${active ? "active" : ""} ${w.color ? "colored" : ""}`}
       style={tabStyle(w.color)}
-      draggable
+      draggable={!!onReorder}
       onDragStart={(e) => {
         setMenu(null);
         startLayoutDrag(e.dataTransfer, w.id, w.root);
@@ -199,7 +275,7 @@ export function WorkspaceTab({
         e.preventDefault();
         setMenu({
           x: Math.min(e.clientX, window.innerWidth - 180),
-          y: Math.min(e.clientY, window.innerHeight - 60),
+          y: Math.min(e.clientY, window.innerHeight - (extraMenu ? 136 : 60)),
         });
       }}
       onDragOver={(e) => {
@@ -213,7 +289,7 @@ export function WorkspaceTab({
         e.dataTransfer.dropEffect = "move";
         if (!hover.current)
           hover.current = setTimeout(() => {
-            app.setActive(w.id);
+            onHover();
             hover.current = undefined;
           }, 350);
       }}
@@ -226,16 +302,7 @@ export function WorkspaceTab({
             workspace: string;
           };
           if (source.workspace === w.id) return;
-          void app.update((d) => {
-            const from = d.workspaces.findIndex(
-                (x) => x.id === source.workspace,
-              ),
-              to = d.workspaces.findIndex((x) => x.id === w.id);
-            if (from < 0 || to < 0) return d;
-            const next = [...d.workspaces];
-            next.splice(to, 0, next.splice(from, 1)[0]);
-            return { ...d, workspaces: next };
-          });
+          onReorder?.(source.workspace);
         } catch {
           /* foreign drag */
         }
@@ -245,29 +312,25 @@ export function WorkspaceTab({
         ref={button}
         className="workspace-select"
         aria-label={w.name}
-        aria-current={app.active === w.id ? "page" : undefined}
+        aria-current={active ? "page" : undefined}
         data-tooltip={tooltip}
-        onClick={() => {
-          app.setActive(w.id);
-          app.setActivePane(all[0].id);
-        }}
+        onClick={onSelect}
         onKeyDown={(e) => {
           if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
             e.preventDefault();
             const rect = e.currentTarget.getBoundingClientRect();
             setMenu({
               x: rect.left,
-              y: Math.min(rect.bottom, window.innerHeight - 60),
+              y: Math.min(
+                rect.bottom,
+                window.innerHeight - (extraMenu ? 136 : 60),
+              ),
             });
           }
         }}
       >
         <span className="workspace-mark">
-          <WorkspaceMark
-            workspace={w}
-            document={app.document}
-            sessionState={app.sessionStates[all[0].id]}
-          />
+          {mark}
           {all.length > 1 && (
             <small
               className="workspace-extra"
@@ -283,18 +346,20 @@ export function WorkspaceTab({
               aria-label="확인할 요청"
             />
           ) : (
-            unread && <i className="unread-dot" aria-label="읽지 않은 알림" />
+            unread && <i className="unread-dot" aria-label={unreadLabel} />
           )}
         </span>
         <span className="workspace-name">{w.name}</span>
       </button>
-      <IconButton
-        className="workspace-close"
-        label={`${w.name} 탭 닫기`}
-        onClick={onClose}
-      >
-        <X size={13} />
-      </IconButton>
+      {onClose && (
+        <IconButton
+          className="workspace-close"
+          label={`${w.name} 탭 닫기`}
+          onClick={onClose}
+        >
+          <X size={13} />
+        </IconButton>
+      )}
       {menu && (
         <div
           ref={menuRef}
@@ -310,16 +375,19 @@ export function WorkspaceTab({
             }
           }}
         >
-          <button
-            role="menuitem"
-            onClick={() => {
-              setMenu(null);
-              button.current?.focus();
-              onEdit();
-            }}
-          >
-            <Pencil size={14} />탭 편집
-          </button>
+          {onEdit && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                button.current?.focus();
+                onEdit();
+              }}
+            >
+              <Pencil size={14} />탭 편집
+            </button>
+          )}
+          {extraMenu?.(() => setMenu(null))}
         </div>
       )}
     </div>
@@ -337,6 +405,60 @@ export function WorkspaceEditor({
     appRef = useRef(app);
   appRef.current = app;
   const workspace = app.document.workspaces.find((w) => w.id === id);
+
+  return (
+    <WorkspaceEditorForm
+      workspace={workspace}
+      onClose={onClose}
+      local={!!workspace && !!panes(workspace.root)[0]?.local}
+      automatic={
+        workspace && (
+          <WorkspaceMark
+            workspace={{ ...workspace, icon: undefined }}
+            document={app.document}
+            sessionState={app.sessionStates[panes(workspace.root)[0].id]}
+          />
+        )
+      }
+      onSave={(fields) =>
+        app.update((d) => {
+          if (
+            !d.workspaces.some((w) => w.id === id) ||
+            appRef.current.boot.workspaceOwners[id] !==
+              appRef.current.boot.windowId
+          )
+            throw new Error("탭이 닫혔거나 다른 창으로 이동했습니다.");
+          return {
+            ...d,
+            workspaces: d.workspaces.map((w) =>
+              w.id === id
+                ? {
+                    ...w,
+                    ...fields,
+                  }
+                : w,
+            ),
+          };
+        })
+      }
+    />
+  );
+}
+export function WorkspaceEditorForm({
+  workspace,
+  local,
+  automatic,
+  onSave,
+  onClose,
+}: {
+  workspace?: Workspace;
+  local: boolean;
+  automatic: ReactNode;
+  onSave: (
+    fields: Pick<Workspace, "name" | "icon" | "color">,
+  ) => Promise<boolean>;
+  onClose: () => void;
+}) {
   const [name, setName] = useState(workspace?.name || ""),
     [icon, setIcon] = useState(workspace?.icon),
     [color, setColor] = useState(workspace?.color || ""),
@@ -347,7 +469,7 @@ export function WorkspaceEditor({
     if (
       workspace?.icon?.kind === "local" ||
       workspace?.icon?.kind === "terminal" ||
-      (!workspace?.icon && workspace && panes(workspace.root)[0]?.local)
+      (!workspace?.icon && local)
     )
       return "local";
     return "os";
@@ -392,34 +514,15 @@ export function WorkspaceEditor({
           }
           setError("");
           setBusy(true);
-          void app
-            .update((d) => {
-              if (
-                !d.workspaces.some((w) => w.id === id) ||
-                appRef.current.boot.workspaceOwners[id] !==
-                  appRef.current.boot.windowId
-              )
-                throw new Error("탭이 닫혔거나 다른 창으로 이동했습니다.");
-              return {
-                ...d,
-                workspaces: d.workspaces.map((w) =>
-                  w.id === id
-                    ? {
-                        ...w,
-                        name: name.trim(),
-                        icon: parsedIcon.data,
-                        color:
-                          color && validColor.success
-                            ? validColor.data
-                            : undefined,
-                      }
-                    : w,
-                ),
-              };
-            })
+          void onSave({
+            name: name.trim(),
+            icon: parsedIcon.data,
+            color: color && validColor.success ? validColor.data : undefined,
+          })
             .then((ok) => {
               if (ok) onClose();
             })
+            .catch((e: Error) => setError(e.message))
             .finally(() => setBusy(false));
         }}
       >
@@ -443,17 +546,7 @@ export function WorkspaceEditor({
               onClick={() => setIcon(undefined)}
             >
               <span aria-hidden="true">
-                {workspace ? (
-                  <WorkspaceMark
-                    workspace={{ ...workspace, icon: undefined }}
-                    document={app.document}
-                    sessionState={
-                      app.sessionStates[panes(workspace.root)[0].id]
-                    }
-                  />
-                ) : (
-                  <Terminal size={20} />
-                )}
+                {workspace ? automatic : <Terminal size={20} />}
               </span>
               <span>
                 자동{" "}
@@ -706,8 +799,7 @@ export function WorkspaceEditor({
             >
               <WorkspaceMark
                 workspace={{ ...workspace, icon }}
-                document={app.document}
-                sessionState={app.sessionStates[panes(workspace.root)[0].id]}
+                automatic={automatic}
               />
               <span>{name || "작업 탭"}</span>
             </div>

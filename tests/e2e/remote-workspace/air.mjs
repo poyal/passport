@@ -257,7 +257,7 @@ try {
           ].join("\n"),
           { mode: 0o700 },
         );
-        await button(view, "새 탭").click();
+        await button(view, "새 로컬 터미널").click();
         const rows = view.locator(".remote-screen .xterm-rows").first();
         await expect(rows).toContainText(/[$%]\s*$/, { timeout: 18000 });
         await w.take();

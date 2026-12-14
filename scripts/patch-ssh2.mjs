@@ -12,6 +12,18 @@ if (version !== "1.17.0")
   throw new Error(
     "ssh2 버전이 변경되었습니다. modp2와 PTY 수신 제어 패치를 검토하세요.",
   );
+// The Node/OpenSSL addon cannot run against Electron's BoringSSL ABI.
+// Use ssh2's built-in implementation in Electron, including in development.
+const cryptoFile = require.resolve("ssh2/lib/protocol/crypto.js");
+const cryptoSource = await fs.readFile(cryptoFile, "utf8");
+const loadBinding =
+  "try {\n  binding = require('./crypto/build/Release/sshcrypto.node');";
+const nodeOnly = "if (!process.versions.electron) " + loadBinding;
+if (!cryptoSource.includes(nodeOnly)) {
+  if (cryptoSource.split(loadBinding).length !== 2)
+    throw new Error("ssh2의 암호 모듈 로딩 방식을 확인하세요.");
+  await fs.writeFile(cryptoFile, cryptoSource.replace(loadBinding, nodeOnly));
+}
 const filename = require.resolve("ssh2/lib/protocol/kex.js");
 const source = await fs.readFile(filename, "utf8");
 const original = "this._dh = createDiffieHellmanGroup(this.groupName);";

@@ -7,12 +7,57 @@ import {
   pasteSizeMessage,
 } from "../shared/terminal-input";
 import type { ShellId } from "../shared/terminal-config";
-import { quotePastePaths, type TerminalClipboard } from "../shared/paste";
+import {
+  pasteImageLimit,
+  quotePastePaths,
+  sshPasteMessage,
+  type TerminalClipboard,
+} from "../shared/paste";
 import {
   clipboardBlob,
   readClipboardFiles,
   type ClipboardEntry,
 } from "./clipboard-files";
+
+export async function savePasteImage(
+  bytes: Buffer,
+  options: {
+    userData: string;
+    shell: ShellId;
+    toPNG: (bytes: Buffer) => Buffer;
+    protect?: (file: string) => Promise<void>;
+    check: () => void;
+  },
+  commit?: (text: string) => Promise<unknown>,
+) {
+  options.check();
+  const png = options.toPNG(bytes);
+  if (!png.length || png.length > pasteImageLimit)
+    throw new Error("이미지를 PNG로 변환할 수 없거나 20 MiB를 초과했습니다.");
+  const directory = path.join(options.userData, "paste-images");
+  const file = path.join(directory, `${randomUUID()}.png`);
+  const text = quotePastePaths([file], options.shell);
+  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
+  options.check();
+  const handle = await fs.open(file, "wx", 0o600);
+  try {
+    try {
+      await handle.writeFile(png);
+    } finally {
+      await handle.close();
+    }
+    options.check();
+    if (options.protect) {
+      await options.protect(file);
+      options.check();
+    }
+    await commit?.(text);
+    return { kind: "image" as const, path: file, text };
+  } catch (error) {
+    await fs.unlink(file).catch(() => {});
+    throw error;
+  }
+}
 
 export async function prepareTerminalClipboard(options: {
   read: () => Promise<ClipboardEntry[]>;
@@ -31,10 +76,7 @@ export async function prepareTerminalClipboard(options: {
     : await readClipboardFiles(items, options.platform);
   options.check();
   const requireLocal = () => {
-    if (!options.shell)
-      throw new Error(
-        "SSH 터미널에는 파일·이미지를 먼저 원격으로 업로드한 뒤 원격 경로를 입력하세요.",
-      );
+    if (!options.shell) throw new Error(sshPasteMessage);
     return options.shell;
   };
   if (files?.length)
@@ -54,20 +96,10 @@ export async function prepareTerminalClipboard(options: {
     const shell = requireLocal();
     const bytes = Buffer.from(
       await (
-        await clipboardBlob(image.item, image.type, 20 * 1024 * 1024)
+        await clipboardBlob(image.item, image.type, pasteImageLimit)
       ).arrayBuffer(),
     );
-    const png = options.toPNG(bytes);
-    if (!png.length || png.length > 20 * 1024 * 1024)
-      throw new Error("이미지를 PNG로 변환할 수 없거나 20MB를 초과했습니다.");
-    const directory = path.join(options.userData, "paste-images");
-    const file = path.join(directory, `${randomUUID()}.png`);
-    const text = quotePastePaths([file], shell);
-    options.check();
-    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
-    await fs.writeFile(file, png, { flag: "wx", mode: 0o600 });
-    options.check();
-    return { kind: "image", path: file, text };
+    return savePasteImage(bytes, { ...options, shell });
   }
   const parts: string[] = [];
   let bytes = 0;

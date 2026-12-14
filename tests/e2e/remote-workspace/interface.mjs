@@ -55,17 +55,151 @@ async function resize(app, p, width, height) {
     )
     .toBeLessThanOrEqual(2);
 }
+// Drag across the glyphs as painted, without relying on xterm's mouse math.
+// Copy into a synthetic clipboard so the user's clipboard stays untouched.
+async function selectText(page, text, reverse = false) {
+  const terminal = page.locator(".remote-screen .xterm");
+  await expect(terminal.locator(".xterm-rows")).toContainText(text);
+  const box = await terminal.evaluate(async (el, text) => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const row = Array.from(el.querySelectorAll(".xterm-rows > div")).find((r) =>
+      r.textContent.includes(text),
+    );
+    const nodes = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const start = row.textContent.indexOf(text),
+      end = start + text.length;
+    let i = 0;
+    const range = document.createRange();
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const next = i + node.length;
+      if (i <= start && start < next) range.setStart(node, start - i);
+      if (i < end && end <= next) {
+        range.setEnd(node, end - i);
+        break;
+      }
+      i = next;
+    }
+    const rect = range.getBoundingClientRect();
+    const screen = el.querySelector(".xterm-screen");
+    const rows = el.querySelector(".xterm-rows");
+    return {
+      x1: rect.left + 0.75,
+      x2: rect.right - 0.75,
+      y: rect.top + rect.height / 2,
+      zoom: getComputedStyle(el).zoom,
+      font: parseFloat(getComputedStyle(rows).fontSize),
+      width: screen.offsetWidth,
+      height: screen.offsetHeight,
+      rows: rows.childElementCount,
+    };
+  }, text);
+  const from = reverse ? box.x2 : box.x1,
+    to = reverse ? box.x1 : box.x2;
+  await page.mouse.move(from, box.y);
+  await page.mouse.down();
+  await page.mouse.move(to, box.y, { steps: 6 });
+  await page.mouse.up();
+  const selected = await terminal.evaluate((el) => {
+    const data = new DataTransfer();
+    el.dispatchEvent(
+      new ClipboardEvent("copy", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    return data.getData("text/plain");
+  });
+  console.log(
+    "Orbit drag",
+    box.zoom,
+    "zoom",
+    box.font,
+    "px",
+    box.width,
+    box.height,
+    "selected",
+    selected.length,
+    "expected",
+    text.length,
+  );
+  assert.equal(selected, text);
+  return box;
+}
 async function layout(p) {
   const overflow = await p.evaluate(() =>
     [
       ...document.querySelectorAll(
-        ".remote-menu,.remote-line,.remote-view .workspace-sidebar,.workspace-actions,.remote-view .pane-header,.remote-tools,.remote-files,.remote-page,.remote-heading,.remote-alert,.device-list,.remote-menu label,.remote-menu .guide-edit,.remote-entries",
+        ".remote-menu,.remote-line,.remote-view .workspace-sidebar,.workspace-actions,.remote-view .pane-header,.remote-tools,.orbit-files .files-toolbar,.orbit-file-actions,.remote-page,.remote-heading,.remote-alert,.device-list,.remote-menu label,.remote-menu .guide-edit,.orbit-files .file-panel-header",
       ),
     ]
       .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
       .map((el) => el.className || el.tagName),
   );
   assert.deepEqual(overflow, []);
+}
+// Only replace the native write in this disposable Electron process. The
+// button, preload, IPC permission checks and invitation are the product paths.
+async function copyInvite({ app, page }) {
+  await app.evaluate(({ clipboard }) => {
+    const original = clipboard.writeText;
+    globalThis.inviteClipboard = {
+      fail: true,
+      restore: () => {
+        clipboard.writeText = original;
+      },
+    };
+    const write = (text) => {
+      if (globalThis.inviteClipboard.fail) throw Error("Clipboard unavailable");
+      globalThis.inviteClipboard.text = text;
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("No isolated clipboard");
+  });
+  try {
+    await button(page, "연결키 발급").click();
+    const field = page.getByLabel("일회용 연결키");
+    await field.waitFor();
+    await button(page, "연결키 복사").click();
+    await expect(page.locator(".account-panel [role=alert]")).toContainText(
+      /Ctrl\+C|⌘C/,
+    );
+    assert(
+      await field.evaluate(
+        (input) =>
+          document.activeElement === input &&
+          input.selectionStart === 0 &&
+          input.selectionEnd === input.value.length &&
+          input.value.length > 0,
+      ),
+    );
+    await app.evaluate(() => {
+      globalThis.inviteClipboard.fail = false;
+    });
+    await button(page, "연결키 복사").click();
+    await expect(page.locator(".account-panel [role=status]")).toHaveText(
+      "연결키를 복사했습니다.",
+    );
+    const copied = await app.evaluate(() => globalThis.inviteClipboard.text);
+    assert(
+      copied && copied === (await field.inputValue()),
+      "Invitation copy mismatch",
+    );
+    await button(page, "숨기기").click();
+    await expect(field).toHaveCount(0);
+    console.log(
+      "PASS invitation copy via IPC, unavailable clipboard selection, retry and hide",
+    );
+    return copied;
+  } finally {
+    await app.evaluate(() => {
+      globalThis.inviteClipboard.restore();
+      delete globalThis.inviteClipboard;
+    });
+  }
 }
 async function main() {
   const probe = createServer().listen(0, "127.0.0.1");
@@ -82,11 +216,11 @@ async function main() {
   await theme(host, "dark");
   const id = await h.createAccount("테스트 기기 " + "가".repeat(40));
   await expect.poll(async () => (await h.state()).status).toBe("온라인");
+  await button(hp, "원격 접속").click();
   const request = await w.join({
     name: "Office-" + "W".repeat(40),
-    text: await h.invite(),
+    text: await copyInvite(host.station),
   });
-  await button(hp, "원격 접속").click();
   await button(hp, "승인").waitFor();
   await layout(hp);
   await button(hp, "승인").click();
@@ -98,11 +232,15 @@ async function main() {
   await button(hp, "연결 확인").click();
   await hp.locator(".account-panel [role=alert]").waitFor();
   assert.equal((await h.state()).server, original);
-  await button(hp, "서버 설정").click();
+  await button(hp, "내 기기").click();
+  await expect(hp.locator('.device-item[data-presence="online"]')).toHaveCount(
+    2,
+  );
+  await expect(hp.locator(".remote-menu details")).toHaveCount(0);
+  await layout(hp);
   await button(hp, "서버 설정").click();
   await expect(url).toHaveValue(original);
-  await button(hp, "서버 설정").click();
-  await hp.locator(".remote-power summary").click();
+  await button(hp, "전원 관리").click();
   assert(
     await hp
       .locator(".remote-power label")
@@ -117,7 +255,8 @@ async function main() {
   );
   await h.sshHost();
   await theme(user, "light");
-  const initial = await h.start();
+  const selectionOnly = process.argv.includes("--selection");
+  const initial = await h.start({ history: selectionOnly });
   const created = user.station.app.waitForEvent("window");
   await w.open({ id, identity: initial.identity });
   const view = await created;
@@ -151,9 +290,149 @@ async function main() {
   await expect(view.locator(".remote-screen .xterm-rows")).toContainText(
     initial.identity,
   );
+  const dragSample = initial.identity.slice(12, 30);
+  const small = await selectText(view, dragSample);
+  await selectText(view, "bytes=", true);
+  assert.equal(small.zoom, "1");
+  if (selectionOnly) {
+    assert(small.font < 14 && small.font >= 7);
+    const rows = view.locator(".remote-screen .xterm-rows");
+    const hostRows = hp.locator(".xterm-rows").last();
+    const hostGrid = () =>
+      hostRows.evaluate((el) => [
+        el.childElementCount,
+        el.offsetWidth,
+        el.offsetHeight,
+      ]);
+    const original = await hostGrid();
+    const history = async () => {
+      await expect(rows).toContainText(initial.identity, { timeout: 20000 });
+      await view.locator(".remote-screen .xterm-screen").hover();
+      await view.mouse.wheel(0, -120);
+      await expect(rows).toContainText("ORBIT-HISTORY-2399");
+      const scroll = async (top) => {
+        const track = view.locator(".remote-screen .scrollbar.vertical");
+        const slider = await track.locator(".slider").boundingBox();
+        const bounds = await track.boundingBox();
+        assert(slider && bounds);
+        const x = slider.x + slider.width / 2;
+        await view.mouse.move(x, slider.y + slider.height / 2);
+        await view.mouse.down();
+        await view.mouse.move(
+          x,
+          top ? bounds.y + 1 : bounds.y + bounds.height - 1,
+          { steps: 8 },
+        );
+        await view.mouse.up();
+      };
+      await scroll(true);
+      await expect(rows).toContainText("ORBIT-HISTORY-0000");
+      await selectText(view, "ORBIT-HISTORY-0002");
+      await expect(hostRows).toContainText(initial.identity);
+      assert.deepEqual(await hostGrid(), original);
+      await scroll(false);
+      await expect(rows).toContainText(initial.identity);
+    };
+    await history();
+    await resize(user, view, 1600, 980);
+    const full = await selectText(view, dragSample, true);
+    assert.equal(full.font, 14);
+    assert.equal(full.rows, small.rows);
+    await resize(user, view, 1040, 660);
+    const medium = await selectText(view, dragSample);
+    assert(medium.font > small.font && medium.font < 14);
+    await expect(view.locator(".remote-pane.controlled")).toHaveCount(1);
+    await selectText(view, "작성 중");
+    await button(hp, "원격 접속").click();
+    await button(hp, "연결 끊기").first().click();
+    await expect(hp.locator(".remote-launch.live")).toHaveCount(0);
+    await button(view, "다시 연결").click();
+    await history();
+    assert.equal((await h.info()).hash, initial.hash);
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS exact bidirectional drag at three sizes, Korean selection, 2400 pre-connection rows before/after reconnect, host grid, viewport and input unchanged",
+    );
+    return;
+  }
+  const sidebar = view.locator(".workspace-sidebar");
+  const sideActions = (page) =>
+    page
+      .locator(".workspace-sidebar .app-tab.fixed")
+      .evaluateAll((items) =>
+        items.map((item) => item.getAttribute("aria-label")),
+      );
+  assert.deepEqual(await sideActions(view), await sideActions(hp));
+  await expect(sidebar.locator(".remote-window")).toHaveCount(0);
+  await expect(sidebar.locator(".workspace-close")).toHaveCount(1);
+  await expect(view.locator(".workspace-bar select")).toHaveCount(0);
+  await expect(button(view, "새 탭")).toHaveCount(0);
+  await button(view, "탭 설정").click();
+  await view.getByLabel("작업 탭 이름").fill("조작 테스트");
+  await button(view, "적용").click();
+  await expect(button(sidebar, "조작 테스트")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    button(hp.locator(".workspace-sidebar"), "조작 테스트"),
+  ).toBeVisible();
+  await button(sidebar, "조작 테스트").click({ button: "right" });
+  await view.getByRole("menuitem", { name: "탭 편집" }).click();
+  await expect(view.getByLabel("작업 탭 이름")).toHaveValue("조작 테스트");
+  await button(view.getByRole("dialog"), "취소").click();
+  await button(view, "템플릿 저장").click();
+  await view.getByLabel("템플릿 이름").fill("조작 테스트 배치");
+  await button(view.getByRole("dialog"), "저장").click();
+  await expect
+    .poll(async () =>
+      (await call(hp, "bootstrap")).document.workspaceTemplates.map(
+        (t) => t.name,
+      ),
+    )
+    .toContain("조작 테스트 배치");
+  await button(sidebar, "조작 테스트 탭 닫기").click();
+  await button(
+    view.getByRole("dialog", { name: "작업 탭 닫기" }),
+    "취소",
+  ).click();
+  console.log(
+    "PASS shared sidebar, tab menu, editor, template save and close cancellation",
+  );
   await button(view, "터미널 검색").click();
   await view.getByLabel("터미널 출력 검색").fill("작성 중");
   await expect(view.getByLabel("검색 결과", { exact: true })).toHaveText("1/1");
+  // Move focus before the reply can arrive, even on a loopback connection.
+  const controlled = view.locator(".remote-pane.controlled");
+  await expect(controlled).toHaveCount(1);
+  await h.reclaim();
+  const resume = button(view, "입력 재개");
+  await expect(resume).toBeEnabled();
+  await resume.evaluate((button) => {
+    button.click();
+    document.querySelector('input[aria-label="터미널 출력 검색"]').focus();
+  });
+  await expect(controlled).toHaveCount(1);
+  await expect(view.getByLabel("터미널 출력 검색")).toBeFocused();
+  await button(view, "외형").click();
+  const toolbox = view.locator(".toolbox");
+  await expect(toolbox).toBeVisible();
+  await toolbox.getByLabel("글자 크기").press("ArrowRight");
+  await expect(toolbox.getByLabel("글자 크기")).toHaveValue("15");
+  await expect(view.locator(".remote-screen .xterm")).toHaveCSS("zoom", "1");
+  await expect(view.locator(".remote-screen .xterm-rows")).toHaveCSS(
+    "font-size",
+    "15px",
+  );
+  await toolbox.locator(".theme-item").nth(1).click();
+  await expect(toolbox.locator(".theme-item").nth(1)).toHaveClass(/selected/);
+  await toolbox.getByLabel("글자 크기").press("ArrowLeft");
+  await toolbox.locator(".theme-item").first().click();
+  await toolbox.getByRole("switch", { name: "창 크기에 맞게 축소" }).click();
+  await button(view, "도구 패널 닫기").click();
+  await expect(controlled).toHaveCount(1);
+  await h.reclaim();
+  await expect(resume).toBeEnabled();
   await button(view, "검색 닫기").click();
   await expect(view.locator("html")).toHaveAttribute("data-theme", "light");
   await layout(view);
@@ -168,7 +447,7 @@ async function main() {
   );
   const bytes = [Buffer.from("작성 중")],
     timings = [];
-  await w.take();
+  await w.resume();
   const before = await w.metrics();
   const rounds = process.argv.includes("--performance") ? 36 : 6;
   const memory = [];
@@ -201,9 +480,82 @@ async function main() {
     before.workingMiB,
     memory.join(","),
   );
+  // Exercise a multi-block paste without touching either system clipboard.
+  const pasteImage = (broken) =>
+    view
+      .locator(".remote-screen .xterm-helper-textarea")
+      .evaluate(async (el, broken) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        const pixels = ctx.createImageData(canvas.width, canvas.height);
+        for (let i = 0; i < pixels.data.length; i += 65536)
+          crypto.getRandomValues(pixels.data.subarray(i, i + 65536));
+        ctx.putImageData(pixels, 0, 0);
+        const blob = broken
+          ? new Blob(["invalid"], { type: "image/png" })
+          : await new Promise((done) => canvas.toBlob(done, "image/png"));
+        const paste = (clipboardData) =>
+          el.dispatchEvent(
+            new ClipboardEvent("paste", {
+              clipboardData,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        const screenshot = new DataTransfer();
+        screenshot.items.add(
+          new File([blob], "example.png", { type: blob.type }),
+        );
+        screenshot.setData("text/plain", "ignored image caption");
+        paste(screenshot);
+        const following = new DataTransfer();
+        following.setData("text/plain", " 이 이미지 설명");
+        paste(following);
+        return blob.size;
+      }, broken);
+  await pasteImage(true);
+  const failed = view.getByRole("alert").filter({ hasText: "이미지가 손상" });
+  await expect(failed).toBeVisible();
+  await button(failed, "닫기").click();
+  const imageSize = await pasteImage(false);
+  assert(imageSize > 192 * 1024);
+  const images = path.join(host.station.dir, "profile", "paste-images");
+  await expect
+    .poll(async () => (await fs.readdir(images).catch(() => [])).length)
+    .toBe(1);
+  const [filename] = await fs.readdir(images);
+  assert.match(filename, /^[a-f0-9-]{36}\.png$/);
+  const imagePath = path.join(images, filename);
+  bytes.push(
+    Buffer.from(
+      "\x1b[200~'" + imagePath + "'\x1b[201~\x1b[200~ 이 이미지 설명\x1b[201~",
+    ),
+  );
+  await expect
+    .poll(async () => (await h.info()).hash, { timeout: 15000 })
+    .toBe(createHash("sha256").update(Buffer.concat(bytes)).digest("hex"));
+  if (process.platform === "win32")
+    assert.match(
+      await fs.readFile(imagePath + ":Zone.Identifier", "utf8"),
+      /ZoneId=3/,
+    );
+  assert.deepEqual(
+    await host.station.app.evaluate(
+      ({ nativeImage }, file) => nativeImage.createFromPath(file).getSize(),
+      imagePath,
+    ),
+    { width: 320, height: 256 },
+  );
+  console.log(
+    "PASS invalid image discards pending text, protected PNG, host-local path, ordered text and no automatic Enter",
+  );
   // Restore the disconnected sibling through the viewer. The original PTY,
   // its current generation and its input owner must survive the recovery.
+  await button(view, "터미널 분할").click();
   await button(view, "좌우 분할").click();
+  await button(view, "로컬 터미널 열기").click();
   await expect(view.locator(".remote-pane")).toHaveCount(2, { timeout: 15000 });
   const sessions = async () => (await call(hp, "bootstrap")).sessionStates;
   await expect
@@ -217,13 +569,42 @@ async function main() {
     (s) => s.id !== initial.id && s.status === "connected",
   );
   assert(sibling);
+  await view.keyboard.press("Alt+ArrowRight");
+  await expect(view.locator(".remote-pane.focused")).toHaveAttribute(
+    "data-pane",
+    sibling.id,
+  );
+  await view.keyboard.press("Alt+ArrowLeft");
+  await expect(view.locator(".remote-pane.focused")).toHaveAttribute(
+    "data-pane",
+    initial.id,
+  );
+  const divider = view.getByRole("separator", { name: "분할 크기 조절" });
+  await divider.press("ArrowRight");
+  await expect(divider).toHaveAttribute("aria-valuenow", "55");
+  await expect
+    .poll(
+      async () =>
+        (await call(hp, "bootstrap")).document.workspaces[0].root.ratio,
+    )
+    .toBe(0.55);
+  const handle = await divider.boundingBox();
+  await view.mouse.move(handle.x + 2, handle.y + 20);
+  await view.mouse.down();
+  await view.mouse.move(handle.x - 28, handle.y + 20);
+  await view.mouse.up();
+  await expect
+    .poll(
+      async () =>
+        (await call(hp, "bootstrap")).document.workspaces[0].root.ratio,
+    )
+    .toBeLessThan(0.55);
   await button(view, "집중 보기").first().click();
   await expect(view.locator(".remote-pane:visible")).toHaveCount(1);
   await button(view, "분할 복원").click();
   await expect(view.locator(".remote-pane:visible")).toHaveCount(2);
   const originalPane = view.locator(".remote-pane").first();
-  if (await button(originalPane, "조작하기").count())
-    await button(originalPane, "조작하기").click();
+  await expect(view.locator(".remote-pane.controlled")).toHaveCount(2);
   await expect(originalPane).toHaveClass(/controlled/);
   await call(hp, "session.close", { id: sibling.id });
   await expect(view.locator(".workspace-bar .pill")).toHaveText("1 / 2 연결");
@@ -248,11 +629,96 @@ async function main() {
   await expect(originalPane.locator(".xterm-rows")).toContainText(
     initial.identity,
   );
-  await button(view, "패널 종료").last().click();
-  await button(view, "종료 확인").click();
+  await button(view, "새 탭으로 분리").last().click();
+  await expect(sidebar.locator(".workspace-select")).toHaveCount(2);
+  await expect(view.locator(".remote-pane")).toHaveCount(1);
+  await expect(view.locator(".remote-pane")).toHaveAttribute(
+    "data-pane",
+    sibling.id,
+  );
+  await sidebar.evaluate((el) => {
+    const [first, second] = el.querySelectorAll(".workspace-tab");
+    const dataTransfer = new DataTransfer();
+    const drag = (target, type) =>
+      target.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    drag(second, "dragstart");
+    drag(first, "dragover");
+    drag(first, "drop");
+    drag(second, "dragend");
+  });
+  await expect(sidebar.locator(".workspace-select").first()).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await button(view, "패널 위치 이동").click();
+  await view.getByLabel("옮길 위치").selectOption(initial.id);
+  await view.getByLabel("배치 방향").selectOption("bottom");
+  await button(view.getByRole("dialog"), "이동").click();
+  await expect(sidebar.locator(".workspace-select")).toHaveCount(1);
+  await expect(view.locator(".remote-split.vertical")).toHaveCount(1);
+  await view.locator(".remote-split.vertical").evaluate((el) => {
+    const [first, second] = el.querySelectorAll(".remote-pane");
+    const dataTransfer = new DataTransfer();
+    const rect = first.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer,
+      clientX: rect.right - 4,
+      clientY: rect.top + rect.height / 2,
+    };
+    second
+      .querySelector(".pane-title")
+      .dispatchEvent(new DragEvent("dragstart", init));
+    first.dispatchEvent(new DragEvent("dragover", init));
+    first.dispatchEvent(new DragEvent("drop", init));
+  });
+  await expect(view.locator(".remote-split.horizontal")).toHaveCount(1);
+  await expect(originalPane.locator(".xterm-rows")).toContainText(
+    initial.identity,
+  );
+  assert.equal(
+    (await sessions()).find((s) => s.id === initial.id).generation,
+    initial.generation,
+  );
+  assert.equal(
+    (await sessions()).find((s) => s.id === sibling.id).generation,
+    restored.find((s) => s.id === sibling.id).generation,
+  );
+  console.log(
+    "PASS detach, sidebar reorder and vertical pane move preserve both PTYs",
+  );
+  await button(view, "터미널 닫기").last().click();
+  await button(
+    view.getByRole("dialog", { name: "터미널 닫기" }),
+    "확인",
+  ).click();
   await expect(view.locator(".remote-pane")).toHaveCount(1);
   console.log(
     "PASS Orbit navigation, search, focus and disconnected-only recovery with intact live PTY and control",
+  );
+  await button(view, "새 로컬 터미널").click();
+  await expect(sidebar.locator(".workspace-tab")).toHaveCount(2);
+  await expect(sidebar.locator(".workspace-select").last()).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(view.locator(".workspace-bar .pill")).toHaveText("1 / 1 연결", {
+    timeout: 15000,
+  });
+  await button(view, "현재 탭 연결 종료").click();
+  await button(view.getByRole("dialog"), "확인").click();
+  await expect(view.locator(".workspace-bar .pill")).toHaveText("0 / 1 연결");
+  await sidebar.locator(".workspace-close").last().click();
+  await button(view.getByRole("dialog"), "확인").click();
+  await expect(sidebar.locator(".workspace-tab")).toHaveCount(1);
+  await expect(originalPane.locator(".xterm-rows")).toContainText(
+    initial.identity,
+  );
+  console.log(
+    "PASS sidebar new tab, disconnect and close keep original tab intact",
   );
   await button(view, "호스트").click();
   await view
@@ -279,8 +745,11 @@ async function main() {
   const newSSH = await sshState();
   assert.equal(newSSH.status, "connected");
   assert.notEqual(newSSH.generation, originalSSH.generation);
-  await button(view, "패널 종료").click();
-  await button(view, "종료 확인").click();
+  await button(view, "터미널 닫기").click();
+  await button(
+    view.getByRole("dialog", { name: "터미널 닫기" }),
+    "확인",
+  ).click();
   await expect(view.locator(".remote-screen .xterm-rows")).toContainText(
     initial.identity,
   );
@@ -305,30 +774,31 @@ async function main() {
     );
   const name = "긴이름" + "a".repeat(72) + ".txt";
   await fs.writeFile(path.join(folder, name), "fixture");
-  await button(view, "연결").first().click();
-  const field = view.getByLabel("파일 경로 1");
+  const panel = view.getByRole("region", { name: "오른쪽 파일 패널" });
+  const field = view.getByLabel("오른쪽 경로");
   await field.fill(folder);
   const started = Date.now();
   await field.press("Enter");
-  const entry = view.getByLabel(name, { exact: true });
-  await entry.check();
-  await expect(view.locator(".remote-entries .remote-line")).toHaveCount(501);
+  const entry = panel.getByText(name, { exact: true });
+  await entry.click();
+  await expect(panel.locator(".file-name")).toHaveCount(501);
   console.log("PASS 501 file entries and selection ms", Date.now() - started);
   await layout(view);
   const missing = path.join(folder, "missing");
   await field.fill(missing);
   await field.press("Enter");
   await view.locator(".remote-alert").waitFor();
-  await expect(button(view, "삭제").first()).toBeDisabled();
+  await expect(button(panel, "이 기기로 가져오기")).toBeDisabled();
   await expect(field).toHaveValue(missing);
   await field.press("Escape");
   await expect(field).toHaveValue(folder);
   await button(view, "닫기").click();
-  await expect(entry).toBeChecked();
-  await view.getByLabel("파일 위치 1").selectOption({ label: "Lab SSH" });
-  await expect(view.locator(".remote-entries")).toHaveCount(0);
+  await expect(panel.locator("tr.selected")).toContainText(name);
+  await view.getByLabel("오른쪽 연결").selectOption({ label: "Lab SSH" });
+  await expect(entry).toHaveCount(0);
+  await expect(panel.locator("tr.selected")).toHaveCount(0);
   assert.equal(await fs.readFile(path.join(folder, name), "utf8"), "fixture");
-  await expect(button(view, "전송 →")).toBeDisabled();
+  await expect(button(view, "왼쪽 ← 오른쪽")).toBeDisabled();
   console.log(
     "PASS missing path, Esc restore, endpoint change clears stale selection and file untouched",
   );
@@ -380,6 +850,17 @@ async function main() {
     .toBe(1);
   await resize(user, view, 1360, 860);
   await layout(view);
+  await button(sidebar, "조작 테스트").click();
+  await expect(originalPane.locator(".xterm-rows")).toContainText(
+    initial.identity,
+  );
+  await h.windows();
+  await w.count(2);
+  await w.popout(initial.identity);
+  await w.move(initial.identity);
+  console.log(
+    "PASS multi-window sidebar, tab menu popout and round-trip window move",
+  );
   await w.closeWithButton();
   await expect(hp.locator(".remote-launch.live")).toHaveCount(0);
   assert((await h.state()).devices.some((d) => d.id === request));

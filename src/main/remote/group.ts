@@ -6,6 +6,7 @@ import {
   verifyEndpoint,
 } from "./endpoint";
 import { connect, type TLSSocket } from "node:tls";
+import type { DiagnosticReport } from "../../shared/remote-diagnostics";
 import {
   existsSync,
   readFileSync,
@@ -64,6 +65,11 @@ export class Group {
   private failures = 0;
   private timer?: NodeJS.Timeout;
   private probe?: NodeJS.Timeout;
+  private reportsSupported = false;
+  private report?: {
+    request: string;
+    done: (status?: string, id?: string) => void;
+  };
   private members = new Map<string, Member>();
   private online = new Map<string, string>();
   private requests: Member[] = [];
@@ -115,6 +121,14 @@ export class Group {
   // Do not offer a route through that socket during the gap.
   private get connected() {
     return !!this.socket?.writable && !this.socket.destroyed;
+  }
+  get verified() {
+    return (
+      this.connected &&
+      this.status === "온라인" &&
+      !!this.id &&
+      this.online.has(this.id)
+    );
   }
   snapshot() {
     const { status, id, requests } = this;
@@ -341,6 +355,42 @@ export class Group {
       throw Error("잘못된 접속 정보입니다.");
     send(this.socket, { kind: "signal", signal });
   }
+  sendDiagnostics(report: DiagnosticReport) {
+    const socket = this.socket;
+    if (!socket || !this.connected || !this.id || !this.online.has(this.id))
+      throw Error("안내 서버에 연결한 후 다시 시도하세요.");
+    if (!this.reportsSupported)
+      throw Error(
+        "안내 서버를 업데이트해야 합니다. 파일로 저장할 수 있습니다.",
+      );
+    if (this.report) throw Error("이미 진단 기록을 보내고 있습니다.");
+    const request = random();
+    return new Promise<string>((resolve, reject) => {
+      const done = (status?: string, id?: string) => {
+        clearTimeout(timer);
+        this.report = undefined;
+        if (
+          status === "saved" &&
+          typeof id === "string" &&
+          /^[a-f0-9]{12}$/.test(id)
+        )
+          resolve(id);
+        else
+          reject(
+            Error(
+              status === "busy"
+                ? "전송 간격은 30초입니다. 잠시 후 다시 시도하세요."
+                : status === "failed"
+                  ? "서버에서 진단 기록을 저장하지 못했습니다."
+                  : "서버 수신 여부를 확인하지 못했습니다. 관리자 화면을 확인하세요.",
+            ),
+          );
+      };
+      const timer = setTimeout(() => done(), 10000);
+      this.report = { request, done };
+      send(socket, { kind: "diagnostics", request, report });
+    });
+  }
   result(status: "connected" | "failed" | "closed") {
     if (this.socket && this.online.size)
       send(this.socket, { kind: "result", status });
@@ -362,6 +412,8 @@ export class Group {
   }
   stop() {
     this.invitation?.done(false);
+    this.report?.done();
+    this.reportsSupported = false;
     this.inviteUntil = undefined;
     clearTimeout(this.retry);
     clearInterval(this.timer);
@@ -514,6 +566,14 @@ export class Group {
           this.invitation.done(true);
           return;
         }
+        if (
+          msg.kind === "diagnostics.result" &&
+          this.report &&
+          msg.request === this.report.request
+        ) {
+          this.report.done(msg.status, msg.id);
+          return;
+        }
         if (msg.kind === "pong") {
           clearTimeout(this.probe);
           this.probe = undefined;
@@ -584,6 +644,7 @@ export class Group {
             if (this.members.has(p.id) && validId(p.nonce))
               this.online.set(p.id, p.nonce);
           if (this.online.get(current.id) !== challenge) throw Error();
+          this.reportsSupported = msg.diagnostics === 1;
           this.inviteUntil = Number.isSafeInteger(msg.inviteUntil)
             ? msg.inviteUntil
             : undefined;

@@ -96,6 +96,10 @@ export interface ActivityEndpoint {
 }
 export interface PlatformServices {
   readonly id: PlatformId;
+  authenticateOwner(
+    win: Pick<BrowserWindow, "getNativeWindowHandle">,
+    reason: string,
+  ): Promise<void>;
   waitForDeviceStorage?(directory: string): Promise<void>;
   batteryPercent(): Promise<number | null>;
   // Optional second source on systems where AC events can be missed.

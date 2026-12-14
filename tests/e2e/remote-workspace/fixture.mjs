@@ -14,7 +14,19 @@ let count = 0;
 let total = 0;
 const write = (text) => process.stdout.write(text);
 process.stdin.setRawMode(true);
-write("\x1b[?1049h\x1b[?2004h\x1b[2J\x1b[H" + identity + "\x1b[4;1H");
+if (process.argv.includes("--history")) {
+  write("\x1b[2J\x1b[H\x1b[3J");
+  write(
+    Array.from(
+      { length: 2400 },
+      (_, i) => "ORBIT-HISTORY-" + String(i).padStart(4, "0") + " 한글\r\n",
+    ).join(""),
+  );
+  write("\r\n".repeat(process.stdout.rows || 60));
+} else {
+  write("\x1b[?1049h");
+}
+write("\x1b[?2004h\x1b[2J\x1b[H" + identity + "\x1b[4;1H");
 process.stdin.on("data", (chunk) => {
   fs.appendFileSync(raw, chunk);
   total += chunk.length;

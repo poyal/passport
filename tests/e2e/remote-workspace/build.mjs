@@ -10,6 +10,17 @@ const out = path.resolve(process.argv[2]);
 const product = process.argv[3] === "--product";
 const guide = product ? await guideArtifact() : undefined;
 await fs.mkdir(out);
+if (product) {
+  const module = path.join(
+    "resources",
+    "terminal",
+    "helper",
+    process.platform + "-" + process.arch,
+    "passport_auth.node",
+  );
+  await fs.mkdir(path.dirname(path.join(out, module)), { recursive: true });
+  await fs.copyFile(module, path.join(out, module));
+}
 const test = path.resolve("tests/e2e/remote-workspace");
 const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
 await fs.writeFile(

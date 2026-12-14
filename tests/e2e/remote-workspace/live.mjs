@@ -112,7 +112,10 @@ async function connect(id) {
   );
   view = await next;
   view.setDefaultTimeout(16000);
-  await expect(button("조작하기")).toBeEnabled({ timeout: 25000 });
+  await view
+    .locator(".remote-pane.controlled")
+    .first()
+    .waitFor({ timeout: 25000 });
   assert.match(await status(), /직결/);
   console.log("connected", await status());
 }
@@ -187,14 +190,13 @@ async function inspectLock() {
 async function show(label) {
   await remote("select", label);
   await view
-    .locator("aside section button")
+    .locator("aside .workspace-select")
     .filter({ hasText: label })
     .first()
     .click();
   await expect(rows()).toContainText(
     label === "SSH" ? "테스트 서버에 연결되었습니다." : label + " · Ready",
   );
-  await button("조작하기").click();
   await view.locator(".remote-pane.controlled").waitFor();
   await wait(1000);
 }
@@ -380,7 +382,6 @@ try {
       const lock = await remote("lockState");
       console.log("LOCK", JSON.stringify(lock));
       await inspectLock();
-      await button("조작하기").click();
       await view.locator(".remote-pane.controlled").waitFor();
       await view.keyboard.insertText("잠금시험");
       await expect(rows()).toContainText("잠금시험");

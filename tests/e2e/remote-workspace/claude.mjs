@@ -11,7 +11,6 @@ export async function soak({
   digest,
   view,
   rows,
-  button,
   connect,
   state,
   rtc,
@@ -31,8 +30,7 @@ export async function soak({
         intervals: [180, 300, 750],
       })
       .toBe(true);
-  const take = async () => {
-    await button("조작하기").click();
+  const waitForInput = async () => {
     await view().locator(".remote-pane.controlled").waitFor({ timeout: 4500 });
   };
   const signals = async () => {
@@ -109,7 +107,7 @@ export async function soak({
     await expect.poll(() => view().isClosed()).toBe(true);
     const before = Date.now();
     await connect();
-    await take();
+    await waitForInput();
     leg = await rtc();
     reopens++;
     log("reopen", { ms: Date.now() - before });
@@ -160,7 +158,7 @@ export async function soak({
     await sample();
   };
   try {
-    await take();
+    await waitForInput();
     await wait(2000);
     log("startup", await signals());
     const first = await screen();

@@ -6,10 +6,12 @@ import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import { App } from "./App";
 import { Viewer } from "./remote/Viewer";
+import { LockedViewer } from "./remote/LockedViewer";
 import { listenForSessions } from "./remote/host";
 import "./remote/styles.css";
-const viewer = location.hash === "#remote";
+const locked = location.hash === "#remote-locked";
+const viewer = locked || location.hash === "#remote";
 if (!viewer) listenForSessions();
 createRoot(document.getElementById("root")!).render(
-  viewer ? <Viewer /> : <App />,
+  locked ? <LockedViewer /> : viewer ? <Viewer /> : <App />,
 );

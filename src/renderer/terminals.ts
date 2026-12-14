@@ -3,7 +3,10 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { configureTerminalUnicode, unicodeVersion } from "./terminal-unicode";
-import type { UnicodeWidth } from "../shared/terminal-config";
+import {
+  terminalScrollback,
+  type UnicodeWidth,
+} from "../shared/terminal-config";
 import { highlightTerminal } from "./highlights";
 import {
   shortcutMatch,
@@ -164,7 +167,7 @@ export function ensureTerminal(id: string) {
     fontFamily: '"JetBrains Mono", monospace',
     fontSize: 14,
     lineHeight: 1.2,
-    scrollback: 10000,
+    scrollback: terminalScrollback,
     allowProposedApi: true,
     theme: getTheme("mocha").theme,
     convertEol: false,
@@ -259,7 +262,7 @@ export function ensureTerminal(id: string) {
     entry.physicalKey = key;
   });
   term.onData((data) => {
-    if (!entry.connected || entry.hydrating) return;
+    if (!data || !entry.connected || entry.hydrating) return;
     if (data === "\x03") entry.pasteQueue.cancel();
     const physicalKey = entry.physicalKey === data;
     entry.physicalKey = undefined;
@@ -682,7 +685,7 @@ export async function serializeTerminals(
             resolve({
               id,
               sessionInstanceId: e.sessionInstanceId,
-              data: e.serialize.serialize({ scrollback: 10000 }),
+              data: e.serialize.serialize({ scrollback: terminalScrollback }),
               cols: e.term.cols,
               rows: e.term.rows,
               appearance: e.appearance,
@@ -742,7 +745,7 @@ export async function checkpointTerminal(
       excludeAltBuffer: true,
       excludeModes: true,
     });
-  let lines = 10000,
+  let lines = terminalScrollback,
     data = serialize(lines);
   while (
     new TextEncoder().encode(data).length > resumeScreenLimit &&

@@ -1,6 +1,7 @@
-import type { Layout, SessionState } from "./model";
+import type { SessionState, Workspace } from "./model";
 import type { ShareSnapshot, ShareTransferState } from "./share";
 export const viewerName = "Passport Orbit";
+export const imageBlockSize = 192 * 1024;
 export function isLanAddress(value?: string) {
   if (!value || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
   const octets = value.split(".").map(Number);
@@ -44,6 +45,7 @@ export type PowerState = {
 export type WakeTarget = { mac: string; network: string };
 export type WakeNetwork = { id: string; name: string };
 export type GroupState = {
+  remembered?: string[];
   accountName?: string;
   server?: string;
   serverOnline?: boolean;
@@ -68,8 +70,12 @@ export type GroupState = {
   }[];
 };
 export type RemoteWorkspace = {
+  imagePaste?: boolean;
+  layoutActions?: boolean;
   windows: number[];
-  tabs: { id: string; name: string; window: number; root: Layout }[];
+  tabs: (Pick<Workspace, "id" | "name" | "icon" | "color" | "root"> & {
+    window: number;
+  })[];
   sessions: Record<
     string,
     Pick<SessionState, "status" | "generation" | "activeAgent">

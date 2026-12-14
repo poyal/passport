@@ -24,6 +24,8 @@ export async function checkAdmin(link, original, dir) {
       Object.defineProperty(navigator, "clipboard", {
         value: {
           writeText: async (text) => {
+            if (window.denyCopy)
+              throw new DOMException("Denied", "NotAllowedError");
             window.copied = text;
           },
         },
@@ -33,7 +35,17 @@ export async function checkAdmin(link, original, dir) {
     page.setDefaultTimeout(6500);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.name));
-    await page.goto(link).catch(() => {
+    const launch = await fetch(url.origin + "/api/launch", {
+      method: "POST",
+      headers: {
+        Origin: url.origin,
+        Authorization: "Bearer " + url.hash.slice(1),
+      },
+    });
+    assert.equal(launch.status, 200);
+    const { ticket } = await launch.json();
+    assert.match(ticket, /^[a-zA-Z0-9_-]{43}$/);
+    await page.goto(url.origin + "/#" + ticket).catch(() => {
       throw Error("Local guide unavailable");
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
@@ -55,12 +67,15 @@ export async function checkAdmin(link, original, dir) {
       await page.screenshot({
         path: path.join(process.env.PASSPORT_GUIDE_CAPTURE, "admin.png"),
       });
+    const initialAccounts = await page.locator("#account option").count();
+    assert(initialAccounts > 0);
     await checkLiveLog(page);
+    await checkNavigation(page, initialAccounts + 1);
     await page.locator("#devicesFilter").selectOption("pending");
     await expect(page.locator("#deviceList .item")).toHaveCount(1);
     await page.locator("#devicesFilter").selectOption("all");
     await button("키 보기").click();
-    await button("키 복사").click();
+    await checkCopy(page, "copyButton", "value", "feedback");
     assert((await page.evaluate(() => window.copied)) === original);
     await button("닫기").click();
     await expect
@@ -73,11 +88,18 @@ export async function checkAdmin(link, original, dir) {
     await expect(page.getByText("새 등록키가 발급되었습니다")).toBeVisible();
     const key = await page.locator("#value").inputValue();
     assert(key.startsWith("passport1.") && key !== original);
+    await checkCopy(page, "copyButton", "value", "feedback");
     await button("닫기").click();
     await expect(page.locator("#waiting")).toHaveText("0");
+    await page.locator("#activity").click();
     await page.locator("#eventsFilter").selectOption("key");
     await expect(page.locator("#events")).toContainText("등록키 재발급");
     await expect(page.locator("#events")).toContainText("등록키 조회");
+    await page.locator("#historyPeriod").selectOption("1");
+    await page.locator("#historyQuery").fill("재발급");
+    await expect(page.locator("#events .item")).toHaveCount(1);
+    await page.locator('[data-reset="activity"]').click();
+    await expect(page.locator("#historyPeriod")).toHaveValue("all");
     await page.setViewportSize({ width: 375, height: 820 });
     await button("새로고침").click();
     assert(
@@ -90,6 +112,10 @@ export async function checkAdmin(link, original, dir) {
         path: path.join(process.env.PASSPORT_GUIDE_CAPTURE, "narrow.png"),
         fullPage: true,
       });
+    await page.locator("#lock").click();
+    await expect(page.locator("#accountBar")).toBeHidden();
+    await page.reload();
+    await expect(page.locator("#status")).toHaveText("인증 필요");
     assert.equal(errors.length, 0);
     console.log(
       "PASS local admin counts, filters, reveal, isolated copy, cancel, rotate and narrow viewport",
@@ -100,6 +126,97 @@ export async function checkAdmin(link, original, dir) {
   }
 }
 
+async function checkCopy(page, button, field, feedback) {
+  await page.evaluate(() => {
+    window.denyCopy = true;
+    window.copied = undefined;
+  });
+  const click = () => page.locator("#" + button).click();
+  await click();
+  await expect(page.locator("#" + feedback)).toContainText(/Ctrl\+C|⌘C/);
+  const input = page.locator("#" + field);
+  assert(
+    await input.evaluate(
+      (el) =>
+        document.activeElement === el &&
+        el.selectionStart === 0 &&
+        el.selectionEnd === el.value.length &&
+        el.value.length > 0 &&
+        !window.copied,
+    ),
+  );
+  await page.evaluate(() => {
+    window.denyCopy = false;
+  });
+  await click();
+  await expect(page.locator("#" + feedback)).toContainText("복사했습니다");
+  assert(await input.evaluate((el) => el.value === window.copied));
+  console.log("PASS admin copy, blocked write, manual selection, retry", field);
+}
+async function checkNavigation(page, expectedAccounts) {
+  const el = (id) => page.locator("#" + id);
+  await el("accounts").click();
+  await expect(el("accountRows").locator(".accountRow")).toHaveCount(
+    expectedAccounts,
+  );
+  if (process.env.PASSPORT_GUIDE_CAPTURE)
+    await page.screenshot({
+      path: path.join(process.env.PASSPORT_GUIDE_CAPTURE, "accounts.png"),
+    });
+  await el("accountSort").selectOption("pending");
+  await el("accountFilter").selectOption("pending");
+  await expect(el("accountRows").locator(".accountRow")).toHaveCount(1);
+  await el("accountRows").locator("button.pending").click();
+  await expect(el("devicesFilter")).toHaveValue("pending");
+  await expect(el("deviceList").locator(".item")).toHaveCount(1);
+  await page.goBack();
+  await expect(el("accountFilter")).toHaveValue("pending");
+  await page.locator('[data-reset="accounts"]').click();
+  await el("accountQuery").fill("두 번째");
+  await expect(el("accountRows").locator(".accountRow")).toHaveCount(1);
+  await page.reload();
+  await expect(el("accountQuery")).toHaveValue("두 번째");
+  await el("accountRows").locator(".openAccount").click();
+  await expect(el("registered")).toHaveText("0");
+  await page.goBack();
+  await expect(el("accountQuery")).toHaveValue("두 번째");
+  await page.goForward();
+  await expect(el("registered")).toHaveText("0");
+  const selected = el("account").locator("option:checked");
+  const name = await selected.textContent();
+  await el("rename").click();
+  await el("accountName").fill("취소할 이름");
+  await el("accountCancel").click();
+  await expect(selected).toHaveText(name);
+  await el("rename").click();
+  await el("accountName").fill(
+    await el("account").locator("option").first().textContent(),
+  );
+  await el("accountSave").click();
+  await expect(el("accountError")).toContainText("중복");
+  await el("accountName").fill("이름을 바꾼 테스트 계정");
+  await el("accountSave").click();
+  await expect(selected).toHaveText("이름을 바꾼 테스트 계정");
+  await page.reload();
+  await expect(selected).toHaveText("이름을 바꾼 테스트 계정");
+  console.log(
+    "PASS cancelled rename, rejected duplicate, renamed account after reload",
+  );
+  await el("account").selectOption({ index: 0 });
+  await expect(el("registered")).toHaveText("3");
+  await el("deviceQuery").fill("not-registered-device");
+  await page.reload();
+  await expect(el("deviceQuery")).toHaveValue("not-registered-device");
+  await expect(el("deviceList").locator(".item")).toHaveCount(0);
+  await el("deviceQuery").clear();
+  await expect(el("deviceList").locator(".item")).toHaveCount(4);
+  await el("reports").click();
+  await expect(el("reportQuery")).toBeVisible();
+  await el("overview").click();
+  console.log(
+    "PASS directory, search, refresh, browser back and forward, account isolation",
+  );
+}
 async function checkLiveLog(page) {
   const byId = (id) => page.locator("#" + id);
   await byId("logs").click();
@@ -129,7 +246,13 @@ async function checkLiveLog(page) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const width of [320, 375, 760, 821, 921, 1280]) {
       await page.setViewportSize({ width, height: 840 });
-      for (const tab of ["overview", "logs"]) {
+      for (const tab of [
+        "accounts",
+        "overview",
+        "activity",
+        "reports",
+        "logs",
+      ]) {
         await byId(tab).click();
         const report = await page.evaluate(() => {
           const doc = document.documentElement;
@@ -166,11 +289,19 @@ async function checkLiveLog(page) {
       }
     }
   }
+  await expect(byId("feed")).toHaveText("실시간");
+  await expect(byId("logList").locator(".connected").first()).toBeVisible();
+  if (process.env.PASSPORT_GUIDE_CAPTURE)
+    await page.screenshot({
+      fullPage: true,
+      path: path.join(process.env.PASSPORT_GUIDE_CAPTURE, "live-log.png"),
+    });
   await byId("overview").click();
   await page.setViewportSize({ width: 1280, height: 968 });
   await byId("provision").click();
   await byId("permitIssue").click();
   await byId("permitCopy").waitFor();
+  await checkCopy(page, "permitCopy", "permit", "permitInfo");
   await page.keyboard.press("Escape");
   await expect
     .poll(() =>
@@ -186,12 +317,14 @@ async function checkLiveLog(page) {
   await byId("logs").click();
   await expect(byId("feed")).toHaveText("실시간");
   await expect(byId("logList")).not.toContainText("기기 등록");
+  await expect(byId("category")).toHaveValue("device");
+  await page.locator('[data-reset="logs"]').click();
   await expect(byId("category")).toHaveValue("all");
   await byId("account").selectOption({ index: 0 });
   await expect(byId("registered")).toHaveText("3");
   await byId("overview").click();
   console.log(
-    "PASS live pause, search, account switch, permit cleared, 2 themes x 6 widths x 2 views",
+    "PASS live pause, search, account switch, permit cleared, 2 themes x 6 widths x 5 views",
   );
 }
 

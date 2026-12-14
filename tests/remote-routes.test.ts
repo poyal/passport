@@ -1,9 +1,12 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createSocket } from "node:dgram";
 import { networkInterfaces } from "node:os";
 import { bindingReply, lanAnswer, localBinding } from "../src/main/remote/lan";
 import { isLanAddress } from "../src/shared/remote";
+import { ViewerRepaint } from "../src/main/remote/viewer-repaint";
+import type { BrowserWindow } from "electron";
 
 const local = "192.168.19.11";
 const publicIP = "198.51.100.12";
@@ -138,15 +141,25 @@ it.skipIf(!address)(
   },
 );
 
-it("keeps trying past a stalled guide heartbeat, never resends input and stops on explicit close", async () => {
+async function viewer() {
   vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.doUnmock("../src/renderer/remote/link");
+    vi.resetModules();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
   const target = new EventTarget();
   const request = vi
     .fn()
     .mockResolvedValueOnce({ sid: "test", name: "test", retired: [] })
     .mockRejectedValue(Error("연결 대기"));
   let endpoint: any;
-  let notify!: (msg: { kind: string }) => void;
+  let notify!: (msg: {
+    kind: string;
+    check?: boolean;
+    value?: boolean;
+  }) => void;
   vi.stubGlobal(
     "window",
     Object.assign(target, {
@@ -171,42 +184,302 @@ it("keeps trying past a stalled guide heartbeat, never resends input and stops o
         endpoint = this;
       }
       start() {}
-      send() {}
-      close() {
-        this.end("접속 종료");
+      send = vi.fn();
+      close(reason = "접속 종료") {
+        this.end(reason);
       }
     },
   }));
-  try {
-    const { Client } = await import("../src/renderer/remote/client");
-    const c = new Client(() => {});
-    await c.connect();
-    endpoint.receive({ kind: "workspace" });
-    notify({ kind: "peer-online" });
-    expect(request).toHaveBeenCalledTimes(1);
-    const pending = c.call("input", "one");
-    endpoint.end("기기 간 연결 끊김");
-    await expect(pending).rejects.toThrow(/결과를 확인/);
-    notify({ kind: "peer-online" });
-    notify({ kind: "peer-online" });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(request).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(55000);
-    const attempts = request.mock.calls.length;
-    expect(attempts).toBeGreaterThan(4);
-    target.dispatchEvent(new Event("online"));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(request).toHaveBeenCalledTimes(attempts + 1);
-    c.close();
-    notify({ kind: "peer-online" });
-    target.dispatchEvent(new Event("online"));
-    await vi.advanceTimersByTimeAsync(90000);
-    expect(request).toHaveBeenCalledTimes(attempts + 1);
-    expect(request.mock.calls.every(([m]) => m.kind === "open")).toBe(true);
-  } finally {
-    vi.doUnmock("../src/renderer/remote/link");
-    vi.resetModules();
+  const { Client } = await import("../src/renderer/remote/client");
+  const event = vi.fn();
+  const c = new Client(event);
+  await c.connect();
+  return {
+    c,
+    event,
+    endpoint,
+    target,
+    notify,
+    request,
+    current: () => endpoint,
+  };
+}
+
+it("coalesces local wake signals and retries a missing frame only on the local window", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const invalidate = vi.fn(),
+    post = vi.fn();
+  let minimized = false;
+  const win = {
+    isDestroyed: () => false,
+    isMinimized: () => minimized,
+    webContents: {
+      invalidate,
+      isDestroyed: () => false,
+      isCrashed: () => false,
+    },
+  } as unknown as BrowserWindow;
+  const repaint = new ViewerRepaint(win, post);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  repaint.schedule(true);
+  repaint.schedule(false);
+  vi.advanceTimersByTime(110);
+  expect(invalidate).toHaveBeenCalledOnce();
+  const { frame, check } = post.mock.calls[0][1];
+  expect(check).toBe(true);
+  repaint.painted(frame - 1);
+  vi.advanceTimersByTime(5000);
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenLastCalledWith(win, {
+    kind: "viewer-redraw",
+    frame,
+    check: false,
+  });
+  expect(warn).toHaveBeenCalledOnce();
+  repaint.schedule(true);
+  vi.advanceTimersByTime(110);
+  repaint.painted(post.mock.calls[2][1].frame);
+  vi.advanceTimersByTime(5000);
+  expect(post).toHaveBeenCalledTimes(3);
+  repaint.schedule(true);
+  minimized = true;
+  vi.advanceTimersByTime(110);
+  repaint.schedule(true);
+  minimized = false;
+  vi.advanceTimersByTime(5000);
+  expect(post).toHaveBeenCalledTimes(3);
+  repaint.schedule(true);
+  repaint.cancel();
+  vi.advanceTimersByTime(5000);
+  expect(post).toHaveBeenCalledTimes(3);
+});
+
+it("only probes an established workspace after local wake, accepting a 1.5.1 rejection as a reply", async () => {
+  const { c, endpoint, notify, event, request } = await viewer();
+  const wake = { kind: "viewer-redraw", check: true };
+  notify(wake);
+  expect(endpoint.send).not.toHaveBeenCalled();
+  endpoint.receive({ kind: "workspace" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  endpoint.send.mockClear();
+  event.mockClear();
+  endpoint.receive(wake);
+  endpoint.receive({ kind: "checking", value: true });
+  expect(event).not.toHaveBeenCalled();
+  notify({ kind: "viewer-redraw", check: false });
+  expect(endpoint.send).not.toHaveBeenCalled();
+  notify(wake);
+  notify(wake);
+  expect(endpoint.send).toHaveBeenCalledExactlyOnceWith({
+    kind: "probe",
+    seq: 2,
+  });
+  endpoint.receive({
+    kind: "reply",
+    seq: 2,
+    error: "원격에서 허용되지 않은 작업입니다.",
+  });
+  expect(event).toHaveBeenLastCalledWith({ kind: "checking", value: false });
+  await vi.advanceTimersByTimeAsync(14000);
+  expect(request).toHaveBeenCalledOnce();
+  expect(endpoint.send).toHaveBeenCalledOnce();
+  c.close();
+});
+
+it("does not replay a tab request on probe timeout or use old checks to close a new link", async () => {
+  const { c, endpoint, notify, request, current } = await viewer();
+  endpoint.receive({ kind: "workspace" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  endpoint.send.mockClear();
+  const add = expect(c.call("add", { window: 1 })).rejects.toThrow(
+    /결과를 확인/,
+  );
+  notify({ kind: "viewer-redraw", check: true });
+  await vi.advanceTimersByTimeAsync(5001);
+  expect(
+    endpoint.send.mock.calls.map(([m]: [{ kind: string }]) => m.kind),
+  ).toEqual(["add", "probe", "probe"]);
+  endpoint.receive({ kind: "reply", seq: 999 });
+  await vi.advanceTimersByTimeAsync(7000);
+  await add;
+  request.mockResolvedValueOnce({ sid: "new", name: "test", retired: [] });
+  await vi.advanceTimersByTimeAsync(15000);
+  const next = current();
+  expect(next).not.toBe(endpoint);
+  next.receive({ kind: "workspace" });
+  next.receive({ kind: "reply", seq: 1 });
+  notify({ kind: "viewer-redraw", check: true });
+  endpoint.receive({ kind: "reply", seq: 2 });
+  endpoint.end("기기 간 연결 끊김");
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(next.send).toHaveBeenLastCalledWith({ kind: "probe", seq: 3 });
+  const response = c.call("activities");
+  next.receive({ kind: "reply", seq: 4, value: [] });
+  await expect(response).resolves.toEqual([]);
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(endpoint.send).toHaveBeenCalledTimes(3);
+  c.close();
+});
+
+it("cancels wake checks on minimize, late responses and intentional disconnect", async () => {
+  const { c, endpoint, notify, request } = await viewer();
+  const wake = { kind: "viewer-redraw", check: true };
+  endpoint.receive({ kind: "workspace" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  notify(wake);
+  await vi.advanceTimersByTimeAsync(5100);
+  endpoint.receive({ kind: "reply", seq: 2 });
+  await vi.advanceTimersByTimeAsync(13000);
+  notify(wake);
+  notify({ kind: "visible", value: false });
+  await vi.advanceTimersByTimeAsync(13000);
+  notify(wake);
+  endpoint.end("접속 종료");
+  notify(wake);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect(request).toHaveBeenCalledOnce();
+  c.close();
+});
+
+it("keeps device identity, connection state and visibility local to the viewer", async () => {
+  const { c, event, endpoint, notify } = await viewer();
+  expect(event).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: "name", name: "test" }),
+  );
+  event.mockClear();
+  for (const kind of [
+    "name",
+    "stats",
+    "visible",
+    "offline",
+    "viewer-color",
+    "unknown",
+  ])
+    endpoint.receive({ kind, name: "other", value: false });
+  expect(event).not.toHaveBeenCalled();
+  notify({ kind: "visible" });
+  endpoint.receive({ kind: "workspace" });
+  expect(event.mock.calls.map(([msg]) => msg.kind)).toEqual([
+    "visible",
+    "workspace",
+  ]);
+  c.close();
+});
+
+it("keeps a local reclaim only for the lifetime of that terminal", async () => {
+  const { c, endpoint } = await viewer();
+  const id = randomUUID();
+  const generation = randomUUID();
+  const removed = randomUUID();
+  c.reclaimed.set(id, generation);
+  c.reclaimed.set(removed, randomUUID());
+  const update = (generation: string) =>
+    endpoint.receive({
+      kind: "workspace",
+      value: { sessions: { [id]: { generation } } },
+    });
+  update(generation);
+  expect([...c.reclaimed]).toEqual([[id, generation]]);
+  update(randomUUID());
+  expect(c.reclaimed.size).toBe(0);
+  c.close();
+});
+
+it("only grants input after a local take and its matching successful reply", async () => {
+  const { c, endpoint } = await viewer();
+  const id = randomUUID(),
+    stream = randomUUID();
+  const listener = vi.fn();
+  c.listeners.set(stream, listener);
+  const grant = { kind: "control", id, stream, lease: randomUUID() };
+  endpoint.receive(grant);
+  const first = c.take(id, stream);
+  endpoint.receive({ ...grant, id: randomUUID() });
+  endpoint.receive({ ...grant, stream: randomUUID() });
+  endpoint.receive({ ...grant, lease: "invalid" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  await expect(first).rejects.toThrow(/조작권/);
+  const denied = c.take(id, stream);
+  endpoint.receive(grant);
+  endpoint.receive({ kind: "reply", seq: 2, error: "거절" });
+  await expect(denied).rejects.toThrow("거절");
+  const accepted = c.take(id, stream);
+  endpoint.receive(grant);
+  expect(listener).not.toHaveBeenCalled();
+  endpoint.receive({ kind: "reply", seq: 3 });
+  await accepted;
+  expect(listener).toHaveBeenCalledWith(grant);
+  endpoint.receive({ ...grant, lease: randomUUID() });
+  expect(listener).toHaveBeenCalledOnce();
+  endpoint.receive({ kind: "control", id, stream });
+  expect(listener).toHaveBeenLastCalledWith({ kind: "control", id, stream });
+  c.close();
+});
+
+it("discards grants on revocation, retry, timeout, panel teardown and link loss", async () => {
+  const { c, endpoint } = await viewer();
+  const id = randomUUID(),
+    stream = randomUUID();
+  const listener = vi.fn();
+  c.listeners.set(stream, listener);
+  const grant = { kind: "control", id, stream, lease: randomUUID() };
+  let seq = 0;
+  for (const kind of ["control", "retry"]) {
+    const pending = c.take(id, stream);
+    endpoint.receive(grant);
+    endpoint.receive({ kind, id, stream });
+    endpoint.receive({ kind: "reply", seq: ++seq });
+    await pending;
   }
+  const timeout = expect(c.take(id, stream)).rejects.toThrow(/시간 초과/);
+  await vi.advanceTimersByTimeAsync(45001);
+  await timeout;
+  seq++;
+  endpoint.receive(grant);
+  const detached = c.take(id, stream);
+  endpoint.receive(grant);
+  c.listeners.delete(stream);
+  endpoint.receive({ kind: "reply", seq: ++seq });
+  await detached;
+  c.listeners.set(stream, listener);
+  const disconnected = c.take(id, stream);
+  endpoint.receive(grant);
+  endpoint.end("접속 종료");
+  await expect(disconnected).rejects.toThrow(/결과를 확인/);
+  expect(listener.mock.calls.map(([msg]) => msg.lease)).toEqual([
+    undefined,
+    undefined,
+  ]);
+  c.close();
+});
+
+it("keeps trying past a stalled guide heartbeat, never resends input and stops on explicit close", async () => {
+  const { c, endpoint, target, notify, request } = await viewer();
+  endpoint.receive({ kind: "workspace" });
+  notify({ kind: "peer-online" });
+  expect(request).toHaveBeenCalledTimes(1);
+  const pending = c.call("input", "one");
+  endpoint.end("기기 간 연결 끊김");
+  await expect(pending).rejects.toThrow(/결과를 확인/);
+  notify({ kind: "peer-online" });
+  notify({ kind: "peer-online" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(request).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(55000);
+  const attempts = request.mock.calls.length;
+  expect(attempts).toBeGreaterThan(4);
+  target.dispatchEvent(new Event("online"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(request).toHaveBeenCalledTimes(attempts + 1);
+  c.close();
+  notify({ kind: "peer-online" });
+  target.dispatchEvent(new Event("online"));
+  await vi.advanceTimersByTimeAsync(90000);
+  expect(request).toHaveBeenCalledTimes(attempts + 1);
+  expect(request.mock.calls.every(([m]) => m.kind === "open")).toBe(true);
 });

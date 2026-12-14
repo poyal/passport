@@ -29,10 +29,14 @@ import {
   WorkspaceSession,
 } from "../src/main/remote/workspace";
 import { Exchange, safeName } from "../src/main/remote/exchange";
+import { ImagePastes } from "../src/main/remote/images";
 import { emptyDocument } from "../src/shared/model";
 import { localWorkspace } from "../src/shared/local-workspace";
 import type { RemoteMessage } from "../src/shared/remote";
-import { terminalReport } from "../src/shared/remote";
+import { imageBlockSize, terminalReport } from "../src/shared/remote";
+import { tabSnapshot } from "../src/shared/remote-layout";
+import { panes } from "../src/shared/layout";
+import { pasteImageLimit, sshPasteMessage } from "../src/shared/paste";
 
 it("keeps terminal status replies separate from remote and local input", () => {
   for (const report of [
@@ -202,6 +206,13 @@ function fixture() {
     windows: new Map([[1, win]]),
     owners: new Map([[tab.id, 1]]),
     states: new Map([[id, { id, generation, status: "connected" }]]),
+    images: {
+      userData: "",
+      shell: () => "zsh",
+      toPNG: () => {
+        throw Error("unexpected image");
+      },
+    },
     invoke: invoke as Environment["invoke"],
     filesClosed: vi.fn(),
     jobs: () => new Map(),
@@ -224,7 +235,8 @@ function fixture() {
       await session.receive({
         kind,
         seq: number,
-        input: { id, stream, generation, ...fields },
+        input:
+          kind === "layout" ? fields : { id, stream, generation, ...fields },
       });
       return messages.find(
         (msg) => msg.kind === "reply" && msg.seq === number,
@@ -245,6 +257,143 @@ function fixture() {
   };
   return { env, invoke, id, tab, access, open };
 }
+it("only requests terminal history for an explicit live watch of the right generation", async () => {
+  const { env, open, id } = fixture();
+  const peer = open();
+  const send = env.windows.get(1)!.webContents.send;
+  await peer.request("watch", { history: true, generation: randomUUID() });
+  expect(send).not.toHaveBeenCalled();
+  await peer.request("watch");
+  expect(send).toHaveBeenLastCalledWith(
+    "remote:event",
+    expect.objectContaining({ kind: "attach", id, history: false }),
+  );
+  await peer.request("watch", { history: true });
+  expect(send).toHaveBeenLastCalledWith(
+    "remote:event",
+    expect.objectContaining({ kind: "attach", id, history: true }),
+  );
+  peer.session.close();
+});
+
+it("answers wake probes without changing a watch, lease or live session", async () => {
+  const { env, open, invoke, id, access } = fixture();
+  const peer = open();
+  await peer.attach();
+  const before = peer.messages.length;
+  const original = env.states.get(id);
+  const reply = await peer.request("probe");
+  expect(reply.error).toBeUndefined();
+  expect(peer.messages.slice(before)).toEqual([reply]);
+  expect(env.states.get(id)).toBe(original);
+  expect(access.owners.get(id)).toBe(peer.session);
+  expect(peer.session.count).toBe(1);
+  expect(invoke).not.toHaveBeenCalled();
+  peer.session.close();
+});
+
+it("changes only tab presentation and layout, keeping live panes and private shell options", async () => {
+  const { env, tab, id, open, invoke } = fixture();
+  const doc = env.document();
+  const other = localWorkspace(doc, randomUUID(), randomUUID());
+  doc.workspaces.push(other);
+  env.owners.set(other.id, 1);
+  const original = tab.root;
+  const a = open();
+  invoke.mockImplementation(async (name, input) => {
+    if (name === "save") Object.assign(doc, input);
+    return undefined;
+  });
+  const apply = async (action: unknown, workspaceId: string = tab.id) =>
+    a.request("layout", { window: 1, workspaceId, action });
+  const style = {
+    name: "개발 탭",
+    color: "#112233",
+    icon: { kind: "terminal" },
+  };
+  expect((await apply({ kind: "edit", ...style })).error).toBeUndefined();
+  expect(describe(env).tabs[0]).toMatchObject(style);
+  expect(JSON.stringify(describe(env))).not.toMatch(
+    /settings|profiles|cwd|secret|username|authId/,
+  );
+  expect(
+    (await apply({ kind: "edit", ...style, root: other.root })).error,
+  ).toBeTruthy();
+  expect(
+    (await apply({ kind: "edit", ...style, color: "red" })).error,
+  ).toBeTruthy();
+  expect(
+    (await apply({ kind: "order", source: other.id })).error,
+  ).toBeUndefined();
+  expect(doc.workspaces.map((w) => w.id)).toEqual([other.id, tab.id]);
+  const move = {
+    kind: "move",
+    id,
+    destination: other.id,
+    target: other.root.id,
+    edge: "bottom",
+  };
+  env.owners.set(other.id, 2);
+  expect((await apply(move)).error).toBeTruthy();
+  env.owners.set(other.id, 1);
+  expect((await apply(move)).value).toBe(other.id);
+  expect(doc.workspaces).toHaveLength(1);
+  const root = doc.workspaces[0].root;
+  expect(root).toMatchObject({ kind: "split", direction: "vertical" });
+  expect(panes(root)[1]).toEqual(original);
+  expect(
+    (await apply({ kind: "resize", id: root.id, ratio: 1 }, other.id)).error,
+  ).toBeTruthy();
+  expect(
+    (await apply({ kind: "resize", id: root.id, ratio: 0.65 }, other.id)).error,
+  ).toBeUndefined();
+  expect(doc.workspaces[0].root).toMatchObject({ ratio: 0.65 });
+  expect(
+    (await apply({ kind: "template", name: "배치" }, other.id)).error,
+  ).toBeUndefined();
+  expect(doc.workspaceTemplates[0].workspaces[0].root.id).not.toBe(root.id);
+  const detached = await apply({ kind: "detach", id }, other.id);
+  expect(detached.value).toBeTruthy();
+  expect(doc.workspaces[1]).toMatchObject({
+    id: detached.value,
+    root: original,
+  });
+  expect(invoke.mock.calls.every(([name]) => name === "save")).toBe(true);
+});
+it("rejects stale tab confirmations and keeps another viewer's controls intact", async () => {
+  const { env, tab, id, open, invoke } = fixture();
+  const a = open(),
+    b = open();
+  const lease = await a.attach();
+  const snapshot = () =>
+    tabSnapshot(describe(env).tabs[0], describe(env).sessions);
+  const before = snapshot();
+  const act = (kind: string, panels = before) =>
+    b.request("layout", {
+      window: 1,
+      workspaceId: tab.id,
+      action: { kind, snapshot: panels },
+    });
+  for (const kind of ["close", "disconnect"])
+    expect((await act(kind)).error).toContain("다른 기기");
+  await a.request("release", { lease });
+  env.states.get(id)!.generation = randomUUID();
+  for (const kind of ["close", "disconnect"])
+    expect((await act(kind)).error).toBeTruthy();
+  expect(invoke).not.toHaveBeenCalled();
+  expect((await act("disconnect", snapshot())).error).toBeUndefined();
+  expect(invoke).toHaveBeenLastCalledWith(
+    "session.close",
+    { id },
+    env.windows.get(1),
+  );
+  expect((await act("close", snapshot())).error).toBeUndefined();
+  expect(invoke).toHaveBeenLastCalledWith(
+    "save",
+    expect.objectContaining({ workspaces: [] }),
+    env.windows.get(1),
+  );
+});
 it("limits note receipts to sends from this direct session", async () => {
   const { env, invoke, open } = fixture();
   const a = open(),
@@ -406,6 +555,161 @@ it("requires a current exclusive lease and session generation and never replays 
   b.session.close();
   expect(access.owners.size).toBe(0);
   expect(invoke).toHaveBeenCalledOnce();
+});
+const pixel = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+);
+it("bounds concurrent image buffers and expires idle uploads", async () => {
+  vi.useFakeTimers();
+  try {
+    const images = new ImagePastes();
+    const finish = vi.fn();
+    const start = (id: string) =>
+      images.receive(id, "image.start", { size: pixel.length }, finish);
+    const token = await start("a");
+    await start("b");
+    await expect(start("c")).rejects.toThrow("다른 이미지");
+    vi.advanceTimersByTime(60_001);
+    await expect(start("c")).resolves.toBeTruthy();
+    await expect(
+      images.receive("a", "image.end", { token }, finish),
+    ).rejects.toThrow("만료");
+    expect(finish).not.toHaveBeenCalled();
+    images.cancel("c");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("pastes only the host-generated, quoted PNG path into the controlled shell", async () => {
+  const { env, id, invoke, open } = fixture();
+  const root = path.resolve("release/checks");
+  await mkdir(root, { recursive: true });
+  const dir = await mkdtemp(path.join(root, "orbit paste "));
+  const a = open();
+  try {
+    env.images.userData = dir;
+    env.images.toPNG = vi.fn(() => pixel);
+    const lease = await a.attach();
+    expect(describe(env).imagePaste).toBe(true);
+    const bytes = Buffer.concat([pixel, Buffer.alloc(imageBlockSize)]);
+    const send = async () => {
+      const { value: token } = await a.request("image.start", {
+        lease,
+        size: bytes.length,
+      });
+      expect(token).toBeTruthy();
+      for (let offset = 0; offset < bytes.length; offset += imageBlockSize) {
+        const data = bytes
+          .subarray(offset, offset + imageBlockSize)
+          .toString("base64");
+        expect(
+          (await a.request("image.part", { lease, token, offset, data })).error,
+        ).toBeUndefined();
+      }
+      return {
+        lease,
+        token,
+        bracketedPaste: true,
+        text: "ignored",
+        path: "ignored",
+      };
+    };
+    const input = await send();
+    const saved = await a.request("image.end", input);
+    expect(saved.error).toBeUndefined();
+    expect(saved.value).toBeUndefined();
+    expect(env.images.toPNG).toHaveBeenCalledWith(bytes);
+    const images = path.join(dir, "paste-images");
+    const [name] = await readdir(images);
+    expect(name).toMatch(/^[a-f0-9-]{36}\.png$/);
+    const file = path.join(images, name);
+    expect(env.protect).toHaveBeenCalledWith(file);
+    expect(await readFile(file)).toEqual(pixel);
+    expect(invoke).toHaveBeenCalledWith(
+      "session.paste",
+      {
+        id,
+        sessionInstanceId: env.states.get(id)!.generation,
+        text: "'" + file + "'",
+        bracketedPaste: true,
+      },
+      env.windows.get(1),
+    );
+    expect((await a.request("image.end", input)).error).toBeTruthy();
+    expect(invoke).toHaveBeenCalledOnce();
+    invoke.mockRejectedValueOnce(Error("paste failed"));
+    expect((await a.request("image.end", await send())).error).toContain(
+      "paste failed",
+    );
+    expect(await readdir(images)).toEqual([name]);
+    vi.mocked(env.protect).mockRejectedValueOnce(Error("blocked"));
+    expect((await a.request("image.end", await send())).error).toContain(
+      "blocked",
+    );
+    expect(await readdir(images)).toEqual([name]);
+    vi.mocked(env.protect).mockImplementationOnce(async () =>
+      a.session.close(),
+    );
+    await a.request("image.end", await send());
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(await readdir(images)).toEqual([name]);
+  } finally {
+    a.session.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it("rejects image uploads without control, after revocation, on SSH and on malformed input", async () => {
+  const { env, tab, id, access, invoke, open } = fixture();
+  const a = open();
+  env.images.toPNG = vi.fn(() => pixel);
+  const size = pixel.length;
+  const lease = await a.attach();
+  const start = async () =>
+    (await a.request("image.start", { lease, size })).value;
+  expect((await a.request("image.start", { size })).error).toBeTruthy();
+  for (const invalid of [0, -1, 1.5, pasteImageLimit + 1])
+    expect(
+      (await a.request("image.start", { lease, size: invalid })).error,
+    ).toBeTruthy();
+  const aborted = await start();
+  expect((await a.request("image.start", { lease, size })).error).toBeTruthy();
+  await a.request("image.abort", { lease, token: aborted });
+  const part = (token: string, bytes = pixel, offset = 0) =>
+    a.request("image.part", {
+      lease,
+      token,
+      offset,
+      data: bytes.toString("base64"),
+    });
+  expect((await part(aborted)).error).toBeTruthy();
+  expect((await part(await start(), pixel, 1)).error).toBeTruthy();
+  expect((await part(await start(), pixel.subarray(1))).error).toBeTruthy();
+  expect(
+    (await a.request("image.end", { lease, token: await start() })).error,
+  ).toBeTruthy();
+  const tooLarge = Buffer.from(pixel);
+  tooLarge.writeUInt32BE(64_000_001, 16);
+  for (const bytes of [tooLarge, Buffer.alloc(size)]) {
+    const token = await start();
+    expect((await part(token, bytes)).error).toBeUndefined();
+    expect((await a.request("image.end", { lease, token })).error).toBeTruthy();
+  }
+  const token = await start();
+  expect((await part(token)).error).toBeUndefined();
+  access.reclaim(id);
+  const b = open();
+  const fresh = await b.attach();
+  expect(
+    (await b.request("image.end", { lease: fresh, token })).error,
+  ).toBeTruthy();
+  tab.root = { kind: "pane", id, hostId: randomUUID() };
+  expect((await b.request("image.start", { lease: fresh, size })).error).toBe(
+    sshPasteMessage,
+  );
+  expect(env.images.toPNG).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalled();
+  b.session.close();
 });
 it("protects received files, rejects a duplicate name and discards cancelled transfers", async () => {
   const root = path.resolve("release/checks");

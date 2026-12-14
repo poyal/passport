@@ -812,7 +812,7 @@ export interface Calls {
   };
   "files.close": { input: { id: string }; output: void };
   "files.list": {
-    input: { id: string; path: string };
+    input: { id: string; path: string; recursive?: boolean };
     output: { path: string; entries: FileEntry[] };
   };
   "files.action": {

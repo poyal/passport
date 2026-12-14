@@ -25,25 +25,23 @@ export async function soak({
       })
       .toBe(true);
   };
-  const take = async () => {
+  const waitForInput = async () => {
     const before = await owners();
-    await button("조작하기").click();
     const panel = view().locator(".remote-pane.controlled");
     try {
       await panel.waitFor({ timeout: 3000 });
     } catch (error) {
       const busy = await view()
-        .locator(".remote-alert")
-        .filter({ hasText: "다른 기기가 이 패널을 조작 중입니다." })
+        .locator('.remote-pane button[aria-description*="다른 기기"]')
         .count();
       log("control blocked", { before, now: await owners(), busy });
       // Only this pair of isolated test apps can participate. Do not take
       // control from anyone: wait until the previous viewer is gone.
       if (!busy) throw error;
       await expect.poll(owners, { timeout: 28000 }).toEqual([0]);
-      await button("조작하기").click();
+      await button("입력 재개").click();
       await panel.waitFor();
-      log("control after second click");
+      log("control after explicit resume");
     }
   };
   const paste = async (text) => {
@@ -89,7 +87,7 @@ export async function soak({
     const now = Date.now();
     log("before reconnect", { owners: await owners() });
     await connect();
-    await take();
+    await waitForInput();
     leg = await rtc();
     log("reconnected", { ms: Date.now() - now });
   };
@@ -195,7 +193,7 @@ export async function soak({
     await checkpoint();
   }
   try {
-    await take();
+    await waitForInput();
     await until(
       (s) => /OpenAICodex|[?？]forshortcuts|contextleft/i.test(s),
       30000,

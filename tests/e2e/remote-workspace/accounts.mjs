@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { adminAuth } from "./admin-session.mjs";
 
 // Only target the disposable loopback guide started by groups.mjs. Never
 // log administrative URLs, tokens, profile data or invitations.
 export async function checkAccounts({ guide, create, until, other }) {
   const u = new URL(await guide.openUI());
   assert.equal(u.hostname, "127.0.0.1");
+  const auth = await adminAuth(u);
   async function api(route, account, data) {
     const headers = {
-      Authorization: "Bearer " + u.hash.slice(1),
+      Authorization: auth,
       Origin: u.origin,
     };
     if (account) headers["X-Passport-Account"] = account;

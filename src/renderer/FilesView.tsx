@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   RefreshCw,
   FolderPlus,
+  FolderOpen,
   FilePlus,
   Folder,
   File,
@@ -28,8 +29,15 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import type { Endpoint, FileEntry, TransferJob } from "../shared/model";
-import { useApp } from "./context";
+import type {
+  Calls,
+  Endpoint,
+  FileEntry,
+  Host,
+  TransferJob,
+} from "../shared/model";
+import type { ShortcutSettings } from "../shared/shortcuts";
+import { useApp, type AppContextValue } from "./context";
 import { api } from "./api";
 import { HostIcon } from "./HostIcon";
 import { HostPicker } from "./HostPicker";
@@ -52,13 +60,80 @@ const parentPath = (p: string) => {
       : p;
 };
 export function FilesView() {
-  const app = useApp(),
-    [snapshots, setSnapshots] = useState<Snapshot[]>([
+  const app = useApp();
+  return (
+    <FileBrowser
+      app={{
+        notify: app.notify,
+        ask: app.ask,
+        confirm: app.confirm,
+        fileRequest: app.fileRequest,
+        jobs: app.jobs,
+        hosts: app.document.hosts,
+        platform: app.boot.platform,
+        shortcuts: app.document.settings.shortcuts,
+        connect: async (id, previousId) => {
+          const host = app.document.hosts.find((h) => h.id === id);
+          const secret = host ? await app.credentials(host, true) : undefined;
+          if (secret === null) return;
+          return api.call("files.connect", {
+            hostId: host?.id ?? null,
+            secret,
+            previousId,
+          });
+        },
+        close: (id) => api.call("files.close", { id }),
+        list: (id, path) => api.call("files.list", { id, path }),
+        action: (input) => api.call("files.action", input),
+        add: (input) => api.call("transfer.add", input),
+        cancel: (id) => api.call("transfer.cancel", { id }),
+        retry: (id) => api.call("transfer.retry", { id }),
+      }}
+    />
+  );
+}
+
+type FileServices = Pick<
+  AppContextValue,
+  "notify" | "ask" | "confirm" | "fileRequest" | "jobs"
+> & {
+  platform: string;
+  shortcuts: ShortcutSettings;
+  hosts: Host[];
+  connect: (host: string, previous?: string) => Promise<Endpoint | undefined>;
+  close: (id: string) => Promise<void>;
+  list: (id: string, path: string) => Promise<Calls["files.list"]["output"]>;
+  action: (input: Calls["files.action"]["input"]) => Promise<void>;
+  add: (
+    input: Calls["transfer.add"]["input"],
+    base: string,
+  ) => Promise<unknown>;
+  cancel: (id: string) => Promise<unknown>;
+  retry: (id: string) => Promise<unknown>;
+  orbit?: {
+    hosts: { id: string; name: string }[];
+    transferring: boolean;
+    revision: number;
+    quick: (ep: Endpoint, path: string, name?: string) => Promise<void>;
+  };
+};
+
+// Both windows use the same panels, selection, drag, menus and queue.
+// Only the normal Passport window has the general desktop API.
+export function FileBrowser({ app }: { app: FileServices }) {
+  const drag = useRef<{ key: string; id: string; paths: string[] } | undefined>(
+    undefined,
+  );
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([
       { endpoint: null, path: "", selected: [], ready: false },
       { endpoint: null, path: "", selected: [], ready: false },
     ]),
     [conflict, setConflict] = useState<TransferJob["conflict"]>("skip"),
     [collapsed, setCollapsed] = useState(false);
+  const direct =
+    !!app.orbit &&
+    (!snapshots[0].endpoint || snapshots[0].endpoint.id.startsWith("here:"));
+  const policy = direct && conflict === "overwrite" ? "skip" : conflict;
   const copy = async (side: number, paths?: string[], sourceId?: string) => {
     const from = snapshots[side],
       to = snapshots[1 - side];
@@ -70,45 +145,69 @@ export function FilesView() {
       app.notify("양쪽 폴더를 모두 연 뒤 복사해 주세요.");
       return;
     }
+    if (sourceId && sourceId !== from.endpoint.id) {
+      app.notify("파일 위치가 변경되었습니다. 다시 선택하세요.");
+      return;
+    }
     const selected = paths ?? from.selected.map((f) => f.path);
     if (!selected.length) {
       app.notify("복사할 항목을 선택해 주세요.");
       return;
     }
     try {
-      await api.call("transfer.add", {
-        source: sourceId ?? from.endpoint.id,
-        destination: to.endpoint.id,
-        paths: selected,
-        target: to.path,
-        conflict,
-      });
+      if (
+        app.orbit &&
+        policy === "overwrite" &&
+        !(await app.confirm(
+          "파일 덮어쓰기",
+          "원격지에서 같은 이름의 파일을 덮어쓸까요?",
+        ))
+      )
+        return;
+      await app.add(
+        {
+          source: sourceId ?? from.endpoint.id,
+          destination: to.endpoint.id,
+          paths: selected,
+          target: to.path,
+          conflict: policy,
+        },
+        from.path,
+      );
     } catch (e) {
       app.notify(e);
     }
   };
   const finished = app.jobs
-    .filter((j) => j.state === "completed")
+    .filter(
+      (j) =>
+        j.state === "completed" ||
+        (!!app.orbit && ["cancelled", "error"].includes(j.state)),
+    )
     .map((j) => j.id)
     .join(",");
   return (
-    <div className="files-view">
+    <div className={app.orbit ? "files-view orbit-files" : "files-view"}>
       <div className="files-toolbar">
         <div className="row">
           <ArrowLeftRight size={19} />
           <h2>파일 전송</h2>
-          <span className="muted">서로 다른 서버도, 같은 화면에서.</span>
+          <span className="muted">
+            {app.orbit
+              ? "반대편으로 끌어 복사하세요."
+              : "서로 다른 서버도, 같은 화면에서."}
+          </span>
         </div>
         <div className="row">
           <label className="inline-label">
             같은 이름
             <select
               aria-label="파일 충돌 처리"
-              value={conflict}
+              value={policy}
               onChange={(e) => setConflict(e.target.value as typeof conflict)}
             >
               <option value="skip">건너뛰기</option>
-              <option value="overwrite">덮어쓰기</option>
+              {!direct && <option value="overwrite">덮어쓰기</option>}
               <option value="rename">이름 변경</option>
             </select>
           </label>
@@ -131,6 +230,8 @@ export function FilesView() {
           <FilePanel
             key={side}
             side={side}
+            app={app}
+            drag={drag}
             other={snapshots[1 - side]}
             onSnapshot={(state) =>
               setSnapshots((prev) =>
@@ -139,7 +240,10 @@ export function FilesView() {
             }
             onCopy={(paths, source) => void copy(side, paths, source)}
             onDropFiles={(paths, source) => void copy(1 - side, paths, source)}
-            completed={finished}
+            completed={
+              (app.orbit?.revision ? String(app.orbit.revision) + "," : "") +
+              finished
+            }
           />
         ))}
       </div>
@@ -155,7 +259,11 @@ export function FilesView() {
               }
               개 진행 중
             </span>
-            <span className="muted">동시 전송 최대 3개</span>
+            <span className="muted">
+              {app.orbit
+                ? "기기 간 전송은 한 번에 한 작업씩 진행합니다."
+                : "동시 전송 최대 3개"}
+            </span>
           </div>
           <IconButton
             label={collapsed ? "전송 목록 펼치기" : "전송 목록 접기"}
@@ -215,9 +323,7 @@ export function FilesView() {
                       <IconButton
                         label="전송 취소"
                         onClick={() =>
-                          void api
-                            .call("transfer.cancel", { id: job.id })
-                            .catch(app.notify)
+                          void app.cancel(job.id).catch(app.notify)
                         }
                       >
                         <X size={15} />
@@ -225,11 +331,7 @@ export function FilesView() {
                     ) : ["error", "cancelled"].includes(job.state) ? (
                       <IconButton
                         label="전송 재시도"
-                        onClick={() =>
-                          void api
-                            .call("transfer.retry", { id: job.id })
-                            .catch(app.notify)
-                        }
+                        onClick={() => void app.retry(job.id).catch(app.notify)}
                       >
                         <RotateCcw size={15} />
                       </IconButton>
@@ -248,6 +350,8 @@ export function FilesView() {
   );
 }
 function FilePanel({
+  app,
+  drag,
   side,
   other,
   onSnapshot,
@@ -255,6 +359,10 @@ function FilePanel({
   onDropFiles,
   completed,
 }: {
+  app: FileServices;
+  drag: React.RefObject<
+    { key: string; id: string; paths: string[] } | undefined
+  >;
   side: number;
   other: Snapshot;
   onSnapshot: (s: Snapshot) => void;
@@ -262,8 +370,8 @@ function FilePanel({
   onDropFiles: (paths: string[], source: string) => void;
   completed: string;
 }) {
-  const app = useApp(),
-    [endpoint, setEndpoint] = useState<Endpoint | null>(null),
+  const orbit = app.orbit;
+  const [endpoint, setEndpoint] = useState<Endpoint | null>(null),
     [path, setPath] = useState(""),
     [pathInput, setPathInput] = useState(""),
     [entries, setEntries] = useState<FileEntry[]>([]),
@@ -277,7 +385,7 @@ function FilePanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [choosingHost, setChoosingHost] = useState(false),
-    [hostId, setHostId] = useState("local"),
+    [hostId, setHostId] = useState(orbit && side === 0 ? "here" : "local"),
     [menu, setMenu] = useState<{
       x: number;
       y: number;
@@ -295,6 +403,8 @@ function FilePanel({
     lastRequest = useRef(0),
     refreshedCompletion = useRef("");
   const selected = entries.filter((f) => selection.includes(f.path));
+  const device = !!orbit && hostId === "here";
+  const top = device && path === endpoint?.initialPath;
   const ready = !!endpoint && !!path && !busy && !error && pathInput === path;
   useEffect(() => {
     onSnapshot({ endpoint, path, selected, ready });
@@ -310,7 +420,7 @@ function FilePanel({
     setError("");
     setMenu(null);
     try {
-      const result = await api.call("files.list", { id: ep.id, path: p });
+      const result = await app.list(ep.id, p);
       if (request !== generation.current) return;
       setPath(result.path);
       setPathInput(result.path);
@@ -333,40 +443,39 @@ function FilePanel({
     setBusy(true);
     setError("");
     setMenu(null);
-    let next: Endpoint | null = null;
+    const request = ++generation.current;
     try {
-      const host = app.document.hosts.find((h) => h.id === id);
-      const secret = host ? await app.credentials(host, true) : undefined;
-      if (secret === null) {
-        setBusy(false);
+      const next = await app.connect(id, endpointRef.current?.id);
+      if (!next) return;
+      if (request !== generation.current) {
+        void app.close(next.id).catch(() => {});
         return;
       }
-      next = await api.call("files.connect", {
-        hostId: host?.id ?? null,
-        secret,
-        previousId: endpointRef.current?.id,
-      });
       endpointRef.current = next;
       setEndpoint(next);
-      setHostId(host?.id ?? "local");
+      setHostId(id);
+      setPath("");
+      setPathInput(next.initialPath);
+      setEntries([]);
+      setSelection([]);
+      setFilter("");
       setHistory([next.initialPath]);
       setPosition(0);
       await navigate(next.initialPath, false, next);
     } catch (e) {
-      if (next && next !== endpointRef.current)
-        void api.call("files.close", { id: next.id }).catch(() => {});
+      if (request !== generation.current) return;
       setError(e instanceof Error ? e.message : "파일 연결에 실패했습니다.");
       app.notify(e);
     } finally {
-      setBusy(false);
+      if (request === generation.current) setBusy(false);
     }
   };
   useEffect(() => {
-    void connect("local");
+    if (!device) void connect("local");
     return () => {
       generation.current++;
       const ep = endpointRef.current;
-      if (ep) void api.call("files.close", { id: ep.id }).catch(() => {});
+      if (ep) void app.close(ep.id).catch(() => {});
     };
   }, []);
   useEffect(() => {
@@ -390,7 +499,7 @@ function FilePanel({
     let active = true;
     // A transfer refresh updates the visible listing, not the user's path
     // draft or navigation. A newer navigation/connection owns its result.
-    void api.call("files.list", { id: endpoint.id, path }).then(
+    void app.list(endpoint.id, path).then(
       (result) => {
         if (!active || request !== generation.current) return;
         setEntries(result.entries);
@@ -496,7 +605,8 @@ function FilePanel({
     targets = menu?.paths ?? selection,
   ) => {
     setMenu(null);
-    if (!endpoint) return;
+    if (!endpoint || !ready || (device && !["mkdir", "touch"].includes(action)))
+      return;
     let name: string | undefined, mode: number | undefined;
     if (action === "delete") {
       if (
@@ -538,7 +648,7 @@ function FilePanel({
     }
     setBusy(true);
     try {
-      await api.call("files.action", {
+      await app.action({
         id: endpoint.id,
         action,
         paths: action === "mkdir" || action === "touch" ? [path] : targets,
@@ -560,7 +670,7 @@ function FilePanel({
       aria-label={side ? "오른쪽 파일 패널" : "왼쪽 파일 패널"}
       aria-busy={busy}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(fileMime)) {
+        if (drag.current && e.dataTransfer.types.includes(fileMime)) {
           e.preventDefault();
           setDrop(true);
         }
@@ -572,10 +682,10 @@ function FilePanel({
         e.preventDefault();
         setDrop(false);
         try {
-          const payload = JSON.parse(e.dataTransfer.getData(fileMime)) as {
-            id: string;
-            paths: string[];
-          };
+          const payload = drag.current;
+          drag.current = undefined;
+          if (!payload || e.dataTransfer.getData(fileMime) !== payload.key)
+            return;
           if (payload.id === endpoint?.id)
             throw new Error("반대편 패널에 놓아 주세요.");
           onDropFiles(payload.paths, payload.id);
@@ -586,29 +696,46 @@ function FilePanel({
     >
       <header className="file-panel-header">
         <div className="endpoint-icon">
-          {endpoint?.protocol === "local" ? (
+          {device || endpoint?.protocol === "local" ? (
             <HardDrive size={17} />
-          ) : app.document.hosts.find((h) => h.id === hostId) ? (
-            <HostIcon host={app.document.hosts.find((h) => h.id === hostId)!} />
+          ) : app.hosts.find((h) => h.id === hostId) ? (
+            <HostIcon host={app.hosts.find((h) => h.id === hostId)!} />
           ) : (
             <Server size={17} />
           )}
         </div>
-        <button
-          className="endpoint-picker"
-          aria-label={side ? "오른쪽 연결" : "왼쪽 연결"}
-          disabled={busy}
-          onClick={() => setChoosingHost(true)}
-        >
-          <span>
-            {hostId === "local"
-              ? "내 컴퓨터"
-              : app.document.hosts.find((h) => h.id === hostId)?.name ||
-                "연결 선택"}
-          </span>
-          <ChevronDown size={16} />
-        </button>
-        {choosingHost && (
+        {orbit ? (
+          <select
+            className="orbit-location"
+            aria-label={side ? "오른쪽 연결" : "왼쪽 연결"}
+            value={hostId}
+            disabled={busy || orbit.transferring}
+            onChange={(e) => void connect(e.target.value)}
+          >
+            {side === 0 && <option value="here">이 기기</option>}
+            <option value="local">원격지 PC</option>
+            {orbit.hosts.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <button
+            className="endpoint-picker"
+            aria-label={side ? "오른쪽 연결" : "왼쪽 연결"}
+            disabled={busy}
+            onClick={() => setChoosingHost(true)}
+          >
+            <span>
+              {hostId === "local"
+                ? "내 컴퓨터"
+                : app.hosts.find((h) => h.id === hostId)?.name || "연결 선택"}
+            </span>
+            <ChevronDown size={16} />
+          </button>
+        )}
+        {choosingHost && !orbit && (
           <HostPicker
             title={side ? "오른쪽 파일 연결" : "왼쪽 파일 연결"}
             local
@@ -620,11 +747,11 @@ function FilePanel({
           />
         )}
         <IconButton
-          label="파일 연결 다시 열기"
-          disabled={busy}
+          label={device ? "이 기기 폴더 선택" : "파일 연결 다시 열기"}
+          disabled={busy || orbit?.transferring}
           onClick={() => void connect(hostId)}
         >
-          <RotateCcw size={15} />
+          {device ? <FolderOpen size={15} /> : <RotateCcw size={15} />}
         </IconButton>
         <button
           ref={menuButtonRef}
@@ -638,11 +765,26 @@ function FilePanel({
             const r = e.currentTarget.getBoundingClientRect();
             showMenu(r.right - 284, r.bottom, selection, true);
           }}
-          disabled={!endpoint || busy}
+          disabled={!ready}
         >
           작업 <MoreHorizontal size={16} />
         </button>
       </header>
+      {device && !endpoint && (
+        <div className="orbit-choose-folder">
+          <FolderOpen size={30} />
+          <strong>이 기기의 폴더를 열어 주세요</strong>
+          <p>선택한 폴더 안에서만 파일을 주고받습니다.</p>
+          <button
+            className="primary"
+            disabled={busy || orbit?.transferring}
+            onClick={() => void connect("here")}
+          >
+            폴더 선택
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </div>
+      )}
       <div className="path-toolbar">
         <IconButton
           label="이전 폴더"
@@ -668,7 +810,7 @@ function FilePanel({
         </IconButton>
         <IconButton
           label="상위 폴더"
-          disabled={!path || busy}
+          disabled={!path || busy || top}
           onClick={() => void navigate(parentPath(path))}
         >
           <ArrowUp size={15} />
@@ -685,6 +827,12 @@ function FilePanel({
             disabled={busy || !endpoint}
             value={pathInput}
             onChange={(e) => setPathInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && path) {
+                setPathInput(path);
+                setError("");
+              }
+            }}
             placeholder="경로 입력"
           />
         </form>
@@ -696,6 +844,41 @@ function FilePanel({
           <RefreshCw size={15} className={busy ? "spinning" : ""} />
         </IconButton>
       </div>
+      {orbit && (
+        <div className="orbit-file-actions">
+          {hostId === "local" && endpoint?.protocol === "local" ? (
+            <>
+              <button
+                disabled={!ready || orbit.transferring}
+                onClick={() =>
+                  void orbit.quick(endpoint, path).catch(app.notify)
+                }
+              >
+                원격지 PC로 보내기
+              </button>
+              <button
+                disabled={
+                  !ready ||
+                  orbit.transferring ||
+                  selected.length !== 1 ||
+                  selected[0].kind !== "file"
+                }
+                onClick={() =>
+                  void orbit
+                    .quick(endpoint, path, selected[0].name)
+                    .catch(app.notify)
+                }
+              >
+                이 기기로 가져오기
+              </button>
+            </>
+          ) : (
+            <span className="muted">
+              {device ? "선택한 폴더와 하위 폴더" : "원격지에 등록된 서버"}
+            </span>
+          )}
+        </div>
+      )}
       <div className="file-filter">
         <Search size={14} />
         <input
@@ -716,7 +899,12 @@ function FilePanel({
       {error && (
         <div className="inline-error">
           {error}
-          <button onClick={() => void connect(hostId)}>다시 연결</button>
+          <button
+            disabled={busy || orbit?.transferring}
+            onClick={() => void connect(hostId)}
+          >
+            다시 연결
+          </button>
         </div>
       )}
       <div
@@ -730,9 +918,9 @@ function FilePanel({
           }
         }}
         onKeyDown={(e) => {
-          const platform = shortcutPlatform(app.boot.platform);
-          const keys = app.document.settings.shortcuts[platform];
-          const mac = app.boot.platform === "darwin";
+          const platform = shortcutPlatform(app.platform);
+          const keys = app.shortcuts[platform];
+          const mac = app.platform === "darwin";
           if (
             e.nativeEvent.isComposing ||
             (e.target as HTMLElement).closest(
@@ -797,11 +985,12 @@ function FilePanel({
           <tbody>
             <tr
               className="parent-row"
-              onClick={() => void navigate(parentPath(path))}
+              onClick={() => ready && !top && void navigate(parentPath(path))}
             >
               <td colSpan={4}>
                 <button
                   aria-label="상위 폴더로 이동"
+                  disabled={top || busy}
                   onClick={(e) => {
                     e.stopPropagation();
                     void navigate(parentPath(path));
@@ -819,22 +1008,20 @@ function FilePanel({
                 className={`${selection.includes(f.path) ? "selected" : ""} ${f.name.startsWith(".") ? "hidden-file" : ""}`}
                 onClick={(e) => select(e, index, f)}
                 onDoubleClick={() => {
-                  if (f.kind === "directory") void navigate(f.path);
+                  if (ready && f.kind === "directory") void navigate(f.path);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === " ") {
                     e.preventDefault();
                     select(e, index, f);
                   }
-                  if (e.key === "Enter" && f.kind === "directory")
+                  if (ready && e.key === "Enter" && f.kind === "directory")
                     void navigate(f.path);
                   if (
                     shortcutMatch(
                       e.nativeEvent,
-                      app.document.settings.shortcuts[
-                        shortcutPlatform(app.boot.platform)
-                      ].fileRename,
-                      app.boot.platform === "darwin",
+                      app.shortcuts[shortcutPlatform(app.platform)].fileRename,
+                      app.platform === "darwin",
                     )
                   ) {
                     e.preventDefault();
@@ -844,16 +1031,25 @@ function FilePanel({
                     void operation("rename", [f.path]);
                   }
                 }}
-                draggable
+                draggable={ready}
+                onDragEnd={() => {
+                  drag.current = undefined;
+                }}
                 onDragStart={(e) => {
                   const paths = selection.includes(f.path)
                     ? selection
                     : [f.path];
                   setSelection(paths);
-                  e.dataTransfer.setData(
-                    fileMime,
-                    JSON.stringify({ id: endpoint?.id, paths }),
-                  );
+                  if (!endpoint || !ready) {
+                    e.preventDefault();
+                    return;
+                  }
+                  drag.current = {
+                    id: endpoint.id,
+                    paths,
+                    key: crypto.randomUUID(),
+                  };
+                  e.dataTransfer.setData(fileMime, drag.current.key);
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 onContextMenu={(e) => {
@@ -979,7 +1175,8 @@ function FilePanel({
           </button>
           <button
             role="menuitem"
-            disabled={menuPaths.length !== 1 || busy}
+            hidden={device}
+            disabled={menuPaths.length !== 1 || !ready || device}
             onClick={() => void operation("rename")}
           >
             <Edit3 size={15} />
@@ -1023,7 +1220,8 @@ function FilePanel({
           <button
             role="menuitem"
             className="danger"
-            disabled={!menuPaths.length || busy}
+            hidden={device}
+            disabled={!menuPaths.length || !ready || device}
             onClick={() => void operation("delete")}
           >
             <Trash2 size={15} />

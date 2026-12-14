@@ -97,10 +97,13 @@ export class FrameQueue {
   private bytes = 0;
   private running = false;
   private closed = false;
-  constructor(private failed: () => void) {}
+  constructor(
+    private failed: (error?: unknown) => void,
+    private capacity = limit,
+  ) {}
   push(size: number, run: () => void | Promise<void>) {
     if (this.closed) return;
-    if (this.bytes + size > limit || this.pending.length >= 2048) {
+    if (this.bytes + size > this.capacity || this.pending.length >= 2048) {
       this.close();
       this.failed();
       return;
@@ -118,9 +121,11 @@ export class FrameQueue {
         if (result) await result;
         this.bytes -= size;
       }
-    } catch {
-      this.close();
-      this.failed();
+    } catch (error) {
+      if (!this.closed) {
+        this.close();
+        this.failed(error);
+      }
     } finally {
       this.running = false;
     }

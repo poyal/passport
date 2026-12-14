@@ -329,6 +329,9 @@ async function verify() {
     await step("dependencies", () =>
       npm("dependencies", ["ci"], { timeout: 20 * 60 * 1000 }),
     );
+    await step("dependency-security", () =>
+      npm("dependency-security", ["run", "check:security"]),
+    );
     await step("ftp-fixtures", async () => {
       let python = process.env.FTP_TEST_PYTHON;
       if (!python) {

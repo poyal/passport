@@ -6,6 +6,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { adminAuth } from "./admin-session.mjs";
 import { expect } from "@playwright/test";
 import { sshFixture } from "../../fixtures/ssh-server.ts";
 import ssh2 from "ssh2";
@@ -51,6 +52,17 @@ function attach(station) {
       const { value, done } = await lines.next();
       if (done) throw Error("Guide stopped");
       if (value.startsWith("passport1.")) return value;
+    }
+  }
+  async function testAdmin() {
+    server.stdin.write("ui\n");
+    for (;;) {
+      const { done, value } = await lines.next();
+      if (done) throw Error("Test guide closed");
+      if (!value.startsWith("관리 화면 ")) continue;
+      const url = new URL(value.split(" ").at(-1));
+      assert.equal(url.hostname, "127.0.0.1");
+      return url;
     }
   }
   const commands = {
@@ -114,23 +126,26 @@ function attach(station) {
       await local("save", b.document);
     },
     async sshOpen() {
-      await viewer.getByLabel("터미널 종류").selectOption({ label: "Lab SSH" });
-      await button(viewer, "새 탭").click();
+      await button(viewer, "호스트").click();
+      await viewer
+        .locator(".workspace-template-open")
+        .filter({ hasText: "Lab SSH" })
+        .click();
       await expect(viewer.locator(".remote-screen .xterm-rows")).toContainText(
         "테스트 서버에 연결되었습니다.",
         { timeout: 15000 },
       );
-      await button(viewer, "조작하기").click();
       await viewer.locator(".controlled").waitFor();
       await viewer.keyboard.insertText("SSH 한글");
       await expect(viewer.locator(".remote-screen .xterm-rows")).toContainText(
         "SSH 한글",
       );
-      await button(viewer, "패널 종료").click();
-      await button(viewer, "종료 확인").click();
-      await expect(
-        viewer.locator("aside section button:not(.remote-window)"),
-      ).toHaveCount(1);
+      await button(viewer, "터미널 닫기").click();
+      await button(
+        viewer.getByRole("dialog", { name: "터미널 닫기" }),
+        "확인",
+      ).click();
+      await expect(viewer.locator("aside .workspace-select")).toHaveCount(1);
     },
     async share() {
       const receiveDirectory = path.join(dir, "inbox");
@@ -229,13 +244,12 @@ function attach(station) {
         { input, output },
       );
       await button(viewer, "파일").click();
-      await button(viewer, "연결").first().click();
-      const pathField = viewer.locator(".remote-files form input").first();
+      const pathField = viewer.getByLabel("오른쪽 경로");
       await pathField.fill(folder);
-      await button(viewer, "열기").first().click();
+      await pathField.press("Enter");
       await button(viewer, "원격지 PC로 보내기").click();
       try {
-        await viewer.getByLabel("왕복.txt").check();
+        await viewer.getByText("왕복.txt", { exact: true }).click();
         await button(viewer, "이 기기로 가져오기").click();
         await expect
           .poll(
@@ -292,24 +306,17 @@ function attach(station) {
     },
     stop,
     async createAccount(name) {
-      server.stdin.write("ui\n");
-      for (;;) {
-        const { done, value } = await lines.next();
-        if (done) throw Error("Test guide closed");
-        if (!value.startsWith("관리 화면 ")) continue;
-        const url = new URL(value.split(" ").at(-1));
-        assert.equal(url.hostname, "127.0.0.1");
-        const r = await fetch(url.origin + "/api/provision", {
-          method: "POST",
-          headers: {
-            Origin: url.origin,
-            Authorization: "Bearer " + url.hash.slice(1),
-          },
-        });
-        assert.equal(r.status, 200);
-        const { key } = await r.json();
-        return commands.join({ name, text: key, accountName: "테스트 작업실" });
-      }
+      const url = await testAdmin();
+      const r = await fetch(url.origin + "/api/provision", {
+        method: "POST",
+        headers: {
+          Origin: url.origin,
+          Authorization: await adminAuth(url),
+        },
+      });
+      assert.equal(r.status, 200);
+      const { key } = await r.json();
+      return commands.join({ name, text: key, accountName: "테스트 작업실" });
     },
     invite: () => group("guide.invite"),
     live: () => page.locator(".remote-launch.live").count(),
@@ -427,12 +434,17 @@ function attach(station) {
       }
     },
     async take() {
-      await button(viewer, "조작하기").first().click();
-      await button(viewer, "조작 중 · 반납").first().waitFor();
+      await viewer.locator(".remote-pane.controlled").first().waitFor();
+    },
+    async resume() {
+      await button(viewer, "입력 재개").first().click();
+      await viewer.locator(".remote-pane.controlled").first().waitFor();
     },
     async conflict() {
-      await button(viewer, "조작하기").first().click();
-      await expect(viewer.locator(".remote-alert")).toContainText("다른 기기");
+      await expect(button(viewer, "입력 재개").first()).toHaveAttribute(
+        "aria-description",
+        /다른 기기/,
+      );
     },
     async input(
       previousBytes = Buffer.byteLength("작성 중"),
@@ -496,7 +508,7 @@ function attach(station) {
       await viewer.keyboard.press("Enter");
     },
     async released() {
-      await button(viewer, "조작하기").first().waitFor();
+      await button(viewer, "입력 재개").first().waitFor();
     },
     async closeView() {
       await viewer.evaluate(() => window.close());
@@ -507,12 +519,17 @@ function attach(station) {
       await expect.poll(() => viewer.isClosed()).toBe(true);
     },
     async split() {
+      await button(viewer, "터미널 분할").click();
       await button(viewer, "좌우 분할").click();
-      await expect(button(viewer, "조작하기")).toHaveCount(2, {
+      await button(viewer, "로컬 터미널 열기").click();
+      await expect(viewer.locator(".remote-pane.controlled")).toHaveCount(2, {
         timeout: 14000,
       });
-      await button(viewer, "패널 종료").last().click();
-      await button(viewer, "종료 확인").click();
+      await button(viewer, "터미널 닫기").last().click();
+      await button(
+        viewer.getByRole("dialog", { name: "터미널 닫기" }),
+        "확인",
+      ).click();
       await expect(viewer.locator(".remote-pane")).toHaveCount(1);
     },
     async template() {
@@ -530,21 +547,24 @@ function attach(station) {
       await local("save", b.document);
     },
     async restore() {
-      await viewer.getByLabel("템플릿 열기").selectOption({ label: "Lab tab" });
-      await expect(
-        viewer.locator("aside section button:not(.remote-window)"),
-      ).toHaveCount(2);
+      await button(viewer, "템플릿").click();
+      await viewer
+        .locator(".workspace-template-open")
+        .filter({ hasText: "Lab tab" })
+        .click();
+      await expect(viewer.locator("aside .workspace-select")).toHaveCount(2);
       // The new tab reaches the sidebar before the host finishes connecting it.
       // Wait for selection so the old terminal cannot satisfy the ready check.
       await expect(
-        viewer.locator("aside section .workspace-select").last(),
+        viewer.locator("aside .workspace-select").last(),
       ).toHaveAttribute("aria-current", "page", { timeout: 15000 });
-      await expect(button(viewer, "조작하기")).toBeEnabled();
-      await button(viewer, "패널 종료").click();
-      await button(viewer, "종료 확인").click();
-      await expect(
-        viewer.locator("aside section button:not(.remote-window)"),
-      ).toHaveCount(1);
+      await expect(viewer.locator(".remote-pane.controlled")).toBeVisible();
+      await button(viewer, "터미널 닫기").click();
+      await button(
+        viewer.getByRole("dialog", { name: "터미널 닫기" }),
+        "확인",
+      ).click();
+      await expect(viewer.locator("aside .workspace-select")).toHaveCount(1);
     },
     async windows() {
       await page.evaluate(() => window.passport.call("window.create"));
@@ -556,7 +576,10 @@ function attach(station) {
     },
     async popout(identity) {
       const next = app.waitForEvent("window");
-      await button(viewer, "별도 창").click();
+      await viewer
+        .locator(".workspace-tab.active .workspace-select")
+        .click({ button: "right" });
+      await viewer.getByRole("menuitem", { name: "별도 창" }).click();
       const other = await next;
       await expect(other.locator(".remote-screen .xterm-rows")).toContainText(
         identity,
@@ -566,12 +589,16 @@ function attach(station) {
       await expect.poll(() => other.isClosed()).toBe(true);
     },
     async move(identity) {
-      const select = viewer.getByLabel("탭 이동");
       for (const index of [1, 0]) {
-        await select.selectOption({ index: 1 });
+        await viewer
+          .locator(".workspace-tab.active .workspace-select")
+          .click({ button: "right" });
+        await viewer.getByRole("menuitem", { name: "탭 이동" }).click();
+        await viewer.getByLabel("옮길 창").selectOption({ index: 0 });
+        await button(viewer, "이동").click();
         await expect(
-          viewer.locator("aside section").nth(index).locator("button.chosen"),
-        ).toHaveCount(1, { timeout: 9000 });
+          viewer.locator(".remote-window").nth(index),
+        ).toHaveAttribute("aria-pressed", "true", { timeout: 9000 });
         await expect(
           viewer.locator(".remote-screen .xterm-rows"),
         ).toContainText(identity, { timeout: 9000 });
@@ -582,8 +609,7 @@ function attach(station) {
     },
     async inspectFiles() {
       await button(viewer, "파일").click();
-      await button(viewer, "연결").first().click();
-      await viewer.locator(".remote-entries").first().waitFor();
+      await expect(button(viewer, "원격지 PC로 보내기")).toBeEnabled();
       await button(viewer, "쪽지").click();
       await expect(viewer.getByText("받은 쪽지가 없습니다.")).toBeVisible();
     },
@@ -596,6 +622,7 @@ function attach(station) {
   return {
     commands,
     station,
+    testAdmin,
     async restartViewer() {
       if (server || ssh) throw Error("Only restart a viewer");
       return attach(await station.restartAfterCrash());

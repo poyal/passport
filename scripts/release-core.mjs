@@ -80,6 +80,7 @@ export const targets = {
 };
 export const requiredChecks = [
   "dependencies",
+  "dependency-security",
   "ftp-fixtures",
   "build",
   "unit",

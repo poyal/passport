@@ -10,7 +10,14 @@ import type {
   TransferJob,
   Workspace,
 } from "../../shared/model";
-import { panes, insertSplit, removeNode } from "../../shared/layout";
+import {
+  panes,
+  insertSplit,
+  removeNode,
+  moveLayout,
+  replaceNode,
+} from "../../shared/layout";
+import { layoutCommand } from "../../shared/remote-layout";
 import { localWorkspace } from "../../shared/local-workspace";
 import { cloneWorkspaces } from "../../shared/workspace-templates";
 import type {
@@ -20,12 +27,21 @@ import type {
 } from "../../shared/remote";
 import type { ShareSnapshot, ShareTransferState } from "../../shared/share";
 import { errorMessage } from "../../shared/errors";
+import type { ShellId } from "../../shared/terminal-config";
+import { sshPasteMessage } from "../../shared/paste";
+import { savePasteImage } from "../terminal-clipboard";
+import { ImagePastes } from "./images";
 import { Exchange, safeName } from "./exchange";
 import path from "node:path";
 export type Environment = {
   windows: Map<number, BrowserWindow>;
   owners: Map<string, number>;
   states: Map<string, SessionState>;
+  images: {
+    userData: string;
+    toPNG: (bytes: Buffer) => Buffer;
+    shell: (id: string) => ShellId | undefined;
+  };
   document: () => PassportDocument;
   moving: (id: string) => boolean;
   jobs: () => Map<string, TransferJob>;
@@ -51,12 +67,16 @@ export function describe(env: Environment): RemoteWorkspace {
           children: [redact(node.children[0]), redact(node.children[1])],
         };
   return {
+    imagePaste: true,
+    layoutActions: true,
     windows: [...env.windows.keys()],
     tabs: doc.workspaces
       .filter((w) => env.owners.has(w.id))
-      .map(({ id, name, root }) => ({
+      .map(({ id, name, root, icon, color }) => ({
         id,
         name,
+        icon,
+        color,
         window: env.owners.get(id)!,
         root: redact(root),
       })),
@@ -106,10 +126,12 @@ type Watch = {
 };
 export class Access {
   readonly owners = new Map<string, WorkspaceSession>();
+  readonly images = new ImagePastes();
   reclaim(id: string) {
     const owner = this.owners.get(id);
     if (!owner) return;
     this.owners.delete(id);
+    this.images.cancel(id);
     owner.release(id);
   }
 }
@@ -230,8 +252,18 @@ export class WorkspaceSession {
     this.lastSeq = msg.seq;
     this.pending++;
     try {
+      // Time through admission to the host input queue, not shell execution.
+      const start = msg.kind === "input" ? performance.now() : undefined;
       const value = await this.action(msg.kind, msg.input ?? {});
-      if (this.alive) this.send({ kind: "reply", seq: msg.seq, value });
+      if (this.alive)
+        this.send({
+          kind: "reply",
+          seq: msg.seq,
+          value,
+          ...(start === undefined
+            ? {}
+            : { hostMs: Math.round(performance.now() - start) }),
+        });
     } catch (e) {
       if (this.alive)
         this.send({ kind: "reply", seq: msg.seq, error: errorMessage(e) });
@@ -300,12 +332,156 @@ export class WorkspaceSession {
     }
     return target.id;
   }
+  private async layout(input: unknown) {
+    const { workspaceId, window, action } = layoutCommand.parse(input);
+    const env = this.env,
+      win = this.win(window);
+    const doc = { ...env.document() };
+    const lookup = (id: string) => {
+      const tab = doc.workspaces.find((t) => t.id === id);
+      if (!tab || env.owners.get(id) !== window || env.moving(id))
+        return stale();
+      return tab;
+    };
+    const tab = lookup(workspaceId);
+    const list = panes(tab.root);
+    const available = (id: string) => {
+      const owner = this.access.owners.get(id);
+      if (owner && owner !== this) throw Error("다른 기기가 조작 중입니다.");
+    };
+    const update = (tab: Workspace) => {
+      doc.workspaces = doc.workspaces.map((t) => (t.id === tab.id ? tab : t));
+    };
+    let selected: string | undefined;
+    switch (action.kind) {
+      case "edit": {
+        const { name, icon, color } = action;
+        update({ ...tab, name, icon, color });
+        break;
+      }
+      case "order": {
+        const source = lookup(action.source);
+        const next = [...doc.workspaces];
+        const to = next.indexOf(tab);
+        next.splice(next.indexOf(source), 1);
+        next.splice(to, 0, source);
+        doc.workspaces = next;
+        break;
+      }
+      case "detach":
+      case "move": {
+        const pane = list.find((p) => p.id === action.id);
+        if (!pane) return stale();
+        available(pane.id);
+        if (action.kind === "detach") {
+          const root = removeNode(tab.root, pane.id);
+          if (!root) return stale();
+          update({ ...tab, root });
+          selected = randomUUID();
+          const name = pane.local
+            ? "로컬 터미널"
+            : doc.hosts.find((h) => h.id === pane.hostId)?.name || "서버";
+          doc.workspaces.push({ id: selected, name, root: pane });
+        } else {
+          const destination = lookup(action.destination);
+          if (
+            action.target === pane.id ||
+            !panes(destination.root).some((p) => p.id === action.target)
+          )
+            return stale();
+          available(action.target);
+          doc.workspaces = moveLayout(
+            doc.workspaces,
+            tab.id,
+            pane.id,
+            destination.id,
+            action.target,
+            action.edge,
+            randomUUID(),
+          );
+          selected = destination.id;
+        }
+        break;
+      }
+      case "resize": {
+        const find = (n: Layout): Layout | undefined =>
+          n.id === action.id
+            ? n
+            : n.kind === "split"
+              ? (find(n.children[0]) ?? find(n.children[1]))
+              : undefined;
+        const split = find(tab.root);
+        if (split?.kind !== "split") return stale();
+        update({
+          ...tab,
+          root: replaceNode(tab.root, split.id, {
+            ...split,
+            ratio: action.ratio,
+          }),
+        });
+        break;
+      }
+      case "template": {
+        if (doc.workspaceTemplates.length >= 100)
+          throw Error("템플릿은 최대 100개까지 저장할 수 있습니다.");
+        const saved = {
+          id: randomUUID(),
+          name: action.name,
+          ...cloneWorkspaces([tab], tab.id, list[0].id, randomUUID),
+        };
+        doc.workspaceTemplates = [...doc.workspaceTemplates, saved];
+        break;
+      }
+      case "close":
+      case "disconnect": {
+        // A confirmation covers exactly the panes and sessions the viewer saw.
+        const check = (id: string, index: number) => {
+          const prior = action.snapshot[index],
+            current = env.states.get(id);
+          if (
+            !this.alive ||
+            prior?.id !== id ||
+            prior.generation !== current?.generation ||
+            prior.status !== current?.status ||
+            this.location(id).win !== win ||
+            this.location(id).tab.id !== tab.id
+          )
+            return stale();
+          available(id);
+        };
+        if (list.length !== action.snapshot.length) return stale();
+        list.forEach((p, index) => check(p.id, index));
+        if (action.kind === "disconnect") {
+          for (const [index, p] of list.entries()) {
+            check(p.id, index);
+            if (
+              ["connected", "connecting"].includes(
+                env.states.get(p.id)?.status || "",
+              )
+            )
+              await env.invoke("session.close", { id: p.id }, win);
+          }
+          this.refresh();
+          return;
+        }
+        doc.workspaces = doc.workspaces.filter((t) => t.id !== tab.id);
+        break;
+      }
+    }
+    await env.invoke("save", doc, win);
+    if (this.alive) this.refresh();
+    return selected;
+  }
   private async action(op: string, i: any) {
     const env = this.env,
       { id, stream } = i;
     const invoke = env.invoke;
     const first = () => this.win(env.windows.keys().next().value!);
     switch (op) {
+      case "probe":
+        // A round trip through the workspace request handler. This does
+        // not replace a watch, acquire control or touch a terminal.
+        return;
       case "retire": {
         // Only the initial message on a newly authenticated link may identify
         // its predecessors. Normal control requests still require a new lease.
@@ -334,6 +510,7 @@ export class WorkspaceSession {
           id,
           stream,
           generation: w.generation,
+          history: i.history === true,
         });
         return;
       }
@@ -343,13 +520,18 @@ export class WorkspaceSession {
       case "take":
       case "release":
       case "input":
+      case "image.start":
+      case "image.part":
+      case "image.end":
+      case "image.abort":
       case "paste": {
         const w = this.watches.get(id);
         if (!w || !w.ready || w.stream !== stream || !this.current(id, w))
           return stale();
         if (op === "take") {
           if (this.access.owners.has(id) && this.access.owners.get(id) !== this)
-            throw Error("다른 기기가 이 패널을 조작 중입니다.");
+            throw Error("다른 기기 또는 창에서 이 패널을 사용 중입니다.");
+          this.access.images.cancel(id);
           this.access.owners.set(id, this);
           w.lease = randomUUID();
           this.send({ kind: "control", id, stream, lease: w.lease });
@@ -360,20 +542,45 @@ export class WorkspaceSession {
           i.lease !== w.lease ||
           this.access.owners.get(id) !== this
         )
-          throw Error("조작권을 다시 받으세요.");
+          throw Error("이 패널에서 ‘입력 재개’를 누른 뒤 다시 입력하세요.");
         if (op === "release") return this.access.reclaim(id);
         const args = { id, sessionInstanceId: w.generation };
-        if (op === "paste")
-          return invoke(
+        const paste = (text: string) =>
+          invoke(
             "session.paste",
-            { ...args, text: i.text, bracketedPaste: i.bracketedPaste },
+            { ...args, text, bracketedPaste: i.bracketedPaste },
             this.win(w.owner),
           );
-        return invoke(
-          "session.input",
-          { ...args, data: i.data, binary: i.binary },
-          this.win(w.owner),
-        );
+        if (op === "paste") return paste(i.text);
+        if (op === "input")
+          return invoke(
+            "session.input",
+            { ...args, data: i.data, binary: i.binary },
+            this.win(w.owner),
+          );
+        if (!this.location(id).pane.local) throw Error(sshPasteMessage);
+        const shell = env.images.shell(id);
+        if (!shell) return stale();
+        return this.access.images.receive(id, op, i, async (bytes, active) => {
+          const check = () => {
+            active();
+            if (
+              !this.alive ||
+              this.watches.get(id) !== w ||
+              w.lease !== i.lease ||
+              this.access.owners.get(id) !== this ||
+              !this.current(id, w) ||
+              !this.location(id).pane.local ||
+              env.images.shell(id) !== shell
+            )
+              return stale();
+          };
+          await savePasteImage(
+            bytes,
+            { ...env.images, shell, check, protect: env.protect },
+            paste,
+          );
+        });
       }
       case "connect": {
         const { win, pane } = this.location(id);
@@ -383,11 +590,12 @@ export class WorkspaceSession {
           win,
         );
       }
+      case "layout":
       case "add": {
-        if (this.saving) throw Error("탭 생성 중입니다.");
+        if (this.saving) throw Error("탭 변경 중입니다.");
         this.saving = true;
         try {
-          return await this.add(i);
+          return op === "add" ? await this.add(i) : await this.layout(i);
         } finally {
           this.saving = false;
         }

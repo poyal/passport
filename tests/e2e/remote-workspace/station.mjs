@@ -66,6 +66,33 @@ async function launchProfile(dir, product, presentation) {
     }
     const page = await app.firstWindow();
     await page.waitForSelector(".home-view");
+    // Substitute only the OS dialog in this isolated Playwright process.
+    // Production code has no test switch or alternate authorization path.
+    if (product)
+      await app.evaluate(({ app }) => {
+        const path = process.getBuiltinModule("node:path");
+        const root = app.isPackaged
+          ? process.resourcesPath
+          : path.join(app.getAppPath(), "resources");
+        const file = path.join(
+          root,
+          "terminal",
+          "helper",
+          process.platform + "-" + process.arch,
+          "passport_auth.node",
+        );
+        const native = process
+          .getBuiltinModule("node:module")
+          .createRequire(file)(file);
+        if (typeof native.verify !== "function")
+          throw Error("Missing native verification");
+        globalThis.ownerChecks = [];
+        globalThis.ownerResult = "verified";
+        native.verify = async (_handle, reason) => {
+          globalThis.ownerChecks.push(reason);
+          return globalThis.ownerResult;
+        };
+      });
     const win = process.platform === "win32";
     await page.evaluate(
       async (shell) => {
@@ -78,7 +105,7 @@ async function launchProfile(dir, product, presentation) {
       win ? "windows-powershell" : "bash",
     );
     let target;
-    async function openFixture({ nativePaste = false } = {}) {
+    async function openFixture({ nativePaste = false, history = false } = {}) {
       const previous = new Set(
         (
           await page.evaluate(() => window.passport.call("bootstrap"))
@@ -101,6 +128,7 @@ async function launchProfile(dir, product, presentation) {
       );
       const quote = (s) => "'" + s.replaceAll("'", win ? "''" : "'\\''") + "'";
       let args = [process.execPath, path.join(payload, "fixture.mjs"), folder];
+      if (history) args.push("--history");
       if (win && product && nativePaste) {
         // Node's Windows console reader is too slow for the 4 MiB boundary.
         const receiver = path.join(folder, "receiver.exe");

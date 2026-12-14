@@ -554,6 +554,26 @@ async function main() {
     "Pass --manifest release/checks/<run>/verification.json",
   );
   const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+  if (options.execute) {
+    // Recheck the public advisories even for an older, already verified build.
+    const args = [
+      "audit",
+      "--include=dev",
+      "--package-lock-only",
+      "--audit-level=high",
+    ];
+    if (process.env.npm_execpath)
+      execFileSync(process.execPath, [process.env.npm_execpath, ...args], {
+        cwd: root,
+        stdio: "inherit",
+      });
+    else
+      execFileSync("npm", args, {
+        cwd: root,
+        stdio: "inherit",
+        shell: process.platform === "win32",
+      });
+  }
   const receipts = await Promise.all(
     options.manifests.map(async (file) =>
       JSON.parse(await fs.readFile(path.resolve(file), "utf8")),

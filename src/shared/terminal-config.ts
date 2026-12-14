@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { controlModeSchema } from "./terminal-control";
 
+export const terminalScrollback = 10000;
 export const unicodeWidthSchema = z.enum(["unicode11", "macos-zsh"]);
 export type UnicodeWidth = z.infer<typeof unicodeWidthSchema>;
 

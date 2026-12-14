@@ -1,6 +1,9 @@
 import {
+  SplitDirection,
+  SplitLayout,
+  MovePaneDialog,
+  PaneActions,
   WorkspaceConnections,
-  minimum,
   TerminalSearch,
 } from "./WorkspaceChrome";
 import { shortcutMatch, shortcutPlatform } from "../shared/shortcuts";
@@ -14,21 +17,14 @@ import {
 } from "react";
 import {
   Terminal as TerminalIcon,
-  Maximize2,
-  Minimize2,
   X,
-  Columns2,
-  Rows2,
   Unplug,
-  Move,
-  ArrowUpRight,
   Search,
   Palette,
   Braces,
   Plus,
   Copy,
   Trash2,
-  Check,
   Wrench,
   Save,
   FilePlus2,
@@ -52,19 +48,21 @@ import { paneHost, effectiveHost } from "../shared/advanced";
 import { WorkspaceOperations, ExecuteCommand } from "./Advanced";
 import { configurePane, dropTerminalFiles } from "./terminals";
 import { sshFileDropMessage } from "../shared/paste";
-import { themes, getTheme } from "../shared/themes";
+import { TerminalDisplayFields, TerminalThemeList } from "./TerminalDisplay";
+import { getTheme } from "../shared/themes";
 import { useApp } from "./context";
 import { api, uuid } from "./api";
 import { attachTerminal, applyAppearance, terminals } from "./terminals";
 import { TerminalChooser, type TerminalChoice } from "./TerminalSetup";
+import { IconButton, Modal, Empty, ToggleField } from "./components";
 import {
-  IconButton,
-  Modal,
-  Empty,
-  NumberField,
-  ToggleField,
-} from "./components";
-export const dragMime = "application/x-passport-layout";
+  dragMime,
+  dragGroupMime,
+  dragNodeMime,
+  startLayoutDrag,
+  dropEdge,
+  type Edge,
+} from "./layout-drag";
 function TerminalInputProgress({ id }: { id: string }) {
   const [, changed] = useState(0);
   useEffect(() => {
@@ -90,23 +88,6 @@ function TerminalInputProgress({ id }: { id: string }) {
     </div>
   );
 }
-export const dragGroupMime = "application/x-passport-group";
-export const dragWorkspaceMime = (id: string) =>
-  `application/x-passport-workspace-${id}`;
-const dragNodeMime = (id: string) => `application/x-passport-node-${id}`;
-export function startLayoutDrag(
-  transfer: DataTransfer,
-  workspace: string,
-  node: Layout,
-) {
-  transfer.setData(dragMime, JSON.stringify({ workspace, node: node.id }));
-  // Payloads are unreadable during native dragover; types remain available.
-  transfer.setData(dragWorkspaceMime(workspace), "1");
-  transfer.setData(dragNodeMime(node.id), "1");
-  if (node.kind === "split") transfer.setData(dragGroupMime, "1");
-  transfer.effectAllowed = "move";
-}
-type Edge = "left" | "right" | "top" | "bottom";
 function Leaf({
   pane,
   workspace,
@@ -136,9 +117,7 @@ function Leaf({
     [splitDirection, setSplitDirection] = useState<"horizontal" | "vertical">(
       "horizontal",
     ),
-    [moving, setMoving] = useState(false),
-    [moveTarget, setMoveTarget] = useState(""),
-    [moveEdge, setMoveEdge] = useState<Edge>("right");
+    [moving, setMoving] = useState(false);
   const status = app.sessionStates[pane.id]?.status ?? "disconnected";
   const dropError = !pane.local
     ? sshFileDropMessage
@@ -330,18 +309,6 @@ function Leaf({
       setMaximized(null);
     }
   };
-  const dropEdge = (event: DragEvent): Edge => {
-    const r = event.currentTarget.getBoundingClientRect(),
-      x = (event.clientX - r.left) / r.width,
-      y = (event.clientY - r.top) / r.height;
-    return Math.min(x, 1 - x) < Math.min(y, 1 - y)
-      ? x < 0.5
-        ? "left"
-        : "right"
-      : y < 0.5
-        ? "top"
-        : "bottom";
-  };
   const handleDrop = async (event: DragEvent) => {
     if (!event.dataTransfer.types.includes(dragMime)) return;
     event.preventDefault();
@@ -500,34 +467,17 @@ function Leaf({
             <Wrench size={14} />
           </IconButton>
         )}
-        <IconButton
-          label="터미널 검색"
-          onClick={() => (search === null ? setSearch("") : closeSearch())}
-        >
-          <Search size={14} />
-        </IconButton>
-        <IconButton label="터미널 분할" onClick={() => setSplit(!split)}>
-          <Columns2 size={14} />
-        </IconButton>
-        <IconButton label="패널 위치 이동" onClick={() => setMoving(true)}>
-          <Move size={14} />
-        </IconButton>
-        <IconButton
-          label="새 탭으로 분리"
-          disabled={workspace.root.kind === "pane"}
-          onClick={() => void detach()}
-        >
-          <ArrowUpRight size={14} />
-        </IconButton>
-        <IconButton
-          label={maximized ? "분할 복원" : "집중 보기"}
-          onClick={() => setMaximized(maximized ? null : pane.id)}
-        >
-          {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-        </IconButton>
-        <IconButton label="터미널 닫기" onClick={() => void close()}>
-          <X size={14} />
-        </IconButton>
+        <PaneActions
+          onSearch={() => (search === null ? setSearch("") : closeSearch())}
+          onSplit={() => setSplit(!split)}
+          onMove={() => setMoving(true)}
+          onDetach={
+            workspace.root.kind === "pane" ? undefined : () => void detach()
+          }
+          focused={!!maximized}
+          onFocus={() => setMaximized(maximized ? null : pane.id)}
+          onClose={() => void close()}
+        />
       </header>
       {search !== null && (
         <TerminalSearch
@@ -546,22 +496,7 @@ function Leaf({
           onClose={() => setSplit(false)}
           onSelect={(choice) => addSplit(splitDirection, choice)}
         >
-          <div className="segmented" role="group" aria-label="분할 방향">
-            <button
-              aria-pressed={splitDirection === "horizontal"}
-              onClick={() => setSplitDirection("horizontal")}
-            >
-              <Columns2 size={16} />
-              좌우 분할
-            </button>
-            <button
-              aria-pressed={splitDirection === "vertical"}
-              onClick={() => setSplitDirection("vertical")}
-            >
-              <Rows2 size={16} />
-              상하 분할
-            </button>
-          </div>
+          <SplitDirection value={splitDirection} onChange={setSplitDirection} />
         </TerminalChooser>
       )}
       {environment && (
@@ -786,75 +721,36 @@ function Leaf({
       )}
       {edge && <div className={`drop-zone ${edge}`}>여기에 놓아 분할</div>}
       {moving && (
-        <Modal title="패널 위치 이동" onClose={() => setMoving(false)}>
-          <label>
-            옮길 위치
-            <select
-              value={moveTarget}
-              onChange={(e) => setMoveTarget(e.target.value)}
-            >
-              <option value="">대상 터미널 선택</option>
-              {app.document.workspaces.flatMap((w) =>
-                panes(w.root)
-                  .filter((p) => p.id !== pane.id)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {w.name} ·{" "}
-                      {app.document.hosts.find((h) => h.id === p.hostId)?.name}{" "}
-                      · {p.id.slice(0, 4)}
-                    </option>
-                  )),
-              )}
-            </select>
-          </label>
-          <label>
-            배치 방향
-            <select
-              value={moveEdge}
-              onChange={(e) => setMoveEdge(e.target.value as Edge)}
-            >
-              <option value="left">왼쪽</option>
-              <option value="right">오른쪽</option>
-              <option value="top">위쪽</option>
-              <option value="bottom">아래쪽</option>
-            </select>
-          </label>
-          <div className="modal-actions">
-            <button onClick={() => setMoving(false)}>취소</button>
-            <button
-              className="primary"
-              disabled={!moveTarget}
-              onClick={() =>
-                void (async () => {
-                  const destination = app.document.workspaces.find((w) =>
-                    panes(w.root).some((p) => p.id === moveTarget),
-                  );
-                  if (!destination) return;
-                  const ok = await app.update((d) => ({
-                    ...d,
-                    workspaces: moveLayout(
-                      d.workspaces,
-                      workspace.id,
-                      pane.id,
-                      destination.id,
-                      moveTarget,
-                      moveEdge,
-                      uuid(),
-                    ),
-                  }));
-                  if (ok) {
-                    setMoving(false);
-                    setMaximized(null);
-                    app.setActive(destination.id);
-                    app.setActivePane(pane.id);
-                  }
-                })()
-              }
-            >
-              이동
-            </button>
-          </div>
-        </Modal>
+        <MovePaneDialog
+          pane={pane}
+          tabs={app.document.workspaces}
+          hosts={app.document.hosts}
+          onClose={() => setMoving(false)}
+          onMove={async (moveTarget, moveEdge) => {
+            const destination = app.document.workspaces.find((w) =>
+              panes(w.root).some((p) => p.id === moveTarget),
+            );
+            if (!destination) return;
+            const ok = await app.update((d) => ({
+              ...d,
+              workspaces: moveLayout(
+                d.workspaces,
+                workspace.id,
+                pane.id,
+                destination.id,
+                moveTarget,
+                moveEdge,
+                uuid(),
+              ),
+            }));
+            if (ok) {
+              setMoving(false);
+              setMaximized(null);
+              app.setActive(destination.id);
+              app.setActivePane(pane.id);
+            }
+          }}
+        />
       )}
     </section>
   );
@@ -870,13 +766,7 @@ function Branch({
   maximized: string | null;
   setMaximized: (id: string | null) => void;
 }) {
-  const app = useApp(),
-    ref = useRef<HTMLDivElement>(null),
-    [ratio, setRatio] = useState(node.kind === "split" ? node.ratio : 0.5);
-  const moving = useRef(false);
-  useEffect(() => {
-    if (node.kind === "split" && !moving.current) setRatio(node.ratio);
-  }, [node]);
+  const app = useApp();
   if (node.kind === "pane")
     return (
       <Leaf
@@ -886,10 +776,6 @@ function Branch({
         setMaximized={setMaximized}
       />
     );
-  const horizontal = node.direction === "horizontal",
-    a = minimum(node.children[0]),
-    b = minimum(node.children[1]),
-    min = minimum(node);
   const updateRatio = (value: number) =>
     void app.update((d) => ({
       ...d,
@@ -903,88 +789,26 @@ function Branch({
       ),
     }));
   return (
-    <div
-      ref={ref}
-      className={`split-layout ${node.direction}`}
-      style={{
-        minWidth: min[0],
-        minHeight: min[1],
-        gridTemplateColumns: horizontal
-          ? `${ratio * 100}fr 5px ${(1 - ratio) * 100}fr`
-          : undefined,
-        gridTemplateRows: !horizontal
-          ? `${ratio * 100}fr 5px ${(1 - ratio) * 100}fr`
-          : undefined,
-      }}
-    >
-      <Branch
-        node={node.children[0]}
-        workspace={workspace}
-        maximized={maximized}
-        setMaximized={setMaximized}
-      />
-      <div
-        className="split-handle"
-        role="separator"
-        aria-label="분할 크기 조절"
-        aria-orientation={horizontal ? "vertical" : "horizontal"}
-        aria-valuenow={Math.round(ratio * 100)}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (
-            ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"].includes(e.key)
-          ) {
-            e.preventDefault();
-            updateRatio(
-              Math.max(
-                0.1,
-                Math.min(
-                  0.9,
-                  ratio +
-                    (["ArrowLeft", "ArrowUp"].includes(e.key) ? -0.05 : 0.05),
-                ),
-              ),
-            );
-          }
-        }}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          moving.current = true;
-          const rect = ref.current!.getBoundingClientRect();
-          let value = ratio;
-          const dimension = (horizontal ? rect.width : rect.height) - 5;
-          const low = a[horizontal ? 0 : 1] / dimension,
-            high = 1 - b[horizontal ? 0 : 1] / dimension;
-          const move = (event: PointerEvent) => {
-            value = Math.max(
-              low,
-              Math.min(
-                high,
-                (horizontal
-                  ? event.clientX - rect.left
-                  : event.clientY - rect.top) / dimension,
-              ),
-            );
-            value = Math.max(0.05, Math.min(0.95, value));
-            setRatio(value);
-          };
-          const end = () => {
-            window.removeEventListener("pointermove", move);
-            window.removeEventListener("pointerup", end);
-            moving.current = false;
-            updateRatio(value);
-          };
-          window.addEventListener("pointermove", move);
-          window.addEventListener("pointerup", end, { once: true });
-        }}
-      />
-      <Branch
-        node={node.children[1]}
-        workspace={workspace}
-        maximized={maximized}
-        setMaximized={setMaximized}
-      />
-    </div>
+    <SplitLayout
+      node={node}
+      updateRatio={updateRatio}
+      first={
+        <Branch
+          node={node.children[0]}
+          workspace={workspace}
+          maximized={maximized}
+          setMaximized={setMaximized}
+        />
+      }
+      second={
+        <Branch
+          node={node.children[1]}
+          workspace={workspace}
+          maximized={maximized}
+          setMaximized={setMaximized}
+        />
+      }
+    />
   );
 }
 export function WorkspaceView({
@@ -1438,71 +1262,7 @@ export function AppearancePanel({
             value={appearance.font}
             onChange={(font) => change({ font })}
           />
-          <label>
-            글자 크기 <span>{appearance.fontSize}px</span>
-            <input
-              aria-label="글자 크기"
-              type="range"
-              min="8"
-              max="36"
-              value={appearance.fontSize}
-              onChange={(e) => change({ fontSize: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            줄 간격
-            <NumberField
-              step="0.1"
-              min="1"
-              max="2"
-              value={appearance.lineHeight}
-              onChange={(value) => change({ lineHeight: value })}
-            />
-          </label>
-          <label>
-            자간
-            <NumberField
-              step="0.1"
-              min="-1"
-              max="5"
-              value={appearance.letterSpacing}
-              onChange={(value) => change({ letterSpacing: value })}
-            />
-          </label>
-          <label>
-            글자 굵기
-            <select
-              value={appearance.fontWeight}
-              onChange={(e) =>
-                change({
-                  fontWeight: e.target.value as Appearance["fontWeight"],
-                })
-              }
-            >
-              <option value="normal">보통</option>
-              <option value="bold">굵게</option>
-            </select>
-          </label>
-          <label>
-            커서 모양
-            <select
-              value={appearance.cursorStyle}
-              onChange={(e) =>
-                change({
-                  cursorStyle: e.target.value as Appearance["cursorStyle"],
-                })
-              }
-            >
-              <option value="block">블록</option>
-              <option value="bar">막대</option>
-              <option value="underline">밑줄</option>
-            </select>
-          </label>
-          <ToggleField
-            label="커서 깜빡임"
-            checked={appearance.cursorBlink}
-            onChange={(value) => change({ cursorBlink: value })}
-          />
+          <TerminalDisplayFields appearance={appearance} change={change} />
           <label>
             출력 강조
             <select
@@ -1533,38 +1293,11 @@ export function AppearancePanel({
       {section !== "terminal" && (
         <>
           {section === "all" && <div className="section-line" />}
-          <h4>
-            테마{" "}
-            <span className="muted">
-              {themes.length + app.document.settings.customThemes.length}
-            </span>
-          </h4>
-          <div className="theme-list">
-            {[
-              ...themes,
-              ...app.document.settings.customThemes.map((t) =>
-                getTheme(t.id, app.document.settings.customThemes),
-              ),
-            ].map((t) => (
-              <button
-                key={t.id}
-                className={`theme-item ${appearance.theme === t.id ? "selected" : ""}`}
-                onClick={() => change({ theme: t.id })}
-              >
-                <span
-                  className="theme-preview"
-                  style={{ background: t.theme.background }}
-                >
-                  <i style={{ background: t.theme.foreground }} />
-                  <i style={{ background: t.theme.green }} />
-                  <i style={{ background: t.theme.blue }} />
-                  <i style={{ background: t.theme.magenta }} />
-                </span>
-                <span>{t.name}</span>
-                {appearance.theme === t.id && <Check size={14} />}
-              </button>
-            ))}
-          </div>
+          <TerminalThemeList
+            appearance={appearance}
+            change={change}
+            custom={app.document.settings.customThemes}
+          />
           <p className="hint">
             테마는 화면 색상에 적용됩니다. 서버의 셸 설정은 변경하지 않습니다.
           </p>

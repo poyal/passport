@@ -249,6 +249,7 @@ try {
     await relocate(
       "passport1." + Buffer.from(JSON.stringify(fields)).toString("base64url"),
     );
+    await button(page, "내 기기").click();
     await button(page, "깨우고 접속").click({ timeout: 12000 });
     await expect(button(page, "대기 취소")).toBeVisible();
     const next = app.waitForEvent("window", { timeout: 15000 });
@@ -264,6 +265,7 @@ try {
   await button(page, "원격 접속").click();
   await page.getByText("전원 관리", { exact: true }).click();
   await expect(address).toHaveValue("02:00:00:00:00:12");
+  await button(page, "내 기기").click();
   await other.close();
   other = undefined;
   await new Promise((resolve) => setTimeout(resolve, 5100));
@@ -276,7 +278,9 @@ try {
     last: "020000000012",
   });
   await button(page, "대기 취소").click();
+  await button(page, "전원 관리").click();
   await button(page, "주소 삭제").click();
+  await button(page, "내 기기").click();
   await expect(button(page, "깨우고 접속")).toHaveCount(0);
   assert(!(await host.commands.visible()));
   console.log(

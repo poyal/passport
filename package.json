@@ -1,6 +1,6 @@
 {
   "name": "passport",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "type": "module",
   "description": "로컬 AI와 SSH를 함께 사용하는 터미널 작업 공간",
@@ -12,7 +12,10 @@
   "main": "dist/main/index.cjs",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "tsc --noEmit && node scripts/build.mjs",
+    "build": "node scripts/check-dependencies.mjs && tsc --noEmit && node scripts/build.mjs",
+    "check:dependencies": "node scripts/check-dependencies.mjs",
+    "check:runtime": "node scripts/check-runtime.mjs",
+    "check:security": "node scripts/check-dependencies.mjs && npm run check:runtime && npm audit --include=dev --package-lock-only --audit-level=high",
     "start": "electron .",
     "test": "node scripts/test.mjs",
     "test:e2e": "npm run build && node scripts/e2e.mjs",
@@ -21,11 +24,11 @@
     "check": "tsc --noEmit && node scripts/check-feature-coverage.mjs && node scripts/test-helper.mjs && node scripts/test.mjs",
     "test:coverage-map": "node scripts/check-feature-coverage.mjs",
     "test:helper": "node scripts/test-helper.mjs",
-    "test:release": "node --test tests/release.test.mjs",
+    "test:release": "node --test tests/release.test.mjs tests/dependencies.test.mjs",
     "release:check": "npm run check && npm run test:release",
     "release:verify": "node scripts/release-verify.mjs",
     "release:publish": "node scripts/release-publish.mjs",
-    "postinstall": "node scripts/patch-ssh2.mjs && electron-builder install-app-deps && node scripts/prepare-node-pty.mjs",
+    "postinstall": "node scripts/patch-install.mjs && node scripts/patch-ssh2.mjs && electron-builder install-app-deps && node scripts/prepare-node-pty.mjs && node -e \"require('electron')\"",
     "pack": "npm run build && electron-builder --dir",
     "pack:dev": "node scripts/pack-dev.mjs",
     "dist:mac": "npm run build && electron-builder --mac dmg --arm64",
@@ -49,7 +52,8 @@
       "dist/**/*",
       "build/icon.png",
       "package.json",
-      "THIRD_PARTY_NOTICES.md"
+      "THIRD_PARTY_NOTICES.md",
+      "!node_modules/ssh2/lib/protocol/crypto/build/**"
     ],
     "asarUnpack": [
       "**/*.node",
@@ -199,15 +203,35 @@
     "@types/react-dom": "19.3.0",
     "@types/ssh2": "1.15.6",
     "@vitejs/plugin-react": "6.1.1",
-    "electron": "44.11.6",
+    "electron": "44.12.2",
     "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
+    "nan": "2.29.0",
+    "node-gyp": "13.2.0",
     "prettier": "3.9.9",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "4.1.12"
   },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "cpu-features@0.0.10": true,
+    "electron-winstaller@5.4.0": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "node-pty@1.1.0": true,
+    "ssh2": false
+  },
   "overrides": {
-    "minimatch@>=7 <11.0.1": "11.0.1"
+    "@electron/asar": "4.3.4",
+    "temp": {
+      "rimraf": "6.1.5"
+    },
+    "cross-spawn@>=7 <7.1.1": "7.1.1",
+    "minimatch@>=7 <11.0.13": "11.0.13",
+    "node-gyp@12": "13.2.0",
+    "app-builder-lib": {
+      "tar": "8.1.8"
+    }
   }
 }

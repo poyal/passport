@@ -464,13 +464,13 @@ export class Files {
       throw new Error("파일 연결이 종료되었습니다. 다시 연결해 주세요.");
     return a;
   }
-  async list(id: string, p: string) {
+  async list(id: string, p: string, recursive = false) {
     return this.locks.with([id], async () => {
       const a = this.get(id),
         normalized = a.normalize(p);
       return {
         path: normalized,
-        entries: await a.list(normalized, { skipUnreadable: true }),
+        entries: await a.list(normalized, { skipUnreadable: !recursive }),
       };
     });
   }

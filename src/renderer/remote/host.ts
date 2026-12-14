@@ -2,6 +2,7 @@ import { api } from "../api";
 import { terminals } from "../terminals";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
+import { remoteScreen } from "./screen";
 
 export function listenForSessions() {
   const links = new Map<string, Link>(),
@@ -9,7 +10,7 @@ export function listenForSessions() {
   const bridge = window.remotePassport;
   const outputs = new Map<string, Set<(frame: RemoteMessage) => void>>();
   let unsubscribe: (() => void) | undefined;
-  function attach({ id, stream, generation }: RemoteMessage) {
+  function attach({ id, stream, generation, history }: RemoteMessage) {
     let initialized = false,
       closed = false,
       queued = 0;
@@ -89,7 +90,12 @@ export function listenForSessions() {
         rows: entry.term.rows,
         unicode: entry.unicodeWidth,
         backspace: entry.backspace,
-        data: entry.serialize.serialize({ scrollback: 0 }),
+        data: remoteScreen(
+          history === true && entry.term.buffer.active.type === "normal"
+            ? entry.term.buffer.normal.baseY
+            : 0,
+          (scrollback) => entry.serialize.serialize({ scrollback }),
+        ),
       });
       initialized = true;
       for (const item of waiting) post(item);

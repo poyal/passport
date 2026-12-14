@@ -9,7 +9,88 @@ import {
   pack,
   worthPacking,
 } from "../src/renderer/remote/frames";
-import { RemoteInput } from "../src/renderer/remote/input";
+import { RemoteInput, needsControl } from "../src/renderer/remote/input";
+import { remoteScreen } from "../src/renderer/remote/screen";
+import { Diagnostics } from "../src/renderer/remote/diagnostics";
+import { diagnosticSamples } from "../src/shared/remote-diagnostics";
+
+it("keeps brief stalls, not individual keystrokes, in a bounded diagnostic window", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1000000);
+    const log = new Diagnostics();
+    log.add("inputs");
+    log.peak("queueMs", 8);
+    log.reply(401.2, 3);
+    log.reply(65, "private");
+    log.peak("rttMs", NaN);
+    log.traffic("sentKiB", 10);
+    log.traffic("sentKiB", 1013);
+    const snapshot = log.snapshot();
+    expect(snapshot).toEqual([
+      {
+        agoSec: 0,
+        inputs: 1,
+        queueMs: 8,
+        replies: 2,
+        replyMs: 401,
+        hostMs: 3,
+        slowReplies: 1,
+        sentKiB: 1,
+      },
+    ]);
+    log.peak("queueMs", 99);
+    expect(snapshot[0].queueMs).toBe(8);
+    for (let i = 1; i <= 120; i++) {
+      vi.advanceTimersByTime(5000);
+      log.peak("rttMs", i);
+    }
+    expect(log.snapshot()).toHaveLength(120);
+    expect(log.snapshot()[0]).toEqual({ agoSec: 595, rttMs: 1 });
+    expect(diagnosticSamples.safeParse(log.snapshot()).success).toBe(true);
+    vi.setSystemTime(1200000);
+    expect(log.snapshot().every((s) => s.agoSec >= 0)).toBe(true);
+    vi.advanceTimersByTime(600000);
+    expect(log.snapshot()).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("rejects free text, impossible times and unbounded diagnostic counters", () => {
+  const sample = { agoSec: 0, inputs: 2 };
+  for (const rows of [
+    [],
+    [{ ...sample, data: "text" }],
+    [{ ...sample, hostMs: -1 }],
+    [{ ...sample, agoSec: 600 }],
+    [sample, sample],
+    [{ ...sample, inputs: 1_000_001 }],
+  ])
+    expect(diagnosticSamples.safeParse(rows).success).toBe(false);
+});
+
+it("keeps up to 10000 prior lines within the Orbit history budget", () => {
+  const render = vi.fn((n: number) => n + "\r\n현재 화면");
+  expect(remoteScreen(12345, render)).toBe("10000\r\n현재 화면");
+  expect(remoteScreen(0, render)).toBe("0\r\n현재 화면");
+  const row = "\x1b[31m" + "한".repeat(80) + "\x1b[0m\r\n";
+  const dense = vi.fn((n: number) => row.repeat(n) + "live");
+  const data = remoteScreen(10000, dense);
+  expect(dense.mock.calls).toEqual([[10000], [5000]]);
+  expect(data).toBe(row.repeat(5000) + "live");
+  expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThanOrEqual(
+    2 * 1024 * 1024,
+  );
+});
+
+it("counts JSON escaping and falls back to an intact current screen", () => {
+  const render = vi.fn((n: number) =>
+    n ? "\x1b".repeat(400000) : "\x1b[H현재 화면",
+  );
+  expect(remoteScreen(3, render)).toBe("\x1b[H현재 화면");
+  expect(render.mock.calls).toEqual([[3], [1], [0]]);
+});
 
 const text = (s: string) =>
   new TextEncoder().encode(
@@ -107,6 +188,59 @@ it("keeps Enter behind asynchronous paste, bounds pending work and discards it o
   }
 });
 
+it("warns on blocked terminal input without interrupting copy, view shortcuts or scroll", () => {
+  const key = {
+    key: "a",
+    code: "KeyA",
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+  };
+  expect(needsControl(key, false, false)).toBe(true);
+  expect(
+    needsControl({ ...key, key: "Process", keyCode: 229 }, false, true),
+  ).toBe(true);
+  expect(
+    needsControl({ ...key, key: "Enter", code: "Enter" }, false, false),
+  ).toBe(true);
+  expect(
+    needsControl(
+      { ...key, metaKey: true, key: "v", code: "KeyV" },
+      false,
+      true,
+    ),
+  ).toBe(true);
+  const copy = { ...key, key: "c", code: "KeyC" };
+  expect(needsControl({ ...copy, ctrlKey: true }, false, false)).toBe(true);
+  expect(needsControl({ ...copy, ctrlKey: true }, true, false)).toBe(false);
+  expect(needsControl({ ...copy, metaKey: true }, true, true)).toBe(false);
+  expect(
+    needsControl(
+      { ...key, ctrlKey: true, shiftKey: true, key: "F", code: "KeyF" },
+      false,
+      false,
+    ),
+  ).toBe(false);
+  expect(
+    needsControl(
+      { ...key, altKey: true, key: "ArrowRight", code: "ArrowRight" },
+      false,
+      true,
+    ),
+  ).toBe(false);
+  expect(
+    needsControl(
+      { ...key, shiftKey: true, key: "PageUp", code: "PageUp" },
+      false,
+      false,
+    ),
+  ).toBe(false);
+  expect(
+    needsControl({ ...key, key: "Meta", code: "MetaLeft" }, false, true),
+  ).toBe(false);
+});
+
 it("sends a leading key immediately, preserves editing order and drops a revoked lease's pending input", () => {
   vi.useFakeTimers();
   try {
@@ -116,7 +250,7 @@ it("sends a leading key immediately, preserves editing order and drops a revoked
     keys.push("거");
     keys.push(" 🧭");
     expect(send.mock.calls).toEqual([["이", false]]);
-    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(5);
     expect(send.mock.calls.at(-1)).toEqual(["거 🧭", false]);
     keys.push("ab");
     keys.push("\x1b[D");

@@ -8,7 +8,10 @@ export function orderCompositionInput(term: Terminal) {
   const field = term.textarea!;
   let committed: string | undefined;
   let cancelled = false;
+  // prefix excludes every not-yet-sent syllable, even when another
+  // composition starts before the previous zero-delay timer has run.
   let prefix = "";
+  let compositionStart = "";
   let end: ReturnType<typeof setTimeout> | undefined;
   const reset = () => {
     committed = undefined;
@@ -18,6 +21,9 @@ export function orderCompositionInput(term: Terminal) {
   // Two syllables can complete before the first callback runs. That callback
   // then flushes both, leaving the second timer pending after the actual send.
   term.onData((data) => {
+    // The previous syllable can drain while the next is still marked.
+    if (data && committed === undefined && prefix + data === compositionStart)
+      prefix = compositionStart;
     if (
       !cancelled &&
       committed !== undefined &&
@@ -27,8 +33,9 @@ export function orderCompositionInput(term: Terminal) {
       reset();
   });
   field.addEventListener("compositionstart", () => {
+    if (committed !== field.value) prefix = field.value;
+    compositionStart = field.value;
     reset();
-    prefix = field.value;
   });
   field.addEventListener("compositionend", (e) => {
     reset();
@@ -51,6 +58,20 @@ export function orderCompositionInput(term: Terminal) {
       // its end offset may still point inside an earlier, already-sent prefix.
       // Clear that stale range before xterm's capturing keydown listener.
       if (cancelled && field.value === committed) field.value = "";
+      // A subsequent key may arrive before xterm's deferred commit. Its
+      // synchronous path reads only through the last compositionupdate,
+      // omitting the insertText suffix we deliberately withheld below.
+      if (
+        committed !== undefined &&
+        field.value === committed &&
+        committed.startsWith(prefix)
+      ) {
+        const pending = committed.slice(prefix.length);
+        field.value = "";
+        reset();
+        if (pending) term.input(pending, true);
+        return;
+      }
       reset();
     },
     true,

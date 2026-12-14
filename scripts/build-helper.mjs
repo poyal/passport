@@ -8,6 +8,7 @@ import {
   readFileSync,
 } from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 const arch = process.env.PASSPORT_TARGET_ARCH || process.arch;
 const platform = process.env.PASSPORT_TARGET_PLATFORM || process.platform;
 const targets = {
@@ -48,6 +49,22 @@ if (result.error || result.status)
 const name = platform === "win32" ? "passport-helper.exe" : "passport-helper";
 const directory = `resources/terminal/helper/${platform}-${arch}`;
 mkdirSync(directory, { recursive: true });
+// Node-API keeps this module independent of the Electron V8 ABI. Load it
+// only from the app's own resources, never the caller's working directory.
+if (platform !== process.platform)
+  throw new Error("OS authentication must be built on the target OS.");
+const require = createRequire(import.meta.url);
+const auth = spawnSync(
+  process.execPath,
+  [require.resolve("node-gyp/bin/node-gyp.js"), "rebuild", "--arch=" + arch],
+  { cwd: "native/owner-auth", stdio: "inherit", windowsHide: true },
+);
+if (auth.error || auth.status !== 0)
+  throw auth.error || new Error("OS authentication module build failed");
+copyFileSync(
+  "native/owner-auth/build/Release/passport_auth.node",
+  path.join(directory, "passport_auth.node"),
+);
 copyFileSync(
   path.join("native/helper/target", target, "release", name),
   path.join(directory, name),

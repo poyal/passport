@@ -1,4 +1,5 @@
 import { isLanAddress, type RemoteMessage } from "../../shared/remote";
+import type { Diagnostics } from "./diagnostics";
 import {
   chunk,
   limit,
@@ -19,7 +20,7 @@ export class Link {
   private closed = false;
   private open = false;
   private peerReady = false;
-  private outgoing: Uint8Array[] = [];
+  private outgoing: { part: Uint8Array<ArrayBuffer>; sent?: () => void }[] = [];
   private queued = 0;
   private compact = false;
   private reader = new FrameReader();
@@ -36,6 +37,7 @@ export class Link {
     private stats?: (text: string) => void,
     stun?: string,
     localStun?: string,
+    private diagnostics?: Diagnostics,
   ) {
     this.pc = new RTCPeerConnection({
       iceServers: [localStun, stun].flatMap((urls) => (urls ? [{ urls }] : [])),
@@ -73,7 +75,11 @@ export class Link {
       direct(remote?.candidateType)
     ) {
       this.verified = true;
-      const rtt = Math.round((pair.currentRoundTripTime ?? 0) * 1000);
+      const rtt =
+        typeof pair.currentRoundTripTime === "number"
+          ? Math.round(pair.currentRoundTripTime * 1000)
+          : undefined;
+      this.diagnostics?.peak("rttMs", rtt);
       const address =
         remote.address ??
         pc.sctp?.transport.iceTransport.getSelectedCandidatePair()?.remote
@@ -83,7 +89,7 @@ export class Link {
           ...(isLanAddress(address) ? ["내부망"] : []),
           local.protocol?.toUpperCase(),
           local.candidateType + " ↔ " + remote.candidateType,
-          rtt + " ms",
+          rtt === undefined ? undefined : rtt + " ms",
           Math.ceil((pair.bytesReceived + pair.bytesSent) / 1024) + " KiB",
         ].join(" · "),
       );
@@ -132,6 +138,7 @@ export class Link {
           throw Error();
         this.last = Date.now();
         const bytes = new Uint8Array(e.data as ArrayBuffer);
+        this.diagnostics?.traffic("receivedKiB", bytes.byteLength);
         this.decoding.push(bytes.length, () => {
           const result = this.reader.read(bytes, this.compact);
           if (result instanceof Promise)
@@ -210,7 +217,7 @@ export class Link {
       .setRemoteDescription({ type: "answer", sdp })
       .catch(() => this.close());
   }
-  send(packet: RemoteMessage) {
+  send(packet: RemoteMessage, sent?: () => void) {
     if (!this.open || !this.allowed()) {
       this.close();
       return false;
@@ -226,7 +233,8 @@ export class Link {
       if (this.closed) return;
       this.queued -= reserved;
       for (const part of frames(value, this.compact)) {
-        this.outgoing.push(part);
+        this.outgoing.push({ part, sent });
+        sent = undefined;
         this.queued += part.length;
       }
       this.flush();
@@ -244,9 +252,15 @@ export class Link {
     try {
       while (this.outgoing.length && dc.bufferedAmount < 512 * 1024) {
         if (!this.allowed()) return this.close();
-        const part = this.outgoing.shift()!;
+        const { part, sent } = this.outgoing.shift()!;
         this.queued -= part.length;
-        dc.send(part as Uint8Array<ArrayBuffer>);
+        dc.send(part);
+        sent?.();
+        this.diagnostics?.traffic("sentKiB", part.byteLength);
+        this.diagnostics?.peak(
+          "bufferedKiB",
+          Math.ceil(dc.bufferedAmount / 1024),
+        );
       }
     } catch {
       this.close();

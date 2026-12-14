@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  SquareActivity,
+  Palette,
+  X,
   AppWindow,
-  ArrowUpRight,
   LogOut,
   Monitor,
-  Server,
-  Plus,
+  Save,
+  Unplug,
   WifiOff,
   Bell,
-  Terminal,
 } from "lucide-react";
 import { panes } from "../../shared/layout";
 import {
@@ -18,8 +19,10 @@ import {
 } from "../../shared/remote";
 import type { Activity, TransferJob } from "../../shared/model";
 import { Client } from "./client";
+import { DiagnosticDialog } from "./DiagnosticDialog";
 import { Panels } from "./Workspace";
-import { Files, Notes, type NoteDraft, type SentNote } from "./Tools";
+import { Files } from "./Files";
+import { Notes, type NoteDraft, type SentNote } from "./Tools";
 
 import {
   WindowHeading,
@@ -27,8 +30,12 @@ import {
   WorkspaceHome,
   WorkspaceConnections,
 } from "../WorkspaceChrome";
-import { IconButton, Tooltips } from "../components";
-import { LocalIcon } from "../LocalIcon";
+import { appearanceSchema, type Appearance } from "../../shared/model";
+import { TerminalDisplayFields, TerminalThemeList } from "../TerminalDisplay";
+import { IconButton, Tooltips, ToggleField } from "../components";
+import { tabStyle } from "../WorkspaceTabs";
+import { OrbitTab, OrbitTabDialog, type TabDialog } from "./Tabs";
+import { defaultShortcuts, shortcutMatch } from "../../shared/shortcuts";
 import { RemoteLibrary } from "./Library";
 
 const pages = [
@@ -40,18 +47,29 @@ const pages = [
   "activity",
 ];
 export function Viewer() {
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [diagnose, setDiagnose] = useState(false);
+  const [fitScreen, setFitScreen] = useState(true);
+  const [appearance, setAppearance] = useState(() =>
+    appearanceSchema.parse({}),
+  );
+  const changeAppearance = (update: Partial<Appearance>) => {
+    if (update.fontSize !== undefined) setFitScreen(false);
+    setAppearance((p) => ({ ...p, ...update }));
+  };
   const [client, setClient] = useState<Client>(),
     [state, setState] = useState<RemoteWorkspace>(),
     [name, setName] = useState(""),
     [active, setActive] = useState(""),
     [windowId, setWindowId] = useState(0),
-    [host, setHost] = useState(""),
+    [dialog, setDialog] = useState<TabDialog>(),
     [collapsed, setCollapsed] = useState(false),
     [message, setMessage] = useState(""),
     [batteryWarning, setBatteryWarning] = useState(""),
     [status, setStatus] = useState(""),
     [stats, setStats] = useState(""),
     [jobs, setJobs] = useState<TransferJob[]>([]),
+    [deviceTransfers, setDeviceTransfers] = useState(0),
     [revision, setRevision] = useState(0),
     [activities, setActivities] = useState<Activity[]>([]),
     [visible, setVisible] = useState(true);
@@ -80,12 +98,57 @@ export function Viewer() {
   const [sent, setSent] = useState<SentNote[]>([]);
   const [adding, setAdding] = useState(false);
   const [unread, setUnread] = useState(new Set<string>());
+  const [redraw, setRedraw] = useState<{ frame: number }>();
+  const [checking, setChecking] = useState(false);
+  const [localGuideLost, setLocalGuideLost] = useState(false);
+  const [hostGuideLost, setHostGuideLost] = useState(false);
+  const [slowRecovery, setSlowRecovery] = useState(false);
+  const [stalled, setStalled] = useState(false);
+  const recovering = !!redraw || checking;
+  useEffect(() => {
+    if (!recovering) {
+      setSlowRecovery(false);
+      return;
+    }
+    const notice = setTimeout(() => setSlowRecovery(true), 800);
+    return () => clearTimeout(notice);
+  }, [recovering]);
+  useEffect(() => {
+    if (!client || !redraw) return;
+    // A stalled frame clock alone is not evidence of a dead connection.
+    // Never reload and erase a note draft or interrupt a file transfer.
+    const timeout = setTimeout(() => setStalled(true), 6000);
+    // React has committed the visible panels. Refresh their existing xterm
+    // buffers in place, then let main know the frame clock has advanced.
+    for (const repaint of client.repaints) repaint();
+    let next = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => {
+        void window.remotePassport
+          .request({ kind: "viewer-frame", frame: redraw.frame })
+          .catch(() => {});
+        setRedraw((pending) => (pending === redraw ? undefined : pending));
+      });
+    });
+    return () => {
+      clearTimeout(timeout);
+      cancelAnimationFrame(next);
+      setStalled(false);
+    };
+  }, [client, redraw]);
   const error = (e: Error) => setMessage(e.message);
   useEffect(() => {
     const c = new Client((msg: RemoteMessage) => {
       switch (msg.kind) {
         case "visible":
           setVisible(msg.value);
+          if (!msg.value) setRedraw(undefined);
+          break;
+        case "viewer-redraw":
+          setVisible(true);
+          setRedraw({ frame: msg.frame });
+          break;
+        case "checking":
+          setChecking(msg.value);
           break;
         case "unread":
           setUnread((old) => new Set(old).add(msg.id));
@@ -95,12 +158,22 @@ export function Viewer() {
           if (!initialized.current && msg.tab) setActive(msg.tab);
           initialized.current = true;
           break;
+        case "local-guide":
+          setLocalGuideLost(msg.waiting === true);
+          break;
+        case "host-guide":
+          setHostGuideLost(msg.waiting === true);
+          break;
         case "offline":
+          setLocalGuideLost(false);
+          setHostGuideLost(false);
           setState(undefined);
+          setDialog(undefined);
           setUnread(new Set());
           setActivities([]);
           setBatteryWarning("");
           setJobs([]);
+          setDeviceTransfers(0);
           setStats("");
           setStatus(msg.reason);
           break;
@@ -152,13 +225,11 @@ export function Viewer() {
   }, [state, tab, visible, unread]);
   useEffect(() => {
     if (!state) return;
-    if (host && !state.hosts.some((h) => h.protocol === "ssh" && h.id === host))
-      setHost("");
     const id = state.windows.includes(selected) ? selected : state.windows[0];
     if (id !== windowId) setWindowId(id);
     if (!tab && !pages.includes(active))
       setActive(state.tabs.find((t) => t.window === id)?.id || "home");
-  }, [state, active, selected, host]);
+  }, [state, active, selected]);
   useEffect(() => {
     if (active === "activity" && client && state)
       void client.call("activities").then(setActivities).catch(error);
@@ -190,13 +261,46 @@ export function Viewer() {
   };
   const busy = adding || !selected;
   const openLocal = () => add({});
+  let recoveryStatus = "";
+  if (slowRecovery && recovering)
+    recoveryStatus = redraw ? "화면 복구 중" : "응답 확인 중";
+  if (stalled && redraw)
+    recoveryStatus = "화면 응답 지연 · 원격 창을 다시 여세요";
+  if (localGuideLost || hostGuideLost)
+    recoveryStatus =
+      (localGuideLost ? "내 PC" : "상대 PC") +
+      " 안내 서버 재연결 중 · 5분 경과 시 직결 종료";
   const linkStatus = state
-    ? stats
-      ? "직결 · " + stats
-      : "직결"
+    ? recoveryStatus || (stats ? "직결 · " + stats : "직결")
     : status || "연결 준비 중";
+  useEffect(() => {
+    if (!state || !client) return;
+    const mac = navigator.platform.startsWith("Mac");
+    const keys = defaultShortcuts[mac ? "darwin" : "win32"];
+    const keydown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.repeat ||
+        document.querySelector('[role="dialog"],[role="menu"]')
+      )
+        return;
+      if (shortcutMatch(e, keys.newTab, mac)) {
+        e.preventDefault();
+        e.stopPropagation();
+        openLocal();
+      } else if (shortcutMatch(e, keys.activity, mac)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setActive("activity");
+      }
+    };
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, [state, client, selected, adding]);
   const page = pages.includes(active) ? active : tab ? "workspace" : "home";
-  const transferCount = jobs.filter((j) => j.state === "running").length;
+  const transferCount =
+    deviceTransfers + jobs.filter((j) => j.state === "running").length;
   return (
     <div
       className={"app remote-view" + (collapsed ? " sidebar-collapsed" : "")}
@@ -211,13 +315,30 @@ export function Viewer() {
         active={active}
         onActivity={() => setActive("activity")}
         beforeActivity={
-          <span
-            className={"orbit-status" + (state ? " connected" : "")}
-            role="status"
-            data-tooltip={linkStatus}
-          >
-            {linkStatus}
-          </span>
+          <>
+            <span
+              className={
+                "orbit-status " +
+                (state && !recoveryStatus
+                  ? "connected"
+                  : recoveryStatus || !status || status === "직결 시도 중"
+                    ? "waiting"
+                    : "offline")
+              }
+              role="status"
+              data-tooltip={linkStatus}
+            >
+              {linkStatus}
+            </span>
+            <IconButton
+              label="입력 및 네트워크 진단"
+              aria-haspopup="dialog"
+              disabled={!client}
+              onClick={() => setDiagnose(true)}
+            >
+              <SquareActivity size={17} />
+            </IconButton>
+          </>
         }
       >
         <IconButton
@@ -237,75 +358,43 @@ export function Viewer() {
           active={active}
           navigate={setActive}
           onNew={openLocal}
-          newLabel="새 로컬 터미널"
           disabled={busy}
         >
           {state.windows.map((w) => (
-            <section key={w} aria-label={"창 " + w}>
-              <button
-                className="remote-window"
-                aria-pressed={w === selected}
-                aria-label={"창 " + w}
-                data-tooltip={"창 " + w}
-                onClick={() => {
-                  setWindowId(w);
-                  setActive(
-                    state.tabs.find((t) => t.window === w)?.id || "home",
-                  );
-                }}
-              >
-                <AppWindow size={14} />
-                <span>창 {w}</span>
-              </button>
+            <Fragment key={w}>
+              {state.windows.length > 1 && (
+                <button
+                  className="remote-window"
+                  aria-pressed={w === selected}
+                  aria-label={"창 " + w}
+                  data-tooltip={"창 " + w}
+                  onClick={() => {
+                    setWindowId(w);
+                    setActive(
+                      state.tabs.find((t) => t.window === w)?.id || "home",
+                    );
+                  }}
+                >
+                  <AppWindow size={14} />
+                  <span>창 {w}</span>
+                </button>
+              )}
               {state.tabs
                 .filter((t) => t.window === w)
-                .map((t) => {
-                  const list = panes(t.root);
-                  const first = list[0];
-                  const agent = state.sessions[first.id]?.activeAgent;
-                  const isSSH = state.hosts.some((h) => h.id === first.hostId);
-                  const hasUnread = list.some((p) => unread.has(p.id));
-                  return (
-                    <div
-                      key={t.id}
-                      className={
-                        "app-tab workspace-tab" +
-                        (active === t.id ? " active" : "")
-                      }
-                    >
-                      <button
-                        className={
-                          "workspace-select" +
-                          (active === t.id ? " chosen" : "")
-                        }
-                        aria-current={active === t.id ? "page" : undefined}
-                        aria-label={t.name}
-                        data-tooltip={t.name + (hasUnread ? " · 새 출력" : "")}
-                        onClick={() => setActive(t.id)}
-                      >
-                        <span className="workspace-mark">
-                          {agent === "codex" || agent === "claude" ? (
-                            <LocalIcon kind={agent} />
-                          ) : isSSH ? (
-                            <Server size={19} />
-                          ) : (
-                            <Terminal size={20} />
-                          )}
-                          {list.length > 1 && (
-                            <small className="workspace-extra">
-                              +{list.length - 1}
-                            </small>
-                          )}
-                          {hasUnread && (
-                            <span className="unread-dot" aria-label="새 출력" />
-                          )}
-                        </span>
-                        <span className="workspace-name">{t.name}</span>
-                      </button>
-                    </div>
-                  );
-                })}
-            </section>
+                .map((t) => (
+                  <OrbitTab
+                    key={t.id}
+                    tab={t}
+                    client={client}
+                    state={state}
+                    error={error}
+                    active={active === t.id}
+                    unread={unread}
+                    onSelect={() => setActive(t.id)}
+                    dialog={setDialog}
+                  />
+                ))}
+            </Fragment>
           ))}
         </WorkspaceSidebar>
       )}
@@ -343,15 +432,26 @@ export function Viewer() {
           </div>
         ) : (
           <div className="orbit-content">
+            {dialog && (
+              <OrbitTabDialog
+                key={dialog.kind + ":" + dialog.tab.id}
+                {...dialog}
+                client={client}
+                state={state}
+                onClose={() => setDialog(undefined)}
+              />
+            )}
             {page === "home" && (
               <WorkspaceHome
-                title={name + "에서 작업 이어가기"}
+                title="한 작업 공간에서 로컬 AI와 SSH를 함께"
                 description={
-                  "창 " +
-                  selected +
-                  "에 터미널을 열거나 왼쪽에서 작업 중인 탭을 선택하세요."
+                  state.windows.length > 1
+                    ? "창 " +
+                      selected +
+                      "에서 작업을 시작하거나 왼쪽에서 다른 창을 선택하세요."
+                    : "원격 기기에서 AI 작업을 시작하고, 옆 패널에 서버를 연결하세요."
                 }
-                localDetail="원격 기기에서 새 셸 시작"
+                localDetail="원격 기기의 기본 셸로 작업"
                 onLocal={openLocal}
                 onHosts={() => setActive("hosts")}
                 onTemplates={() => setActive("workspaceTemplates")}
@@ -374,9 +474,20 @@ export function Viewer() {
             )}
             {tab && (
               <div className="workspace-view" key={tab.id}>
-                <div className="workspace-bar workspace-actions">
+                <div
+                  className={
+                    "workspace-bar workspace-actions" +
+                    (tab.color ? " colored" : "")
+                  }
+                  style={tabStyle(tab.color)}
+                >
                   <div className="row">
                     <strong data-tooltip={tab.name}>{tab.name}</strong>
+                    {state.layoutActions && (
+                      <button onClick={() => setDialog({ kind: "edit", tab })}>
+                        탭 설정
+                      </button>
+                    )}
                     <WorkspaceConnections
                       root={tab.root}
                       sessions={state.sessions}
@@ -386,77 +497,30 @@ export function Viewer() {
                     />
                   </div>
                   <div className="row">
-                    <select
-                      aria-label="터미널 종류"
-                      value={host}
-                      onChange={(e) => setHost(e.target.value)}
-                    >
-                      <option value="">로컬 터미널</option>
-                      {state.hosts
-                        .filter((h) => h.protocol === "ssh")
-                        .map((h) => (
-                          <option key={h.id} value={h.id}>
-                            {h.name}
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      disabled={busy}
-                      onClick={() => add({ hostId: host })}
-                    >
-                      <Plus size={14} />새 탭
-                    </button>
-                    {!!state.templates.length && (
-                      <select
-                        value=""
-                        disabled={busy}
-                        aria-label="템플릿 열기"
-                        onChange={(e) => add({ template: e.target.value })}
-                      >
-                        <option disabled value="">
-                          템플릿 열기
-                        </option>
-                        {state.templates.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
+                    {state.layoutActions && (
+                      <>
+                        <IconButton
+                          label="템플릿 저장"
+                          disabled={state.templates.length >= 100}
+                          onClick={() => setDialog({ kind: "template", tab })}
+                        >
+                          <Save size={17} />
+                        </IconButton>
+                        <IconButton
+                          label="현재 탭 연결 종료"
+                          onClick={() => setDialog({ kind: "disconnect", tab })}
+                        >
+                          <Unplug size={15} />
+                        </IconButton>
+                      </>
                     )}
-                    <select
-                      value=""
-                      aria-label="탭 이동"
-                      onChange={(e) =>
-                        client
-                          .call("move", {
-                            id: panes(tab.root)[0].id,
-                            workspaceId: tab.id,
-                            target: Number(e.target.value) || undefined,
-                          })
-                          .catch(error)
-                      }
-                    >
-                      <option disabled value="">
-                        탭 이동
-                      </option>
-                      {state.windows
-                        .filter((w) => w !== selected)
-                        .map((w) => (
-                          <option key={w} value={w}>
-                            창 {w}
-                          </option>
-                        ))}
-                      <option value="new">원격지 새 창</option>
-                    </select>
                     <IconButton
-                      label="별도 창"
-                      onClick={() =>
-                        void window.remotePassport
-                          .request({ kind: "popout", tab: tab.id })
-                          .catch(error)
-                      }
+                      label="외형"
+                      aria-pressed={showAppearance}
+                      className={showAppearance ? "active" : ""}
+                      onClick={() => setShowAppearance((p) => !p)}
                     >
-                      <ArrowUpRight size={16} />
+                      <Palette size={15} />
                     </IconButton>
                   </div>
                 </div>
@@ -464,15 +528,54 @@ export function Viewer() {
                   <div className="workspace-body">
                     <div className="workspace-scroll">
                       <Panels
+                        appearance={appearance}
+                        fitScreen={fitScreen}
+                        changeAppearance={changeAppearance}
                         client={client}
                         tab={tab}
                         state={state}
                         error={error}
-                        add={(target, edge) =>
-                          add({ target, edge, hostId: host })
+                        select={setActive}
+                        busy={busy}
+                        add={(target, edge, hostId) =>
+                          add({ target, edge, hostId })
                         }
                       />
                     </div>
+                    {showAppearance && (
+                      <aside className="toolbox">
+                        <header>
+                          <h3>터미널 외형</h3>
+                          <IconButton
+                            label="도구 패널 닫기"
+                            onClick={() => setShowAppearance(false)}
+                          >
+                            <X size={16} />
+                          </IconButton>
+                        </header>
+                        <div className="tool-body appearance-panel">
+                          <p className="hint">
+                            이 원격 창에만 임시로 적용합니다.
+                          </p>
+                          <div className="appearance-fields">
+                            <ToggleField
+                              label="창 크기에 맞게 축소"
+                              checked={fitScreen}
+                              onChange={setFitScreen}
+                            />
+                            <TerminalDisplayFields
+                              appearance={appearance}
+                              change={changeAppearance}
+                            />
+                          </div>
+                          <div className="section-line" />
+                          <TerminalThemeList
+                            appearance={appearance}
+                            change={changeAppearance}
+                          />
+                        </div>
+                      </aside>
+                    )}
                   </div>
                 )}
               </div>
@@ -486,6 +589,7 @@ export function Viewer() {
               client={client}
               state={state}
               jobs={jobs}
+              onRunning={setDeviceTransfers}
               hidden={active !== "files"}
               error={error}
             />
@@ -546,6 +650,12 @@ export function Viewer() {
           <span>{state ? "원격 창을 닫아도 작업은 유지됩니다." : name}</span>
         </div>
       </footer>
+      {diagnose && client && (
+        <DiagnosticDialog
+          log={client.diagnostics}
+          close={() => setDiagnose(false)}
+        />
+      )}
       <Tooltips />
     </div>
   );

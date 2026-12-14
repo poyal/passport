@@ -93,9 +93,7 @@ try {
     await w.open({ id, identity: initial.identity });
     const page = await next;
     await verify();
-    assert.equal(await page.locator(".controlled").count(), 0);
-    await page.getByRole("button", { name: "조작하기", exact: true }).click();
-    await page.locator(".controlled,.remote-alert").first().waitFor();
+    await page.locator(".remote-pane.controlled").first().waitFor();
     console.log(
       "attempt",
       i,

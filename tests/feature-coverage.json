@@ -15,10 +15,17 @@
       "outcomes": [
         "등록·해제 서명을 확인하고 승인된 기기만 직결합니다.",
         "원격 창에서 기존 PTY와 등록 호스트, 쪽지, 파일을 사용하고 로컬 설정 접근을 차단합니다.",
+        "선택한 기기 폴더와 원격지 PC 간 양방향 다중 복사, 이름 충돌, 경로 제한 및 취소 후 재시도를 확인합니다.",
         "전원별 절전 방지와 배터리 보호 기준을 기기별로 유지하고 원격 창에 잔량 경고를 표시합니다.",
         "저장된 LAN의 오프라인 등록 기기만 깨우기를 시도하고 온라인 복귀 시 접속합니다.",
         "다른 창과 기기의 유효한 조작권을 유지하며 닫은 창의 조작권은 재접속 시 정리합니다.",
+        "접속 인증 후 선택한 탭과 분할 패널에서 별도 버튼 없이 입력합니다. 원본에서 회수한 패널은 같은 창에서 재연결해도 사용자가 입력을 재개할 때까지 차단합니다.",
+        "접속 기기를 잠그면 인증 생략을 해제하고 기존 창을 닫습니다. 잠금을 풀고 다시 인증하면 원래 PTY에 새로 연결하며 미전송 입력은 반복하지 않습니다.",
+        "원격 창 축소 및 확대 후 드래그한 문자가 정확히 복사되고 재접속한 뒤에도 원본의 위치를 바꾸지 않고 이전 출력을 스크롤합니다.",
         "한영 혼합 입력의 순서, 단절 후 중복 입력 방지 및 중단한 대용량 파일의 재전송 결과를 검증합니다.",
+        "한글 확정과 편집키 사이에 입력 누락이 없는지 확인하고 조작권 회수 및 보기 전용 입력 시 재전송 없이 안내합니다.",
+        "기본 창과 원격 창의 왼쪽 탭 목록, 탭 설정, 템플릿 저장, 분할 및 이동, 세션 변경 시 종료 차단을 확인합니다.",
+        "조작 중인 원격 로컬 셸에만 이미지 경로를 붙여넣고 후속 입력 순서와 조작권 회수 시 취소를 확인합니다.",
         "개인 계정 분리와 일회용 키, 접속 중 LIVE 표시와 로컬 테마, 원격 파일 위치 전환과 재접속 후 쪽지 초안을 확인합니다.",
         "안내 서버의 계정 전환과 실시간 로그 검색·정지·재개, 두 테마의 창 너비와 최근 500건 갱신을 확인합니다."
       ],
@@ -33,6 +40,8 @@
       ],
       "unit": [
         "tests/remote-workspace.test.ts",
+        "tests/remote-file-transfer.test.ts",
+        "tests/remote-frames.test.ts",
         "tests/remote-routes.test.ts",
         "tests/remote-power.test.ts"
       ],
@@ -47,7 +56,10 @@
         "tests/e2e/remote-workspace/interface.mjs",
         "tests/e2e/remote-workspace/power.mjs",
         "tests/e2e/remote-workspace/reliability.mjs",
-          "tests/e2e/remote-workspace/network.mjs",
+        "tests/e2e/remote-workspace/network.mjs",
+        "tests/e2e/remote-workspace/typing.mjs",
+        "tests/e2e/remote-workspace/diagnostics.mjs",
+        "tests/e2e/remote-workspace/device-files.mjs",
         "tests/e2e/remote-workspace/transfer-check.mjs",
         "tests/e2e/remote-workspace/soak.mjs",
         "tests/e2e/remote-workspace/air.mjs"

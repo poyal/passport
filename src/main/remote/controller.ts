@@ -8,6 +8,11 @@ import {
   safeStorage,
 } from "electron";
 import { Exchange, safeName } from "./exchange";
+import { writeFile } from "node:fs/promises";
+import {
+  diagnosticSamples,
+  type DiagnosticReport,
+} from "../../shared/remote-diagnostics";
 import path from "node:path";
 import { Group } from "./group";
 import { Access, WorkspaceSession, type Environment } from "./workspace";
@@ -23,6 +28,10 @@ import { platform } from "../platform";
 import { PowerSource, RemotePower, initialPower } from "./power";
 import { sendWake, wakeNetworks } from "./wake";
 import { localBinding, type LocalBinding } from "./lan";
+import { ViewerRepaint } from "./viewer-repaint";
+import { ViewerFolder } from "./viewer-folder";
+import { GuideGrace } from "./guide-grace";
+import { OrbitAuthorization } from "./owner-auth";
 
 type Peer = {
   sid: string;
@@ -37,10 +46,18 @@ type Peer = {
 };
 type Viewer = {
   win: BrowserWindow;
+  locked: boolean;
+  repaint: ViewerRepaint;
   device: string;
   online: boolean;
   tab?: string;
   exchange?: Exchange;
+  folder?: ViewerFolder;
+};
+type RestoreViewer = Pick<Viewer, "device" | "tab"> & {
+  bounds: Electron.Rectangle;
+  maximized: boolean;
+  minimized: boolean;
 };
 const post = (win: BrowserWindow, msg: RemoteMessage) => {
   if (!win.isDestroyed() && !win.webContents.isDestroyed())
@@ -55,10 +72,36 @@ export class RemoteController {
     (s) => this.incoming(s),
   );
   private peers = new Map<string, Peer>();
+  private grace = new GuideGrace(() => this.expireLinks());
+  private expireLinks() {
+    for (const peer of this.peers.values()) {
+      // Tell the viewer why this session ended before closing its channel.
+      // Explicit disconnects must never enter the automatic retry path.
+      if (peer.host) this.deliver(peer, { kind: "guide-expired" });
+      this.drop(
+        peer,
+        "안내 서버에서 등록 상태를 확인할 때까지 원격 접속 대기 중",
+      );
+    }
+  }
+  private guideState(p: Peer) {
+    if (!p.ready) return;
+    if (p.host)
+      this.deliver(p, { kind: "host-guide", waiting: this.grace.waiting });
+    else
+      post(p.win, {
+        kind: "local-guide",
+        sid: p.sid,
+        waiting: this.grace.waiting,
+      });
+  }
   // A viewer may be destroyed before WebRTC can report its close to the
   // remote host. Keep only recently closed outbound link IDs, never live ones.
   private retired = new Map<string, { device: string; until: number }>();
   private viewers = new Map<number, Viewer>();
+  private readonly authorization = new OrbitAuthorization();
+  private locked = false;
+  private restore: RestoreViewer[] = [];
   private viewerColor?: string;
   private lastTab = new Map<string, string>();
   private access = new Access();
@@ -102,6 +145,8 @@ export class RemoteController {
     powerMonitor.on("on-battery", this.onBattery);
     powerMonitor.on("suspend", this.suspend);
     powerMonitor.on("resume", this.resume);
+    powerMonitor.on("lock-screen", this.lock);
+    powerMonitor.on("unlock-screen", this.unlock);
     this.group.start();
     this.power();
   }
@@ -111,8 +156,88 @@ export class RemoteController {
   };
   private resume = () => {
     this.suspended = false;
+    if (this.grace.overdue) this.expireLinks();
     this.power();
+    this.recoverViewers();
   };
+  private recoverViewers = () => {
+    for (const { repaint } of this.viewers.values()) repaint.schedule(true);
+  };
+  private lock = () => {
+    if (this.locked) return;
+    this.locked = true;
+    this.authorization.clear();
+    for (const win of this.env.windows.values())
+      post(win, { kind: "owner-locked" });
+    // The RTC stream and local scrollback live inside the viewer renderer.
+    // Destroy it so even a paused renderer cannot retain the session.
+    for (const { win, device, tab } of [...this.viewers.values()]) {
+      if (win.isDestroyed()) continue;
+      this.restore.push({
+        device,
+        tab,
+        bounds: win.getNormalBounds(),
+        maximized: win.isMaximized(),
+        minimized: win.isMinimized(),
+      });
+      if (!this.hidden) win.hide();
+      win.destroy();
+    }
+    this.notify();
+  };
+  private unlock = () => {
+    // Some desktops deliver only the unlock event after display sleep.
+    if (!this.locked) this.lock();
+    this.locked = false;
+    for (const saved of this.restore.splice(0)) {
+      if (this.group.active(saved.device))
+        void this.viewer(saved.device, saved.tab, saved).catch(() => {
+          console.warn("[Orbit] could not reopen locked viewer");
+        });
+    }
+  };
+  private async authorize(
+    win: BrowserWindow,
+    reason: string,
+    valid: () => boolean,
+    connection?: { device: string; remember: boolean },
+  ) {
+    const self = this.group.id;
+    const current = () =>
+      !!self &&
+      this.group.id === self &&
+      !this.locked &&
+      !this.suspended &&
+      !win.isDestroyed() &&
+      !win.webContents.isDestroyed() &&
+      powerMonitor.getSystemIdleState(1) !== "locked" &&
+      valid();
+    await this.authorization.authorize(connection, current, () =>
+      platform.authenticateOwner(win, reason),
+    );
+    if (!current()) throw Error("기기 상태가 변경되었습니다. 다시 시도하세요.");
+    this.notify();
+  }
+  private async authorizeConnection(
+    win: BrowserWindow,
+    id: string,
+    remember: boolean,
+  ) {
+    const peer = this.group.member(id);
+    if (!peer || !this.group.available(id))
+      throw Error("안내 서버와 상대 기기의 연결을 확인하세요.");
+    await this.authorize(
+      win,
+      "Passport 원격 접속 · " +
+        peer.name +
+        " (" +
+        id.slice(0, 12) +
+        ")" +
+        (remember ? " · PC 잠금 또는 앱 종료까지 이 기기 인증 생략" : ""),
+      () => this.group.available(id),
+      { device: id, remember },
+    );
+  }
   private battery(p: Peer) {
     this.deliver(p, {
       kind: "battery",
@@ -140,6 +265,7 @@ export class RemoteController {
   private snapshot(): GroupState {
     return {
       ...this.group.snapshot(),
+      remembered: this.authorization.remembered,
       powerState: this.powerGuard.state,
       connections: [...this.peers.values()].map((p) => ({
         sid: p.sid,
@@ -157,6 +283,15 @@ export class RemoteController {
       post(w, { kind: "group", value });
   }
   private changed() {
+    this.authorization.sync(this.group.id, (id) => this.group.active(id));
+    this.restore = this.restore.filter(({ device }) =>
+      this.group.active(device),
+    );
+    const waiting = this.grace.waiting;
+    if (this.grace.overdue) this.expireLinks();
+    this.grace.update(this.group.verified || !this.peers.size);
+    if (this.grace.waiting !== waiting)
+      for (const p of this.peers.values()) this.guideState(p);
     this.power();
     for (const id of this.lastTab.keys())
       if (!this.group.active(id)) this.lastTab.delete(id);
@@ -274,7 +409,11 @@ export class RemoteController {
     clearTimeout(p.timeout);
     p.binding?.close();
     p.host?.close();
-    this.viewers.get(p.win.id)?.exchange?.close();
+    const viewer = this.viewers.get(p.win.id);
+    if (viewer) {
+      viewer.folder = undefined;
+      viewer.exchange?.close();
+    }
     post(p.win, { kind: "stop", sid: p.sid, reason, reroute });
     this.group.result(p.ready ? "closed" : "failed");
     this.power();
@@ -367,8 +506,8 @@ export class RemoteController {
       localStun: binding?.url,
     });
   }
-  private async viewer(device: string, tab?: string) {
-    if (!this.group.available(device))
+  private async viewer(device: string, tab?: string, restore?: RestoreViewer) {
+    if (this.locked || (!restore && !this.group.available(device)))
       throw Error("안내 서버와 상대 기기의 연결을 확인하세요.");
     const existing = [...this.viewers.values()].find(
       (v) => v.device === device && v.tab === tab,
@@ -402,18 +541,28 @@ export class RemoteController {
     });
     if (this.offscreen)
       win.webContents.on("paint", ({ texture }) => texture?.release());
+    const repaint = new ViewerRepaint(win, post);
     this.viewers.set(win.id, {
       win,
+      locked: !!restore,
+      repaint,
       device,
       tab,
       online: this.group.available(device),
     });
+    if (restore) win.setBounds(restore.bounds);
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.on("page-title-updated", (e) => e.preventDefault());
-    win.on("minimize", () => post(win, { kind: "visible", value: false }));
-    win.on("restore", () => post(win, { kind: "visible", value: true }));
+    win.on("minimize", () => {
+      repaint.cancel();
+      post(win, { kind: "visible", value: false });
+    });
+    win.on("restore", () => repaint.schedule(true));
+    win.on("focus", () => repaint.schedule(false));
+    win.on("show", () => repaint.schedule(false));
+    win.on("responsive", () => repaint.schedule(true));
     // Without the guide we cannot send the signed close. Give the direct
     // channel one bounded chance to release control before renderer teardown.
     let finishing = false;
@@ -439,6 +588,7 @@ export class RemoteController {
     });
     win.webContents.on("render-process-gone", () => win.close());
     win.on("closed", () => {
+      repaint.cancel();
       this.windowChanged(win);
       this.viewers.delete(win.id);
     });
@@ -446,20 +596,71 @@ export class RemoteController {
       const dev =
         !app.isPackaged &&
         process.env.PASSPORT_DEV_URL === "http://127.0.0.1:5173";
-      await win.loadURL(
-        dev
-          ? "http://127.0.0.1:5173/#remote"
-          : "passport://app/index.html#remote",
-      );
-      if (!this.hidden && !win.isDestroyed()) win.show();
+      const url = dev ? "http://127.0.0.1:5173/" : "passport://app/index.html";
+      await win.loadURL(url + (restore ? "#remote-locked" : "#remote"));
+      if (!this.hidden && !win.isDestroyed()) {
+        if (restore?.maximized) win.maximize();
+        if (restore) win.showInactive();
+        else win.show();
+        if (restore?.minimized) win.minimize();
+      }
     } catch (e) {
-      win.destroy();
+      if (!win.isDestroyed()) win.destroy();
       throw e;
     }
   }
   private async request(win: BrowserWindow, msg: RemoteMessage) {
     const viewer = this.viewers.get(win.id);
     if (viewer) {
+      if (this.locked) throw Error("이 PC의 잠금을 해제하세요.");
+      if (viewer.locked && msg.kind !== "closeViewer") {
+        if (msg.kind === "lockedName")
+          return this.group.member(viewer.device)?.name;
+        if (msg.kind !== "unlockViewer")
+          throw Error("이 PC에서 본인 인증을 먼저 완료하세요.");
+        await this.authorizeConnection(
+          win,
+          viewer.device,
+          msg.remember === true,
+        );
+        viewer.locked = false;
+        return;
+      }
+      if (msg.kind === "diagnostics.send" || msg.kind === "diagnostics.save") {
+        const samples = diagnosticSamples.safeParse(msg.samples);
+        if (!samples.success)
+          throw Error("진단 기록의 형식이나 범위를 확인하세요.");
+        const report: DiagnosticReport = {
+          format: 1,
+          version: app.getVersion(),
+          platform: process.platform === "darwin" ? "darwin" : "win32",
+          samples: samples.data,
+        };
+        if (msg.kind === "diagnostics.send") {
+          if (!this.group.active(viewer.device))
+            throw Error("등록된 기기를 확인하세요.");
+          return this.group.sendDiagnostics(report);
+        }
+        const selection = await dialog.showSaveDialog(win, {
+          title: "진단 기록 저장",
+          defaultPath:
+            "Passport-Orbit-" +
+            new Date().toISOString().replace(/[:.]/g, "-") +
+            ".json",
+          filters: [{ name: "JSON", extensions: ["json"] }],
+        });
+        if (selection.canceled || !selection.filePath) return false;
+        await writeFile(
+          selection.filePath,
+          JSON.stringify(report, null, 2) + "\n",
+          { mode: 0o600 },
+        );
+        return true;
+      }
+      if (msg.kind === "viewer-frame") {
+        viewer.repaint.painted(msg.frame);
+        return;
+      }
       if (msg.kind === "closeViewer") {
         win.close();
         return;
@@ -522,12 +723,18 @@ export class RemoteController {
         case "guide.reconnect":
           return this.group.reconnect();
         case "guide.invite":
+          await this.authorize(
+            win,
+            "Passport 기기 연결키 발급",
+            () => this.group.verified,
+          );
           return this.group.invite();
         case "guide.cancel":
           return this.group.cancelInvite();
         case "relocate":
           return this.group.relocate(msg.text.trim());
         case "forget":
+          this.authorization.clear();
           return this.group.forget();
         case "options":
           return this.group.setOptions(msg.receiving, msg.power);
@@ -543,12 +750,44 @@ export class RemoteController {
           this.lastWake = now;
           return sendWake(target);
         }
-        case "approve":
         case "reject":
-        case "remove":
           return this.group.manage(msg.kind, msg.id);
-        case "connect":
+        case "approve":
+        case "remove": {
+          const action = msg.kind;
+          const target = () =>
+            action === "approve"
+              ? this.group.snapshot().requests.find((d) => d.id === msg.id)
+              : this.group.member(msg.id);
+          const peer = target();
+          if (!peer) throw Error("기기 목록이 바뀌었습니다.");
+          await this.authorize(
+            win,
+            (action === "approve"
+              ? "Passport 기기 승인"
+              : "Passport 기기 등록 해제") +
+              " · " +
+              peer.name +
+              " (" +
+              peer.id.slice(0, 12) +
+              ")",
+            () => this.group.verified && target()?.name === peer.name,
+          );
+          if (action === "remove") this.authorization.revoke(peer.id);
+          return this.group.manage(action, peer.id);
+        }
+        case "auth.forget":
+          this.authorization.revoke(msg.id);
+          this.notify();
+          return;
+        case "connect": {
+          const existing = [...this.viewers.values()].find(
+            (v) => v.device === msg.id && !v.tab,
+          );
+          if (!existing)
+            await this.authorizeConnection(win, msg.id, msg.remember === true);
           return this.viewer(msg.id);
+        }
         case "reclaim":
           for (const id of this.access.owners.keys()) this.localInput(id);
           return;
@@ -563,11 +802,44 @@ export class RemoteController {
       }
     }
     const p = this.peers.get(msg.sid);
+    if (this.grace.overdue) {
+      this.expireLinks();
+      throw Error("안내 서버에서 기기 등록 상태를 다시 확인하세요.");
+    }
     if (!p || p.win !== win || !this.group.active(p.device))
       throw Error("종료된 연결입니다.");
     if (viewer?.exchange && p.ready) {
       const exchange = viewer.exchange;
+      if (msg.kind === "folder.pick") {
+        const choice = await dialog.showOpenDialog(win, {
+          title: "이 원격 창에서 사용할 내 폴더 선택",
+          properties: ["openDirectory", "createDirectory"],
+        });
+        if (choice.canceled || !choice.filePaths[0]) return;
+        const folder = await ViewerFolder.open(choice.filePaths[0]);
+        if (this.peers.get(p.sid) !== p || viewer.exchange !== exchange)
+          throw Error("연결이 변경되었습니다.");
+        viewer.folder = folder;
+        return folder.endpoint;
+      }
+      if (msg.kind === "folder.close") {
+        if (viewer.folder?.endpoint.id === msg.id) viewer.folder = undefined;
+        return;
+      }
+      const folder = viewer.folder;
+      if (folder && msg.kind === "folder.list")
+        return folder.list(msg.id, msg.path, msg.recursive === true);
+      if (folder && msg.kind === "folder.create")
+        return folder.create(msg.id, msg.path, msg.name, msg.action);
       if (msg.kind === "file.start") {
+        if (msg.folder !== undefined) {
+          if (!folder) throw Error("이 기기의 폴더를 다시 선택하세요.");
+          return exchange.execute(msg.kind, {
+            path: await folder.file(msg.folder, msg.path, msg.name),
+            write: msg.write === true,
+            size: msg.size,
+          });
+        }
         const file =
           msg.write === true
             ? (
@@ -613,6 +885,7 @@ export class RemoteController {
           this.group.result("connected");
           this.notify();
           p.host?.refresh();
+          this.guideState(p);
           this.power();
           if (p.host) this.battery(p);
         }
@@ -636,6 +909,10 @@ export class RemoteController {
   }
   dispose() {
     this.suspended = true;
+    this.authorization.clear();
+    this.restore = [];
+    this.grace.update(true);
+    for (const { repaint } of this.viewers.values()) repaint.cancel();
     clearTimeout(this.refreshing);
     for (const p of this.peers.values()) this.drop(p, "Passport 종료");
     this.group.stop();
@@ -644,6 +921,8 @@ export class RemoteController {
     powerMonitor.off("on-battery", this.onBattery);
     powerMonitor.off("suspend", this.suspend);
     powerMonitor.off("resume", this.resume);
+    powerMonitor.off("lock-screen", this.lock);
+    powerMonitor.off("unlock-screen", this.unlock);
     this.powerGuard.dispose();
   }
 }

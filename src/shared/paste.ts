@@ -2,6 +2,15 @@ import type { ShellId } from "./terminal-config";
 import { psQuote } from "./powershell";
 import { InputBudget, pasteTextLimit } from "./terminal-input";
 
+export const pasteImageLimit = 20 * 1024 * 1024;
+export const pastePixelLimit = 64_000_000;
+export const pasteImageSizeMessage =
+  "붙여넣을 이미지는 20 MiB 이하여야 합니다.";
+export const pasteImagePixelMessage =
+  "이미지가 손상되었거나 6400만 픽셀을 초과했습니다.";
+export const sshPasteMessage =
+  "SSH 터미널에는 파일·이미지를 먼저 원격으로 업로드한 뒤 원격 경로를 입력하세요.";
+
 export const sshFileDropMessage =
   "SSH 터미널에서는 파일·폴더 드래그앤드롭을 지원하지 않습니다.";
 

@@ -10,6 +10,8 @@ import { createSocket } from "node:dgram";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
+import { measure } from "./typing.mjs";
+import { checkDiagnostics } from "./diagnostics.mjs";
 const { product, expected } = await import(
   pathToFileURL(path.resolve(process.argv[2], "station.mjs"))
 );
@@ -187,6 +189,35 @@ async function main() {
   record += "hold";
   await exact();
   console.log("PASS verified 100% loss with 1.8s stall and exact recovery");
+  if (process.argv.includes("--typing")) {
+    for (const [loss, rtt] of [
+      [0, 80],
+      [2, 80],
+    ]) {
+      condition(loss, rtt);
+      console.log("Simulated network", { loss, rtt });
+      await measure(view, Buffer.byteLength(record), 20, 90);
+      record += "a".repeat(90);
+      await exact();
+    }
+    condition(0);
+    await wait(800);
+    await exact();
+    if (process.argv.includes("--diagnostics")) {
+      await checkDiagnostics(
+        host,
+        viewer,
+        view,
+        process.argv.includes("--old-guide"),
+      );
+      await exact();
+    }
+    console.log(
+      "PASS delayed typing with packet loss, exact input, no replay",
+      counts(),
+    );
+    return;
+  }
   const totalBytes = () => sides[0].udpBytes + sides[1].udpBytes;
   const initialBytes = totalBytes();
   for (const [loss, rtt] of [

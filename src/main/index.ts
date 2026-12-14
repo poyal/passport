@@ -91,7 +91,11 @@ import type { AppliedEnvironment } from "../shared/terminal-config";
 import { ActivityBanners } from "./activity-banners";
 import { prepareTerminalClipboard } from "./terminal-clipboard";
 import { prepareTerminalDrop } from "./terminal-drop";
-import { sshFileDropMessage } from "../shared/paste";
+import {
+  pasteImagePixelMessage,
+  pastePixelLimit,
+  sshFileDropMessage,
+} from "../shared/paste";
 import { terminalLinkURL } from "./terminal-links";
 import { platform } from "./platform";
 import { prepareLaunch, previewEnvironment } from "./startup";
@@ -369,6 +373,13 @@ function startSessionLog(id: string) {
 }
 let quitting = false;
 const clipboardInputBudget = new InputBudget();
+function clipboardPNG(bytes: Buffer) {
+  const image = nativeImage.createFromBuffer(bytes);
+  const size = image.getSize();
+  if (image.isEmpty() || size.width * size.height > pastePixelLimit)
+    throw new Error(pasteImagePixelMessage);
+  return image.toPNG();
+}
 let shutdown: Promise<void> | undefined;
 let shutdownComplete = false;
 const emit = (event: AppEvent, replay = false) => {
@@ -744,7 +755,11 @@ const schemas: Record<Call, z.ZodType> = {
     previousId: idSchema.optional(),
   }),
   "files.close": idObject,
-  "files.list": z.object({ id: idSchema, path: pathSchema }),
+  "files.list": z.object({
+    id: idSchema,
+    path: pathSchema,
+    recursive: z.boolean().optional(),
+  }),
   "files.action": z.object({
     id: idSchema,
     action: z.enum(["mkdir", "touch", "rename", "delete", "chmod"]),
@@ -1444,7 +1459,7 @@ async function call<K extends Call>(
       endpointOwners.delete(i.id);
       return;
     case "files.list":
-      return files.list(i.id, i.path);
+      return files.list(i.id, i.path, i.recursive);
     case "files.action":
       if (transfers.busy(i.id))
         throw new Error("전송 완료 후 파일을 변경해 주세요.");
@@ -1528,15 +1543,7 @@ async function call<K extends Call>(
         return await prepareTerminalClipboard({
           read: () => clipboard.read(),
           readNativeFiles: platform.clipboard.readNativeFiles,
-          toPNG: (bytes) => {
-            const image = nativeImage.createFromBuffer(bytes);
-            const size = image.getSize();
-            if (image.isEmpty() || size.width * size.height > 64_000_000)
-              throw new Error(
-                "이미지가 손상되었거나 6400만 픽셀을 초과했습니다.",
-              );
-            return image.toPNG();
-          },
+          toPNG: clipboardPNG,
           userData: app.getPath("userData"),
           platform: process.platform,
           shell: local?.launch?.snapshot.shell,
@@ -2537,6 +2544,14 @@ void app
         windows,
         owners,
         states,
+        images: {
+          userData: app.getPath("userData"),
+          toPNG: clipboardPNG,
+          shell: (id) => {
+            const local = locals.sessions.get(id);
+            return local?.alive ? local.launch?.snapshot.shell : undefined;
+          },
+        },
         document: () => (documentCache ??= store.read()),
         moving: (id) => moves.has(id),
         jobs: () => transfers.jobs,

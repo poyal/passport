@@ -1,14 +1,39 @@
+import { z } from "zod";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
+import { Diagnostics } from "./diagnostics";
 const bridge = window.remotePassport;
 // Recover short route changes quickly and still cover a minute-long outage.
 const reconnectDelays = [1000, 2000, 4000, 8000, 12000, 15000, 15000, 15000];
+// Device identity, connection status and window visibility belong to this PC.
+const workspaceEvents = new Set([
+  "workspace",
+  "unread",
+  "battery",
+  "host-guide",
+  "invalidate",
+  "jobs",
+]);
+const streamEvents = new Set(["screen", "size", "output", "control", "retry"]);
+const leaseId = z.uuidv4();
+type Take = { id: string; lease?: string };
+type Probe = { first: number; second?: number; timer: number };
 export class Client {
+  readonly diagnostics = new Diagnostics();
   private link?: Link;
+  private taking = new Map<string, Take>();
+  // A local reclaim outlives a tab switch, a new stream, or a network retry
+  // in this viewer. A restarted terminal has a different generation.
+  readonly reclaimed = new Map<string, string>();
   private seq = 0;
   private pending = new Map<
     number,
-    { resolve: (v: any) => void; reject: (e: Error) => void; timeout: number }
+    {
+      resolve: (v: any) => void;
+      reject: (e: Error) => void;
+      timeout: number;
+      timing?: { sent?: number };
+    }
   >();
   private off: () => void;
   private closed = false;
@@ -18,6 +43,8 @@ export class Client {
   private connecting = false;
   private prior?: { ids: string[]; instance: string };
   private retry?: number;
+  private probe?: Probe;
+  readonly repaints = new Set<() => void>();
   private leave = () => {
     if (this.established) this.link?.send({ kind: "leave" });
   };
@@ -35,10 +62,18 @@ export class Client {
         return;
       }
       if (msg.kind === "visible") {
+        if (!msg.value) this.stopProbe();
         this.event(msg);
         return;
       }
+      if (msg.kind === "viewer-redraw") {
+        this.diagnostics.add("recoveries");
+        this.event(msg);
+        if (msg.check) this.checkPeer();
+        return;
+      }
       if (msg.sid !== this.link?.sid) return;
+      if (msg.kind === "local-guide") this.event(msg);
       if (msg.kind === "leave") this.leave();
       if (msg.kind === "answer") this.link?.accept(msg.sdp);
       if (msg.kind === "stop") {
@@ -49,14 +84,50 @@ export class Client {
       }
     });
   }
+  private stopProbe() {
+    if (!this.probe) return;
+    clearTimeout(this.probe.timer);
+    this.probe = undefined;
+    if (!this.closed) this.event({ kind: "checking", value: false });
+  }
+  private checkPeer() {
+    const link = this.link;
+    if (!link) return this.online();
+    // Wait for the first workspace so retire keeps its reserved first slot.
+    if (this.closed || this.prior || !this.established || this.probe) return;
+    const probe: Probe = {
+      first: ++this.seq,
+      timer: window.setTimeout(() => {
+        if (this.probe !== probe || this.link !== link) return;
+        // Only this read-only request can be repeated. Keepalives alone
+        // cannot prove that the host can still process workspace actions.
+        probe.second = ++this.seq;
+        probe.timer = window.setTimeout(() => {
+          if (this.probe === probe && this.link === link) {
+            console.warn("[Orbit] workspace did not answer either probe");
+            link.close("상대 기기 응답 없음 · 다시 연결 중");
+          }
+        }, 7000);
+        link.send({ kind: "probe", seq: probe.second });
+      }, 5000),
+    };
+    this.probe = probe;
+    this.event({ kind: "checking", value: true });
+    link.send({ kind: "probe", seq: probe.first });
+  }
   private reset(reason: string) {
+    if (this.established && !this.prior && !this.closed)
+      this.diagnostics.add("disconnects");
+    this.stopProbe();
     this.link = undefined;
     this.prior = undefined;
     for (const req of this.pending.values()) {
       clearTimeout(req.timeout);
+      if (req.timing) this.diagnostics.add("failures");
       req.reject(Error("연결 끊김 · 실행 결과를 확인하세요."));
     }
     this.pending.clear();
+    this.taking.clear();
     this.listeners.clear();
     if (this.closed) return;
     const retryable =
@@ -100,10 +171,16 @@ export class Client {
       this.event({ kind: "name", name, tab });
       const link = (this.link = new Link(
         sid,
-        (msg) => this.receive(msg),
-        (reason) => this.reset(reason),
+        (msg) => {
+          if (this.link === link) this.receive(msg);
+        },
+        (reason) => {
+          if (this.link === link) this.reset(reason);
+        },
         (text) => this.event({ kind: "stats", text }),
         stun,
+        undefined,
+        this.diagnostics,
       ));
       void link.start();
     } catch (e) {
@@ -113,17 +190,60 @@ export class Client {
     }
   }
   private receive(msg: RemoteMessage) {
+    if (msg.kind === "guide-expired") {
+      this.link?.close("상대 PC의 안내 서버 재연결 대기 중");
+      return;
+    }
     if (msg.kind === "reply") {
       const req = this.pending.get(msg.seq);
+      const probe = this.probe;
+      // A 1.5.1 host replies with an unsupported-operation error. That
+      // reply, or a reply to a newer request, also proves responsiveness.
+      if (
+        probe &&
+        Number.isSafeInteger(msg.seq) &&
+        (msg.seq === probe.first ||
+          msg.seq === probe.second ||
+          (req && msg.seq > probe.first))
+      )
+        this.stopProbe();
       if (!req) return;
       this.pending.delete(msg.seq);
       clearTimeout(req.timeout);
+      if (req.timing) {
+        if (msg.error) this.diagnostics.add("failures");
+        else if (req.timing.sent !== undefined)
+          this.diagnostics.reply(
+            performance.now() - req.timing.sent,
+            msg.hostMs,
+          );
+      }
       if (msg.error) req.reject(Error(String(msg.error)));
       else req.resolve(msg.value);
-    } else if (typeof msg.stream === "string")
+    } else if (typeof msg.stream === "string") {
+      if (!streamEvents.has(msg.kind)) return;
+      const take = this.taking.get(msg.stream);
+      if (msg.kind === "control" && msg.lease !== undefined) {
+        // The host sends the grant before it acknowledges the take request.
+        // Only the matching successful request can enable keyboard input.
+        if (take && take.id === msg.id && !take.lease) {
+          const result = leaseId.safeParse(msg.lease);
+          if (result.success) take.lease = result.data;
+        }
+        return;
+      }
+      if (
+        (msg.kind === "control" || msg.kind === "retry") &&
+        take?.id === msg.id
+      )
+        this.taking.delete(msg.stream);
       this.listeners.get(msg.stream)?.(msg);
-    else {
+    } else {
+      if (msg.stream !== undefined || !workspaceEvents.has(msg.kind)) return;
       if (msg.kind === "workspace") {
+        for (const [id, generation] of this.reclaimed)
+          if (msg.value?.sessions?.[id]?.generation !== generation)
+            this.reclaimed.delete(id);
         // The first workspace proves that the host has accepted this link.
         // Queue retirement before React mounts panels and requests a watch.
         if (this.prior) {
@@ -137,79 +257,77 @@ export class Client {
       this.event(msg);
     }
   }
-  call<T = any>(kind: string, input?: unknown): Promise<T> {
+  async take(id: string, stream: string) {
+    const listener = this.listeners.get(stream);
+    if (!listener || this.taking.has(stream)) return;
+    const request: Take = { id };
+    this.taking.set(stream, request);
+    try {
+      await this.call("take", { id, stream });
+      if (
+        this.taking.get(stream) !== request ||
+        this.listeners.get(stream) !== listener
+      )
+        return;
+      if (!request.lease) throw Error("조작권을 확인할 수 없습니다.");
+      listener({ kind: "control", id, stream, lease: request.lease });
+    } finally {
+      if (this.taking.get(stream) === request) this.taking.delete(stream);
+    }
+  }
+  call<T = any>(kind: string, input?: unknown, startedAt?: number): Promise<T> {
     const seq = ++this.seq;
     return new Promise((resolve, reject) => {
-      if (!this.link || this.pending.size >= 480)
+      const timing: { sent?: number } | undefined =
+        kind === "input" ? {} : undefined;
+      if (!this.link || this.pending.size >= 480) {
+        if (timing) this.diagnostics.add("failures");
         return reject(Error("연결 상태와 입력 대기량을 확인하세요."));
+      }
       const timeout = window.setTimeout(() => {
         this.pending.delete(seq);
+        if (timing) this.diagnostics.add("failures");
         reject(Error("응답 시간 초과 · 작업 결과를 확인하세요."));
       }, 45000);
-      this.pending.set(seq, { resolve, reject, timeout });
-      this.link.send({ seq, kind, input });
+      this.pending.set(seq, { resolve, reject, timeout, timing });
+      const packet = { seq, kind, input };
+      if (!timing) this.link.send(packet);
+      else {
+        const start = startedAt ?? performance.now();
+        this.diagnostics.peak("pending", this.pending.size);
+        this.link.send(packet, () => {
+          timing.sent = performance.now();
+          this.diagnostics.add("inputs");
+          this.diagnostics.peak("queueMs", timing.sent - start);
+        });
+      }
     });
   }
   close() {
     this.closed = true;
+    this.stopProbe();
     window.removeEventListener("online", this.online);
     window.removeEventListener("beforeunload", this.leave);
     clearTimeout(this.retry);
     this.off();
     this.link?.close();
   }
-  async copyFile(
-    id: string,
-    path: string,
-    name: string | undefined,
-    progress: (done: number, total: number) => void,
-    signal: AbortSignal,
-  ) {
-    const sid = this.link?.sid;
-    if (!sid) throw Error("연결이 종료되었습니다.");
-    const local = (kind: string, input: object) =>
-      bridge.request({ kind, ...input, sid });
-    const remote = (kind: string, input: object) =>
-      sid === this.link?.sid
-        ? this.call(kind, { ...input, id, path })
-        : Promise.reject(Error("연결이 변경되었습니다."));
-    const read = name ? remote : local,
-      write = name ? local : remote;
-    const source = await read("file.start", { name, write: false });
-    if (!source) return;
-    let finished = false;
-    let target;
-    try {
-      target = await write("file.start", {
-        name: source.name,
-        size: source.size,
-        write: true,
-      });
-      if (!target) return;
-      let offset = 0;
-      while (offset < source.size) {
-        if (signal.aborted || sid !== this.link?.sid) throw Error("전송 취소");
-        const part = await read("file.part", { token: source.token, offset });
-        const ack = await write("file.part", {
-          token: target.token,
-          offset,
-          data: part.data,
-        });
-        if (ack.offset !== part.offset || part.offset <= offset)
-          throw Error("파일 크기가 일치하지 않습니다.");
-        offset = part.offset;
-        progress(offset, source.size);
-      }
-      if (signal.aborted || sid !== this.link?.sid) throw Error("전송 취소");
-      await read("file.end", { token: source.token, offset });
-      finished = true;
-      await write("file.end", { token: target.token, offset });
-      target = undefined;
-    } finally {
-      if (target)
-        await write("file.abort", { token: target.token }).catch(() => {});
-      if (!finished)
-        await read("file.abort", { token: source.token }).catch(() => {});
-    }
+  fileChannel() {
+    const link = this.link;
+    if (!link || this.prior) throw Error("연결이 종료되었습니다.");
+    const check = () => {
+      if (this.closed || this.link !== link)
+        throw Error("연결이 변경되었습니다.");
+    };
+    return {
+      local: async (kind: string, input: object) => {
+        check();
+        return bridge.request({ ...input, kind, sid: link.sid });
+      },
+      peer: async (kind: string, input: object) => {
+        check();
+        return this.call(kind, input);
+      },
+    };
   }
 }

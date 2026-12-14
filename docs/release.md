@@ -57,6 +57,8 @@ npm run release:check
 
 ## 2. 후보 검증
 
+`release:verify`는 `npm ci` 다음에 `dependency-security` 검사를 기록합니다. 설치 버전 불일치, npm 보안 조회 실패 또는 high·critical 등급 공지가 있으면 검증을 중단합니다. `release:publish -- --execute`도 게시 전에 같은 잠금 파일을 다시 조회합니다. 이 단계에는 npm 레지스트리 접근이 필요합니다. 이전에 생성한 검증 기록에 해당 단계가 없으면 새 검증을 진행하세요.
+
 개발 중 숨김 리허설은 다음 명령을 사용합니다. 변경 중인 소스도 검사할 수 있지만 결과는 게시 불가입니다.
 
 ```sh
