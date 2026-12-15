@@ -598,12 +598,12 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     mode: "hidden",
   });
   assert.equal(coverage.passed, 117);
-  assert.equal(coverage.skipped, 11);
+  assert.equal(coverage.skipped, 12);
   assert.equal(
     coverage.tests.filter(
       (test) => test.skipReason === "not applicable on darwin",
     ).length,
-    6,
+    7,
   );
   assert.equal(
     coverage.tests.filter((test) =>
@@ -615,6 +615,7 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     platform: "win32",
     mode: "hidden",
   });
+  assert.equal(windows.passed, 118);
   assert.equal(windows.skipped, 11);
   assert.equal(
     windows.tests.filter(
@@ -755,7 +756,7 @@ for (const feature of ["docker", "stress", "throughput", "native-ai"]) {
       guiReport("darwin", "hidden", [feature]),
       { platform: "darwin", mode: "hidden", optional: [feature] },
     );
-    assert.equal(coverage.skipped, feature === "stress" ? 9 : 10);
+    assert.equal(coverage.skipped, feature === "stress" ? 10 : 11);
   });
 }
 

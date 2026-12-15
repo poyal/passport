@@ -20,6 +20,11 @@
   --pending-bg: #342b1d;
   --pending-line: #806333;
   --shadow: 0 18px 60px #0007;
+  --toolbar-size: 28px;
+  --toolbar-gap: 4px;
+  /* Align with the workspace padding, pane border and header padding. */
+  --toolbar-inset: 14px;
+  --action-size: 34px;
   --space-control: 8px;
   --space-help: 12px;
   --space-field: 16px;
@@ -212,11 +217,16 @@ small {
   background: var(--line);
   margin: 20px 0;
 }
-.icon-button {
-  width: 28px;
-  height: 28px;
-  padding: 5px;
+.icon-button,
+.share-format-toolbar button {
+  width: var(--toolbar-size);
+  height: var(--toolbar-size);
+  padding: 0;
   flex-shrink: 0;
+}
+:is(.icon-button, .share-icon-button) > svg {
+  width: 16px;
+  height: 16px;
 }
 .icon-button.active,
 .icon-button.favorite {
@@ -250,6 +260,15 @@ small {
 }
 .form-row > .small-field {
   flex: 0 0 78px;
+}
+.folder-field > input {
+  flex: 1;
+}
+.folder-field > :is(input, button) {
+  height: 36px;
+}
+.folder-field > .icon-button {
+  width: 36px;
 }
 .dot {
   display: inline-block;
@@ -325,9 +344,20 @@ small {
   height: 44px;
   flex-shrink: 0;
   border-bottom: 1px solid var(--line);
-  padding: 0 12px;
+  padding: 0 var(--toolbar-inset);
   background: var(--panel);
   -webkit-app-region: drag;
+}
+.window-actions,
+.workspace-bar > .row:last-child,
+.files-toolbar > .row:last-child {
+  gap: var(--toolbar-gap);
+  flex-shrink: 0;
+}
+.activity-button:has(small) {
+  width: auto;
+  padding: 0 6px;
+  gap: var(--toolbar-gap);
 }
 .app-titlebar button,
 .app-titlebar .workspace-tab {
@@ -395,8 +425,6 @@ small {
   margin: 0 5px;
 }
 .workspace-tab .icon-button {
-  width: 24px;
-  height: 24px;
   margin-right: 4px;
 }
 .tabs .fixed {
@@ -725,19 +753,30 @@ summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 15px;
+  padding: 0 var(--toolbar-inset);
   border-bottom: 1px solid var(--line);
   gap: 12px;
 }
 .workspace-bar.colored {
   background: color-mix(in srgb, var(--tab-color) 10%, var(--bg));
 }
+.workspace-bar > .row:first-child {
+  min-width: 0;
+}
 .workspace-bar strong {
   font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.workspace-bar button {
+.workspace-bar button,
+.workspace-bar .pill {
+  flex-shrink: 0;
+}
+.workspace-bar button:not(.icon-button) {
+  height: var(--toolbar-size);
   font-size: 11px;
-  padding: 5px 9px;
+  padding: 0 9px;
 }
 .workspace-bar button.active {
   color: var(--accent);
@@ -798,7 +837,7 @@ summary {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--toolbar-gap);
   padding: 0 5px 0 10px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -821,15 +860,12 @@ summary {
   white-space: nowrap;
 }
 .pane-title > span {
+  flex: 1;
   font-family: "JetBrains Mono", monospace;
   font-size: 9px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.pane-header .icon-button {
-  width: 23px;
-  height: 24px;
 }
 .pane-header .dot {
   width: 5px;
@@ -921,19 +957,16 @@ summary {
   background: transparent;
   padding: 4px;
   font-size: 11px;
-  height: 24px;
+  height: var(--toolbar-size);
 }
 .terminal-search {
   position: absolute;
   inset: 0 0 auto;
   height: 34px;
-  padding: 3px 10px;
+  gap: var(--toolbar-gap);
+  padding: 0 5px 0 10px;
   border-bottom: 1px solid var(--line);
   z-index: 5;
-}
-.terminal-search .icon-button {
-  width: 24px;
-  height: 24px;
 }
 .search-count {
   flex-shrink: 0;
@@ -1293,7 +1326,13 @@ summary {
 }
 .files-toolbar button {
   font-size: 11px;
-  padding: 7px 9px;
+  padding: 0 9px;
+}
+.files-toolbar :is(button, select),
+.file-panel-header :is(button, select),
+.path-toolbar form {
+  height: var(--toolbar-size);
+  padding-block: 0;
 }
 .file-panels {
   flex: 1;
@@ -1323,7 +1362,7 @@ summary {
   height: 58px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--toolbar-gap);
   padding: 0 16px;
   background: var(--panel);
   flex-shrink: 0;
@@ -1345,14 +1384,14 @@ summary {
   padding: 5px;
   font-size: 12px;
 }
-.file-panel-header button {
+.file-panel-header button:not(.icon-button) {
   font-size: 11px;
-  padding: 5px;
+  padding: 0 5px;
 }
 .path-toolbar {
   display: flex;
   flex-shrink: 0;
-  gap: 2px;
+  gap: var(--toolbar-gap);
   align-items: center;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
@@ -1371,12 +1410,13 @@ summary {
 }
 .path-toolbar input {
   width: 100%;
+  height: 100%;
   font:
     11px "JetBrains Mono",
     monospace;
   border: 0;
   background: transparent;
-  padding: 8px 0;
+  padding: 0;
 }
 .file-filter {
   display: flex;
@@ -3132,7 +3172,10 @@ select:disabled {
   flex-direction: column;
   overflow: hidden;
 }
-.terminal-chooser-modal:has(.connection-chooser) > :not(.connection-chooser) {
+/* These children only participate in flex sizing in the host list.
+   A :has() ancestor above a universal child forces style checks on every
+   text measurement in xterm, even when this dialog is closed. */
+.terminal-chooser-modal > :not(.connection-chooser) {
   flex-shrink: 0;
 }
 .terminal-chooser-modal:has(.connection-chooser) .connection-chooser {
@@ -3339,13 +3382,13 @@ select:disabled {
   min-width: 0;
 }
 .shortcut-actions > button {
-  height: 34px;
+  height: var(--action-size);
   padding-top: 0;
   padding-bottom: 0;
   min-width: 0;
 }
 .shortcut-actions > .icon-button {
-  width: 34px;
+  width: var(--action-size);
 }
 .shortcut-key {
   min-width: 0;
@@ -3440,8 +3483,8 @@ select:disabled {
 .workspace-sidebar .workspace-tab > .workspace-select {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 3px;
+  gap: var(--toolbar-gap);
+  padding: 5px 2px;
 }
 .workspace-sidebar .workspace-tab .workspace-name {
   min-width: 0;
@@ -3844,7 +3887,7 @@ select:disabled {
   flex-direction: column;
   overflow: hidden;
 }
-.sharing-view:has(.share-inbox-card) > :not([role="tabpanel"]) {
+.sharing-view > :not([role="tabpanel"]) {
   flex-shrink: 0;
 }
 .sharing-view:has(.share-inbox-card) > [role="tabpanel"] {
@@ -4256,10 +4299,13 @@ select:disabled {
   line-height: 1.7;
   margin: 10px 0 0;
 }
-.sharing-view .share-icon-button {
-  width: 34px;
-  height: 34px;
+.share-icon-button {
+  width: var(--action-size);
+  height: var(--action-size);
+  flex-shrink: 0;
   padding: 0;
+}
+.sharing-view .share-icon-button {
   background: transparent;
 }
 .share-icon-button:hover {
@@ -4459,11 +4505,6 @@ select:disabled {
   gap: 6px;
   flex-shrink: 0;
 }
-.sharing-settings .share-icon-button {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-}
 .sharing-settings .share-icon-button[title="친구 삭제"]:hover {
   color: var(--danger);
 }
@@ -4654,13 +4695,12 @@ select:disabled {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--toolbar-gap);
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
 .share-format-toolbar button {
-  padding: 7px;
   border: 0;
   background: transparent;
   border-radius: 5px;

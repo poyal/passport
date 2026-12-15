@@ -66,6 +66,9 @@ import {
   interpolate,
 } from "../shared/advanced";
 import icon from "../../assets/app-icon.png";
+const findPane = (doc: PassportDocument | undefined, id: string) =>
+  doc?.workspaces.flatMap((w) => panes(w.root)).find((p) => p.id === id);
+
 type Request =
   | {
       type: "ask" | "confirm";
@@ -246,8 +249,10 @@ export function App() {
         const work =
           event.kind === "resume-checkpoint"
             ? checkpointTerminal(event.id)
-            : restoreTerminal(event.screen, () =>
-                cancelledResume.has(event.token),
+            : restoreTerminal(
+                event.screen,
+                () => cancelledResume.has(event.token),
+                findPane(bootRef.current?.document, event.id)?.local?.shell,
               ).then(() => undefined);
         void work
           .then((screen) => {
@@ -539,9 +544,7 @@ export function App() {
           ["connected", "connecting"].includes(statusRef.current[id]?.status))
       )
         return;
-      const pane = doc.workspaces
-        .flatMap((w) => panes(w.root))
-        .find((p) => p.id === id);
+      const pane = findPane(doc, id);
       if (pane?.local) {
         ensureTerminal(id);
         await api.call("session.connect", { id, hostId, onlyIfDisconnected });

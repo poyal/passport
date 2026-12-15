@@ -129,6 +129,7 @@ async function launchProfile(dir, product, presentation) {
       const quote = (s) => "'" + s.replaceAll("'", win ? "''" : "'\\''") + "'";
       let args = [process.execPath, path.join(payload, "fixture.mjs"), folder];
       if (history) args.push("--history");
+      if (history === "dense") args.push("--dense");
       if (win && product && nativePaste) {
         // Node's Windows console reader is too slow for the 4 MiB boundary.
         const receiver = path.join(folder, "receiver.exe");

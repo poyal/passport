@@ -221,10 +221,12 @@
         "terminal-unicode.zsh-edit",
         "terminal-unicode.ssh-screen",
         "session-resume.lazy-history",
+        "session-resume.windows-bash-input",
         "session-resume.agent-options",
         "session-resume.restart-after-enable"
       ],
       "outcomes": [
+        "Windows 내장 Bash 프로파일을 복원한 뒤 이전 출력 스크롤, 새 프롬프트 포커스와 자동완성 중 입력을 확인합니다.",
         "한글·이모지 폭과 UTF-8 경계, 복원 경쟁 상태, 실제 렌더 지연과 메모리 상한"
       ]
     },

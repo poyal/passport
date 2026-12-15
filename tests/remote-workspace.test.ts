@@ -253,7 +253,7 @@ function fixture() {
       await request("take");
       return messages.find((m) => m.kind === "control")?.lease;
     };
-    return { session, messages, request, attach };
+    return { session, messages, request, attach, stream };
   };
   return { env, invoke, id, tab, access, open };
 }
@@ -274,6 +274,46 @@ it("only requests terminal history for an explicit live watch of the right gener
     expect.objectContaining({ kind: "attach", id, history: true }),
   );
   peer.session.close();
+});
+
+it("accepts history only for a ready progressive watch and the current request", async () => {
+  const { env, open, id, invoke } = fixture();
+  const { session, messages, request, stream } = open();
+  const start = { action: "start", run: randomUUID(), hashes: [] };
+  const frame = (kind: string, run?: string) =>
+    session.frame(1, { kind: "frame", id, stream, frame: { kind, run } });
+  expect(describe(env).progressiveHistory).toBe(true);
+  await request("watch", { history: true });
+  frame("screen");
+  expect((await request("history", start)).error).toBeTruthy();
+  await request("watch", { history: true, progressive: true });
+  expect((await request("history", start)).error).toBeTruthy();
+  frame("screen");
+  for (const fields of [
+    { stream: randomUUID() },
+    { generation: randomUUID() },
+    { hashes: ["invalid"] },
+    { hashes: Array(1025).fill("") },
+  ])
+    expect(
+      (await request("history", { ...start, ...fields })).error,
+    ).toBeTruthy();
+  expect((await request("history", start)).error).toBeUndefined();
+  expect(env.windows.get(1)!.webContents.send).toHaveBeenLastCalledWith(
+    "remote:event",
+    expect.objectContaining({ kind: "history", id, stream, ...start }),
+  );
+  frame("history", randomUUID());
+  frame("history", start.run);
+  expect(
+    (await request("history", { action: "ack", run: randomUUID(), index: 0 }))
+      .error,
+  ).toBeTruthy();
+  await request("history", { action: "cancel", run: start.run });
+  frame("history", start.run);
+  expect(messages.filter((m) => m.kind === "history")).toHaveLength(1);
+  expect(invoke).not.toHaveBeenCalled();
+  session.close();
 });
 
 it("answers wake probes without changing a watch, lease or live session", async () => {

@@ -294,6 +294,114 @@ test("restores history and cwd only when a saved tab is selected and preserves e
   }
 });
 
+test("restores a Windows Bash profile with editable input and separate scrollback", async () => {
+  test.skip(process.platform !== "win32", "Requires Passport Bash and ConPTY.");
+  test.setTimeout(75000);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "passport-resume-bash-"));
+  const launch = (label: string) =>
+    electron.launch({
+      executablePath: process.env.PASSPORT_E2E_EXECUTABLE,
+      args: process.env.PASSPORT_E2E_EXECUTABLE ? [] : ["."],
+      env: {
+        ...process.env,
+        PASSPORT_DATA_DIR: path.join(dir, "app"),
+        PASSPORT_DISABLE_UPDATE_CHECK: "1",
+        HOME: dir,
+        XDG_CACHE_HOME: path.join(dir, ".cache"),
+        XDG_STATE_HOME: path.join(dir, ".state"),
+        PROMPT_LABEL: label,
+      },
+    });
+  try {
+    await fs.writeFile(
+      path.join(dir, ".bash_profile"),
+      'HISTFILE=/dev/null\nPS1="$PROMPT_LABEL> "\n',
+    );
+    const first = await launch("OLD");
+    try {
+      const page = await first.firstWindow();
+      await page.waitForSelector(".home-view");
+      await page.evaluate(async (cwd) => {
+        const { document } = await window.passport.call("bootstrap", undefined);
+        document.settings.sessionResume = true;
+        const terminal = document.settings.terminal;
+        terminal.shell = "passport-bash";
+        terminal.cwd = cwd;
+        terminal.profiles.push({
+          id: "resume-bash",
+          name: "Windows Bash",
+          revision: 1,
+          origin: "user",
+          platforms: ["win32"],
+          shells: ["passport-bash"],
+          entries: [
+            {
+              kind: "env",
+              name: "PROFILE_VALUE",
+              value: "한글",
+              overwrite: true,
+            },
+          ],
+        });
+        terminal.profileIds = ["resume-bash"];
+        await window.passport.call("save", document);
+      }, dir);
+      await page
+        .getByRole("button", { name: "새 로컬 터미널", exact: true })
+        .click();
+      await expect(page.locator(".xterm-rows")).toContainText("OLD>", {
+        timeout: 15000,
+      });
+      await page.keyboard.type("unfinished");
+      await expect(page.locator(".xterm-rows")).toContainText(
+        "OLD> unfinished",
+      );
+      // The restored shell will initialize ble.sh with an empty cache.
+      await page.evaluate(async () => {
+        const { document } = await window.passport.call("bootstrap", undefined);
+        document.settings.terminal.inlineAutosuggestions = true;
+        await window.passport.call("save", document);
+      });
+    } finally {
+      await closeCleanly(first);
+    }
+
+    const restored = await launch("NEW");
+    try {
+      const page = await restored.firstWindow();
+      const rows = page.locator(".xterm-rows");
+      const draft = rows
+        .locator(":scope > div")
+        .filter({ has: page.locator(".xterm-cursor") });
+      await expect(draft).toContainText("NEW>", { timeout: 30000 });
+      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(rows).not.toContainText("이전 세션 출력");
+      // Pause after the first key so the editor can start an inline lookup.
+      await page.keyboard.press("c", { delay: 450 });
+      await expect(draft).toContainText("NEW> c");
+      await page.keyboard.type(
+        'ommand echo "${BLE_VERSION:+ble} $PROFILE_VALUE" > result',
+      );
+      await expect(draft).toContainText("NEW> command echo");
+      await page.keyboard.press("Enter");
+      await expect
+        .poll(() =>
+          fs.readFile(path.join(dir, "result"), "utf8").catch(() => ""),
+        )
+        .toBe("ble 한글\n");
+      await page.locator(".terminal-surface").hover();
+      await page.mouse.wheel(0, -5000);
+      await expect(rows).toContainText(
+        /OLD> unfinished.*이전 세션 출력.*NEW>/s,
+      );
+    } finally {
+      await closeCleanly(restored);
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("resumes each local AI with its exact conversation and explicit options without repeating initial input", async () => {
   const dir = await fs.realpath(
       await fs.mkdtemp(path.join(os.tmpdir(), "passport-resume-ai-")),

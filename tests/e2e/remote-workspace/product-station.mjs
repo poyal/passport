@@ -436,6 +436,40 @@ function attach(station) {
     async take() {
       await viewer.locator(".remote-pane.controlled").first().waitFor();
     },
+    async checkHistory() {
+      const rows = viewer.locator(".remote-screen .xterm-rows").first();
+      const before = Date.now();
+      await viewer
+        .locator(".remote-screen .xterm-helper-textarea")
+        .first()
+        .focus();
+      const cdp = await viewer.context().newCDPSession(viewer);
+      try {
+        await cdp.send("Input.imeSetComposition", {
+          text: "ㅎ",
+          selectionStart: 1,
+          selectionEnd: 1,
+        });
+        await cdp.send("Input.insertText", { text: "한" });
+      } finally {
+        await cdp.detach();
+      }
+      await expect(rows).toContainText(
+        "bytes=" + Buffer.byteLength("작성 중한"),
+      );
+      const echoMs = Date.now() - before;
+      await button(viewer, "터미널 검색").click();
+      const field = viewer.getByLabel("터미널 출력 검색");
+      await field.fill("ORBIT-HISTORY-0000");
+      await expect(rows).toContainText("ORBIT-HISTORY-0000", {
+        timeout: 25000,
+      });
+      await expect(field).toBeFocused();
+      await field.fill("ORBIT-HISTORY-9899");
+      await expect(rows).toContainText("ORBIT-HISTORY-9899");
+      await button(viewer, "검색 닫기").click();
+      return { echoMs, historyMs: Date.now() - before };
+    },
     async resume() {
       await button(viewer, "입력 재개").first().click();
       await viewer.locator(".remote-pane.controlled").first().waitFor();

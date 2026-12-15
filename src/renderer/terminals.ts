@@ -5,6 +5,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { configureTerminalUnicode, unicodeVersion } from "./terminal-unicode";
 import {
   terminalScrollback,
+  type ShellId,
   type UnicodeWidth,
 } from "../shared/terminal-config";
 import { highlightTerminal } from "./highlights";
@@ -767,6 +768,7 @@ export async function checkpointTerminal(
 export async function restoreTerminal(
   screen: ResumeScreen,
   cancelled: () => boolean,
+  shell?: ShellId,
 ) {
   const e = ensureTerminal(screen.id);
   const revision = e.connectionRevision;
@@ -787,14 +789,35 @@ export async function restoreTerminal(
   e.term.reset();
   setTerminalUnicode(screen.id, screen.unicodeWidth ?? "unicode11");
   e.term.resize(screen.cols, screen.rows);
-  await new Promise<void>((resolve) =>
-    e.term.write(
-      screen.data + "\x1b[0m\r\n── 이전 세션 출력 · 새 연결 ──\r\n",
-      resolve,
-    ),
-  );
-  if (terminals.get(screen.id) === e && e.hydrationRevision === hydration) {
-    if (cancelled() || e.connectionRevision !== revision || e.transferring) {
+  const current = () =>
+    terminals.get(screen.id) === e && e.hydrationRevision === hydration;
+  const interrupted = () =>
+    cancelled() || e.connectionRevision !== revision || e.transferring;
+  const write = (data: string) =>
+    new Promise<void>((resolve) => e.term.write(data, resolve));
+  const divider = "\x1b[0m\r\n── 이전 세션 출력 · 새 연결 ──\r\n";
+  if (shell === "passport-bash") {
+    await write(screen.data);
+    if (current() && !interrupted()) {
+      // ConPTY and ble.sh address rows relative to a fresh viewport. Keep
+      // even lines below the saved cursor in scrollback before their probes.
+      const buffer = e.term.buffer.normal;
+      let last = e.term.rows - 1;
+      while (
+        last > buffer.cursorY &&
+        !buffer.getLine(buffer.baseY + last)?.translateToString(true)
+      )
+        last--;
+      await write(
+        `\x1b[${last + 1};1H` +
+          divider +
+          "\n".repeat(e.term.rows - 1) +
+          "\x1b[H",
+      );
+    }
+  } else await write(screen.data + divider);
+  if (current()) {
+    if (interrupted()) {
       e.hydrating = false;
       if (
         !e.transferring &&

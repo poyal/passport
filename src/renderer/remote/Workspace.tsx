@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Terminal } from "@xterm/xterm";
+import type { Terminal } from "@xterm/xterm";
 import { Terminal as TerminalIcon } from "lucide-react";
 import { SearchAddon } from "@xterm/addon-search";
 import { Modal } from "../components";
@@ -21,7 +21,7 @@ import {
   TerminalSearch,
 } from "../WorkspaceChrome";
 import { panes } from "../../shared/layout";
-import { configureTerminalUnicode, unicodeVersion } from "../terminal-unicode";
+import { unicodeVersion } from "../terminal-unicode";
 import {
   commitMacComposition,
   orderCompositionInput,
@@ -41,7 +41,7 @@ import { RemoteInput, needsControl } from "./input";
 import { FrameQueue } from "./frames";
 import { pasteImage } from "./images";
 import { fitViewer } from "./fit";
-import { terminalScrollback } from "../../shared/terminal-config";
+import { viewerTerminal, watchHistory } from "./history";
 type Props = {
   client: Client;
   state: RemoteWorkspace;
@@ -123,9 +123,13 @@ function Branch({ node, ...props }: BranchProps & { node: Layout }) {
     );
   }
 
+  const containsFocus =
+    props.focused && panes(node).some((pane) => pane.id === props.focused);
   return (
     <SplitLayout
-      className="remote-split"
+      className={
+        containsFocus ? "remote-split orbit-focus-path" : "remote-split"
+      }
       node={node}
       updateRatio={
         props.state.layoutActions
@@ -197,11 +201,17 @@ function Panel({
     undefined,
   );
   const [search, setSearch] = useState<string | null>(null);
+  const [historyStatus, setHistoryStatus] = useState("");
+  const historyRef = useRef<ReturnType<typeof watchHistory> | undefined>(
+    undefined,
+  );
+  const query = useRef("");
   const [searchResults, setSearchResults] = useState({
     resultIndex: -1,
     resultCount: 0,
   });
   const closeSearch = () => {
+    query.current = "";
     setSearch(null);
     terminal.current?.addon.clearDecorations();
     terminal.current?.term.clearSelection();
@@ -209,7 +219,11 @@ function Panel({
     setSearchResults({ resultIndex: -1, resultCount: 0 });
   };
   const runSearch = (value: string, previous = false, incremental = false) => {
-    terminal.current?.addon[previous ? "findPrevious" : "findNext"](value, {
+    query.current = value;
+    if (value) historyRef.current?.prioritize(2);
+    if (!terminal.current) return;
+    const { term, addon } = terminal.current;
+    const found = addon[previous ? "findPrevious" : "findNext"](value, {
       incremental,
       decorations: {
         matchBackground: "#314963",
@@ -219,6 +233,14 @@ function Panel({
         activeMatchColorOverviewRuler: "#f9e2af",
       },
     });
+    // After a font fit, xterm may still be measuring the scroll track in
+    // pixels of the previous font. Correct a relative jump that missed.
+    if (found) {
+      const line = term.getSelectionPosition()?.start.y;
+      const view = term.buffer.active.viewportY;
+      if (line !== undefined && (line < view || line >= view + term.rows))
+        term.scrollToLine(Math.max(0, line - Math.floor(term.rows / 2)));
+    }
   };
   useEffect(() => {
     if (active !== id) return;
@@ -254,7 +276,13 @@ function Panel({
       if (!shortcutMatch(e, keys.search, mac)) return;
       e.stopPropagation();
       e.preventDefault();
-      setSearch("");
+      const field = node.current
+        ?.closest(".remote-pane")
+        ?.querySelector<HTMLInputElement>(".terminal-search input");
+      if (field) {
+        field.focus();
+        field.select();
+      } else setSearch("");
     };
     window.addEventListener("keydown", keydown, true);
     return () => window.removeEventListener("keydown", keydown, true);
@@ -274,17 +302,15 @@ function Panel({
   const resume = useRef(() => {});
   useEffect(() => {
     if (!node.current || !connected || !generation) return;
-    const term = new Terminal({
-      allowProposedApi: true,
-      disableStdin: true,
-      scrollback: terminalScrollback,
-      fontFamily: '"JetBrains Mono", monospace',
-    });
-    const addon = new SearchAddon();
-    term.loadAddon(addon);
-    terminal.current = { term, addon };
-    const listener = addon.onDidChangeResults(setSearchResults);
-    configureTerminalUnicode(term);
+    const term = viewerTerminal();
+    const attachSearch = () => {
+      const addon = new SearchAddon();
+      term.loadAddon(addon);
+      terminal.current = { term, addon };
+      addon.onDidChangeResults(setSearchResults);
+      return addon;
+    };
+    let addon = attachSearch();
     const el = node.current;
     term.open(el);
     orderCompositionInput(term);
@@ -309,7 +335,11 @@ function Panel({
         fontWeight,
         lineHeight,
       };
-      fit = fitViewer(term, el, settings, fitScreen);
+      // Skip measuring the temporary 80x24 grid before the first screen.
+      const measure = fitViewer(el, settings, fitScreen);
+      fit = () => {
+        if (receivedScreen) measure(term);
+      };
       fit();
     };
     const resize = new ResizeObserver(() => fit());
@@ -323,9 +353,12 @@ function Panel({
       args = { id, stream };
     let lease: string | undefined,
       receivedScreen = false,
+      initialControl: Promise<void> | undefined,
       requesting = false,
       disposed = false,
       composing = false,
+      dragging = false,
+      compositionEnd = 0,
       bs = false;
     const fail = (e: Error) => {
       if (!disposed) error(e);
@@ -406,15 +439,6 @@ function Panel({
         return;
       burst.push(data, binary);
     };
-    term.onData((data) => input(data));
-    term.onBinary((data) => input(data, true));
-    term.textarea?.addEventListener("compositionstart", () => {
-      if (!lease) warn();
-      composing = true;
-    });
-    term.textarea?.addEventListener("compositionend", () => {
-      composing = false;
-    });
     el.addEventListener("paste", paste, true);
     function paste(e: ClipboardEvent) {
       e.preventDefault();
@@ -463,6 +487,75 @@ function Panel({
       };
       void enqueue().catch(fail);
     }
+    let draggingSlider = false;
+    let requestedTop = false;
+    const pointerDown = (event: PointerEvent) => {
+      dragging = true;
+      draggingSlider =
+        event.target instanceof Element &&
+        !!event.target.closest(".scrollbar.vertical");
+      requestedTop = false;
+    };
+    const pointerUp = () => {
+      if (draggingSlider) requestedTop = term.buffer.active.viewportY === 0;
+      draggingSlider = false;
+      dragging = false;
+    };
+    const scroll = (event: WheelEvent) => {
+      if (event.deltaY < 0) history?.prioritize(2);
+    };
+    const history = state.progressiveHistory
+      ? watchHistory(
+          client,
+          { ...args, generation },
+          {
+            term,
+            inserted(shift) {
+              // SearchAddon caches lines by absolute row. Rebuild its index
+              // from the selection already shifted with the live buffer.
+              addon.dispose();
+              addon = attachSearch();
+              const y = term.buffer.normal.viewportY;
+              const selection = term.getSelectionPosition();
+              if (query.current) runSearch(query.current, false, true);
+              if (selection) term.scrollToLine(y);
+              else if (requestedTop && y === shift && !query.current)
+                term.scrollToTop();
+            },
+            busy: () =>
+              dragging || composing || performance.now() - compositionEnd < 40,
+            progress: setHistoryStatus,
+          },
+        )
+      : undefined;
+    historyRef.current = history;
+    const visibility =
+      history &&
+      new IntersectionObserver(([entry]) => {
+        history.visible(entry.isIntersecting && entry.intersectionRatio > 0);
+      });
+    visibility?.observe(el);
+    el.addEventListener("pointerdown", pointerDown);
+    el.addEventListener("wheel", scroll);
+    window.addEventListener("pointerup", pointerUp);
+    window.addEventListener("pointercancel", pointerUp);
+    window.addEventListener("blur", pointerUp);
+    term.onData((data) => input(data));
+    term.onBinary((data) => input(data, true));
+    term.textarea?.addEventListener("compositionstart", () => {
+      if (!lease) warn();
+      composing = true;
+    });
+    term.textarea?.addEventListener("compositionend", () => {
+      composing = false;
+      compositionEnd = performance.now();
+    });
+    term.buffer.onBufferChange((buffer) =>
+      history?.need(buffer.type === "normal"),
+    );
+    term.onScroll((y) => {
+      if (y < term.buffer.active.baseY) history?.prioritize(2);
+    });
     term.attachCustomKeyEventHandler((e) => {
       if (composing && e.key === "Meta") return false;
       if (e.type === "keydown" && e.shiftKey && e.key === "Enter" && lease) {
@@ -552,24 +645,33 @@ function Panel({
       if (disposed || msg.id !== id) return;
       switch (msg.kind) {
         case "screen":
-          term.resize(msg.cols, msg.rows);
-          term.unicode.activeVersion = unicodeVersion(msg.unicode);
-          bs = msg.backspace === "BS";
           // The host marks the watch ready before sending this frame.
           // Overlap the round trip with rendering history, once per stream.
           if (!receivedScreen) {
             receivedScreen = true;
             if (client.reclaimed.get(id) === generation)
               setInputState({ paused: reclaimed });
-            else void acquire();
+            else initialControl = acquire();
           }
-          term.write(msg.data, () => {
-            if (!disposed) {
-              fit();
-            }
+          term.resize(msg.cols, msg.rows);
+          term.unicode.activeVersion = unicodeVersion(msg.unicode);
+          bs = msg.backspace === "BS";
+          term.write(msg.data, async () => {
+            if (disposed) return;
+            fit();
+            if (!history || !msg.moreHistory) return;
+            // Give the initial control request (including a read-only result)
+            // priority over the backfill on a busy multi-pane connection.
+            await initialControl;
+            if (!disposed && term.buffer.active.type === "normal")
+              history.need(true);
           });
           break;
+        case "history":
+          history?.frame(msg);
+          break;
         case "size":
+          history?.resize();
           term.resize(msg.cols, msg.rows);
           fit();
           break;
@@ -585,6 +687,7 @@ function Panel({
           }
           break;
         case "retry":
+          history?.need(false);
           setLease();
           if (attempt < 8)
             retry ??= setTimeout(() => {
@@ -595,7 +698,12 @@ function Panel({
       }
     });
     void client
-      .call("watch", { ...args, generation, history: true })
+      .call("watch", {
+        ...args,
+        generation,
+        history: true,
+        progressive: !!history,
+      })
       .catch(fail);
     return () => {
       // A voluntary tab switch can drain to the old stream. A lost link
@@ -608,17 +716,47 @@ function Panel({
       clearTimeout(noticeTimer);
       window.removeEventListener("keydown", blockedKey, true);
       disposed = true;
+      visibility?.disconnect();
+      history?.dispose();
+      historyRef.current = undefined;
+      el.removeEventListener("pointerdown", pointerDown);
+      el.removeEventListener("wheel", scroll);
+      window.removeEventListener("pointerup", pointerUp);
+      window.removeEventListener("pointercancel", pointerUp);
+      window.removeEventListener("blur", pointerUp);
       client.listeners.delete(stream);
       void client.call("unwatch", args).catch(() => {});
       el.removeEventListener("paste", paste, true);
       client.repaints.delete(repaint);
       resize.disconnect();
-      listener.dispose();
       updateAppearance.current = undefined;
       terminal.current = undefined;
       term.dispose();
     };
-  }, [attempt, connected, generation, id, client, state.imagePaste, host?.id]);
+  }, [
+    attempt,
+    connected,
+    generation,
+    id,
+    client,
+    state.imagePaste,
+    state.progressiveHistory,
+    host?.id,
+  ]);
+  useEffect(() => {
+    historyRef.current?.prioritize(search !== null ? 2 : active === id ? 1 : 0);
+  }, [
+    active,
+    id,
+    search,
+    attempt,
+    connected,
+    generation,
+    client,
+    state.imagePaste,
+    state.progressiveHistory,
+    host?.id,
+  ]);
   useEffect(() => {
     updateAppearance.current?.(appearance, fitScreen);
   }, [
@@ -630,6 +768,7 @@ function Panel({
     id,
     client,
     state.imagePaste,
+    state.progressiveHistory,
     host?.id,
   ]);
   const title =
@@ -798,6 +937,11 @@ function Panel({
       )}
       {edge && <div className={"drop-zone " + edge}>여기에 놓아 분할</div>}
       <div className="remote-screen" ref={node} />
+      {historyStatus && !notice && (
+        <div className="orbit-history-status" role="status">
+          {historyStatus}
+        </div>
+      )}
       {notice && !control && (
         <div className="orbit-control-notice" role="status" aria-atomic="true">
           {notice}

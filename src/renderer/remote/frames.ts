@@ -19,7 +19,10 @@ export function frames(data: Bytes, compact: boolean): Bytes[] {
 
 export function worthPacking(kind: string, size: number) {
   return (
-    (kind === "paste" || kind === "output" || kind === "screen") &&
+    (kind === "paste" ||
+      kind === "output" ||
+      kind === "screen" ||
+      kind === "history") &&
     size >= 1024 &&
     size <= maxPlain
   );

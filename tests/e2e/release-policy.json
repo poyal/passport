@@ -644,6 +644,12 @@
       "title": "restores history and cwd only when a saved tab is selected and preserves explicit disconnects"
     },
     {
+      "id": "session-resume.windows-bash-input",
+      "file": "session-resume.spec.ts",
+      "title": "restores a Windows Bash profile with editable input and separate scrollback",
+      "platforms": ["win32"]
+    },
+    {
       "id": "session-resume.agent-options",
       "file": "session-resume.spec.ts",
       "title": "resumes each local AI with its exact conversation and explicit options without repeating initial input"

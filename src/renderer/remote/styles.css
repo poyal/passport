@@ -1,5 +1,6 @@
 .remote-launch {
-  padding: 5px 10px;
+  height: var(--toolbar-size);
+  padding: 0 10px;
   font-size: 12px;
   background: transparent;
 }
@@ -456,18 +457,6 @@
 .orbit-content .home-intro {
   overflow-wrap: anywhere;
 }
-.workspace-actions .row {
-  min-width: 0;
-}
-.workspace-actions strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.workspace-actions button,
-.workspace-actions .pill {
-  flex-shrink: 0;
-}
 .remote-page :is(button, select, input),
 .remote-alert button {
   padding: 6px 9px;
@@ -517,6 +506,19 @@
 .remote-pane {
   background: #13181e;
 }
+.orbit-history-status {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  max-width: calc(100% - 20px);
+  z-index: 4;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
 .orbit-control-notice {
   position: absolute;
   z-index: 5;
@@ -543,15 +545,16 @@
 }
 .remote-pane .pane-header button:not(.icon-button) {
   flex-shrink: 0;
+  height: var(--toolbar-size);
   font-size: 11px;
-  padding: 3px 7px;
+  padding: 0 7px;
 }
-/* Focus changes presentation only. Preserve live watches and input ownership. */
-.remote-split:has(.orbit-focused) {
+/* Mark the focused pane's ancestors without querying the terminal DOM as
+   each cell changes. Keep all watches and input owners mounted. */
+.remote-split.orbit-focus-path {
   display: contents;
 }
-.remote-split:has(.orbit-focused)
-  > :not(.orbit-focused):not(:has(.orbit-focused)) {
+.remote-split.orbit-focus-path > :not(.orbit-focused, .orbit-focus-path) {
   display: none;
 }
 .orbit-focused {
@@ -559,6 +562,7 @@
   height: 100%;
 }
 .remote-screen {
+  contain: layout;
   padding: 7px;
   overflow: auto;
   flex: 1;
@@ -683,7 +687,7 @@
     gap: 4px;
   }
   .orbit-files .files-toolbar .row {
-    gap: 5px;
+    gap: var(--toolbar-gap);
   }
   .orbit-files .orbit-file-actions {
     padding: 4px 6px;

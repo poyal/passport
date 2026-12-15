@@ -15,11 +15,19 @@ let total = 0;
 const write = (text) => process.stdout.write(text);
 process.stdin.setRawMode(true);
 if (process.argv.includes("--history")) {
+  const dense = process.argv.includes("--dense");
+  const suffix = dense
+    ? Array.from(
+        { length: 16 },
+        (_, i) => "\x1b[38;2;" + (101 + i) + ";120;200m한",
+      ).join("") + "\x1b[0m"
+    : "한글";
   write("\x1b[2J\x1b[H\x1b[3J");
   write(
     Array.from(
-      { length: 2400 },
-      (_, i) => "ORBIT-HISTORY-" + String(i).padStart(4, "0") + " 한글\r\n",
+      { length: dense ? 9900 : 2400 },
+      (_, i) =>
+        "ORBIT-HISTORY-" + String(i).padStart(4, "0") + " " + suffix + "\r\n",
     ).join(""),
   );
   write("\r\n".repeat(process.stdout.rows || 60));

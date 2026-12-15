@@ -70,18 +70,21 @@ export function WindowHeading({
       <span className="window-caption" data-tooltip={caption}>
         {caption}
       </span>
-      {beforeActivity}
-      <button
-        className={"activity-button " + (active === "activity" ? "active" : "")}
-        aria-label="알림함"
-        data-tooltip="알림함"
-        onClick={onActivity}
-        disabled={disabled}
-      >
-        <Bell size={17} />
-        {unread > 0 && <small>{unread}</small>}
-      </button>
-      {children}
+      <div className="row window-actions">
+        {beforeActivity}
+        <IconButton
+          className={
+            "activity-button " + (active === "activity" ? "active" : "")
+          }
+          label="알림함"
+          onClick={onActivity}
+          disabled={disabled}
+        >
+          <Bell />
+          {unread > 0 && <small>{unread}</small>}
+        </IconButton>
+        {children}
+      </div>
     </header>
   );
 }

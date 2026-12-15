@@ -30,7 +30,7 @@ const digest = (text) => createHash("sha256").update(text).digest("hex");
 let one, third;
 async function run() {
   const text = await remote("guide", { address, port });
-  const personal = process.argv[8] === "--personal";
+  const personal = ["--personal", "--history"].includes(process.argv[8]);
   const macId = personal
     ? await remote("createAccount", "Lab Mac")
     : await remote("join", { text, name: "Lab Mac" });
@@ -52,6 +52,26 @@ async function run() {
   await expect.poll(async () => (await w.state()).devices.length).toBe(2);
   if (personal) assert.equal((await w.state()).accountName, "테스트 작업실");
   console.log("PASS approval required");
+  if (process.argv[8] === "--history") {
+    const dense = { history: "dense" };
+    const mac = await remote("start", dense);
+    const win = await w.start(dense);
+    const receipt = digest("작성 중한");
+    await w.open({ id: macId, identity: mac.identity });
+    await w.take();
+    console.log("Windows → Mac", await w.checkHistory());
+    await w.closeView();
+    await remote("open", { id: winId, identity: win.identity });
+    await remote("take");
+    console.log("Mac → Windows", await remote("checkHistory"));
+    await remote("closeView");
+    assert.equal((await remote("info")).hash, receipt);
+    assert.equal((await w.info()).hash, receipt);
+    assert.equal(await remote("visible"), false);
+    assert.equal(await w.visible(), false);
+    console.log("PASS bidirectional dense history, live input and search");
+    return;
+  }
   if (process.argv[8] === "--soak") {
     const { soak } = await import("./soak.mjs");
     return soak(one, remote, macId, Number(process.argv[9] ?? 35));

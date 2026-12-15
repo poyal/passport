@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
 import { Diagnostics } from "./diagnostics";
+import { HistoryQueue } from "./history-blocks";
 const bridge = window.remotePassport;
 // Recover short route changes quickly and still cover a minute-long outage.
 const reconnectDelays = [1000, 2000, 4000, 8000, 12000, 15000, 15000, 15000];
@@ -14,11 +15,19 @@ const workspaceEvents = new Set([
   "invalidate",
   "jobs",
 ]);
-const streamEvents = new Set(["screen", "size", "output", "control", "retry"]);
+const streamEvents = new Set([
+  "screen",
+  "size",
+  "output",
+  "control",
+  "retry",
+  "history",
+]);
 const leaseId = z.uuidv4();
 type Take = { id: string; lease?: string };
 type Probe = { first: number; second?: number; timer: number };
 export class Client {
+  readonly history = new HistoryQueue();
   readonly diagnostics = new Diagnostics();
   private link?: Link;
   private taking = new Map<string, Take>();
@@ -129,6 +138,7 @@ export class Client {
     this.pending.clear();
     this.taking.clear();
     this.listeners.clear();
+    this.history.reset();
     if (this.closed) return;
     const retryable =
       this.established &&
@@ -241,6 +251,7 @@ export class Client {
     } else {
       if (msg.stream !== undefined || !workspaceEvents.has(msg.kind)) return;
       if (msg.kind === "workspace") {
+        this.history.refresh(msg.value?.sessions ?? {});
         for (const [id, generation] of this.reclaimed)
           if (msg.value?.sessions?.[id]?.generation !== generation)
             this.reclaimed.delete(id);
@@ -291,6 +302,7 @@ export class Client {
       }, 45000);
       this.pending.set(seq, { resolve, reject, timeout, timing });
       const packet = { seq, kind, input };
+      if (kind === "input" || kind === "paste") this.history.input();
       if (!timing) this.link.send(packet);
       else {
         const start = startedAt ?? performance.now();
@@ -305,6 +317,7 @@ export class Client {
   }
   close() {
     this.closed = true;
+    this.history.reset();
     this.stopProbe();
     window.removeEventListener("online", this.online);
     window.removeEventListener("beforeunload", this.leave);

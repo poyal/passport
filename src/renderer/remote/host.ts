@@ -2,15 +2,22 @@ import { api } from "../api";
 import { terminals } from "../terminals";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
-import { remoteScreen } from "./screen";
+import { remoteScreen, serveHistory } from "./screen";
 
 export function listenForSessions() {
   const links = new Map<string, Link>(),
     streams = new Map<string, () => void>();
   const bridge = window.remotePassport;
   const outputs = new Map<string, Set<(frame: RemoteMessage) => void>>();
+  const histories = new Map<string, (msg: RemoteMessage) => void>();
   let unsubscribe: (() => void) | undefined;
-  function attach({ id, stream, generation, history }: RemoteMessage) {
+  function attach({
+    id,
+    stream,
+    generation,
+    history,
+    progressive,
+  }: RemoteMessage) {
     let initialized = false,
       closed = false,
       queued = 0;
@@ -62,9 +69,29 @@ export function listenForSessions() {
             push({ kind: "output", data: e.data, generation: e.generation }),
           );
     });
-    const resize = entry.term.onResize(({ cols, rows }) =>
-      emit({ kind: "size", cols, rows }),
-    );
+    const source = progressive
+      ? serveHistory(
+          entry.term,
+          entry.serialize,
+          () => !!valid() && !closed,
+          post,
+        )
+      : undefined;
+    if (source)
+      histories.set(stream, (msg) => {
+        if (
+          msg.id === id &&
+          msg.generation === generation &&
+          valid() &&
+          initialized
+        )
+          source.request(msg);
+      });
+    const buffer = entry.term.buffer.onBufferChange(() => source?.invalidate());
+    const resize = entry.term.onResize(({ cols, rows }) => {
+      source?.invalidate();
+      emit({ kind: "size", cols, rows });
+    });
     streams.set(stream, () => {
       closed = true;
       subscriptions.delete(emit);
@@ -74,6 +101,9 @@ export function listenForSessions() {
         unsubscribe = undefined;
       }
       resize.dispose();
+      buffer.dispose();
+      source?.cancel();
+      histories.delete(stream);
       streams.delete(stream);
     });
     // Use the xterm parser queue as a fence. Deltas start after this snapshot.
@@ -84,18 +114,27 @@ export function listenForSessions() {
         streams.get(stream)?.();
         return;
       }
+      const available =
+        history === true && entry.term.buffer.active.type === "normal"
+          ? entry.term.buffer.normal.baseY
+          : 0;
+      let included = 0;
+      const data = remoteScreen(
+        available,
+        (scrollback) => {
+          included = scrollback;
+          return entry.serialize.serialize({ scrollback });
+        },
+        progressive,
+      );
       post({
         kind: "screen",
         cols: entry.term.cols,
         rows: entry.term.rows,
         unicode: entry.unicodeWidth,
         backspace: entry.backspace,
-        data: remoteScreen(
-          history === true && entry.term.buffer.active.type === "normal"
-            ? entry.term.buffer.normal.baseY
-            : 0,
-          (scrollback) => entry.serialize.serialize({ scrollback }),
-        ),
+        data,
+        moreHistory: progressive && available > included,
       });
       initialized = true;
       for (const item of waiting) post(item);
@@ -133,6 +172,9 @@ export function listenForSessions() {
       case "attach":
         streams.get(msg.stream)?.();
         attach(msg);
+        break;
+      case "history":
+        histories.get(msg.stream)?.(msg);
         break;
       case "detach":
         streams.get(msg.stream)?.();

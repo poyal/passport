@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { Terminal } from "@xterm/xterm";
 vi.mock("../src/renderer/api", () => ({
   api: { call: vi.fn().mockResolvedValue(undefined) },
 }));
@@ -50,9 +51,37 @@ function fixture() {
   };
   return { entry, term, callbacks, screen };
 }
+it("keeps saved rows above the new Passport Bash viewport during absolute cursor probes", async () => {
+  const { entry, screen } = fixture();
+  const term = new Terminal({ cols: 80, rows: 24, allowProposedApi: true });
+  terminals.set(screen.id, { ...entry, term } as never);
+  try {
+    // A snapshot from a previous broken restore can have text below the cursor.
+    screen.data += "\r\n$ c\r\nlast output\x1b[1A";
+    await restoreTerminal(screen, () => false, "passport-bash");
+    const buffer = term.buffer.normal;
+    const line = (y: number) => buffer.getLine(y)?.translateToString(true);
+    expect([buffer.cursorX, buffer.cursorY, buffer.baseY]).toEqual([0, 0, 4]);
+    await new Promise<void>((resolve) =>
+      term.write("\x1b[1;2r\x1b[2;1H\x1b[1B\x1b[r\x1b[1;1H$ cat", resolve),
+    );
+    expect(Array.from({ length: buffer.baseY + 1 }, (_, y) => line(y))).toEqual(
+      [
+        "saved 한글",
+        "$ c",
+        "last output",
+        "── 이전 세션 출력 · 새 연결 ──",
+        "$ cat",
+      ],
+    );
+  } finally {
+    term.dispose();
+  }
+});
+
 it("a late restore cannot resize or checkpoint a newer connection", async () => {
   const { entry, term, callbacks, screen } = fixture();
-  const restoring = restoreTerminal(screen, () => false);
+  const restoring = restoreTerminal(screen, () => false, "passport-bash");
   await Promise.resolve();
   entry.connectionRevision++;
   entry.sessionInstanceId = "new";
@@ -60,6 +89,7 @@ it("a late restore cannot resize or checkpoint a newer connection", async () => 
   term.resize(132, 42);
   callbacks.shift()!();
   await restoring;
+  expect(term.write).toHaveBeenCalledTimes(2);
   expect([term.cols, term.rows]).toEqual([132, 42]);
   expect(entry.checkpointReady).toBe(false);
   expect(entry.connected).toBe(true);

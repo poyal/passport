@@ -1,5 +1,6 @@
 import { isLanAddress, type RemoteMessage } from "../../shared/remote";
 import type { Diagnostics } from "./diagnostics";
+import { historyWindow } from "./history-blocks";
 import {
   chunk,
   limit,
@@ -26,6 +27,8 @@ export class Link {
   private reader = new FrameReader();
   private decoding = new FrameQueue(() => this.close("전송 형식 오류"));
   private encoding = new FrameQueue(() => this.close("전송 대기 한도 초과"));
+  private history: Uint8Array<ArrayBuffer>[] = [];
+  private packingHistory = false;
   private timer?: number;
   private last = Date.now();
   private verified = false;
@@ -223,6 +226,17 @@ export class Link {
       return false;
     }
     const bytes = encoder.encode(JSON.stringify(packet));
+    if (packet.kind === "history") {
+      if (packet.phase === "part") {
+        // A single credited history job per connection. A fresh begin
+        // supersedes a cancelled job, including any outstanding compression.
+        if (this.history.length < historyWindow) this.history.push(bytes);
+        this.flush();
+        return true;
+      }
+      if (packet.phase === "begin" || packet.phase === "invalid")
+        this.history = [];
+    }
     const reserved = bytes.length + 4;
     if (reserved + this.queued > limit) {
       this.close("전송 대기 한도 초과");
@@ -262,6 +276,32 @@ export class Link {
           Math.ceil(dc.bufferedAmount / 1024),
         );
       }
+      const first = this.history[0];
+      if (
+        first &&
+        !this.packingHistory &&
+        !this.queued &&
+        dc.bufferedAmount <= dc.bufferedAmountLowThreshold
+      ) {
+        this.packingHistory = true;
+        // Compression must never hold up input, control, or live output.
+        const data =
+          this.compact && worthPacking("history", first.length)
+            ? pack(first).catch(() => first)
+            : Promise.resolve(first);
+        void data.then((value) => {
+          this.packingHistory = false;
+          if (this.closed) return;
+          if (this.history[0] === first) {
+            this.history.shift();
+            for (const part of frames(value, this.compact)) {
+              this.outgoing.push({ part });
+              this.queued += part.length;
+            }
+          }
+          this.flush();
+        });
+      }
     } catch {
       this.close();
     }
@@ -271,6 +311,7 @@ export class Link {
     this.closed = true;
     clearInterval(this.timer);
     this.outgoing = [];
+    this.history = [];
     this.encoding.close();
     this.decoding.close();
     this.reader = new FrameReader();

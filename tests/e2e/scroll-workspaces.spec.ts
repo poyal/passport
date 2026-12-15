@@ -201,6 +201,14 @@ test("file action triggers toggle, dismiss, restore focus and stay in bounds whi
     [1440, 900],
   ]) {
     await resize(size[0], size[1]);
+    const heights = await page
+      .locator(
+        ".files-toolbar :is(button, select), .file-panel-header button, .path-toolbar :is(button, form)",
+      )
+      .evaluateAll((controls) =>
+        controls.map((el) => el.getBoundingClientRect().height),
+      );
+    expect([...new Set(heights)]).toEqual([28]);
     for (const label of ["왼쪽 파일 패널", "오른쪽 파일 패널"]) {
       const panel = page.getByRole("region", { name: label }),
         trigger = panel.getByRole("button", { name: "작업", exact: true });
@@ -355,6 +363,45 @@ test("plus opens a local tab immediately using defaults and focuses input", asyn
     boot.sessionStates.find((state) => state.id === createdPane.id)?.environment
       ?.cwd,
   ).toBe(boot.document.settings.terminal.cwd || boot.home);
+  // A single pane should line up with both toolbars above it, even at minimum width.
+  await resize(1024, 680);
+  const active = page.locator(".view:not([hidden])");
+  const rows = [
+    page.locator(".window-actions"),
+    active.locator(".workspace-bar > .row").last(),
+    active.locator(".pane-header"),
+  ];
+  await active.getByRole("button", { name: "터미널 검색" }).click();
+  rows.push(active.locator(".terminal-search"));
+  for (const row of rows) {
+    const controls = await row
+      .locator("button:not(.unread-dot)")
+      .evaluateAll((buttons) =>
+        buttons.map((button, index) => {
+          const rect = button.getBoundingClientRect();
+          const svg = button.querySelector("svg")!.getBoundingClientRect();
+          return {
+            height: rect.height,
+            width: rect.width,
+            icon: [svg.width, svg.height],
+            gap: index
+              ? rect.left - buttons[index - 1].getBoundingClientRect().right
+              : null,
+            inset: innerWidth - rect.right,
+          };
+        }),
+      );
+    expect(controls.length).toBeGreaterThan(1);
+    expect(controls.at(-1)!.inset).toBe(14);
+    for (const [index, control] of controls.entries()) {
+      expect(control.height).toBe(28);
+      expect(control.icon).toEqual([16, 16]);
+      // The remote launch button has a text label.
+      if (row !== rows[0] || index > 0) expect(control.width).toBe(28);
+      if (index > 0) expect(control.gap).toBe(4);
+    }
+  }
+  await active.getByRole("button", { name: "검색 닫기" }).click();
   await page.screenshot({ path: info.outputPath("local-tab.png") });
   await page
     .getByRole("button", { name: "로컬 터미널 탭 닫기", exact: true })

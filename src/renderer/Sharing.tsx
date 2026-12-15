@@ -213,7 +213,7 @@ export function SharingSettings() {
           </p>
           <label>
             기본 다운로드 폴더
-            <div className="row">
+            <div className="row folder-field">
               <input readOnly value={draft.receiveDirectory} />
               <button
                 onClick={() =>

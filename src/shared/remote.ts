@@ -70,6 +70,7 @@ export type GroupState = {
   }[];
 };
 export type RemoteWorkspace = {
+  progressiveHistory?: boolean;
   imagePaste?: boolean;
   layoutActions?: boolean;
   windows: number[];

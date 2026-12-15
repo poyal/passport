@@ -67,6 +67,7 @@ export function describe(env: Environment): RemoteWorkspace {
           children: [redact(node.children[0]), redact(node.children[1])],
         };
   return {
+    progressiveHistory: true,
     imagePaste: true,
     layoutActions: true,
     windows: [...env.windows.keys()],
@@ -123,7 +124,22 @@ type Watch = {
   stream: string;
   lease?: string;
   ready: boolean;
+  progressive: boolean;
+  historyRun?: string;
 };
+const historyRequest = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("start"),
+    run: z.uuid(),
+    hashes: z.array(z.string().regex(/^(?:[a-f0-9]{64})?$/)).max(1024),
+  }),
+  z.object({
+    action: z.literal("ack"),
+    run: z.uuid(),
+    index: z.int().nonnegative(),
+  }),
+  z.object({ action: z.literal("cancel"), run: z.uuid() }),
+]);
 export class Access {
   readonly owners = new Map<string, WorkspaceSession>();
   readonly images = new ImagePastes();
@@ -225,6 +241,11 @@ export class WorkspaceSession {
     )
       return;
     if (msg.frame.kind === "screen") w.ready = true;
+    if (
+      msg.frame.kind === "history" &&
+      (!w.historyRun || msg.frame.run !== w.historyRun)
+    )
+      return;
     this.send({ ...msg.frame, id: msg.id, stream: w.stream });
   }
   jobs() {
@@ -500,6 +521,7 @@ export class WorkspaceSession {
           stream: z.string().uuid().parse(stream),
           generation: z.string().uuid().parse(i.generation),
           ready: false,
+          progressive: i.history === true && i.progressive === true,
         };
         if (!this.current(id, w)) return stale();
         this.unwatch(id);
@@ -511,6 +533,30 @@ export class WorkspaceSession {
           stream,
           generation: w.generation,
           history: i.history === true,
+          progressive: w.progressive,
+        });
+        return;
+      }
+      case "history": {
+        const w = this.watches.get(id);
+        if (
+          !w?.ready ||
+          !w.progressive ||
+          w.stream !== stream ||
+          w.generation !== i.generation ||
+          !this.current(id, w)
+        )
+          return stale();
+        const request = historyRequest.parse(i);
+        if (request.action === "start") w.historyRun = request.run;
+        else if (w.historyRun !== request.run) return stale();
+        if (request.action === "cancel") w.historyRun = undefined;
+        this.win(w.owner).webContents.send("remote:event", {
+          kind: "history",
+          id,
+          stream,
+          generation: w.generation,
+          ...request,
         });
         return;
       }

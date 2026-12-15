@@ -369,7 +369,7 @@ export function TerminalChooser({
           </small>
           <label>
             프로젝트 폴더
-            <div className="row">
+            <div className="row folder-field">
               <input
                 value={local.cwd}
                 placeholder={
@@ -560,7 +560,7 @@ export function TerminalSettings() {
         </p>
         <label>
           기본 프로젝트 폴더
-          <div className="row">
+          <div className="row folder-field">
             <input
               aria-label="기본 프로젝트 폴더"
               value={cwd}

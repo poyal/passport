@@ -201,6 +201,142 @@ async function copyInvite({ app, page }) {
     });
   }
 }
+async function searchDuringHistory(view) {
+  const screen = view.locator(".remote-screen");
+  const rows = screen.locator(".xterm-rows");
+  const field = view.getByLabel("터미널 출력 검색");
+  const count = view.locator(".search-count");
+  const shortcut = "ControlOrMeta+Shift+f";
+  const query = "ORBIT-HISTORY-2";
+  // Hold the insertion until the search has selected the first match in
+  // the initial tail. The complete history contains rows 2000 through 2399.
+  await screen.dispatchEvent("pointerdown");
+  await view.keyboard.press(shortcut);
+  await field.fill(query);
+  await expect(count).toHaveText(/^1\/[1-9]\d*$/);
+  const matches = Number((await count.textContent()).split("/")[1]);
+  assert(matches > 1 && matches < 400);
+  const first = 2400 - matches;
+  const selected = "ORBIT-HISTORY-" + first;
+  await expect(rows).toContainText(selected);
+  await screen.dispatchEvent("pointercancel", { bubbles: true });
+  await expect(count).toHaveText(first - 1999 + "/400", { timeout: 15000 });
+  await expect(rows).toContainText(selected);
+  await field.press("Enter");
+  await expect(count).toHaveText(first - 1998 + "/400");
+  await view.keyboard.press(shortcut);
+  await expect(field).toHaveValue(query);
+  await expect(field).toBeFocused();
+  await expect(count).toHaveText(first - 1998 + "/400");
+  await field.press("Escape");
+  await view.keyboard.press(shortcut);
+  await expect(field).toHaveValue("");
+  await expect(count).toHaveText("0/0");
+  await field.press("Escape");
+  console.log(
+    "PASS search selection, result index and shortcut during history load",
+  );
+}
+
+// Exercise the same view at two depths. Every pane measures glyphs, so an
+// expensive global CSS selector can compound across the entire split tree.
+async function paneStartup(host, user, id) {
+  const page = host.station.page;
+  const panes = page.locator(".terminal-pane");
+  const win = process.platform === "win32";
+  await resize(host, page, 2120, 1360);
+  await button(page, "새 로컬 터미널").click();
+  await expect(panes).toHaveCount(1);
+  for (const count of [2, 4, 8, 16]) {
+    // Split from the end so the remaining locators keep their indices.
+    const horizontal = count === 2 || count === 8;
+    for (let i = count / 2 - 1; i >= 0; i--) {
+      await button(panes.nth(i), "터미널 분할").click();
+      await button(page, horizontal ? "좌우 분할" : "상하 분할").click();
+      await button(page, "로컬 터미널 열기").click();
+      await expect(panes).toHaveCount(count - i);
+    }
+    if (horizontal) continue;
+    const connected = async () =>
+      (await call(page, "bootstrap")).sessionStates.filter(
+        (s) => s.status === "connected",
+      );
+    await expect
+      .poll(async () => (await connected()).length, { timeout: 16000 })
+      .toBe(count);
+    const sessions = await connected();
+    const marker = (i) => "P" + count + "-" + i + "-";
+    const rows = (s) =>
+      page.locator('.terminal-pane[data-pane-id="' + s.id + '"] .xterm-rows');
+    for (const [i, s] of sessions.entries()) {
+      await expect(rows(s)).toContainText(win ? />\s*$/ : /[$%]\s*$/, {
+        timeout: 12000,
+      });
+      const data = win
+        ? '[Console]::WriteLine(((1..800 | ForEach-Object { "' +
+          marker(i) +
+          '$_ 한글" }) -join "`r`n"));[Console]::WriteLine("작성 중")\r'
+        : "printf '" +
+          marker(i) +
+          "%s 한글\\n' {1..800}; printf '작성 중\\n'\r";
+      await call(page, "session.input", {
+        id: s.id,
+        sessionInstanceId: s.generation,
+        data,
+      });
+    }
+    for (const [i, s] of sessions.entries())
+      await expect(rows(s)).toContainText(marker(i) + "800 한글", {
+        timeout: 15000,
+      });
+
+    const start = Date.now();
+    const [view] = await Promise.all([
+      user.station.app.waitForEvent("window"),
+      user.commands.open({ id, identity: "작성 중" }),
+    ]);
+    const opened = Date.now() - start;
+    view.on("pageerror", (e) => errors.push(e.name));
+    const controlled = view.locator(".remote-pane.controlled");
+    await expect(controlled).toHaveCount(count, { timeout: 12000 });
+    const ready = Date.now() - start;
+    console.log("Orbit panes", { count, openedMs: opened, readyMs: ready });
+    assert(ready < 12000, "All panes should accept input within 12 seconds");
+    await resize(user, view, 2120, 1360);
+    const pane = (s) => view.locator('.remote-pane[data-pane="' + s.id + '"]');
+    const target = pane(sessions[Math.floor(count / 2)]);
+    await button(target, "집중 보기").click();
+    await expect(view.locator(".remote-pane:visible")).toHaveCount(1);
+    await button(target, "분할 복원").click();
+    await expect(view.locator(".remote-pane.controlled:visible")).toHaveCount(
+      count,
+    );
+    for (const [i, s] of sessions.entries()) {
+      const p = pane(s);
+      // Send a distinct, harmless command through the actual remote keyboard.
+      // Its result must arrive in this pane, even if backfill is still running.
+      const reply = "입력확인" + i;
+      await p.locator(".xterm-helper-textarea").focus();
+      await view.keyboard.insertText(
+        win ? "echo ('입력'+'확인" + i + "')" : "echo '입력''확인" + i + "'",
+      );
+      await view.keyboard.press("Enter");
+      await expect(p.locator(".xterm-rows")).toContainText(reply);
+      await button(p, "터미널 검색").click();
+      const first = marker(i) + "1 한글";
+      await p.getByLabel("터미널 출력 검색").fill(first);
+      await expect(p.locator(".xterm-rows")).toContainText(first, {
+        timeout: 12000,
+      });
+      await button(p, "검색 닫기").click();
+    }
+    await user.commands.closeView();
+    await expect.poll(() => host.commands.live()).toBe(0);
+  }
+  assert.deepEqual(errors, []);
+  for (const a of apps) assert(!(await a.commands.visible()));
+  console.log("PASS 4 and 16 live panes, focus, restore and first-row search");
+}
 async function main() {
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
@@ -253,6 +389,7 @@ async function main() {
   console.log(
     "PASS long identities, approval, invalid endpoint rollback, power form",
   );
+  if (process.argv.includes("--panes")) return paneStartup(host, user, id);
   await h.sshHost();
   await theme(user, "light");
   const selectionOnly = process.argv.includes("--selection");
@@ -261,6 +398,7 @@ async function main() {
   await w.open({ id, identity: initial.identity });
   const view = await created;
   view.on("pageerror", (e) => errors.push(e.name));
+  if (selectionOnly) await searchDuringHistory(view);
   await resize(user, view, 880, 580);
   const brand = view.locator(".remote-heading .brand span");
   await expect(brand).toBeVisible();
