@@ -155,6 +155,11 @@ test("release and package configuration allow only the two supported targets", a
     await fs.readFile(new URL("../package.json", import.meta.url), "utf8"),
   );
   assert.deepEqual(pkg.build.win.target, [{ target: "nsis", arch: ["x64"] }]);
+  const bash = pkg.build.win.extraResources.find(
+    (entry) => entry.to === "terminal/runtime/${arch}",
+  );
+  for (const file of ["hosts", "networks", "protocols", "services"])
+    assert.ok(bash.filter.includes(`!etc/${file}`));
   const runtime = JSON.parse(
     await fs.readFile(
       new URL("../resources/terminal/runtime-manifest.json", import.meta.url),

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { access } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { Arch } from "builder-util";
 import { prepareWindowsPty } from "./prepare-node-pty.mjs";
 import { patchPtyInput } from "./patch-pty-input.mjs";
@@ -19,11 +19,25 @@ export default async function afterPack(context) {
     resources,
     "app.asar.unpacked/node_modules/node-pty",
   );
-  if (context.electronPlatformName === "win32")
+  if (context.electronPlatformName === "win32") {
+    // Portable Git copies these files from the build PC on first Bash startup.
+    const etc = path.join(
+      resources,
+      "terminal/runtime",
+      Arch[context.arch],
+      "etc",
+    );
+    for (const file of await readdir(etc)) {
+      if (/^(hosts|networks|protocols|services)$/i.test(file))
+        throw new Error(
+          `Build machine file found in packaged Bash: etc/${file}`,
+        );
+    }
     await prepareWindowsPty(
       path.join(context.packager.projectDir, "node_modules/node-pty"),
       destination,
       Arch[context.arch],
     );
+  }
   await patchPtyInput(destination);
 }
