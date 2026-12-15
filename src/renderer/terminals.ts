@@ -36,6 +36,7 @@ import {
   orderCompositionInput,
 } from "./terminal-composition";
 import { bindPromptEditor } from "./prompt-edit";
+import { bindReadlineHint } from "./readline-hint";
 type Entry = {
   term: Terminal;
   fit: FitAddon;
@@ -44,6 +45,7 @@ type Entry = {
   resize?: ResizeObserver;
   disposeMouse?: () => void;
   editor?: ReturnType<typeof bindPromptEditor>;
+  hint?: ReturnType<typeof bindReadlineHint>;
   localShell?: string;
   activeAgent?: "claude" | "codex";
   connected: boolean;
@@ -91,6 +93,7 @@ export async function sendTerminalPaste(
   )
     throw new Error("붙여넣기 대상 터미널 연결이 변경되었습니다.");
   const release = pasteBudget.reserve(id, pasteBytes(text));
+  entry.hint?.clear();
   try {
     await api.call("session.paste", {
       id,
@@ -112,6 +115,7 @@ export function setTerminalFonts(fonts: string[]) {
 let broadcast: string[] = [];
 export function setBroadcast(ids: string[]) {
   broadcast = ids;
+  for (const id of ids) terminals.get(id)?.hint?.clear();
 }
 export function setTerminalSettings(
   value: PassportDocument["settings"],
@@ -206,6 +210,12 @@ export function ensureTerminal(id: string) {
     () => settings?.customThemes || [],
   );
   terminals.set(id, entry);
+  const sendEdit = (data: string, sessionInstanceId: string) => {
+    entry.hint?.clear();
+    void api
+      .call("session.input", { id, data, sessionInstanceId })
+      .catch(errorHandler);
+  };
   const editor = (entry.editor = bindPromptEditor(
     term,
     element,
@@ -220,12 +230,21 @@ export function ensureTerminal(id: string) {
       shell: entry.localShell,
       agent: entry.activeAgent,
     }),
-    (data, sessionInstanceId) => {
-      void api
-        .call("session.input", { id, data, sessionInstanceId })
-        .catch(errorHandler);
-    },
+    sendEdit,
   ));
+  if (platform !== "darwin")
+    entry.hint = bindReadlineHint(
+      term,
+      element,
+      editor,
+      () =>
+        platform === "win32" &&
+        entry.localShell === "passport-bash" &&
+        !broadcast.includes(id),
+      (draft, sessionInstanceId) =>
+        api.call("session.suggest", { id, draft, sessionInstanceId }),
+      sendEdit,
+    );
   let compositionEnd: ReturnType<typeof setTimeout> | undefined;
   // The IME can open a composition before it has any text to commit.
   let hasMarkedText = false;
@@ -370,6 +389,11 @@ export function ensureTerminal(id: string) {
   let suppressNativePaste = false;
   term.attachCustomKeyEventHandler((event) => {
     if (!settings || !platform) return true;
+    if (entry.hint?.key(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return false;
+    }
     const composing =
       event.isComposing || entry.composing || event.keyCode === 229;
     // xterm otherwise finalizes marked text on the Command keydown, before
@@ -540,6 +564,7 @@ export function setTerminalTransfer(ids: string[], active: boolean) {
     const entry = terminals.get(id);
     if (entry) {
       entry.transferring = active;
+      entry.hint?.clear();
       entry.connectionRevision++;
       entry.pasteQueue.cancel();
     }
@@ -635,6 +660,7 @@ export function disposeMissing(ids: Set<string>) {
       e.pasteQueue.cancel();
       e.resize?.disconnect();
       e.disposeMouse?.();
+      e.hint?.dispose();
       e.editor?.dispose();
       e.highlights?.dispose();
       e.term.dispose();
@@ -703,6 +729,7 @@ export function hydrateTerminals(snapshots: TerminalSnapshot[]) {
     const hydration = (e.hydrationRevision = (e.hydrationRevision ?? 0) + 1);
     e.connected = false;
     e.hydrating = true;
+    e.hint?.clear();
     e.editor?.reset();
     e.checkpointReady = false;
     e.sessionInstanceId = s.sessionInstanceId;
@@ -783,6 +810,7 @@ export async function restoreTerminal(
   const hydration = (e.hydrationRevision = (e.hydrationRevision ?? 0) + 1);
   e.connected = false;
   e.hydrating = true;
+  e.hint?.clear();
   e.editor?.reset();
   e.checkpointReady = false;
   const { cols, rows } = e.term;
@@ -799,7 +827,7 @@ export async function restoreTerminal(
   if (shell === "passport-bash") {
     await write(screen.data);
     if (current() && !interrupted()) {
-      // ConPTY and ble.sh address rows relative to a fresh viewport. Keep
+      // ConPTY addresses rows relative to a fresh viewport. Keep
       // even lines below the saved cursor in scrollback before their probes.
       const buffer = e.term.buffer.normal;
       let last = e.term.rows - 1;

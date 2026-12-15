@@ -22,6 +22,7 @@ const streamEvents = new Set([
   "control",
   "retry",
   "history",
+  "hint",
 ]);
 const leaseId = z.uuidv4();
 type Take = { id: string; lease?: string };

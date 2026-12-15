@@ -45,6 +45,22 @@ function fixture() {
 }
 
 const begin = "\x1b]133;B;passport=session;editor=powershell;%3E%20;23\x07";
+it("enables app suggestions only on a marked primary Passport Bash prompt", async () => {
+  const f = fixture();
+  const marker = "\x1b]133;B;passport=session;editor=bash;;24;readline\x07";
+  f.state.shell = "bash";
+  await f.write(marker);
+  expect(f.editor.prompt()?.readline).toBe(false);
+  f.state.shell = "passport-bash";
+  await f.write(marker);
+  expect(f.editor.prompt()?.readline).toBe(true);
+  await f.write(marker.replace(";;24;readline", ""));
+  expect(f.editor.prompt()?.readline).toBe(false);
+  await f.write("\x1b]133;C;passport=session\x07");
+  expect(f.editor.prompt()).toBeUndefined();
+  expect(f.input).not.toHaveBeenCalled();
+});
+
 it("sends ble.sh editor bindings without escape sequences through ConPTY", async () => {
   const f = fixture();
   f.state.shell = "passport-bash";

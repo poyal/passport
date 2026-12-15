@@ -131,9 +131,15 @@
     {
       "id": "shells",
       "name": "셸·시작 프로필",
-      "calls": ["local.shells", "terminal.preview", "terminal.folder"],
+      "calls": [
+        "local.shells",
+        "terminal.preview",
+        "terminal.folder",
+        "session.suggest"
+      ],
       "unit": [
         "tests/terminal-startup.test.ts",
+        "tests/readline-suggestions.test.ts",
         "tests/terminal-env.test.ts",
         "tests/platform.test.ts"
       ],

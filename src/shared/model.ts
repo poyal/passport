@@ -784,6 +784,10 @@ export interface Calls {
     output: void;
   };
   "session.close": { input: { id: string }; output: void };
+  "session.suggest": {
+    input: { id: string; sessionInstanceId: string; draft: string };
+    output: string | undefined;
+  };
   "session.input": {
     input: {
       id: string;

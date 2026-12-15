@@ -10,6 +10,7 @@ type Context = {
   ready: boolean;
 };
 type Prompt = {
+  readline: boolean;
   generation: string;
   editor: string;
   column: number;
@@ -75,7 +76,8 @@ export function bindPromptEditor(
   };
   const parser = term.parser.registerOscHandler(133, (data) => {
     const state = context();
-    const [kind, session, mode, prompt = "", key = "24"] = data.split(";");
+    const [kind, session, mode, prompt = "", key = "24", hint] =
+      data.split(";");
     if (
       !state.local ||
       !state.generation ||
@@ -100,6 +102,10 @@ export function bindPromptEditor(
       }
       const leader = "\x1b[" + key + ";6~";
       active = {
+        readline:
+          hint === "readline" &&
+          mode === "editor=bash" &&
+          state.shell === "passport-bash",
         generation: state.generation,
         editor: mode.slice(7),
         column: term.buffer.active.cursorX,

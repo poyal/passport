@@ -29,6 +29,7 @@ import type { ShareSnapshot, ShareTransferState } from "../../shared/share";
 import { errorMessage } from "../../shared/errors";
 import type { ShellId } from "../../shared/terminal-config";
 import { sshPasteMessage } from "../../shared/paste";
+import { remoteHint } from "../../shared/remote";
 import { savePasteImage } from "../terminal-clipboard";
 import { ImagePastes } from "./images";
 import { Exchange, safeName } from "./exchange";
@@ -37,6 +38,7 @@ export type Environment = {
   windows: Map<number, BrowserWindow>;
   owners: Map<string, number>;
   states: Map<string, SessionState>;
+  readlineEnabled?: (id: string) => boolean;
   images: {
     userData: string;
     toPNG: (bytes: Buffer) => Buffer;
@@ -126,6 +128,11 @@ type Watch = {
   ready: boolean;
   progressive: boolean;
   historyRun?: string;
+  hints?: {
+    version: number;
+    echoed: boolean;
+    offer?: { token: string; suffix: string };
+  };
 };
 const historyRequest = z.discriminatedUnion("action", [
   z.object({
@@ -212,10 +219,24 @@ export class WorkspaceSession {
       if (!this.env.states.has(id)) this.unread.delete(id);
     this.send({ kind: "workspace", value: describe(this.env) });
   }
+  private hintControl(id: string, w: Watch) {
+    if (!w.hints) return;
+    w.hints = { version: 0, echoed: true };
+    const win = this.env.windows.get(w.owner);
+    if (win && !win.isDestroyed())
+      win.webContents.send("remote:event", {
+        kind: "hint-control",
+        id,
+        stream: w.stream,
+        generation: w.generation,
+        lease: w.lease,
+      });
+  }
   release(id: string) {
     const w = this.watches.get(id);
     if (w) {
       w.lease = undefined;
+      this.hintControl(id, w);
       this.send({ kind: "control", id, stream: w.stream });
     }
   }
@@ -240,13 +261,49 @@ export class WorkspaceSession {
       !this.current(msg.id, w)
     )
       return;
+    if (msg.frame.kind === "hint") {
+      if (
+        !w.ready ||
+        !w.hints?.echoed ||
+        !w.lease ||
+        this.access.owners.get(msg.id) !== this ||
+        w.lease !== msg.frame.lease ||
+        this.env.states.get(msg.id)?.activeAgent
+      )
+        return;
+      const result = remoteHint.safeParse(msg.frame);
+      if (!result.success) return;
+      const token = randomUUID();
+      w.hints.offer = { token, suffix: result.data.suffix };
+      this.send({
+        kind: "hint",
+        id: msg.id,
+        stream: w.stream,
+        lease: w.lease,
+        version: w.hints.version,
+        token,
+        ...result.data,
+      });
+      return;
+    }
     if (msg.frame.kind === "screen") w.ready = true;
+    if (w.hints && ["output", "size", "screen"].includes(msg.frame.kind)) {
+      w.hints.offer = undefined;
+      w.hints.echoed = true;
+    }
     if (
       msg.frame.kind === "history" &&
       (!w.historyRun || msg.frame.run !== w.historyRun)
     )
       return;
-    this.send({ ...msg.frame, id: msg.id, stream: w.stream });
+    this.send({
+      ...msg.frame,
+      id: msg.id,
+      stream: w.stream,
+      ...(msg.frame.kind === "screen" && w.hints
+        ? { readlineHints: true }
+        : {}),
+    });
   }
   jobs() {
     const jobs = [...this.env.jobs().values()].filter(
@@ -515,13 +572,17 @@ export class WorkspaceSession {
         return;
       }
       case "watch": {
-        const { win } = this.location(id);
+        const { win, pane } = this.location(id);
         const w: Watch = {
           owner: win.id,
           stream: z.string().uuid().parse(stream),
           generation: z.string().uuid().parse(i.generation),
           ready: false,
           progressive: i.history === true && i.progressive === true,
+          hints:
+            i.readlineHints === true && pane.local && env.readlineEnabled?.(id)
+              ? { version: 0, echoed: true }
+              : undefined,
         };
         if (!this.current(id, w)) return stale();
         this.unwatch(id);
@@ -581,6 +642,7 @@ export class WorkspaceSession {
           this.access.owners.set(id, this);
           w.lease = randomUUID();
           this.send({ kind: "control", id, stream, lease: w.lease });
+          this.hintControl(id, w);
           return;
         }
         if (
@@ -591,6 +653,28 @@ export class WorkspaceSession {
           throw Error("이 패널에서 ‘입력 재개’를 누른 뒤 다시 입력하세요.");
         if (op === "release") return this.access.reclaim(id);
         const args = { id, sessionInstanceId: w.generation };
+        // Validate against the last offer on this lease, once. A remote
+        // viewer cannot query arbitrary drafts or choose the accepted text.
+        const offer = w.hints?.offer;
+        if (w.hints) {
+          w.hints.offer = undefined;
+          w.hints.echoed = false;
+          if (Number.isSafeInteger(i.hintVersion))
+            w.hints.version = i.hintVersion;
+        }
+        if (op === "input" && i.hintToken !== undefined) {
+          if (
+            !offer ||
+            offer.token !== i.hintToken ||
+            env.states.get(id)?.activeAgent
+          )
+            return;
+          return invoke(
+            "session.input",
+            { ...args, data: offer.suffix },
+            this.win(w.owner),
+          );
+        }
         const paste = (text: string) =>
           invoke(
             "session.paste",

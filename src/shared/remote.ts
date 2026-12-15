@@ -1,5 +1,18 @@
 import type { SessionState, Workspace } from "./model";
 import type { ShareSnapshot, ShareTransferState } from "./share";
+import { z } from "zod";
+
+// A single displayable suffix, never a history list or a command to run.
+export const remoteHint = z.object({
+  x: z.int().nonnegative(),
+  y: z.int().nonnegative(),
+  suffix: z
+    .string()
+    .min(1)
+    .max(1024)
+    .regex(/^[^\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]+$/u),
+});
+export type RemoteHint = z.infer<typeof remoteHint>;
 export const viewerName = "Passport Orbit";
 export const imageBlockSize = 192 * 1024;
 export function isLanAddress(value?: string) {

@@ -74,6 +74,7 @@ const names: Call[] = [
   "window.list",
   "window.snapshot",
   "session.close",
+  "session.suggest",
   "session.input",
   "session.paste",
   "session.resize",

@@ -33,7 +33,15 @@ npm run dev
 
 ## 폴더와 빌드 결과
 
-로컬 인라인 자동완성은 사용자 초기화 후 세션별 셸 로더에서 켭니다. `resources/terminal/autosuggestions/`의 OS별 리소스는 ASAR 밖에 패키징해 셸이 직접 읽습니다. 셸 입력·히스토리·키 수락은 ZLE, ble.sh, PSReadLine에서 처리합니다. 기존 사용자 플러그인을 중복 로드하지 않으며 SSH 세션에는 주입하지 않습니다.
+로컬 인라인 자동완성은 사용자 초기화 후 세션별 셸 로더에서 켭니다. `resources/terminal/autosuggestions/`의 OS별 리소스는 ASAR 밖에 패키징해 셸이 직접 읽습니다. macOS zsh는 ZLE, Windows PowerShell은 PSReadLine을 사용합니다. 기존 사용자 플러그인을 중복 로드하지 않으며 SSH 세션에는 주입하지 않습니다.
+
+Windows 내장 Bash는 Readline이 직접 입력을 처리합니다. 사용자가 ble.sh를 로드한 경우 그 설정을 유지합니다. 제안을 켜면 Bash 5.3의 프롬프트 훅이 최근 히스토리(최대 64개, 4 KiB)와 별칭·내장 명령·함수 이름(합계 2 KiB)을 helper의 표준 입력으로 전달합니다. 시작 프로파일의 별칭은 고정 인수를 보존하기 위해 Bash 함수로 등록됩니다. 셸의 실행 추적(`set -x`) 중에는 두 목록을 수집하지 않습니다. helper는 현재 폴더와 함께 인증된 세션 채널로 보냅니다. 메인 프로세스는 이 목록을 해당 세션의 다음 프롬프트까지 메모리에만 유지합니다. 복원·알림 처리 전에 목록을 분리합니다.
+
+렌더러는 현재 세션의 기본 프롬프트에서 셸이 입력을 화면에 반영한 뒤 85ms 동안 새 입력이 없을 때 `session.suggest`로 남은 문자열만 요청합니다. 메인 프로세스는 현재 폴더 아래의 단순 상대 경로만 비동기로 조회합니다. 키 입력 중에 셸 명령이나 사용자 완성 함수를 호출하지 않습니다. 제안은 터미널 버퍼 밖에 표시하고 입력·포커스·세션이 바뀌면 폐기합니다. 같은 줄 끝에서 →를 눌러 수락하면 그때 셸로 보냅니다. 전체 셸 완성은 Tab으로 요청합니다.
+
+원격 창은 `watch`에서 `readlineHints` 지원을 알립니다. Windows Passport Bash에서 이 기능을 켠 경우 호스트가 `screen`에서 지원 여부를 응답합니다. 조작권이 있는 동안 호스트의 프롬프트를 기준으로 제안한 접미사와 커서 위치를 해당 스트림에 전달합니다. 제안은 터미널 출력과 스크롤 기록에 포함되지 않습니다. 원격 창은 표시 중인 제안의 일회용 토큰으로 수락을 요청합니다. 호스트는 현재 세션·스트림·조작권을 확인하고 새 입력이나 출력, 크기 변경, 조작권 변경 시 토큰을 폐기합니다. zsh와 PSReadLine은 셸이 그린 제안과 기본 키 바인딩을 그대로 사용합니다.
+
+회귀 검사는 `tests/e2e/inline-suggestions.spec.ts`와 `tests/e2e/session-resume.spec.ts`의 Windows Bash 복원 시나리오에서 첫 입력, 실제 명령 결과, 히스토리와 파일명 수락, Tab 전후의 완성 함수 호출 여부를 확인합니다. 실행한 명령의 결과와 화면 표시 시간을 별도로 확인하고 입력을 놓친 시도도 기록합니다.
 
 | 경로 | 역할 |
 | --- | --- |
@@ -193,6 +201,7 @@ node scripts/lan-verify.mjs --role initiator --address <Windows-LAN-IPv4> --dire
 - 그룹 시험은 같은 등록 정보를 사용하는 두 번째 프로세스가 연결되면 원래 프로세스의 권한이 사라지고, 수동 재접속 시 같은 서명 이력으로 기기 목록이 복원되는지 검사합니다. 보안 저장소 쓰기가 차단돼도 해제된 기기의 권한을 즉시 회수하고 저장소 복구 후 변경을 보존하는지 확인합니다. `node tests/e2e/remote-workspace/groups.mjs --recovery --ui`는 서버 프로세스를 강제 종료하고 동일한 포트와 데이터 폴더로 다시 시작해 앱의 재접속을 확인합니다. 이어서 앱이 서버 응답을 읽지 못하게 해 무응답 감지와 재시도를 검사합니다. macOS 자동 재시작은 서버 저장소의 `npm run test:launchd`로 따로 확인합니다.
 - 위의 한 패널 시험과 같이 두 OS의 의존성·도우미와 시험 폴더를 준비합니다. `node tests/e2e/remote-workspace/build.mjs <작업폴더>/product --product`로 만든 `product`를 Mac으로 복사한 뒤 각 플랫폼의 helper를 넣으세요. 이 모드는 시험용 렌더러를 삽입하지 않습니다. Windows에서 `node tests/e2e/remote-workspace/product.mjs <Windows-product> <Mac-SSH-별칭> <Mac-product-절대경로> <Mac-node-절대경로> <Mac-LAN-IPv4> <사용하지-않는-포트>`를 실행합니다. 지정한 Mac 주소에서 해당 번호의 TCP·UDP 포트를 잠시 사용합니다. 제어 경로에 SSH를 쓰고 작업 데이터는 제품의 WebRTC로 전송합니다.
 - 시험은 숨김 앱 세 개, Mac의 Chromium 시험 키체인, 격리된 PTY, 시험용 파일 선택 경로, 로컬 SSH와 루프백 쪽지 친구를 사용합니다. 실제 OS 화면 잠금·키체인 잠금·물리 IME·외부 인터넷은 별도 검증 대상입니다. 양쪽 작업 리소스를 회수·정리하고 실제 종료를 확인합니다.
+- `product.mjs`의 마지막 인자에 `--inline`을 추가하면 두 기기의 숨김 앱에서 실제 zsh와 Passport Bash를 실행합니다. 양방향 원격 창에서 제안을 수락한 뒤 파일 내용으로 실행 결과와 한글 입력을 대조합니다. Windows Bash는 조작권 회수와 재개, 프로파일 별칭, 줄 중간에서의 방향키 처리도 확인합니다.
 - 설치 패키지를 검사할 때는 동일한 소스의 `--product` 시험 도구를 준비하고 `PASSPORT_E2E_EXECUTABLE`에 NSIS에서 추출한 `Passport.exe`의 절대 경로를 설정합니다. `product.mjs`와 `mesh.mjs`에서 SSH로 실행할 Mac 쪽은 `PASSPORT_MAC_E2E_EXECUTABLE`을 설정합니다. 예를 들어 Mac에 `check/product`와 같은 상위 작업 경로의 `Passport.app`이 있다면 `../../Passport.app/Contents/MacOS/Passport`를 씁니다. 상대 경로는 각 Mac의 product 폴더를 기준으로 해석합니다. DMG에서 복사한 앱의 서명과 실행 파일을 확인하고 기존 설치본은 그대로 둡니다.
 - 설치본 시험은 숨김 모드에서만 실행합니다. 각 실행 호스트에서 `@electron/asar`로 숨김 모드 지원을 확인하고 실행한 뒤 `app.isPackaged`와 시험 프로필 경로를 검사합니다. Windows 종료 검사도 해당 설치본의 PTY와 내장 런타임 경로를 사용합니다. Mac에서 로컬 네트워크 접근 요청이 나타나면 기기 사용자가 직접 승인해야 합니다. 허용 후 앱을 완전히 종료하고 재실행한 상태에서도 양방향 연결을 확인합니다. 설치 패키지에서 꺼낸 앱의 검사와 운영체제의 실제 설치·업데이트 검사는 구분합니다.
 - [전원 관리 실기](../tests/e2e/remote-workspace/power.mjs)는 `node tests/e2e/remote-workspace/power.mjs <로컬-product>`로 실행합니다. 루프백 안내 서버와 숨김 앱 두 개에서 충전 상태·배터리 잔량을 주입하고 깨우기 패킷을 소켓 전송 전에 가로챕니다. 연결이 성립된 수신 세션만 세며 마지막 연결이 닫히면 접속 중 정책을 해제합니다. 배터리 경고와 원격 설정 변경 차단, 깨우기 대기·취소와 상대가 온라인으로 돌아올 때의 접속을 검증합니다. 물리 배터리·실제 네트워크 기상은 별도 확인합니다.

@@ -300,6 +300,7 @@ export function App() {
           entry.sessionInstanceId !== generation
         ) {
           entry.connectionRevision++;
+          entry.hint?.clear();
           entry.editor?.reset();
           entry.pasteQueue.cancel();
           entry.inputRequests.clear();
@@ -324,6 +325,7 @@ export function App() {
         entry.sessionInstanceId = generation;
         entry.localShell = event.state.environment?.shell;
         entry.activeAgent = event.state.activeAgent;
+        if (entry.activeAgent) entry.hint?.clear();
         entry.term.options.altClickMovesCursor =
           !entry.localShell || entry.localShell === "cmd";
         if (event.state.status === "error")

@@ -52,6 +52,31 @@ async function run() {
   await expect.poll(async () => (await w.state()).devices.length).toBe(2);
   if (personal) assert.equal((await w.state()).accountName, "테스트 작업실");
   console.log("PASS approval required");
+  if (process.argv[8] === "--inline") {
+    const mac = await remote("inlineStart");
+    const win = await w.inlineStart();
+    await w.open({ id: macId, identity: mac });
+    await w.take();
+    await w.inlineEdit({ bash: false });
+    await remote("inlineCheck");
+    await w.closeView();
+    console.log("PASS Windows viewer → Mac zsh");
+    await remote("open", { id: winId, identity: win });
+    await remote("take");
+    await remote("inlineEdit", { bash: true });
+    await w.inlineCheck();
+    await w.reclaim();
+    await remote("released");
+    await remote("inlineRevoked");
+    await w.inlineLocal();
+    await remote("resume");
+    await remote("inlineResume");
+    await remote("closeView");
+    assert.equal(await remote("visible"), false);
+    assert.equal(await w.visible(), false);
+    console.log("PASS Mac viewer → Windows Bash, reclaim and resume");
+    return;
+  }
   if (process.argv[8] === "--history") {
     const dense = { history: "dense" };
     const mac = await remote("start", dense);

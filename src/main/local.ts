@@ -10,12 +10,14 @@ import { platform } from "./platform";
 import type { PtyBehavior } from "./platform/contracts";
 import { localTerminalEnv } from "./terminal-env";
 import { TerminalInputQueue, ptyInputWriter } from "./terminal-input";
+import { ReadlineSuggestions } from "./readline-suggestions";
 import {
   drainTerminalOutput,
   outputHighWater,
   outputLowWater,
 } from "./terminal-output";
 type LocalSession = {
+  readline?: ReadlineSuggestions;
   generation: string;
   pty: pty.IPty;
   inFlight: number;
@@ -101,6 +103,7 @@ export class LocalSessions {
       this.flush(id);
     });
     terminal.onExit(() => {
+      entry.readline?.cancel();
       entry.alive = false;
       entry.inputQueue.dispose();
       clearTimeout(entry.startupTimer);
@@ -213,6 +216,29 @@ export class LocalSessions {
     if (!s?.alive) throw new Error("로컬 터미널이 종료되었습니다.");
     s.inputQueue.input(data);
   }
+  readlinePrompt(id: string, generation: string, cwd: string, raw: string) {
+    const entry = this.sessions.get(id);
+    if (
+      !entry?.alive ||
+      entry.generation !== generation ||
+      !entry.launch?.readlineSuggestions
+    )
+      return;
+    entry.readline?.cancel();
+    entry.readline = new ReadlineSuggestions(cwd, raw);
+  }
+  async suggest(id: string, generation: string, draft: string) {
+    const entry = this.sessions.get(id);
+    const prompt = entry?.readline;
+    if (!entry?.alive || entry.generation !== generation || !prompt) return;
+    const suffix = await prompt.lookup(draft);
+    if (
+      entry.alive &&
+      this.sessions.get(id) === entry &&
+      entry.readline === prompt
+    )
+      return suffix;
+  }
   paste(id: string, text: string, bracketed: boolean, generation: string) {
     const s = this.sessions.get(id);
     if (!s?.alive) throw new Error("로컬 터미널이 종료되었습니다.");
@@ -241,6 +267,7 @@ export class LocalSessions {
   close(id: string) {
     const s = this.sessions.get(id);
     if (!s) return;
+    s.readline?.cancel();
     this.sessions.delete(id);
     s.inputQueue.dispose();
     if (s.timer) clearImmediate(s.timer);

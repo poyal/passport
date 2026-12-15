@@ -73,6 +73,10 @@ if [[ $PS2 != *"133;B;passport=$1;"* ]]; then
   PS2+='\[\e]133;B;passport='"$1;editor=$__passport_edit_prompt_kind"'\a\]'
 fi
 if [[ $PS1 != *"133;B;passport=$1;"* ]]; then
-  PS1+='\[\e]133;B;passport='"$1;editor=$__passport_edit_prompt_kind"'\a\]'
+  PS1+='\[\e]133;B;passport='"$1;editor=$__passport_edit_prompt_kind"
+  if [[ $__passport_edit_prompt_kind == bash && -n ${__passport_readline_helper-} ]]; then
+    PS1+=';;24;readline'
+  fi
+  PS1+='\a\]'
 fi
 return "$__passport_edit_status"

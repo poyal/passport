@@ -38,6 +38,7 @@ import type { RemoteWorkspace } from "../../shared/remote";
 import { terminalReport } from "../../shared/remote";
 import type { Client } from "./client";
 import { RemoteInput, needsControl } from "./input";
+import { bindViewerHint } from "./readline-hint";
 import { FrameQueue } from "./frames";
 import { pasteImage } from "./images";
 import { fitViewer } from "./fit";
@@ -414,10 +415,15 @@ function Panel({
     let queue = newQueue();
     const current = (token: string) =>
       !disposed && lease === token && client.listeners.has(stream);
-    const burst = new RemoteInput((data, binary) => {
-      if (!lease || disposed || !client.listeners.has(stream)) return;
+    let hint: ReturnType<typeof bindViewerHint> | undefined;
+    const sendInput = (
+      data: string,
+      binary: boolean,
+      startedAt: number,
+      hintToken?: string,
+    ) => {
+      if (!lease || !current(lease)) return;
       const token = lease;
-      const startedAt = burst.startedAt;
       queue.push(data.length * 2, () => {
         if (!current(token)) return;
         void client
@@ -426,17 +432,23 @@ function Panel({
             {
               ...args,
               lease: token,
-              binary,
-              data: bs && data === "\x7f" ? "\b" : data,
+              ...(hint ? { hintVersion: hint.input() } : {}),
+              ...(hintToken
+                ? { hintToken }
+                : { binary, data: bs && data === "\x7f" ? "\b" : data }),
             },
             startedAt,
           )
           .catch(fail);
       });
+    };
+    const burst = new RemoteInput((data, binary) => {
+      sendInput(data, binary, burst.startedAt);
     });
     const input = (data: string, binary = false) => {
       if (!data || !lease || disposed || (!binary && terminalReport(data)))
         return;
+      hint?.clear();
       burst.push(data, binary);
     };
     el.addEventListener("paste", paste, true);
@@ -480,7 +492,12 @@ function Panel({
           queue.push(pasteBytes(text), () => {
             if (current(token))
               void client
-                .call("paste", { ...target, text, bracketedPaste })
+                .call("paste", {
+                  ...target,
+                  text,
+                  bracketedPaste,
+                  ...(hint ? { hintVersion: hint.input() } : {}),
+                })
                 .catch(fail);
           });
         }
@@ -557,6 +574,14 @@ function Panel({
       if (y < term.buffer.active.baseY) history?.prioritize(2);
     });
     term.attachCustomKeyEventHandler((e) => {
+      const hintToken = hint?.key(e);
+      if (hintToken && lease && !composing) {
+        e.preventDefault();
+        e.stopPropagation();
+        burst.flush();
+        sendInput("", false, performance.now(), hintToken);
+        return false;
+      }
       if (composing && e.key === "Meta") return false;
       if (e.type === "keydown" && e.shiftKey && e.key === "Enter" && lease) {
         const current = lease;
@@ -579,6 +604,7 @@ function Panel({
     });
     const setLease = (next?: string) => {
       if (next !== lease) {
+        hint?.reset();
         burst.cancel();
         queue.close();
         queue = newQueue();
@@ -645,6 +671,12 @@ function Panel({
       if (disposed || msg.id !== id) return;
       switch (msg.kind) {
         case "screen":
+          if (msg.readlineHints === true && !host && !hint)
+            hint = bindViewerHint(term, el, () =>
+              lease && current(lease) && !composing && !dragging
+                ? lease
+                : undefined,
+            );
           // The host marks the watch ready before sending this frame.
           // Overlap the round trip with rendering history, once per stream.
           if (!receivedScreen) {
@@ -671,12 +703,17 @@ function Panel({
           history?.frame(msg);
           break;
         case "size":
+          hint?.clear();
           history?.resize();
           term.resize(msg.cols, msg.rows);
           fit();
           break;
         case "output":
+          hint?.clear();
           writeOutput(msg.data);
+          break;
+        case "hint":
+          hint?.receive(msg);
           break;
         case "control":
           setLease(msg.lease);
@@ -703,6 +740,7 @@ function Panel({
         generation,
         history: true,
         progressive: !!history,
+        readlineHints: !host,
       })
       .catch(fail);
     return () => {
@@ -716,6 +754,7 @@ function Panel({
       clearTimeout(noticeTimer);
       window.removeEventListener("keydown", blockedKey, true);
       disposed = true;
+      hint?.dispose();
       visibility?.disconnect();
       history?.dispose();
       historyRef.current = undefined;

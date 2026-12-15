@@ -1,4 +1,5 @@
 import { startStation } from "./station.mjs";
+import { inlineCommands } from "./inline.mjs";
 import { once } from "node:events";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
@@ -66,6 +67,7 @@ function attach(station) {
     }
   }
   const commands = {
+    ...inlineCommands(station, () => viewer),
     metrics: () =>
       app.evaluate(({ app, BrowserWindow, webContents }) => {
         const entries = app.getAppMetrics();

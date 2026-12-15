@@ -315,7 +315,14 @@ test("restores a Windows Bash profile with editable input and separate scrollbac
   try {
     await fs.writeFile(
       path.join(dir, ".bash_profile"),
-      'HISTFILE=/dev/null\nPS1="$PROMPT_LABEL> "\n',
+      [
+        "HISTFILE=/dev/null",
+        'PS1="$PROMPT_LABEL> "',
+        // A programmable completer must run only on explicit Tab.
+        "probe_complete() { echo called >> completion-calls; COMPREPLY=(matched); }",
+        "complete -F probe_complete probe",
+        "",
+      ].join("\n"),
     );
     const first = await launch("OLD");
     try {
@@ -341,6 +348,13 @@ test("restores a Windows Bash profile with editable input and separate scrollbac
               value: "한글",
               overwrite: true,
             },
+            {
+              kind: "alias",
+              name: "savedalias",
+              command: "echo",
+              args: ["from-profile"],
+              overwrite: true,
+            },
           ],
         });
         terminal.profileIds = ["resume-bash"];
@@ -356,7 +370,7 @@ test("restores a Windows Bash profile with editable input and separate scrollbac
       await expect(page.locator(".xterm-rows")).toContainText(
         "OLD> unfinished",
       );
-      // The restored shell will initialize ble.sh with an empty cache.
+      // Enable suggestions only in the new shell, never in replayed output.
       await page.evaluate(async () => {
         const { document } = await window.passport.call("bootstrap", undefined);
         document.settings.terminal.inlineAutosuggestions = true;
@@ -374,13 +388,14 @@ test("restores a Windows Bash profile with editable input and separate scrollbac
         .locator(":scope > div")
         .filter({ has: page.locator(".xterm-cursor") });
       await expect(draft).toContainText("NEW>", { timeout: 30000 });
+      await expect(rows).not.toContainText("updating tput cache");
       await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       await expect(rows).not.toContainText("이전 세션 출력");
-      // Pause after the first key so the editor can start an inline lookup.
+      // Reproduce the pause after the very first key in a restored shell.
       await page.keyboard.press("c", { delay: 450 });
       await expect(draft).toContainText("NEW> c");
       await page.keyboard.type(
-        'ommand echo "${BLE_VERSION:+ble} $PROFILE_VALUE" > result',
+        'ommand echo "${BLE_VERSION:-readline} $PROFILE_VALUE" > result',
       );
       await expect(draft).toContainText("NEW> command echo");
       await page.keyboard.press("Enter");
@@ -388,7 +403,41 @@ test("restores a Windows Bash profile with editable input and separate scrollbac
         .poll(() =>
           fs.readFile(path.join(dir, "result"), "utf8").catch(() => ""),
         )
-        .toBe("ble 한글\n");
+        .toBe("readline 한글\n");
+      // Leave enough time between ordinary keys for an inline lookup. Verify
+      // what Bash executed, including any missing, duplicated or reordered keys.
+      for (const [index, delay] of [140, 40].entries()) {
+        const word = `r${index}q69pc7vr8ntw43`;
+        await page.keyboard.type(`echo ${word}`, { delay });
+        await expect(draft).toContainText(`NEW> echo ${word}`);
+        await page.keyboard.type(` >> typed-${index}`);
+        await page.keyboard.press("Enter");
+        await expect
+          .poll(() =>
+            fs
+              .readFile(path.join(dir, `typed-${index}`), "utf8")
+              .catch(() => ""),
+          )
+          .toBe(word + "\n");
+      }
+      await fs.writeFile(path.join(dir, "match-file"), "");
+      const hint = page.locator(".readline-hint");
+      await page.keyboard.type("savedal");
+      await expect(hint).toHaveText("ias");
+      await page.keyboard.press("Control+u");
+      await expect(hint).toHaveCount(0);
+      await page.keyboard.type("probe mat");
+      await expect(hint).toHaveText("ch-file");
+      await expect(draft).toContainText("probe mat");
+      await expect(draft).not.toContainText("match-file");
+      expect(await fs.readdir(dir)).not.toContain("completion-calls");
+      await page.keyboard.press("Control+u");
+      await expect(draft).not.toContainText("probe mat");
+      await expect(hint).toHaveCount(0);
+      await page.keyboard.type("probe m");
+      await page.keyboard.press("Tab");
+      await expect.poll(() => fs.readdir(dir)).toContain("completion-calls");
+      await page.keyboard.press("Control+u");
       await page.locator(".terminal-surface").hover();
       await page.mouse.wheel(0, -5000);
       await expect(rows).toContainText(

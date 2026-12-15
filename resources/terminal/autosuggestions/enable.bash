@@ -1,21 +1,30 @@
-# An existing ble.sh belongs to the user's profile.
-[[ ${BLE_VERSION-} ]] && return 0
-if [[ ! $USER && $USERNAME ]]; then USER=$USERNAME; fi
-source "${BASH_SOURCE[0]%/*}/bash/ble.sh" --norc --attach=prompt || return 1
-bleopt highlight_syntax= highlight_filename= complete_auto_menu= \
-  complete_auto_complete_opts=suppress-inside-line complete_auto_complete=1 prompt_eol_mark= \
-  exec_errexit_mark= exec_elapsed_mark=
-ble-bind -m auto_complete -f end auto_complete/cancel-default
-
-# On MSYS a one-letter command starts a background PATH scan. Cancelling
-# that scan on the next keystroke can swallow the key under ConPTY.
-# Keep history suggestions and explicit Tab completion available immediately.
-function __passport_autosuggest_ready {
-  ble/function#advice around ble/complete/auto-complete/source:syntax '
-    if (( ${#comp_text} < 2 )); then
-      ADVICE_EXIT=1
-    else
-      ble/function#advice/do
-    fi'
-}
-blehook/eval-after-load complete __passport_autosuggest_ready
+# Keep Readline in charge of the keyboard. Only report the shell's own
+# history and command names at prompt boundaries, over the private helper
+# channel already used for cwd. Do not touch user-installed line editors.
+if [[ -z ${BLE_VERSION-} && $- == *i* ]]; then
+  __passport_readline_helper=$1
+  function __passport_readline_prompt {
+    local HISTTIMEFORMAT= recent= names=
+    # Bash 5.3 captures these builtins without spawning a subshell. Bound
+    # the here-string and discard a cut history row instead of suggesting it.
+    local LC_ALL=C
+    # Xtrace echoes assignment values to the terminal or BASH_XTRACEFD.
+    if [[ $- != *x* ]]; then
+      if [[ -o history ]]; then recent=${ builtin history 64; }; fi
+      # Profile aliases are Bash functions so fixed arguments stay quoted.
+      # Enumerate names only. Never run a programmable completion function.
+      names=${ builtin compgen -a -b; builtin compgen -A function -X '_*' || :; }
+    fi
+    if ((${#recent} > 4096)); then
+      recent=${recent: -4096}
+      if [[ $recent == *$'\n'* ]]; then recent=${recent#*$'\n'}; else recent=; fi
+    fi
+    if ((${#names} > 2048)); then
+      names=${names:0:2048}
+      names=${names%$'\n'*}
+    fi
+    [[ $recent != *$'\037'* ]] || recent=
+    [[ $names != *$'\037'* ]] || names=
+    "$__passport_readline_helper" bash-prompt <<< "$names"$'\037'"$recent"
+  }
+fi

@@ -73,10 +73,12 @@ test("accepts local path and history suggestions only in the shell editor", asyn
     .getByRole("button", { name: "새 로컬 터미널", exact: true })
     .click();
   const rows = page.locator(".xterm-rows");
+  const hints =
+    process.platform === "win32" ? page.locator(".readline-hint") : rows;
   const input = page.locator(".xterm-helper-textarea");
   await expect(rows).toContainText("suggest>", { timeout: 30000 });
   await input.focus();
-  // Wait for the first interactive edit cycle, including a cold ble.sh cache.
+  // Exercise the very first interactive edit cycle.
   await input.pressSequentially("pwd > shell-ready", { delay: 25 });
   await input.press("Enter");
   await expect
@@ -90,12 +92,19 @@ test("accepts local path and history suggestions only in the shell editor", asyn
     )
     .toBe(true);
   if (process.platform === "win32") {
-    expect(
-      await fs.readdir(path.join(home, ".cache", "blesh")),
-    ).not.toHaveLength(0);
+    await expect(
+      fs.access(path.join(home, ".cache", "blesh")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
   }
   await input.pressSequentially("cat exa", { delay: 50 });
-  await expect(rows).toContainText("한글.txt", { timeout: 20000 });
+  await expect(hints).toContainText("한글.txt", { timeout: 20000 });
+  if (process.platform === "win32") {
+    await expect(rows).not.toContainText("한글.txt");
+    await input.press("ArrowLeft");
+    await expect(hints).toHaveCount(0);
+    await input.press("ArrowRight");
+    await expect(hints).toContainText("한글.txt");
+  }
   await input.press("ArrowRight");
   await expect(rows).not.toContainText("inline-path-ok");
   await input.press("Enter");
@@ -128,6 +137,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
     .toBe("probe-hidden-value");
   await input.pressSequentially("probe-hidden");
   await expect(rows).not.toContainText("probe-hidden-value");
+  if (process.platform === "win32") await expect(hints).toHaveCount(0);
   await input.press("Control+u");
 
   // Both kinds of foreground program must receive the actual right-arrow bytes.
@@ -155,9 +165,27 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   await expect.poll(read).toBe("history-ok\n");
   await input.press("Control+l");
   await input.pressSequentially("echo hist", { delay: 25 });
-  await expect(rows).toContainText(">> accepted");
+  await expect(hints).toContainText(">> accepted");
   await input.press("ArrowRight");
   expect(await read()).toBe("history-ok\n");
   await input.press("Enter");
   await expect.poll(read).toBe("history-ok\nhistory-ok\n");
+  if (process.platform === "win32") {
+    // Accepting Enter alone must never insert a visible suggestion.
+    await input.pressSequentially("echo hist");
+    await expect(hints).toContainText(">> accepted");
+    await input.press("Enter");
+    await expect(hints).toHaveCount(0);
+    await expect(
+      page.locator(".xterm-rows > div").filter({ hasText: /^hist\s*$/ }),
+    ).toHaveCount(1);
+    expect(await read()).toBe("history-ok\nhistory-ok\n");
+    // Prompt tracing must not print the shell's earlier history assignments.
+    await input.pressSequentially("set -x");
+    await input.press("Enter");
+    await expect(rows).toContainText("bash-prompt");
+    await expect(rows).not.toContainText("recent='");
+    await input.pressSequentially("set +x");
+    await input.press("Enter");
+  }
 });

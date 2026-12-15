@@ -20,8 +20,12 @@ function fixture() {
     decryptString: () => "",
   });
   const notifications: Activity[] = [];
+  const readline = vi.fn(),
+    resume = vi.fn();
   let includeResponse = false;
   const service = new ActivityService(store.db, {
+    readline,
+    resume,
     workspace: () => "workspace",
     changed: () => {},
     notify: (item) => notifications.push(item),
@@ -48,6 +52,9 @@ function fixture() {
     });
   send("run-start");
   return {
+    readline,
+    resume,
+    generation,
     service,
     store,
     notifications,
@@ -57,6 +64,31 @@ function fixture() {
     },
   };
 }
+it("keeps authenticated Bash prompt data out of resume events and notifications", () => {
+  const { send, readline, resume, generation, notifications } = fixture();
+  resume.mockClear();
+  const prompt = {
+    source: "terminal",
+    cwd: "C:/work",
+    readline: "private history",
+  };
+  send("cwd", { ...prompt, generation: randomUUID() });
+  send("cwd", { ...prompt, source: "claude" });
+  send("ready", prompt);
+  expect(readline).not.toHaveBeenCalled();
+  expect(resume).not.toHaveBeenCalled();
+  send("cwd", prompt);
+  expect(readline).toHaveBeenCalledWith(
+    "pane",
+    generation,
+    prompt.cwd,
+    prompt.readline,
+  );
+  expect(resume).toHaveBeenCalledTimes(1);
+  expect(resume.mock.calls[0][1]).not.toHaveProperty("readline");
+  expect(notifications).toEqual([]);
+});
+
 it("ignores split progress control strings while retaining real OSC notifications", () => {
   const receive = vi.fn(),
     parser = new OscNotifications(receive);

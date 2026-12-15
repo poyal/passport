@@ -730,6 +730,11 @@ const schemas: Record<Call, z.ZodType> = {
       .max(16),
   }),
   "session.close": idObject,
+  "session.suggest": z.object({
+    id: idSchema,
+    sessionInstanceId: idSchema,
+    draft: z.string().min(2).max(1024),
+  }),
   "session.input": z.object({
     id: idSchema,
     data: z.string().max(262144),
@@ -913,6 +918,7 @@ async function call<K extends Call>(
   if (
     [
       "session.close",
+      "session.suggest",
       "session.input",
       "session.paste",
       "session.resize",
@@ -1377,6 +1383,18 @@ async function call<K extends Call>(
       resume.stop(i.id, false);
       await resume.checkpoint(i.id);
       if (connectionTickets.get(i.id) === ticket) closeSession(i.id);
+      return;
+    }
+    case "session.suggest": {
+      const current = () =>
+        ownerOf(i.id) === caller.id &&
+        states.get(i.id)?.status === "connected" &&
+        states.get(i.id)?.generation === i.sessionInstanceId &&
+        !moves.has(workspaceFor(i.id)?.id || "") &&
+        !activity.activeAgent(i.id, i.sessionInstanceId);
+      if (fromRemote || !current()) return;
+      const suffix = await locals.suggest(i.id, i.sessionInstanceId, i.draft);
+      if (current()) return suffix;
       return;
     }
     case "session.input":
@@ -2468,6 +2486,8 @@ void app
       notice: resumeNotice,
     });
     activity = new ActivityService(store.db, {
+      readline: (id, generation, cwd, raw) =>
+        locals.readlinePrompt(id, generation, cwd, raw),
       agentChanged: (id, generation) => {
         const state = states.get(id);
         if (state?.status === "connected" && state.generation === generation)
@@ -2544,6 +2564,8 @@ void app
         windows,
         owners,
         states,
+        readlineEnabled: (id) =>
+          !!locals.sessions.get(id)?.launch?.readlineSuggestions,
         images: {
           userData: app.getPath("userData"),
           toPNG: clipboardPNG,

@@ -257,6 +257,103 @@ function fixture() {
   };
   return { env, invoke, id, tab, access, open };
 }
+it("limits Readline offers to a compatible controller and accepts only the last visible suffix once", async () => {
+  const { env, open, id, invoke, access } = fixture();
+  env.readlineEnabled = () => true;
+  const { session, messages, request, stream } = open();
+  const frame = (frame: RemoteMessage) =>
+    session.frame(1, { kind: "frame", id, stream, frame });
+  const offers = () => messages.filter((m) => m.kind === "hint");
+  const hint = {
+    kind: "hint",
+    x: 9,
+    y: 1,
+    suffix: "mple\\ 한글.txt",
+    draft: "private",
+    history: ["private"],
+  };
+  await request("watch", { readlineHints: true });
+  frame({ kind: "screen" });
+  expect(messages.at(-1)?.readlineHints).toBe(true);
+  frame(hint);
+  await request("take");
+  const lease = messages.at(-2)?.lease;
+  expect(lease).toBeTruthy();
+  frame({ ...hint, lease: randomUUID() });
+  for (const suffix of ["\x1b[A", "secret\r", "foo\nbar", "x".repeat(1025)])
+    frame({ ...hint, lease, suffix });
+  expect(offers()).toHaveLength(0);
+  frame({ ...hint, lease });
+  const first = offers()[0];
+  expect(first).toEqual({
+    kind: "hint",
+    x: 9,
+    y: 1,
+    suffix: hint.suffix,
+    lease,
+    version: 0,
+    token: expect.any(String),
+    id,
+    stream,
+  });
+  const accept = (hintToken: string) =>
+    request("input", { lease, hintToken, data: "untrusted\r" });
+  frame({ kind: "output", data: "x" });
+  await accept(first.token);
+  expect(invoke).not.toHaveBeenCalled();
+  frame({ ...hint, lease });
+  expect(offers()).toHaveLength(1);
+  frame({ kind: "output", data: "y" });
+  frame({ ...hint, lease });
+  const token = offers().at(-1)!.token;
+  await accept(token);
+  await accept(token);
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke).toHaveBeenCalledWith(
+    "session.input",
+    {
+      id,
+      sessionInstanceId: env.states.get(id)!.generation,
+      data: hint.suffix,
+    },
+    env.windows.get(1),
+  );
+  await request("input", { lease, data: "z", hintVersion: 9 });
+  frame({ kind: "output", data: "z" });
+  frame({ ...hint, lease });
+  expect(offers().at(-1)?.version).toBe(9);
+  access.reclaim(id);
+  frame({ ...hint, lease });
+  expect(offers()).toHaveLength(3);
+  expect((await accept(offers().at(-1)!.token)).error).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(2);
+  session.close();
+});
+
+it("keeps older viewers, native shell editors and SSH out of the Readline path", async () => {
+  for (const mode of ["legacy", "native", "ssh"]) {
+    const { env, open, id, tab } = fixture();
+    env.readlineEnabled = () => mode !== "native";
+    if (mode === "ssh") tab.root = { kind: "pane", id, hostId: randomUUID() };
+    const { session, messages, stream, request } = open();
+    await request("watch", { readlineHints: mode !== "legacy" });
+    const frame = (frame: RemoteMessage) =>
+      session.frame(1, { kind: "frame", id, stream, frame });
+    frame({ kind: "screen" });
+    expect(messages.at(-1)?.readlineHints).toBeUndefined();
+    await request("take");
+    frame({
+      kind: "hint",
+      lease: messages.at(-2)?.lease,
+      suffix: "path",
+      x: 5,
+      y: 0,
+    });
+    expect(messages.some((m) => m.kind === "hint")).toBe(false);
+    session.close();
+  }
+});
+
 it("only requests terminal history for an explicit live watch of the right generation", async () => {
   const { env, open, id } = fixture();
   const peer = open();

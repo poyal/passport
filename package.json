@@ -112,10 +112,6 @@
           "to": "terminal/autosuggestions",
           "filter": [
             "enable.bash",
-            "bash/ble.sh",
-            "bash/lib/**/*",
-            "bash/contrib/**/*",
-            "bash/licenses/**/*",
             "powershell/**/*"
           ]
         },

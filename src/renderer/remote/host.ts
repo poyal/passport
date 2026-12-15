@@ -10,6 +10,7 @@ export function listenForSessions() {
   const bridge = window.remotePassport;
   const outputs = new Map<string, Set<(frame: RemoteMessage) => void>>();
   const histories = new Map<string, (msg: RemoteMessage) => void>();
+  const hintControls = new Map<string, (msg: RemoteMessage) => void>();
   let unsubscribe: (() => void) | undefined;
   function attach({
     id,
@@ -38,6 +39,18 @@ export function listenForSessions() {
       post({ kind: "retry" });
       return;
     }
+    let stopHints: (() => void) | undefined;
+    if (entry.hint)
+      hintControls.set(stream, (msg) => {
+        if (msg.id !== id || msg.generation !== generation) return;
+        stopHints?.();
+        stopHints = undefined;
+        if (!msg.lease || !valid()) return;
+        stopHints = entry.hint?.forwardTo((hint) => {
+          if (!closed && initialized && valid())
+            post({ kind: "hint", lease: msg.lease, ...hint });
+        });
+      });
     function emit(frame: RemoteMessage) {
       if (closed) return;
       if (frame.kind === "output" && frame.generation !== generation) return;
@@ -103,6 +116,8 @@ export function listenForSessions() {
       resize.dispose();
       buffer.dispose();
       source?.cancel();
+      stopHints?.();
+      hintControls.delete(stream);
       histories.delete(stream);
       streams.delete(stream);
     });
@@ -175,6 +190,9 @@ export function listenForSessions() {
         break;
       case "history":
         histories.get(msg.stream)?.(msg);
+        break;
+      case "hint-control":
+        hintControls.get(msg.stream)?.(msg);
         break;
       case "detach":
         streams.get(msg.stream)?.();

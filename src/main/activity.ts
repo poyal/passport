@@ -47,6 +47,7 @@ const wire = z.object({
   summary: z.string().max(800).optional(),
   exitCode: z.number().int().optional(),
   cwd: z.string().max(4096).optional(),
+  readline: z.string().max(8192).optional(),
   pwd: z.string().max(4096).optional(),
   home: z.string().max(4096).optional(),
   args: z.array(z.string().max(8192)).max(128).optional(),
@@ -155,6 +156,12 @@ export class ActivityService {
   constructor(
     private db: Database.Database,
     private callbacks: {
+      readline?: (
+        paneId: string,
+        generation: string,
+        cwd: string,
+        raw: string,
+      ) => void;
       resume?: (
         paneId: string,
         event: import("./session-resume").ResumeAgentEvent,
@@ -296,6 +303,17 @@ export class ActivityService {
       !timingSafeEqual(Buffer.from(entry.token), Buffer.from(event.token))
     )
       return;
+    if (event.readline !== undefined) {
+      if (event.source !== "terminal" || event.event !== "cwd" || !event.cwd)
+        return;
+      this.callbacks.readline?.(
+        entry.paneId,
+        entry.generation,
+        event.cwd,
+        event.readline,
+      );
+      delete event.readline;
+    }
     this.callbacks.resume?.(entry.paneId, event);
     if (event.event === "ready" || event.event === "profile-result") {
       this.callbacks.ready(

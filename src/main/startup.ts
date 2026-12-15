@@ -24,6 +24,7 @@ export const shQuote = (value: string) =>
 export { psQuote };
 export const bashFile = (file: string) => platform.terminal.posixPath(file);
 export type LaunchSpec = {
+  readlineSuggestions?: boolean;
   executable: string;
   args: string[] | string;
   cwd: string;
@@ -233,6 +234,7 @@ export function prepareLaunch(
       ? shell === "zsh"
       : ["passport-bash", "pwsh", "windows-powershell"].includes(shell));
   const assets = path.join(resourceRoot(), "autosuggestions");
+  const readlineSuggestions = suggestions && shell === "passport-bash";
   const editing = path.join(resourceRoot(), "editing");
   const bashEditor = `source ${shQuote(bashFile(path.join(editing, "enable.bash")))} ${shQuote(snapshot.sessionInstanceId)}`;
   const powerShell = shell === "pwsh" || shell === "windows-powershell";
@@ -339,8 +341,14 @@ export function prepareLaunch(
     let body = unixEntries(profiles, helperUnix) + "\n";
     if (resume.restoreCwd)
       body += `cd -- ${q(bashFile(snapshot.cwd))} || ${q(helperUnix)} result '이전 작업 폴더를 열 수 없습니다.'\n`;
-    if (resume.enabled) {
-      body += `function __passport_cwd() { local passport_status=$?; ${q(helperUnix)} cwd; return $passport_status; }\n`;
+    if (readlineSuggestions)
+      body += `source ${q(bashFile(path.join(assets, "enable.bash")))} ${q(helperUnix)} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
+    if (resume.enabled || readlineSuggestions) {
+      const cwd = resume.enabled ? `${q(helperUnix)} cwd` : ":";
+      const report = readlineSuggestions
+        ? `if [[ -n \${__passport_readline_helper-} ]]; then __passport_readline_prompt; else ${cwd}; fi`
+        : cwd;
+      body += `function __passport_cwd() { local passport_status=$?; ${report}; return $passport_status; }\n`;
       body +=
         shell === "zsh"
           ? "autoload -Uz add-zsh-hook\nadd-zsh-hook precmd __passport_cwd\n"
@@ -356,10 +364,8 @@ export function prepareLaunch(
     for (const agent of ["claude", "codex"] as const)
       if ((integration && notifications[agent]) || resume.enabled)
         body += `unalias ${agent} 2>/dev/null\nfunction ${agent}() { ${q(helperUnix)} run ${agent} "$@"; }\n`;
-    if (suggestions) {
-      const script = shell === "zsh" ? "enable.zsh" : "enable.bash";
-      body += `source ${q(bashFile(path.join(assets, script)))} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
-    }
+    if (suggestions && shell === "zsh")
+      body += `source ${q(bashFile(path.join(assets, "enable.zsh")))} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
     body +=
       shell === "zsh"
         ? `source ${q(bashFile(path.join(editing, "enable.zsh")))} ${q(snapshot.sessionInstanceId)}\n`
@@ -447,6 +453,7 @@ export function prepareLaunch(
     args,
     env,
     snapshot,
+    readlineSuggestions,
     cleanup,
     clearResume: () => {
       if (env.PASSPORT_AGENT_RESUME)

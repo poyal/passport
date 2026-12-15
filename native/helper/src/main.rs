@@ -601,8 +601,22 @@ fn main() {
         }
         return;
     }
-    if mode == "cwd" {
-        transmit(json!({"source":"terminal","event":"cwd","cwd":env::current_dir().unwrap_or_default().to_string_lossy()}));
+    if mode == "cwd" || mode == "bash-prompt" {
+        let mut message = json!({"source":"terminal","event":"cwd","cwd":env::current_dir().unwrap_or_default().to_string_lossy()});
+        // The shell supplies a bounded snapshot on stdin, never on its command
+        // line or the terminal output stream. Preserve cwd even for oversized data.
+        if mode == "bash-prompt" {
+            let mut context = String::new();
+            if std::io::stdin().take(8193).read_to_string(&mut context).is_ok()
+                && context.len() <= 8192
+                && serde_json::to_vec(&context).is_ok_and(|data| data.len() <= 10000)
+            {
+                message["readline"] = context.into();
+            } else {
+                message["readline"] = "".into();
+            }
+        }
+        transmit(message);
         return;
     }
     if mode == "resume" {

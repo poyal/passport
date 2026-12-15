@@ -8,14 +8,7 @@ export default async function afterPack(context) {
   const resources = context.packager.getResourcesDir(context.appOutDir);
   const scripts =
     context.electronPlatformName === "win32"
-      ? [
-          "enable.bash",
-          "bash/ble.sh",
-          "bash/lib/core-complete.sh",
-          "bash/licenses/LICENSE.md",
-          "powershell/enable.ps1",
-          "powershell/PathPredictor.cs",
-        ]
+      ? ["enable.bash", "powershell/enable.ps1", "powershell/PathPredictor.cs"]
       : ["enable.zsh", "zsh/zsh-autosuggestions.zsh", "zsh/LICENSE"];
   await Promise.all(
     scripts.map((script) =>

@@ -159,9 +159,7 @@ test("native shell editors delete and position the cursor in the real draft", as
         await multiline();
         await send("\x1b[D".repeat(3));
         await textarea.press("Control+F8");
-        await textarea.press(
-          suggestions && shell === "passport-bash" ? "Control+j" : "Enter",
-        );
+        await textarea.press("Enter");
         await expect
           .poll(async () => (await rows.allTextContents()).join("\n"))
           .toMatch(/^다라\s*$/m);
