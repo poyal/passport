@@ -189,17 +189,21 @@ test("terminal paste preserves literal text and file paths without duplicate inp
   expect(inserted).not.toContain("WRONG_FILE_NAME");
   expect(inserted).not.toMatch(/[\r\n]/);
   await inject({ "text/plain": "ONE_GESTURE" });
-  await page.evaluate(() => {
+  const reads = () =>
+    application.evaluate(() => (globalThis as any).__pasteReads as number);
+  const before = await reads();
+  await page.evaluate((shortcut) => {
     const area = document.querySelector(
       ".view:not([hidden]) .xterm-helper-textarea",
     )!;
+    // Deliver the configured key and browser paste together. Ctrl+Shift+V
+    // is intentionally unbound on Windows and is tested in shortcuts-settings.
     area.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "v",
         code: "KeyV",
-        metaKey: navigator.platform.includes("Mac"),
-        ctrlKey: !navigator.platform.includes("Mac"),
-        shiftKey: !navigator.platform.includes("Mac"),
+        metaKey: shortcut === "Meta+v",
+        ctrlKey: shortcut === "Control+v",
         bubbles: true,
         cancelable: true,
       }),
@@ -207,10 +211,14 @@ test("terminal paste preserves literal text and file paths without duplicate inp
     area.dispatchEvent(
       new ClipboardEvent("paste", { bubbles: true, cancelable: true }),
     );
-  });
+  }, pasteKey);
   await expect.poll(async () => (await inputs()).length).toBe(3);
   await page.waitForTimeout(150);
   expect(await inputs()).toHaveLength(3);
+  expect((await inputs())[2].data.replace(/\x1b\[(?:200|201)~/g, "")).toBe(
+    "ONE_GESTURE",
+  );
+  expect(await reads()).toBe(before + 1);
   await page.keyboard.press(
     process.platform === "darwin" ? "Control+v" : "Alt+v",
   );
