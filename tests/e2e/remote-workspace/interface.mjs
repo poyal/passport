@@ -141,6 +141,308 @@ async function layout(p) {
   );
   assert.deepEqual(overflow, []);
 }
+async function fitModes(user, view, original, hostGrid, dragSample) {
+  const screen = view.locator(".remote-screen");
+  const geometry = () =>
+    screen.evaluate((el) => {
+      const rows = el.querySelector(".xterm-rows");
+      return {
+        font: parseFloat(getComputedStyle(rows).fontSize),
+        horizontal: el.scrollWidth > el.clientWidth,
+        vertical: el.scrollHeight > el.clientHeight,
+      };
+    });
+  await button(view, "외형").click();
+  const modes = view.getByRole("combobox", { name: "화면 맞춤" });
+  await expect(modes).toHaveValue("both");
+  await resize(user, view, 2120, 630);
+  await expect
+    .poll(geometry)
+    .toMatchObject({ horizontal: false, vertical: false });
+  const short = await geometry();
+  await modes.selectOption("width");
+  await expect
+    .poll(geometry)
+    .toMatchObject({ horizontal: false, vertical: true });
+  assert((await geometry()).font > short.font);
+  await resize(user, view, 1170, 1360);
+  await modes.selectOption("height");
+  await expect
+    .poll(geometry)
+    .toMatchObject({ horizontal: true, vertical: false });
+  const tall = await geometry();
+  assert(tall.font > 14 && tall.font < 36);
+  await view.keyboard.press("ControlOrMeta+Equal");
+  await expect(modes).toHaveValue("manual");
+  const manual = Math.floor(tall.font) + 1;
+  await expect.poll(geometry).toMatchObject({ font: manual });
+  await resize(user, view, 1800, 1040);
+  await expect.poll(geometry).toMatchObject({ font: manual });
+  await view.keyboard.press("ControlOrMeta+0");
+  await expect.poll(geometry).toMatchObject({ font: 14 });
+  await modes.selectOption("both");
+  await button(view, "도구 패널 닫기").click();
+  await expect
+    .poll(geometry)
+    .toMatchObject({ horizontal: false, vertical: false });
+  await selectText(view, dragSample);
+  assert.deepEqual(await hostGrid(), original);
+  console.log(
+    "PASS auto fit on both axes, width, height and manual zoom without resizing the host",
+  );
+}
+async function expandedHistory(user, view, hostPage, key) {
+  const screen = view.locator(".remote-screen");
+  const rows = screen.locator(".xterm-rows > div");
+  const original = await rows.count();
+  const inspect = () =>
+    rows.evaluateAll((lines) => {
+      const el = lines[0].closest(".remote-screen");
+      const records = lines.map((r) => r.textContent.trimEnd());
+      const numbered = records.filter((s) => s.startsWith("Orbit-"));
+      const ids = numbered.map((s) => Number(s.slice(6, 9)));
+      return {
+        count: lines.length,
+        first: ids[0],
+        last: ids.at(-1),
+        intact:
+          numbered.length > 0 &&
+          numbered.every(
+            (s, i) =>
+              s === "Orbit-" + String(ids[0] + i).padStart(3, "0") + " 한글",
+          ),
+        tail: records.at(-1),
+        height: lines[0].getBoundingClientRect().height,
+        font: parseFloat(getComputedStyle(lines[0]).fontSize),
+        overflow:
+          el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
+      };
+    });
+  const full = async () => {
+    await expect.poll(inspect).toMatchObject({
+      intact: true,
+      last: 220,
+      tail: "STATUS READY",
+      overflow: false,
+    });
+    await expect.poll(() => rows.count()).toBeGreaterThan(original + 5);
+    const state = await inspect();
+    assert.equal(state.first, 224 - state.count);
+    return state;
+  };
+  await key("h");
+  const tall = await full();
+  await checkPreedit(screen, view);
+  const text = (n) => "Orbit-" + String(n).padStart(3, "0");
+  await selectText(view, text(tall.first + 1));
+  // Drag from the extra history to a host row in a single native selection.
+  const boundary = tall.count - original;
+  const above = await rows.nth(boundary - 1).boundingBox();
+  const below = await rows.nth(boundary).boundingBox();
+  assert(above && below);
+  await view.mouse.move(above.x + 1, above.y + above.height / 2);
+  await view.mouse.down();
+  await view.mouse.move(below.x + below.width - 2, below.y + below.height / 2, {
+    steps: 6,
+  });
+  await view.mouse.up();
+  const copy = await screen.locator(".xterm").evaluate((el) => {
+    const data = new DataTransfer();
+    el.dispatchEvent(
+      new ClipboardEvent("copy", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    return data.getData("text/plain").replaceAll("\r\n", "\n");
+  });
+  assert.equal(
+    copy,
+    text(223 - original) + " 한글\n" + text(224 - original) + " 한글",
+  );
+  await screen.locator(".xterm-screen").hover();
+  await view.mouse.wheel(0, -150);
+  await expect
+    .poll(async () => (await inspect()).first)
+    .toBeLessThan(tall.first);
+  assert((await inspect()).intact);
+  await view.mouse.wheel(0, 1000);
+  await full();
+  await view.keyboard.press("ControlOrMeta+Shift+f");
+  const field = view.getByLabel("터미널 출력 검색");
+  await field.fill("Orbit-005");
+  await expect(screen).toContainText("Orbit-005");
+  await field.press("Escape");
+  await screen.locator(".xterm-screen").hover();
+  const track = screen.locator(".scrollbar.vertical");
+  const thumb = await track.locator(".slider").boundingBox();
+  const bounds = await track.boundingBox();
+  assert(thumb && bounds);
+  const x = thumb.x + thumb.width / 2;
+  await view.mouse.move(x, thumb.y + thumb.height / 2);
+  await view.mouse.down();
+  await view.mouse.move(x, bounds.y + bounds.height - 1, { steps: 8 });
+  await view.mouse.up();
+  await full();
+  await key("a");
+  await expect(screen).toContainText("ONLY ALTERNATE");
+  await expect(screen).not.toContainText("Orbit-");
+  await expect(rows).toHaveCount(original);
+  await key("n");
+  await full();
+  await key("m");
+  await expect(rows).toHaveCount(original);
+  await key("u");
+  await full();
+  await view.keyboard.press("ControlOrMeta+Minus");
+  await expect.poll(async () => (await inspect()).font).toBeLessThan(tall.font);
+  const smaller = await full();
+  assert(smaller.count >= tall.count);
+  await view.keyboard.press("ControlOrMeta+Equal");
+  await expect
+    .poll(async () => (await inspect()).font)
+    .toBeGreaterThan(smaller.font);
+  await button(view, "외형").click();
+  const modes = view.getByRole("combobox", { name: "화면 맞춤" });
+  await modes.selectOption("height");
+  await expect.poll(async () => (await inspect()).overflow).toBe(true);
+  await modes.selectOption("width");
+  await modes.selectOption("both");
+  await button(view, "도구 패널 닫기").click();
+  await full();
+  if (!(await button(hostPage, "연결 끊기").first().isVisible()))
+    await button(hostPage, "원격 접속").click();
+  await button(hostPage, "연결 끊기").first().click();
+  await button(view, "다시 연결").click();
+  await expect(screen).toContainText("Orbit-220", { timeout: 16000 });
+  await full();
+  await expect(view.locator(".remote-pane.controlled")).toHaveCount(1);
+  await key("r");
+  await screen.locator(".xterm-screen").hover();
+  await view.mouse.wheel(0, -180);
+  await expect
+    .poll(async () => (await inspect()).first)
+    .toBeLessThan(tall.first);
+  const reading = await inspect();
+  await expect(hostPage.locator(".xterm-rows").last()).toContainText(
+    "Orbit-221",
+  );
+  // Allow the live frame to reach the reader before moving the wheel again.
+  await view.waitForTimeout(250);
+  assert.deepEqual(await inspect(), reading);
+  await view.mouse.wheel(0, 1000);
+  await expect(screen).toContainText("Orbit-221");
+  await expect.poll(inspect).toMatchObject({ intact: true, last: 221 });
+  assert(reading.intact);
+  await key("z");
+  await expect(screen).toContainText("CLEARED");
+  await expect(screen).not.toContainText("Orbit-");
+  await expect(rows).toHaveCount(original);
+  console.log(
+    "PASS continuous agent history, copy, wheel, search, alternate screen, zoom and reconnect",
+    original,
+    tall.count,
+  );
+}
+async function agentAlignment(user, view, sample, hostPage) {
+  const screen = view.locator(".remote-screen");
+  const title = view.locator(".remote-pane .pane-title strong");
+  const key = (value) => screen.locator("textarea").press(value);
+  const position = () =>
+    screen.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const grid = el.querySelector(".xterm").getBoundingClientRect();
+      const top = grid.top - rect.top;
+      const bottom = rect.bottom - grid.bottom;
+      return {
+        top: top < 10 && top >= 0,
+        bottom: bottom < 10 && bottom >= 0,
+        horizontal: el.scrollWidth > el.clientWidth,
+        vertical: el.scrollHeight > el.clientHeight,
+      };
+    });
+  const aligned = (bottom) =>
+    expect.poll(position).toEqual({
+      top: !bottom,
+      bottom,
+      horizontal: false,
+      vertical: false,
+    });
+  await resize(user, view, 940, 1040);
+  await aligned(false);
+  await key("c");
+  await expect(title).toHaveText("Claude Code");
+  await aligned(false);
+  await key("f");
+  await expect(screen).toContainText("하단 입력");
+  await aligned(true);
+  await selectText(view, "하단 입력");
+  await key("t");
+  await expect(screen).not.toContainText("STATUS READY");
+  await aligned(false);
+  await key("f");
+  await aligned(true);
+  await key("x");
+  await expect(title).toHaveText("로컬");
+  // Identical last rows must not move a regular shell. Next, verify the
+  // reverse order: the first frame is ready before the agent is identified.
+  await aligned(false);
+  await key("d");
+  await expect(title).toHaveText("Codex");
+  await aligned(true);
+  await selectText(view, sample, true);
+  await resize(user, view, 880, 580);
+  await aligned(true);
+  await checkPreedit(screen, view);
+  await aligned(true);
+  await button(view, "외형").click();
+  const modes = view.getByRole("combobox", { name: "화면 맞춤" });
+  await resize(user, view, 2120, 630);
+  await modes.selectOption("width");
+  await expect.poll(position).toMatchObject({ top: true, vertical: true });
+  await selectText(view, sample);
+  await modes.selectOption("both");
+  await button(view, "도구 패널 닫기").click();
+  await resize(user, view, 940, 1040);
+  await aligned(true);
+  await expandedHistory(user, view, hostPage, key);
+  await key("x");
+  await expect(title).toHaveText("로컬");
+  await aligned(false);
+  console.log(
+    "PASS agent footer, selection, Korean preedit, shrink, overflow and shell return",
+  );
+}
+async function checkPreedit(screen, view) {
+  await screen.locator("textarea").focus();
+  await expect(screen.locator(".xterm-cursor")).toBeVisible();
+  const cdp = await view.context().newCDPSession(view);
+  try {
+    await cdp.send("Input.imeSetComposition", {
+      text: "한",
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+    const composing = screen.locator(".composition-view.active");
+    await expect(composing).toHaveText("한");
+    await expect
+      .poll(async () => {
+        const ime = await composing.boundingBox();
+        const current = await screen.locator(".xterm-cursor").boundingBox();
+        if (!ime || !current) return Infinity;
+        return Math.max(
+          Math.abs(ime.x - current.x),
+          Math.abs(ime.y - current.y),
+        );
+      })
+      .toBeLessThan(2);
+    await cdp.send("Input.insertText", { text: "한" });
+    await expect(composing).toHaveCount(0);
+  } finally {
+    await cdp.detach();
+  }
+}
 // Only replace the native write in this disposable Electron process. The
 // button, preload, IPC permission checks and invitation are the product paths.
 async function copyInvite({ app, page }) {
@@ -210,12 +512,26 @@ async function searchDuringHistory(view) {
   const query = "ORBIT-HISTORY-2";
   // Hold the insertion until the search has selected the first match in
   // the initial tail. The complete history contains rows 2000 through 2399.
-  await screen.dispatchEvent("pointerdown");
+  // A fast host may already have supplied every block by the time Playwright
+  // attaches to the window. Subscribe before opening the pane again.
+  await button(view, "시작").click();
+  await expect(screen).toHaveCount(0);
+  await view.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const pane = document.querySelector(".remote-screen");
+      if (!pane?.querySelector(".xterm")) return;
+      observer.disconnect();
+      pane.dispatchEvent(new PointerEvent("pointerdown"));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await view.locator(".workspace-select").first().click();
+  await expect(rows).toContainText("작성 중");
   await view.keyboard.press(shortcut);
   await field.fill(query);
   await expect(count).toHaveText(/^1\/[1-9]\d*$/);
   const matches = Number((await count.textContent()).split("/")[1]);
-  assert(matches > 1 && matches < 400);
+  assert(matches > 1 && matches < 400, "Initial tail matches " + matches);
   const first = 2400 - matches;
   const selected = "ORBIT-HISTORY-" + first;
   await expect(rows).toContainText(selected);
@@ -247,6 +563,7 @@ async function paneStartup(host, user, id) {
   await resize(host, page, 2120, 1360);
   await button(page, "새 로컬 터미널").click();
   await expect(panes).toHaveCount(1);
+  const readyShells = new Map();
   for (const count of [2, 4, 8, 16]) {
     // Split from the end so the remaining locators keep their indices.
     const horizontal = count === 2 || count === 8;
@@ -256,7 +573,6 @@ async function paneStartup(host, user, id) {
       await button(page, "로컬 터미널 열기").click();
       await expect(panes).toHaveCount(count - i);
     }
-    if (horizontal) continue;
     const connected = async () =>
       (await call(page, "bootstrap")).sessionStates.filter(
         (s) => s.status === "connected",
@@ -268,10 +584,19 @@ async function paneStartup(host, user, id) {
     const marker = (i) => "P" + count + "-" + i + "-";
     const rows = (s) =>
       page.locator('.terminal-pane[data-pane-id="' + s.id + '"] .xterm-rows');
-    for (const [i, s] of sessions.entries()) {
+    // Wait for each new shell before subdividing it. ConPTY can clip the
+    // previous PowerShell prompt when a long working directory is narrowed.
+    // Check reused shells by their new output and remote input below.
+    for (const s of sessions) {
+      if (readyShells.has(s.id) && readyShells.get(s.id) === s.generation)
+        continue;
       await expect(rows(s)).toContainText(win ? />\s*$/ : /[$%]\s*$/, {
         timeout: 12000,
       });
+      readyShells.set(s.id, s.generation);
+    }
+    if (horizontal) continue;
+    for (const [i, s] of sessions.entries()) {
       const data = win
         ? '[Console]::WriteLine(((1..800 | ForEach-Object { "' +
           marker(i) +
@@ -393,7 +718,11 @@ async function main() {
   await h.sshHost();
   await theme(user, "light");
   const selectionOnly = process.argv.includes("--selection");
-  const initial = await h.start({ history: selectionOnly });
+  if (selectionOnly) await resize(host, hp, 1180, 810);
+  const initial = await h.start({
+    history: selectionOnly,
+    agent: selectionOnly,
+  });
   const created = user.station.app.waitForEvent("window");
   await w.open({ id, identity: initial.identity });
   const view = await created;
@@ -472,13 +801,14 @@ async function main() {
       await expect(rows).toContainText(initial.identity);
     };
     await history();
-    await resize(user, view, 1600, 980);
+    await resize(user, view, 2120, 1360);
     const full = await selectText(view, dragSample, true);
-    assert.equal(full.font, 14);
+    assert(full.font > 14 && full.font <= 36);
     assert.equal(full.rows, small.rows);
+    await fitModes(user, view, original, hostGrid, dragSample);
     await resize(user, view, 1040, 660);
     const medium = await selectText(view, dragSample);
-    assert(medium.font > small.font && medium.font < 14);
+    assert(medium.font > small.font && medium.font < full.font);
     await expect(view.locator(".remote-pane.controlled")).toHaveCount(1);
     await selectText(view, "작성 중");
     await button(hp, "원격 접속").click();
@@ -487,6 +817,8 @@ async function main() {
     await button(view, "다시 연결").click();
     await history();
     assert.equal((await h.info()).hash, initial.hash);
+    await agentAlignment(user, view, dragSample, hp);
+    assert.deepEqual(await hostGrid(), original);
     assert.deepEqual(errors, []);
     console.log(
       "PASS exact bidirectional drag at three sizes, Korean selection, 2400 pre-connection rows before/after reconnect, host grid, viewport and input unchanged",
@@ -555,18 +887,22 @@ async function main() {
   await button(view, "외형").click();
   const toolbox = view.locator(".toolbox");
   await expect(toolbox).toBeVisible();
-  await toolbox.getByLabel("글자 크기").press("ArrowRight");
-  await expect(toolbox.getByLabel("글자 크기")).toHaveValue("15");
+  const fitMode = toolbox.getByRole("combobox", { name: "화면 맞춤" });
+  await expect(fitMode).toHaveValue("both");
+  await toolbox.getByLabel("글자 크기").press("End");
+  await expect(fitMode).toHaveValue("manual");
+  await toolbox.getByLabel("글자 크기").press("ArrowLeft");
+  await expect(toolbox.getByLabel("글자 크기")).toHaveValue("35");
   await expect(view.locator(".remote-screen .xterm")).toHaveCSS("zoom", "1");
   await expect(view.locator(".remote-screen .xterm-rows")).toHaveCSS(
     "font-size",
-    "15px",
+    "35px",
   );
   await toolbox.locator(".theme-item").nth(1).click();
   await expect(toolbox.locator(".theme-item").nth(1)).toHaveClass(/selected/);
-  await toolbox.getByLabel("글자 크기").press("ArrowLeft");
+  await view.keyboard.press("ControlOrMeta+0");
   await toolbox.locator(".theme-item").first().click();
-  await toolbox.getByRole("switch", { name: "창 크기에 맞게 축소" }).click();
+  await fitMode.selectOption("both");
   await button(view, "도구 패널 닫기").click();
   await expect(controlled).toHaveCount(1);
   await h.reclaim();
@@ -737,10 +1073,35 @@ async function main() {
         (await call(hp, "bootstrap")).document.workspaces[0].root.ratio,
     )
     .toBeLessThan(0.55);
+  // A tall, narrow window leaves room for each pane to grow horizontally
+  // when focused. Restoring the split must refit both original grids.
+  await resize(user, view, 1040, 1360);
+  const paneFonts = () =>
+    view
+      .locator(".remote-pane:visible .xterm-rows")
+      .evaluateAll((rows) =>
+        rows.map((row) => parseFloat(getComputedStyle(row).fontSize)),
+      );
+  // setContentSize updates innerWidth before ResizeObserver has fitted the
+  // terminals. Sample the painted cells, just like the selection probes.
+  await view.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+  const splitFonts = await paneFonts();
+  assert.equal(splitFonts.length, 2);
   await button(view, "집중 보기").first().click();
   await expect(view.locator(".remote-pane:visible")).toHaveCount(1);
+  await expect
+    .poll(async () => (await paneFonts())[0])
+    .toBeGreaterThan(splitFonts[0]);
   await button(view, "분할 복원").click();
   await expect(view.locator(".remote-pane:visible")).toHaveCount(2);
+  await expect.poll(paneFonts).toEqual(splitFonts);
+  console.log("PASS split fonts restored", splitFonts);
+  await resize(user, view, 880, 580);
   const originalPane = view.locator(".remote-pane").first();
   await expect(view.locator(".remote-pane.controlled")).toHaveCount(2);
   await expect(originalPane).toHaveClass(/controlled/);

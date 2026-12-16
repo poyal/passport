@@ -149,6 +149,18 @@ export function listenForSessions() {
         unicode: entry.unicodeWidth,
         backspace: entry.backspace,
         data,
+        ...(entry.activeAgent &&
+        entry.agentStart &&
+        !entry.agentStart.isDisposed &&
+        entry.term.buffer.active.type === "normal"
+          ? {
+              agent: entry.activeAgent,
+              agentStart: Math.max(
+                -included,
+                entry.agentStart.line - entry.term.buffer.normal.baseY,
+              ),
+            }
+          : {}),
         moreHistory: progressive && available > included,
       });
       initialized = true;

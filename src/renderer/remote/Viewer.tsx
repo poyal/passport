@@ -21,6 +21,7 @@ import type { Activity, TransferJob } from "../../shared/model";
 import { Client } from "./client";
 import { DiagnosticDialog } from "./DiagnosticDialog";
 import { Panels } from "./Workspace";
+import { manualFontSize, type FitMode } from "./fit";
 import { Files } from "./Files";
 import { Notes, type NoteDraft, type SentNote } from "./Tools";
 
@@ -32,7 +33,7 @@ import {
 } from "../WorkspaceChrome";
 import { appearanceSchema, type Appearance } from "../../shared/model";
 import { TerminalDisplayFields, TerminalThemeList } from "../TerminalDisplay";
-import { IconButton, Tooltips, ToggleField } from "../components";
+import { IconButton, Tooltips } from "../components";
 import { tabStyle } from "../WorkspaceTabs";
 import { OrbitTab, OrbitTabDialog, type TabDialog } from "./Tabs";
 import { defaultShortcuts, shortcutMatch } from "../../shared/shortcuts";
@@ -49,12 +50,13 @@ const pages = [
 export function Viewer() {
   const [showAppearance, setShowAppearance] = useState(false);
   const [diagnose, setDiagnose] = useState(false);
-  const [fitScreen, setFitScreen] = useState(true);
+  const [fitMode, setFitMode] = useState<FitMode>("both");
+  const [fittedSize, setFittedSize] = useState<number>();
   const [appearance, setAppearance] = useState(() =>
     appearanceSchema.parse({}),
   );
   const changeAppearance = (update: Partial<Appearance>) => {
-    if (update.fontSize !== undefined) setFitScreen(false);
+    if (update.fontSize !== undefined) setFitMode("manual");
     setAppearance((p) => ({ ...p, ...update }));
   };
   const [client, setClient] = useState<Client>(),
@@ -529,7 +531,8 @@ export function Viewer() {
                     <div className="workspace-scroll">
                       <Panels
                         appearance={appearance}
-                        fitScreen={fitScreen}
+                        fitMode={fitMode}
+                        onFit={showAppearance ? setFittedSize : undefined}
                         changeAppearance={changeAppearance}
                         client={client}
                         tab={tab}
@@ -558,13 +561,38 @@ export function Viewer() {
                             이 원격 창에만 임시로 적용합니다.
                           </p>
                           <div className="appearance-fields">
-                            <ToggleField
-                              label="창 크기에 맞게 축소"
-                              checked={fitScreen}
-                              onChange={setFitScreen}
-                            />
+                            <label>
+                              화면 맞춤
+                              <select
+                                value={fitMode}
+                                onChange={(e) => {
+                                  const mode = e.target.value as FitMode;
+                                  if (mode === "manual")
+                                    changeAppearance({
+                                      fontSize: manualFontSize(
+                                        fittedSize ?? appearance.fontSize,
+                                      ),
+                                    });
+                                  else setFitMode(mode);
+                                }}
+                              >
+                                <option value="both">전체 맞춤</option>
+                                <option value="width">가로 맞춤</option>
+                                <option value="height">세로 맞춤</option>
+                                <option value="manual">수동</option>
+                              </select>
+                            </label>
+                            <p className="hint">
+                              {fitMode === "manual"
+                                ? "모든 패널에 같은 글자 크기를 적용합니다."
+                                : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다."}
+                            </p>
                             <TerminalDisplayFields
-                              appearance={appearance}
+                              appearance={
+                                fitMode !== "manual" && fittedSize !== undefined
+                                  ? { ...appearance, fontSize: fittedSize }
+                                  : appearance
+                              }
                               change={changeAppearance}
                             />
                           </div>

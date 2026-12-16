@@ -41,8 +41,14 @@ import { RemoteInput, needsControl } from "./input";
 import { bindViewerHint } from "./readline-hint";
 import { FrameQueue } from "./frames";
 import { pasteImage } from "./images";
-import { fitViewer } from "./fit";
+import {
+  fitViewer,
+  manualFontSize,
+  watchAgentAlignment,
+  type FitMode,
+} from "./fit";
 import { viewerTerminal, watchHistory } from "./history";
+import { historyView } from "./history-view";
 type Props = {
   client: Client;
   state: RemoteWorkspace;
@@ -52,7 +58,8 @@ type Props = {
   select: (id: string) => void;
   busy: boolean;
   appearance: Appearance;
-  fitScreen: boolean;
+  fitMode: FitMode;
+  onFit?: (size: number) => void;
   changeAppearance: (update: Partial<Appearance>) => void;
 };
 export function Panels(props: Props) {
@@ -154,7 +161,8 @@ function Branch({ node, ...props }: BranchProps & { node: Layout }) {
 }
 function Panel({
   appearance,
-  fitScreen,
+  fitMode,
+  onFit,
   changeAppearance,
   id,
   tab,
@@ -197,7 +205,9 @@ function Panel({
     }
   };
   const updateAppearance =
-    useRef<(settings: Appearance, fit: boolean) => void>(undefined);
+    useRef<
+      (settings: Appearance, mode: FitMode, report?: Props["onFit"]) => void
+    >(undefined);
   const terminal = useRef<{ term: Terminal; addon: SearchAddon } | undefined>(
     undefined,
   );
@@ -206,6 +216,7 @@ function Panel({
   const historyRef = useRef<ReturnType<typeof watchHistory> | undefined>(
     undefined,
   );
+  const display = useRef<ReturnType<typeof historyView> | undefined>(undefined);
   const query = useRef("");
   const [searchResults, setSearchResults] = useState({
     resultIndex: -1,
@@ -239,7 +250,11 @@ function Panel({
     if (found) {
       const line = term.getSelectionPosition()?.start.y;
       const view = term.buffer.active.viewportY;
-      if (line !== undefined && (line < view || line >= view + term.rows))
+      if (
+        line !== undefined &&
+        (line < view - (display.current?.extra ?? 0) ||
+          line >= view + term.rows)
+      )
         term.scrollToLine(Math.max(0, line - Math.floor(term.rows / 2)));
     }
   };
@@ -260,17 +275,16 @@ function Panel({
       if (zoom) {
         e.stopPropagation();
         e.preventDefault();
+        const current =
+          terminal.current?.term.options.fontSize ?? appearance.fontSize;
+        // An automatically fitted pane can be smaller than the manual range.
+        // Zooming out at that point must not enlarge the font.
+        if (zoom === "zoomOut" && current <= 8) return;
         changeAppearance({
           fontSize:
             zoom === "zoomReset"
               ? 14
-              : Math.min(
-                  36,
-                  Math.max(
-                    8,
-                    appearance.fontSize + (zoom === "zoomIn" ? 1 : -1),
-                  ),
-                ),
+              : manualFontSize(current, zoom === "zoomIn" ? 1 : -1),
         });
         return;
       }
@@ -314,6 +328,8 @@ function Panel({
     let addon = attachSearch();
     const el = node.current;
     term.open(el);
+    const range = historyView(term, el);
+    display.current = range;
     orderCompositionInput(term);
     // Focus the selected pane on mount, never in response to a delayed
     // control grant. Another pane, search or dialog may own focus by then.
@@ -325,8 +341,8 @@ function Panel({
       )
     )
       term.focus();
-    let fit: () => void = () => {};
-    updateAppearance.current = (settings, fitScreen) => {
+    let fit: (resizing?: boolean) => void = () => {};
+    updateAppearance.current = (settings, mode, report) => {
       const { theme, cursorBlink, cursorStyle, fontWeight, lineHeight } =
         settings;
       term.options = {
@@ -337,13 +353,18 @@ function Panel({
         lineHeight,
       };
       // Skip measuring the temporary 80x24 grid before the first screen.
-      const measure = fitViewer(el, settings, fitScreen);
-      fit = () => {
-        if (receivedScreen) measure(term);
+      const measure = fitViewer(el, settings, mode);
+      fit = (resizing = false) => {
+        if (!receivedScreen) return;
+        measure(term, range.hostHeight);
+        range.fit(resizing);
+        hint?.refresh();
+        if (mode !== "manual")
+          report?.(term.options.fontSize ?? settings.fontSize);
       };
       fit();
     };
-    const resize = new ResizeObserver(() => fit());
+    const resize = new ResizeObserver(() => fit(true));
     resize.observe(el);
     const repaint = () => {
       fit();
@@ -514,7 +535,8 @@ function Panel({
       requestedTop = false;
     };
     const pointerUp = () => {
-      if (draggingSlider) requestedTop = term.buffer.active.viewportY === 0;
+      if (draggingSlider)
+        requestedTop = term.buffer.active.viewportY === range.extra;
       draggingSlider = false;
       dragging = false;
     };
@@ -536,7 +558,11 @@ function Panel({
               const selection = term.getSelectionPosition();
               if (query.current) runSearch(query.current, false, true);
               if (selection) term.scrollToLine(y);
-              else if (requestedTop && y === shift && !query.current)
+              else if (
+                requestedTop &&
+                y === shift + range.extra &&
+                !query.current
+              )
                 term.scrollToTop();
             },
             busy: () =>
@@ -685,11 +711,13 @@ function Panel({
               setInputState({ paused: reclaimed });
             else initialControl = acquire();
           }
+          range.reset();
           term.resize(msg.cols, msg.rows);
           term.unicode.activeVersion = unicodeVersion(msg.unicode);
           bs = msg.backspace === "BS";
           term.write(msg.data, async () => {
             if (disposed) return;
+            range.initial(msg.agent, msg.agentStart);
             fit();
             if (!history || !msg.moreHistory) return;
             // Give the initial control request (including a read-only result)
@@ -705,6 +733,7 @@ function Panel({
         case "size":
           hint?.clear();
           history?.resize();
+          range.reset();
           term.resize(msg.cols, msg.rows);
           fit();
           break;
@@ -770,9 +799,29 @@ function Panel({
       resize.disconnect();
       updateAppearance.current = undefined;
       terminal.current = undefined;
+      display.current = undefined;
+      range.dispose();
       term.dispose();
     };
   }, [
+    attempt,
+    connected,
+    generation,
+    id,
+    client,
+    state.imagePaste,
+    state.progressiveHistory,
+    host?.id,
+  ]);
+  // Starting or exiting an agent must not reopen the terminal or its stream.
+  useEffect(() => {
+    const term = terminal.current?.term;
+    const range = display.current;
+    range?.agent(s?.activeAgent);
+    if (s?.activeAgent && node.current && term && range)
+      return watchAgentAlignment(node.current, term, range.align);
+  }, [
+    s?.activeAgent,
     attempt,
     connected,
     generation,
@@ -797,10 +846,16 @@ function Panel({
     host?.id,
   ]);
   useEffect(() => {
-    updateAppearance.current?.(appearance, fitScreen);
+    updateAppearance.current?.(
+      appearance,
+      fitMode,
+      active === id ? onFit : undefined,
+    );
   }, [
     appearance,
-    fitScreen,
+    fitMode,
+    active,
+    onFit,
     attempt,
     connected,
     generation,

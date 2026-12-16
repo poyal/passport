@@ -572,6 +572,12 @@
 .remote-screen .xterm {
   width: max-content;
   height: max-content;
+  /* Stale helper and scroll track positions must not enlarge the grid after a fit. */
+  overflow: clip;
+}
+.remote-screen.agent-bottom {
+  /* An oversized grid must still be scrollable all the way to its first row. */
+  align-content: safe end;
 }
 .remote-page {
   height: 100%;

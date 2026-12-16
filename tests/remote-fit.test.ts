@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  fittedFontSize,
+  hasAgentFooter,
+  manualFontSize,
+  watchAgentAlignment,
+} from "../src/renderer/remote/fit";
+import { viewerTerminal } from "../src/renderer/remote/history";
+import { extraRows, historyView } from "../src/renderer/remote/history-view";
+import { agentBoundary } from "../src/renderer/agent-history";
+
+describe("Orbit terminal fitting", () => {
+  it.each([0, 100])(
+    "excludes older output through a repaint, trim and clear with %i prior lines",
+    async (lines) => {
+      const term = viewerTerminal();
+      const write = (s: string) =>
+        new Promise<void>((resolve) => term.write(s, resolve));
+      try {
+        term.resize(109, 29);
+        await write("old\r\n".repeat(lines));
+        const b = term.buffer.normal;
+        const start = agentBoundary(term)!;
+        expect(start.line).toBe(b.baseY + 29);
+        await write("\x1b[2J\x1b[H" + "new\r\n".repeat(100));
+        expect(start.isDisposed).toBe(false);
+        expect(b.getLine(start.line)?.translateToString(true)).toBe("new");
+        await write("\x1b[?1049h");
+        expect(agentBoundary(term)).toBeUndefined();
+        await write("\x1b[?1049l\x1b[3J");
+        expect(start.isDisposed).toBe(true);
+      } finally {
+        term.dispose();
+      }
+    },
+  );
+
+  it("uses only complete spare rows and keeps the live grid at fractional scale", () => {
+    expect(extraRows(858, 16, 29, 2400)).toBe(24);
+    expect(extraRows(858, 16.5, 28, 2400)).toBe(24);
+    expect(extraRows(857, 16.5, 28, 2400)).toBe(23);
+    expect(extraRows(858, 16, 29, 5)).toBe(5);
+    expect(extraRows(858, 16, 29, 0)).toBe(0);
+    expect(extraRows(440, 16, 29, 2400)).toBe(0);
+    expect(extraRows(858, 0, 29, 2400)).toBe(0);
+  });
+
+  it("keeps pre-launch rows out and releases the run marker on shell return", async () => {
+    const term = viewerTerminal();
+    const write = (s: string) =>
+      new Promise<void>((resolve) => term.write(s, resolve));
+    const view = historyView(term, { clientHeight: 900 } as HTMLElement);
+    try {
+      term.resize(109, 29);
+      await write("shell\r\n".repeat(100));
+      const last = term.buffer.normal.baseY - 1;
+      view.agent("codex");
+      expect(term.markers.map((m) => m.line)).toEqual([last]);
+      view.initial("codex", -9999);
+      expect(term.markers.map((m) => m.line)).toEqual([last]);
+      view.initial("codex", -10);
+      expect(term.markers[0].line).toBe(term.buffer.normal.baseY - 10);
+      const before = term.buffer.normal.cursorY;
+      view.fit();
+      view.align(true);
+      // No DOM renderer in this test. The unsupported backend must leave
+      // the parser and its cursor at exactly the original coordinates.
+      expect([view.extra, term.rows, term.buffer.normal.cursorY]).toEqual([
+        0,
+        29,
+        before,
+      ]);
+      view.agent(undefined);
+      expect(term.markers).toHaveLength(0);
+      view.agent("claude");
+      expect(term.markers.map((m) => m.line)).toEqual([last]);
+      term.resize(70, 29);
+      expect(term.markers).toHaveLength(0);
+    } finally {
+      view.dispose();
+      term.dispose();
+    }
+  });
+
+  // Simulate xterm's grid rounding instead of assuming a linear zoom.
+  const measure = (size: number) => ({
+    width: Math.ceil(size * 0.6) * 100,
+    height: Math.ceil(size * 1.25) * 40,
+  });
+  it("uses the limiting axis for both orientations and can exceed the default font", () => {
+    const wide = { width: 1500, height: 800 };
+    const tall = { width: 800, height: 1500 };
+    expect(fittedFontSize("both", wide, measure)).toBe(16);
+    expect(fittedFontSize("both", tall, measure)).toBe(13);
+    expect(fittedFontSize("width", wide, measure)).toBe(25);
+    expect(fittedFontSize("height", tall, measure)).toBe(29.5);
+  });
+
+  it("selects the largest fitting half pixel and bounds work during resizing", () => {
+    const sample = vi.fn(measure);
+    expect(fittedFontSize("both", { width: 1000, height: 900 }, sample)).toBe(
+      16.5,
+    );
+    expect(sample.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(fittedFontSize("both", { width: 1, height: 1 }, measure)).toBe(7);
+    expect(fittedFontSize("both", { width: 5000, height: 5000 }, measure)).toBe(
+      36,
+    );
+  });
+
+  it("continues manual zoom from the active panel in whole pixels", () => {
+    expect(manualFontSize(21.5, 1)).toBe(22);
+    expect(manualFontSize(21.5, -1)).toBe(21);
+    expect(manualFontSize(21, -1)).toBe(20);
+    expect(manualFontSize(36, 1)).toBe(36);
+    expect(manualFontSize(7)).toBe(8);
+  });
+
+  it("finds live input and status rows independently of scrollback and buffer", async () => {
+    const term = viewerTerminal();
+    const write = (s: string) =>
+      new Promise<void>((resolve) => term.write(s, resolve));
+    try {
+      term.resize(80, 24);
+      await write("history\r\n".repeat(40) + "\x1b[2J\x1b[HWelcome");
+      term.scrollToTop();
+      expect(term.buffer.active.baseY).toBeGreaterThan(0);
+      expect(hasAgentFooter(term)).toBe(false);
+      await write("\x1b[22;1H");
+      expect(hasAgentFooter(term)).toBe(true);
+      await write("\x1b[23;1H상태\x1b[10;1H");
+      term.scrollToTop();
+      expect(hasAgentFooter(term)).toBe(true);
+      await write("\x1b[?1049h\x1b[H");
+      expect(hasAgentFooter(term)).toBe(false);
+      await write("\x1b[24;1Hready\x1b[H");
+      expect(hasAgentFooter(term)).toBe(true);
+      await write("\x1b[?1049l\x1b[2J\x1b[H");
+      expect(hasAgentFooter(term)).toBe(false);
+      term.resize(50, 3);
+      await write("\x1b[2J\x1b[HWelcome");
+      expect(hasAgentFooter(term)).toBe(false);
+    } finally {
+      term.dispose();
+    }
+  });
+
+  it("keeps the grid steady across a split redraw and cancels pending release on exit", () => {
+    vi.useFakeTimers();
+    const screen = { cursorY: 23, baseY: 0, getLine: () => undefined };
+    let render!: () => void;
+    const dispose = vi.fn();
+    const term = {
+      rows: 24,
+      buffer: { active: screen },
+      onRender: (callback: () => void) => {
+        render = callback;
+        return { dispose };
+      },
+    } as unknown as ReturnType<typeof viewerTerminal>;
+    const classes = { add: vi.fn(), remove: vi.fn() };
+    try {
+      const stop = watchAgentAlignment(
+        { classList: classes } as unknown as HTMLElement,
+        term,
+      );
+      expect(classes.add).toHaveBeenCalledOnce();
+      screen.cursorY = 1;
+      render();
+      vi.advanceTimersByTime(60);
+      screen.cursorY = 23;
+      render();
+      vi.advanceTimersByTime(300);
+      expect(classes.remove).not.toHaveBeenCalled();
+      screen.cursorY = 1;
+      render();
+      stop();
+      vi.advanceTimersByTime(300);
+      expect(classes.remove).toHaveBeenCalledOnce();
+      expect(dispose).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

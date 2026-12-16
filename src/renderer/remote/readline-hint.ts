@@ -54,6 +54,13 @@ export function bindViewerHint(
   ];
   return {
     clear,
+    refresh() {
+      if (
+        offered &&
+        (!valid(offered) || !showHint(term, host, ghost, offered.suffix))
+      )
+        clear();
+    },
     reset() {
       clear();
       version = 0;

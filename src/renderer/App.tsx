@@ -1,3 +1,4 @@
+import { agentBoundary } from "./agent-history";
 import {
   WindowHeading,
   WorkspaceSidebar,
@@ -320,6 +321,15 @@ export function App() {
                 generation,
               })
               .catch(notify);
+        }
+        if (
+          entry.activeAgent !== event.state.activeAgent ||
+          entry.sessionInstanceId !== generation
+        ) {
+          entry.agentStart?.dispose();
+          entry.agentStart = event.state.activeAgent
+            ? agentBoundary(entry.term)
+            : undefined;
         }
         entry.connected = event.state.status === "connected";
         entry.sessionInstanceId = generation;

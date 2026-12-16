@@ -105,7 +105,11 @@ async function launchProfile(dir, product, presentation) {
       win ? "windows-powershell" : "bash",
     );
     let target;
-    async function openFixture({ nativePaste = false, history = false } = {}) {
+    async function openFixture({
+      nativePaste = false,
+      history = false,
+      agent = false,
+    } = {}) {
       const previous = new Set(
         (
           await page.evaluate(() => window.passport.call("bootstrap"))
@@ -129,6 +133,7 @@ async function launchProfile(dir, product, presentation) {
       const quote = (s) => "'" + s.replaceAll("'", win ? "''" : "'\\''") + "'";
       let args = [process.execPath, path.join(payload, "fixture.mjs"), folder];
       if (history) args.push("--history");
+      if (agent) args.push("--agent");
       if (history === "dense") args.push("--dense");
       if (win && product && nativePaste) {
         // Node's Windows console reader is too slow for the 4 MiB boundary.
