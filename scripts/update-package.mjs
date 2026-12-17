@@ -11,6 +11,43 @@ import { createReadStream } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+export async function checkUpdateKey(privateKeyFile, publicKey) {
+  const key = createPrivateKey(await fs.readFile(privateKeyFile));
+  assert.equal(key.asymmetricKeyType, "ed25519");
+  assert.ok(
+    createPublicKey(key).equals(createPublicKey(publicKey)),
+    "Signing key differs from the key embedded in the application",
+  );
+  return key;
+}
+
+export async function preflightUpdate(env) {
+  const {
+    PASSPORT_UPDATE_PUBLIC_KEY: publicKey,
+    PASSPORT_UPDATE_PRIVATE_KEY_FILE: privateKeyFile,
+    PASSPORT_UPDATE_PREVIOUS_APP: previous,
+  } = env;
+  if (!publicKey && !privateKeyFile && !previous) return false;
+  assert.ok(
+    publicKey && privateKeyFile && previous,
+    "Set the update public key, private key file and previous app together",
+  );
+  await checkUpdateKey(privateKeyFile, publicKey);
+  assert.ok(
+    (await fs.stat(previous)).isDirectory(),
+    "Expected a previous app directory",
+  );
+  await fs.access(
+    path.join(
+      previous,
+      process.platform === "darwin"
+        ? "Contents/MacOS/Passport"
+        : "Passport.exe",
+    ),
+  );
+  return true;
+}
+
 export async function prepareUpdatePackage({
   app,
   output,
@@ -26,15 +63,7 @@ export async function prepareUpdatePackage({
     `${process.platform}-${process.arch}`,
     "Package on the target OS",
   );
-  const key = createPrivateKey(await fs.readFile(privateKeyFile));
-  assert.equal(key.asymmetricKeyType, "ed25519");
-  assert.equal(
-    createPublicKey(key).export({ format: "pem", type: "spki" }).toString(),
-    createPublicKey(publicKey)
-      .export({ format: "pem", type: "spki" })
-      .toString(),
-    "Signing key differs from the key embedded in the application",
-  );
+  const key = await checkUpdateKey(privateKeyFile, publicKey);
   app = await fs.realpath(app);
   output = path.resolve(output);
   assert.ok(

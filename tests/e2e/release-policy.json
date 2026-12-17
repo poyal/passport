@@ -147,6 +147,7 @@
     },
     {
       "id": "docker-ssh.real-docker-ssh-and-sftp-through-the-desktop-application",
+      "macKeychain": true,
       "file": "docker-ssh.spec.ts",
       "title": "real Docker SSH and SFTP through the desktop application",
       "optional": "docker"
@@ -656,11 +657,13 @@
     },
     {
       "id": "session-resume.restart-after-enable",
+      "macKeychain": true,
       "file": "session-resume.spec.ts",
       "title": "applies resume to existing terminals and restores Codex and Claude after a full app restart with CLI access off"
     },
     {
       "id": "session-resume.native-agents",
+      "macKeychain": true,
       "file": "native-agent-resume.spec.ts",
       "title": "real Codex and Claude resume saved conversations and reopen empty sessions after app restart",
       "optional": "native-ai"

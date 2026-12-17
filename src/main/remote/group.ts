@@ -6,7 +6,10 @@ import {
   verifyEndpoint,
 } from "./endpoint";
 import { connect, type TLSSocket } from "node:tls";
-import type { DiagnosticReport } from "../../shared/remote-diagnostics";
+import {
+  compatibleReport,
+  type DiagnosticReport,
+} from "../../shared/remote-diagnostics";
 import {
   existsSync,
   readFileSync,
@@ -66,6 +69,9 @@ export class Group {
   private timer?: NodeJS.Timeout;
   private probe?: NodeJS.Timeout;
   private reportsSupported = false;
+  private detailedReports = false;
+  private disconnectReports = false;
+  private eventReports = false;
   private report?: {
     request: string;
     done: (status?: string, id?: string) => void;
@@ -364,8 +370,26 @@ export class Group {
         "안내 서버를 업데이트해야 합니다. 파일로 저장할 수 있습니다.",
       );
     if (this.report) throw Error("이미 진단 기록을 보내고 있습니다.");
+    const detailed = this.detailedReports;
+    const disconnects = detailed && this.disconnectReports;
+    const events = disconnects && this.eventReports;
+    if (!events && report.events) {
+      if (!report.samples.length)
+        throw Error(
+          "안내 서버가 오류·연결 기록을 지원하지 않습니다. 파일로 저장하세요.",
+        );
+      report = { ...report };
+      delete report.events;
+    }
+    if (!disconnects)
+      report = compatibleReport(report, detailed ? "stages" : "basic");
     const request = random();
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<{
+      id: string;
+      detailed: boolean;
+      disconnects: boolean;
+      events: boolean;
+    }>((resolve, reject) => {
       const done = (status?: string, id?: string) => {
         clearTimeout(timer);
         this.report = undefined;
@@ -374,7 +398,7 @@ export class Group {
           typeof id === "string" &&
           /^[a-f0-9]{12}$/.test(id)
         )
-          resolve(id);
+          resolve({ id, detailed, disconnects, events });
         else
           reject(
             Error(
@@ -414,6 +438,9 @@ export class Group {
     this.invitation?.done(false);
     this.report?.done();
     this.reportsSupported = false;
+    this.detailedReports = false;
+    this.disconnectReports = false;
+    this.eventReports = false;
     this.inviteUntil = undefined;
     clearTimeout(this.retry);
     clearInterval(this.timer);
@@ -645,6 +672,9 @@ export class Group {
               this.online.set(p.id, p.nonce);
           if (this.online.get(current.id) !== challenge) throw Error();
           this.reportsSupported = msg.diagnostics === 1;
+          this.detailedReports = msg.diagnosticDetails === 1;
+          this.disconnectReports = msg.diagnosticDisconnects === 1;
+          this.eventReports = msg.diagnosticEvents === 1;
           this.inviteUntil = Number.isSafeInteger(msg.inviteUntil)
             ? msg.inviteUntil
             : undefined;

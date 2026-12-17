@@ -384,6 +384,16 @@ export function GroupMenu() {
                                   : "원격 창 사용 중"
                                 : "직결 시도 중"}
                             </span>
+                            {c.incoming && c.ready && c.eventLog && (
+                              <button
+                                title="이 기기와의 최근 연결·오류 기록 한 번 공유"
+                                onClick={() =>
+                                  act("diagnostics.share", { sid: c.sid })
+                                }
+                              >
+                                진단 공유
+                              </button>
+                            )}
                             <button
                               onClick={() => act("disconnect", { sid: c.sid })}
                             >

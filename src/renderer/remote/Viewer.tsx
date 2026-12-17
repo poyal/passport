@@ -69,7 +69,7 @@ export function Viewer() {
     [message, setMessage] = useState(""),
     [batteryWarning, setBatteryWarning] = useState(""),
     [status, setStatus] = useState(""),
-    [stats, setStats] = useState(""),
+    [stats, setStats] = useState<{ summary: string; details: string }>(),
     [jobs, setJobs] = useState<TransferJob[]>([]),
     [deviceTransfers, setDeviceTransfers] = useState(0),
     [revision, setRevision] = useState(0),
@@ -141,6 +141,11 @@ export function Viewer() {
   useEffect(() => {
     const c = new Client((msg: RemoteMessage) => {
       switch (msg.kind) {
+        case "diagnostic-received":
+          setMessage(
+            "상대 기기의 기록을 받았습니다. 입력 및 네트워크 진단을 다시 열어 확인하세요.",
+          );
+          break;
         case "visible":
           setVisible(msg.value);
           if (!msg.value) setRedraw(undefined);
@@ -176,7 +181,7 @@ export function Viewer() {
           setBatteryWarning("");
           setJobs([]);
           setDeviceTransfers(0);
-          setStats("");
+          setStats(undefined);
           setStatus(msg.reason);
           break;
         case "battery":
@@ -188,7 +193,7 @@ export function Viewer() {
           setStatus("");
           break;
         case "stats":
-          setStats(msg.text);
+          setStats({ summary: msg.summary, details: msg.details });
           break;
         case "invalidate":
           setRevision((v) => v + 1);
@@ -272,9 +277,12 @@ export function Viewer() {
     recoveryStatus =
       (localGuideLost ? "내 PC" : "상대 PC") +
       " 안내 서버 재연결 중 · 5분 경과 시 직결 종료";
-  const linkStatus = state
-    ? recoveryStatus || (stats ? "직결 · " + stats : "직결")
+  const summary = state
+    ? recoveryStatus || (stats?.summary ? "직결 · " + stats.summary : "직결")
     : status || "연결 준비 중";
+  const details =
+    state && !recoveryStatus && stats ? " · " + stats.details : "";
+  const linkStatus = summary + details;
   useEffect(() => {
     if (!state || !client) return;
     const mac = navigator.platform.startsWith("Mac");
@@ -328,9 +336,11 @@ export function Viewer() {
                     : "offline")
               }
               role="status"
+              aria-label={linkStatus}
               data-tooltip={linkStatus}
             >
-              {linkStatus}
+              {summary}
+              {details && <span className="orbit-link-details">{details}</span>}
             </span>
             <IconButton
               label="입력 및 네트워크 진단"

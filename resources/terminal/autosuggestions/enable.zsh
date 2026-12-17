@@ -6,4 +6,4 @@ if (( ! ${+functions[compdef]} )); then
 fi
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_ACCEPT_WIDGETS=(forward-char vi-forward-char)
-source "${${(%):-%x}:A:h}/zsh/zsh-autosuggestions.zsh"
+source "${${(%):-%x}:A:h}/vendor/zsh/zsh-autosuggestions.zsh"

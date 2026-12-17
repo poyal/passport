@@ -38,6 +38,7 @@ export type Environment = {
   windows: Map<number, BrowserWindow>;
   owners: Map<string, number>;
   states: Map<string, SessionState>;
+  checkInputMode?: (id: string) => void;
   readlineEnabled?: (id: string) => boolean;
   images: {
     userData: string;
@@ -185,6 +186,22 @@ export class WorkspaceSession {
     if (this.watches.has(id) || this.unread.has(id)) return;
     this.unread.add(id);
     this.send({ kind: "unread", id });
+  }
+  hiddenInputChanged(id: string) {
+    const w = this.watches.get(id);
+    if (
+      !w?.lease ||
+      this.access.owners.get(id) !== this ||
+      !this.current(id, w)
+    )
+      return;
+    this.send({
+      kind: "hidden-input",
+      id,
+      stream: w.stream,
+      lease: w.lease,
+      active: this.env.states.get(id)?.hiddenInput === true,
+    });
   }
   private win(id: number) {
     const w = this.env.windows.get(id);
@@ -639,9 +656,18 @@ export class WorkspaceSession {
           if (this.access.owners.has(id) && this.access.owners.get(id) !== this)
             throw Error("다른 기기 또는 창에서 이 패널을 사용 중입니다.");
           this.access.images.cancel(id);
+          this.env.checkInputMode?.(id);
           this.access.owners.set(id, this);
           w.lease = randomUUID();
-          this.send({ kind: "control", id, stream, lease: w.lease });
+          this.send({
+            kind: "control",
+            id,
+            stream,
+            lease: w.lease,
+            ...(this.env.states.get(id)?.hiddenInput
+              ? { hiddenInput: true }
+              : {}),
+          });
           this.hintControl(id, w);
           return;
         }

@@ -19,3 +19,4 @@ native/owner-auth/build/
 passport-group/
 resources/terminal/helper/
 resources/terminal/runtime/
+resources/terminal/autosuggestions/vendor/

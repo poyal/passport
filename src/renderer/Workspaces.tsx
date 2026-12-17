@@ -17,6 +17,7 @@ import {
 } from "react";
 import {
   Terminal as TerminalIcon,
+  KeyRound,
   X,
   Unplug,
   Search,
@@ -119,6 +120,8 @@ function Leaf({
     ),
     [moving, setMoving] = useState(false);
   const status = app.sessionStates[pane.id]?.status ?? "disconnected";
+  const hiddenInput =
+    status === "connected" && app.sessionStates[pane.id]?.hiddenInput === true;
   const dropError = !pane.local
     ? sshFileDropMessage
     : moving || transferring || terminals.get(pane.id)?.hydrating
@@ -426,7 +429,11 @@ function Leaf({
             startLayoutDrag(e.dataTransfer, workspace.id, pane)
           }
         >
-          <TerminalIcon size={14} />
+          {hiddenInput ? (
+            <KeyRound size={14} aria-label="숨김 입력" />
+          ) : (
+            <TerminalIcon size={14} />
+          )}
           <strong>
             {pane.local
               ? pane.local.agent === "claude"
@@ -616,6 +623,7 @@ function Leaf({
       >
         <div
           className="terminal-mount"
+          data-hidden-input={hiddenInput || undefined}
           ref={container}
           style={{
             background: getTheme(

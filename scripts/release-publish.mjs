@@ -1,4 +1,5 @@
 import { windowsBackfillSource } from "./windows-backfill.mjs";
+import { reviewFiles } from "./release-reviews.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -537,6 +538,20 @@ export async function publishVerified({
   };
 }
 
+export function publicationToken() {
+  const configured = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (configured) return configured;
+  try {
+    return execFileSync("gh", ["auth", "token"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 30000,
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
@@ -579,17 +594,7 @@ async function main() {
       JSON.parse(await fs.readFile(path.resolve(file), "utf8")),
     ),
   );
-  let token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
-  if (!token) {
-    try {
-      token = execFileSync("gh", ["auth", "token"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-    } catch {
-      /* public dry-run needs no token */
-    }
-  }
+  const token = publicationToken();
   assert.ok(
     !options.execute || token,
     "Authenticate with gh auth login or provide GH_TOKEN before --execute",
@@ -646,6 +651,14 @@ async function main() {
           updateArtifacts: receipt.updateArtifacts,
           publication: result,
         });
+      }
+      if (result.status === "published-and-download-verified") {
+        // Cleanup cannot invalidate a release that is already public.
+        try {
+          console.log("Review files", await reviewFiles(root, "clean"));
+        } catch (error) {
+          console.warn("Review files need manual cleanup:", error.message);
+        }
       }
     }
   });

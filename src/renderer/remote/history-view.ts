@@ -6,7 +6,11 @@ import type { SessionState } from "../../shared/model";
 // xterm 6's DOM renderer, hit testing and scrollbar see a taller window
 // into the SAME lines. In particular there is no ANSI replay or second PTY.
 type BufferView = { ydisp: number };
-type Service = { rows: number; buffer: BufferView };
+type Service = {
+  rows: number;
+  buffer: BufferView;
+  scrollLines(delta: number): void;
+};
 type Consumer = { _bufferService: Service };
 type Renderer = Consumer & {
   _terminal: { rows: number; buffers: { active: BufferView } };
@@ -17,7 +21,10 @@ type Renderer = Consumer & {
 type BrowserCore = Consumer & {
   _renderService: { _renderer: { value: Renderer } };
   _selectionService: Consumer;
-  _viewport: Consumer & { _sync(): void };
+  _viewport: Consumer & {
+    _sync(): void;
+    scrollToLine(line: number, disableSmoothScroll: boolean): void;
+  };
 };
 
 export function extraRows(
@@ -28,6 +35,22 @@ export function extraRows(
 ) {
   if (!(cell > 0) || !Number.isFinite(cell)) return 0;
   return Math.max(0, Math.min(history, Math.floor(available / cell) - rows));
+}
+
+// The space outside xterm has no native scroll target. Use the actual
+// painted row height, keeping sub-row movement from high-resolution pads.
+export function marginWheel() {
+  let remainder = 0;
+  return (delta: number, mode: number, height: number, rows: number) => {
+    if (!height || !rows) return 0;
+    if (delta * remainder < 0) remainder = 0;
+    const lines =
+      mode === 1 ? delta : mode === 2 ? delta * rows : (delta * rows) / height;
+    remainder += lines;
+    const whole = Math.trunc(remainder);
+    remainder -= whole;
+    return whole;
+  };
 }
 
 // Keep the version-specific integration isolated, like prependScrollback.
@@ -42,6 +65,7 @@ function projection(term: Terminal) {
   if (
     !renderer ||
     !native ||
+    typeof native.scrollLines !== "function" ||
     !selection ||
     !viewport ||
     !helpers ||
@@ -52,13 +76,15 @@ function projection(term: Terminal) {
     !renderer.dimensions?.device?.cell ||
     typeof renderer.handleResize !== "function" ||
     typeof renderer.renderRows !== "function" ||
-    typeof viewport._sync !== "function"
+    typeof viewport._sync !== "function" ||
+    typeof viewport.scrollToLine !== "function"
   )
     return;
 
   let extra = 0;
   const original = renderer._terminal;
   const paint = renderer.renderRows;
+  const resize = renderer.handleResize;
   // The CSS cell height is rounded from the total canvas height. Taking
   // that as input again can alternate between two sizes at fractional DPI.
   const cell = () =>
@@ -85,21 +111,43 @@ function projection(term: Terminal) {
       paint.call(renderer, 0, term.rows + extra - 1);
     else paint.call(renderer, start + extra, end + extra);
   };
+  // xterm's RenderService passes the parser's row count on every font
+  // change. Keep the projected DOM rows even when the extra count stays
+  // the same after a fit, otherwise the live footer can disappear.
+  const resizeView = (cols: number) =>
+    resize.call(renderer, cols, term.rows + extra);
+  const sync = () => {
+    viewport._sync();
+    // The same top line can have a different pixel offset after zoom.
+    // xterm otherwise skips that update when its last row hasn't changed.
+    viewport.scrollToLine(viewport._bufferService.buffer.ydisp, true);
+  };
   const set = (count: number) => {
     if (extra === count) return;
+    // The parser's viewport starts *after* the projected rows. When the
+    // toolbox/zoom changes their number, preserve the first visible line
+    // for a reader, and leave the cursor at the bottom for a live viewer.
+    const delta = count - extra;
+    const reading =
+      native.buffer === normal &&
+      term.buffer.normal.viewportY < term.buffer.normal.baseY;
     extra = count;
     for (const consumer of [renderer, selection, viewport])
       consumer._bufferService = count ? view : native;
     renderer._terminal = count ? terminal : original;
     renderer.renderRows = count ? render : paint;
+    renderer.handleResize = count ? resizeView : resize;
     // The textarea and IME use the parser's cursor, relative to the live
     // part. A percentage follows font and DPI changes without pixel drift.
     helpers.style.top = count ? (100 * count) / (term.rows + count) + "%" : "";
-    renderer.handleResize(term.cols, term.rows + count);
-    viewport._sync();
+    if (reading) native.scrollLines(delta);
+    resizeView(term.cols);
+    sync();
+    term.refresh(0, term.rows - 1);
   };
   return {
     set,
+    sync,
     cell,
     normal,
     native,
@@ -144,16 +192,19 @@ export function historyView(term: Terminal, container: HTMLElement) {
       reset();
       return;
     }
-    const history = Math.min(b.viewportY, b.baseY - first.line);
+    const history = b.baseY - first.line;
     if (history <= 0) return reset();
     display ??= projection(term);
     if (!display) return;
     if (display.native.buffer !== display.normal) return reset();
     const count = extraRows(available, display.cell(), term.rows, history);
-    // Never push down the first row while reading. During continuous resize
-    // take excess rows out immediately but only grow again once it settles.
-    const hold = settle !== undefined || b.viewportY < b.baseY;
-    display.set(hold ? Math.min(display.extra, count) : count);
+    // While reading, never grow past the live edge or turn on auto-follow.
+    // Defer growth during continuous resizing until the last measurement.
+    const room =
+      b.viewportY < b.baseY ? display.extra + b.baseY - b.viewportY - 1 : count;
+    display.set(
+      Math.min(count, room, settle === undefined ? count : display.extra),
+    );
   }
   const bufferChange = term.buffer.onBufferChange(() => {
     reset();
@@ -207,6 +258,7 @@ export function historyView(term: Terminal, container: HTMLElement) {
       display?.extra ? Math.round(display.cell() * term.rows) : undefined,
     fit(resizing = false) {
       available = container.clientHeight - 16;
+      const previous = display?.extra;
       if (resizing && anchored && first) {
         clearTimeout(settle);
         settle = setTimeout(() => {
@@ -215,6 +267,7 @@ export function historyView(term: Terminal, container: HTMLElement) {
         }, 90);
       }
       update();
+      if (display && previous === display.extra) display.sync();
     },
     dispose() {
       clearTimeout(settle);

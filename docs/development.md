@@ -31,9 +31,19 @@ npm run dev
 
 설치 마지막에 프로젝트에서 지정한 Electron 실행 파일도 준비합니다. `npm run check:dependencies`는 디스크의 패키지 이름·버전과 Electron 배포 버전을 잠금 파일에 대조합니다. `npm run build`가 이 검사에 실패하면 의존성 선언을 확인한 뒤 `npm ci`로 다시 설치합니다. `npm run check:security`는 개발용 패키지를 포함해 npm 경고를 조회합니다. 포함된 `npm run check:runtime`은 설치된 Electron 버전을 확인하고 Chromium, 내장 Node.js와 빌드용 Node.js의 버전을 표시합니다. 내장 버전에 경고가 있으면 Electron의 보안 패치 반영 내역도 확인하세요. 높은 등급 이상 또는 조회 실패 시 정식 검증을 진행할 수 없습니다.
 
+### 암호 입력과 입력기 전환
+
+격리된 preload는 포커스를 받은 암호 입력란과 숨김 입력 패널의 xterm 입력칸에서만 창별 `passport:password-focus`로 불리언 한 개를 보냅니다. 메인 프로세스는 주 프레임·활성 창·사용자 설정을 확인합니다. `native/owner-auth`의 입력기 함수는 Windows의 한국어 IME 변환 모드 또는 macOS의 한국어 입력 소스를 확인한 뒤 전환하며, 창이 소유한 전환만 복원합니다.
+
+macOS는 로컬 PTY의 `tcgetattr`로 줄 단위 입력과 에코 중단을 함께 확인합니다. ConPTY와 SSH 데이터에서 프롬프트를 추정하지 않습니다. Orbit은 현재 세션의 조작권과 스트림에만 숨김 상태를 전달합니다. 입력 내용·키·OS 입력 소스 이름은 전달하지 않습니다. `tests/password-input.test.ts`와 `tests/remote-workspace.test.ts`에서 포커스, 모드 변화, 설정, 조작권 회수를 검사합니다. 실제 한글 입력기 전환과 복원은 물리 데스크톱에서 따로 확인합니다.
+
 ## 폴더와 빌드 결과
 
 로컬 인라인 자동완성은 사용자 초기화 후 세션별 셸 로더에서 켭니다. `resources/terminal/autosuggestions/`의 OS별 리소스는 ASAR 밖에 패키징해 셸이 직접 읽습니다. macOS zsh는 ZLE, Windows PowerShell은 PSReadLine을 사용합니다. 기존 사용자 플러그인을 중복 로드하지 않으며 SSH 세션에는 주입하지 않습니다.
+
+Mac에서는 `npm ci`의 postinstall과 `npm run dev`·`npm run build`가 `scripts/prepare-shell.mjs`를 실행합니다. `npm run prepare:shell`로 별도로 준비할 수도 있습니다. Windows 일반 빌드는 Mac 파일을 받지 않습니다. 두 OS에서 함께 쓰는 원격 시험 번들은 빌드하는 OS와 관계없이 Mac 파일도 준비합니다. Windows에서 미리 받으려면 `npm run prepare:shell -- darwin`을 실행하세요.
+
+처음 준비할 때 GitHub의 고정 커밋에서 zsh 플러그인과 라이선스를 받습니다. 두 파일의 SHA-256이 모두 일치하면 오프라인에서도 재사용합니다. 다운로드나 검증에 실패하면 준비가 중단됩니다. Mac 패키징 후에는 설치 리소스의 해시를 다시 대조합니다. 버전을 바꿀 때는 공식 배포본을 검토하고 `shell-manifest.json`의 버전·커밋 URL·파일별 SHA-256과 `THIRD_PARTY_NOTICES.md`를 함께 갱신하세요.
 
 Windows 내장 Bash는 Readline이 직접 입력을 처리합니다. 사용자가 ble.sh를 로드한 경우 그 설정을 유지합니다. 제안을 켜면 Bash 5.3의 프롬프트 훅이 최근 히스토리(최대 64개, 4 KiB)와 별칭·내장 명령·함수 이름(합계 2 KiB)을 helper의 표준 입력으로 전달합니다. 시작 프로파일의 별칭은 고정 인수를 보존하기 위해 Bash 함수로 등록됩니다. 셸의 실행 추적(`set -x`) 중에는 두 목록을 수집하지 않습니다. helper는 현재 폴더와 함께 인증된 세션 채널로 보냅니다. 메인 프로세스는 이 목록을 해당 세션의 다음 프롬프트까지 메모리에만 유지합니다. 복원·알림 처리 전에 목록을 분리합니다.
 
@@ -50,6 +60,7 @@ Windows 내장 Bash는 Readline이 직접 입력을 처리합니다. 사용자�
 | `src/preload/`, `src/renderer/`, `src/shared/` | 제한된 IPC bridge, React·xterm UI, 공통 스키마·키·배치 |
 | `native/helper/` | Rust helper·Passport CLI의 소스, Cargo.toml·Cargo.lock |
 | `resources/terminal/runtime-manifest.json` | 내장 Portable Git의 버전·출처·해시·시작 파일 패치 명세 |
+| `resources/terminal/shell-manifest.json` | macOS 셸 플러그인의 버전·출처·스크립트 및 라이선스 해시 |
 | `assets/` | 앱 아이콘 원본과 `assets/licenses/`의 라이선스·출처 원문 |
 | `src/renderer/assets/` | renderer 전용 SVG 등 UI 자산; `src/assets/`는 사용하지 않음 |
 | `build/installer.nsh` | Windows NSIS 설치 스크립트 **소스** |
@@ -64,6 +75,7 @@ Windows 내장 Bash는 Readline이 직접 입력을 처리합니다. 사용자�
 - `native/helper/target/`: Rust 컴파일 결과와 캐시.
 - `resources/terminal/helper/`: 패키징용 helper·CLI·자동 수집 라이선스 복사본.
 - `resources/terminal/runtime/`: 해시를 검증하고 패치한 Portable Git 런타임.
+- `resources/terminal/autosuggestions/vendor/zsh/`에는 검증한 외부 플러그인과 라이선스가 들어갑니다. 상위 폴더의 셸 로더와 PowerShell 소스는 Git에서 관리합니다.
 - `build/icon.png`·`icon.ico`, `build/runtime-downloads/`, 작업 전용 `build/toolchains/`.
 - `release/`, `test-results/`, `test-results-stress/`, `playwright-report/`, `coverage/`: 작업·시험 결과.
 
@@ -185,8 +197,12 @@ node scripts/lan-verify.mjs --role initiator --address <Windows-LAN-IPv4> --dire
 #### 원격 접속 안내 서버와 제품 실기
 
 - 진단은 원격 창마다 메모리에 5초 구간을 최대 120개 보관합니다. 입력 접수 시각과 화면 반영을 직접 연결하지 않습니다. 송신 대기와 응답, 상대 앱의 입력 접수, 출력 수신 뒤의 다음 프레임, WebRTC 통계는 각자 측정합니다. 터미널 로그 설정과 독립적이며 키, 본문, 호스트 주소와 오류 원문은 수집하지 않습니다.
+- 오류·연결 기록은 최근 10분, 원격 창별 양쪽 합계 100건입니다. 500ms 안에 연속 발생한 동일 코드는 한 건으로 합칩니다. 진단 창을 열 때 통계와 기록을 고정하고 두 기기별로 별도 선택한 기록만 파일과 전송에 포함합니다. 메인 프로세스와 안내 서버가 각각 코드, 출처와 경과 시간만 허용합니다. 서버가 상세 통계와 끊김 상세 및 `diagnosticEvents`를 모두 지원할 때만 `events`를 보냅니다.
+- 접속을 받은 앱은 인증된 기기별로 기록을 분리합니다. 첫 `retire`에서 `eventLogV1`을 알린 연결에만 현지 사용자가 승인한 시점의 기록을 한 번 전송합니다. 승인 전후에 동일 연결과 권한을 재검사합니다. 받는 쪽에서는 상대가 직접 기록한 항목만 허용하고 수신 시각을 기준으로 경과 시간을 계산합니다. 새로 공유하면 앞서 받은 상대 기록을 교체합니다.
+- 연결이 성립한 뒤 끊어지면 WebRTC 상태를 닫기 전에 읽고 종료 계기별 카운터와 마지막 수신 간격을 기록합니다. 재시도 실패는 처음 끊긴 시각을 덮어쓰지 않습니다. 새 연결에서 첫 작업 공간을 받으면 대기 시간을 기록하며 10분을 넘긴 시간은 제외합니다. 화면 갱신 요청과 구분합니다. 안내 서버가 `diagnosticDetails`와 `diagnosticDisconnects`를 모두 알릴 때만 끊김 상세 항목을 전송합니다.
 - 인증된 안내 서버가 `sync.diagnostics === 1`을 알린 경우에만 사용자의 보내기 요청을 처리합니다. 메인 프로세스와 서버는 각자 허용된 항목과 범위를 검사합니다. 서버 저장 확인 전 성공 표시나 자동 재전송을 하지 않습니다. 원격 상대에게 진단 전송 IPC를 노출하지 않습니다.
 - 새 안내 서버 시험본을 `PASSPORT_GUIDE_PATH`로 지정해 제품용 시험 폴더를 빌드하고 `node tests/e2e/remote-workspace/network.mjs <로컬-product> --typing --diagnostics`를 실행합니다. 숨김 Chrome과 임시 계정에서 전송 전 서버가 비어 있는지, 지연 표본, 수신 확인, 전송 간격, 권한, 내려받은 JSON과 로컬 저장본의 일치 및 삭제를 확인합니다. 구버전 안내 서버로 빌드한 경우 `--old-guide`를 추가해 전송 억제, 파일 저장과 연결 유지를 확인합니다.
+- 양쪽 앱이 진단 공유를 지원하면 위 명령 또는 `--stages`에 `--events`를 추가합니다. 같은 창에서 연결을 끊고 재접속한 뒤 전후 기록과 재연결 시간이 남는지 확인합니다. 원격 창의 공유 요청 차단, 호스트 승인 취소와 일회 공유, 기본 제외, 미리 보기 이후 발생한 사건 제외, 기기별 선택, 오류 원문 제외, 허용하지 않은 필드 거부를 확인합니다. 기본 통계용 서버에는 `--typing --diagnostics --events --basic-guide`로 통계만 도착하는지 검사합니다.
 
 - [poyal/passport-server](https://github.com/poyal/passport-server)를 앱 저장소와 같은 상위 폴더에 복제합니다. 개인 계정과 실시간 로그를 지원하는 `feat/remote-workspace`의 대응 버전을 확인한 뒤 **서버 저장소**에서 `npm ci`, `npm run build`를 차례로 실행하면 관리 화면이 포함된 `release/passport-guide.cjs`가 생성됩니다. 실행에는 Node.js 24.x(24.24.0 이상) 또는 26.15.0 이상, 최초 인증서 생성에는 OpenSSL이 필요합니다. [사용자 매뉴얼](../README.md#remote)에서 시작 방법과 권한 범위를 확인하세요. 한 서버에서 여러 계정을 관리할 수 있습니다. 기기 목록과 승인, 접속 이력은 계정별로 분리됩니다. 데이터 폴더는 사용자별 비공개 경로로 지정하고 등록키와 관리 주소를 로그나 Git에 저장하지 않습니다.
 - 앱의 일반 빌드·실행·단위 시험에는 서버 저장소가 필요 없습니다. `groups.mjs`와 `build.mjs --product`는 기본적으로 앱 루트 기준 `../passport-server/release/passport-guide.cjs`를 사용합니다. 다른 위치라면 `PASSPORT_GUIDE_PATH`에 신뢰하는 서버 배포 파일의 절대 경로를 지정합니다. 제품 실기 폴더에는 이 파일을 `guide.cjs`로 복사합니다. 변경한 서버를 검사할 때는 서버와 해당 실기 폴더를 다시 빌드합니다.
@@ -210,6 +226,7 @@ node scripts/lan-verify.mjs --role initiator --address <Windows-LAN-IPv4> --dire
 - `node tests/e2e/remote-workspace/interface.mjs <로컬-product> --selection`은 접속 전에 일반 터미널에 2,400줄을 출력합니다. 이전 출력이 추가되기 전후로 중복 검색 결과의 순번과 다음 결과 이동, 검색 단축키를 확인합니다. 전체·가로·세로 맞춤에서 스크롤 방향과 자동 확대·축소를 확인하고, 수동 전환 후 창 크기를 바꿔도 글자 크기가 유지되는지 검사합니다. 여러 창 크기에서 실제 글자 범위를 마우스로 선택하고 시험용 클립보드의 결과와 비교합니다. 휠·스크롤바로 첫 줄을 확인하고 재접속 후에도 같은 검사를 반복합니다. 원격지의 화면 위치와 터미널 크기, 입력 해시도 대조합니다.
   - 같은 검사에서 시험용 PTY가 Claude Code와 Codex의 실행·종료 이벤트와 하단 입력줄을 재현합니다. 실행 상태와 화면이 도착하는 순서를 바꿔 상단·하단 정렬, 드래그 선택, 축소 후 Chromium 한글 조합 위치와 넘친 화면의 첫 줄을 확인합니다. 실제 CLI나 운영체제 입력기를 실행하는 검사는 별도입니다.
   - 하단 여백을 옮긴 뒤에는 일반 버퍼의 같은 실행 기록만 위에 표시합니다. 호스트는 `screen`에 실행 종류와 현재 화면 첫 줄을 기준으로 한 시작 위치(`agentStart`)만 추가합니다. 시작 위치가 없는 호스트에서는 연결 뒤 쌓인 출력으로 제한합니다. 대체 버퍼와 마우스 추적 모드에서는 확장을 해제합니다. `remote/history-view.ts`는 xterm 6의 DOM 표시·선택·스크롤에만 추가 행을 적용합니다. xterm을 변경하면 연속된 한글 행의 번호, 경계를 가로지르는 복사, 조합 위치, 검색·휠·스크롤바, 읽는 중의 새 출력, 재접속, 화면 다시 그리기와 기록 삭제를 양쪽 OS에서 확인합니다.
+  - 외형 패널이 옆에 붙는 창과 터미널 위에 겹치는 창을 모두 검사합니다. 글꼴 변경 시 xterm이 원격 행 수로 DOM을 다시 만들므로 확장한 행 수와 스크롤바의 픽셀 위치를 함께 맞춥니다. 이전 출력을 읽을 때는 보이던 첫 줄을, 실시간 출력에서는 하단 입력줄을 유지합니다. 위쪽·오른쪽 여백에서의 세로 휠은 일반 버퍼에만 적용하고, 본문 휠은 xterm이 처리합니다.
 - 같은 명령의 `--panes` 모드는 4분할과 16분할에서 패널마다 한글 800줄을 출력한 뒤 접속합니다. 접속 요청부터 첫 화면 확인까지의 시간과 모든 패널의 조작권 획득까지의 시간을 따로 기록합니다. 집중 보기와 분할 복원 후 각 패널에서 한글 명령 결과와 첫 줄 검색을 확인합니다. 패널 수에 따라 지연이 급증하면 xterm의 글자 폭 측정 중 발생하는 스타일 재계산 시간을 확인하세요. 다른 화면에 쓰이는 CSS도 `:has(...)` 뒤에 `> :not(...)`처럼 광범위한 자식 선택자를 붙이면 영향을 줄 수 있습니다.
 - 위 `product.mjs` 명령 끝에 `--history`를 추가하면 Windows와 Mac 양쪽에 색상을 바꾼 한글 9,900줄을 미리 출력합니다. 양방향으로 접속해 입력 반영, 첫 줄과 마지막 줄 검색, 포커스 유지, 수신한 입력의 해시를 검사합니다. `tests/remote-history.test.ts`에서는 12MiB가 넘는 기록과 전송 도중의 추가 출력, 중단과 재시도, 캐시 만료 및 1·4·16개 패널의 처리 순서를 검사합니다.
   - 이미지 검사는 시스템 클립보드를 건드리지 않고 붙여넣기 이벤트를 보냅니다. 손상된 이미지와 뒤따른 입력이 폐기되는지, 여러 블록으로 보낸 PNG의 크기와 원격 PTY에 전달된 경로·설명 순서가 맞는지 확인합니다. Windows에서는 다운로드 보호 표시도 대조합니다.
@@ -245,6 +262,8 @@ node scripts/lan-verify.mjs --role initiator --address <Windows-LAN-IPv4> --dire
 - `node tests/e2e/remote-workspace/reliability.mjs <로컬-product> --viewer-recovery`는 격리한 두 앱에서 잠금 없는 복귀 신호를 주입합니다. 프레임 처리 지연과 작업 요청 무응답을 분리해서 검사하고, 복구 상태 표시, PTY 세대·프로세스·입력 해시, 조작권 유지, 재접속 후 자동 입력 준비, 원본에서 회수한 패널의 차단 유지와 새 탭 생성을 확인합니다. 실제 OS 잠금과 디스플레이 전원 전환은 별도 실기 대상입니다.
 - `node tests/e2e/remote-workspace/reliability.mjs <로컬-product> --typing`은 시험용 터미널에서 키 입력, WebRTC 전송, 요청 응답, 출력 수신, 화면 텍스트 변경을 같은 뷰어 시계로 측정합니다. 한글 조합 직후 연속 문자와 편집키를 입력해 원본 PTY의 수신 해시를 대조하고, 보기 전용 입력·붙여넣기와 호스트 직접 입력에 따른 조작권 회수 안내를 확인합니다. 실제 모니터에 표시되기까지의 시간은 별도 실측이 필요합니다.
 - `node tests/e2e/remote-workspace/network.mjs <로컬-product> --typing`은 루프백의 일시 단절, 왕복 80ms 지연과 0%·2% 손실에서 같은 지표와 입력 순서를 확인합니다. 시험 연결의 패킷만 지연하거나 버립니다.
+- `node tests/e2e/remote-workspace/network.mjs <로컬-product> --stages`는 연결 확인을 유지한 데이터 유실, 호스트 메인 프로세스 정지, 호스트 송신 대기, 데이터그램 1개 유실을 각각 재현합니다. 진단 창의 상세 표시, 입력 무결성, 접수·다운로드·삭제를 확인합니다. 상세 진단을 지원하는 안내 서버 빌드가 필요합니다. 기본 통계만 지원하는 안내 서버에는 `--typing --diagnostics --basic-guide`를 사용합니다.
+- 입력의 마지막 프레임을 받은 상대 창에서 응답을 전송하기 직전까지의 경과 시간만 돌려줍니다. 기기 사이의 절대 시각은 비교하지 않습니다. 5초 구간별 최장 응답에 해당하는 처리 시간만 짝지어 저장합니다. 호스트가 `timingV1`을 알린 뒤에만 비교 채널을 열며 입력 직후 5초 동안 최대 초당 두 번, 그 외에는 5초 간격으로 번호만 보냅니다. 두 채널은 같은 WebRTC 연결을 공유합니다.
 - `node tests/e2e/remote-workspace/reliability.mjs <로컬-product> --device-files`는 숨긴 두 앱에서 양방향 드래그, 다중 선택, 폴더 복사, 충돌 처리, 대기열 취소와 재시도, 단일 파일 전송 중 단절 및 64MiB 이상 파일의 왕복 해시를 검사합니다. 시험용 폴더 선택 경로와 DOM 드래그 이벤트를 사용합니다.
 - 일반 창과 Orbit은 파일 패널과 대기열 UI를 공유합니다. Orbit에서 선택한 이 기기의 폴더는 해당 창과 연결에 한정하며 연결 종료 시 접근 권한을 해제합니다. 두 기기 간 복사는 기존 파일 전송 채널에서 한 작업씩 처리하고, 원격지 PC와 등록 서버 간 복사는 원격지의 전송 대기열을 사용합니다.
 

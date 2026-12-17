@@ -932,6 +932,19 @@ summary {
   height: 100%;
   width: 100%;
 }
+/* Keep composition and suggestions out of a no-echo terminal, including
+   when the user chooses to keep their current input method. */
+[data-hidden-input="true"] .xterm .composition-view,
+[data-hidden-input="true"] .readline-hint {
+  visibility: hidden !important;
+}
+[data-hidden-input="true"]:focus-within .xterm-cursor {
+  background: center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 21' fill='none' stroke='%23e7ac49' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='6' cy='5' r='4'/%3E%3Cpath d='M6 9v10h3M6 15h3'/%3E%3C/svg%3E") !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
 .xterm {
   height: 100%;
   padding: 0;

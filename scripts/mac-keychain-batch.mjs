@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { assertSigningEvidence } from "./mac-signing.mjs";
 import {
   assertSameSource,
   hashFile,
@@ -10,7 +11,13 @@ import {
   schemaVersion,
 } from "./release-core.mjs";
 
-export async function preparedMacInstaller(root, manifest, version, source) {
+export async function preparedMacInstaller(
+  root,
+  manifest,
+  version,
+  source,
+  signing,
+) {
   const file = await releasePath(root, manifest);
   const id = path.basename(path.dirname(file));
   assert.equal(
@@ -27,8 +34,15 @@ export async function preparedMacInstaller(root, manifest, version, source) {
   assert.equal(receipt.desktopChecks, true);
   assert.equal(source.dirty, false);
   assertSameSource(receipt.source, source);
+  assertSigningEvidence(receipt, signing.mode);
+  assert.equal(
+    receipt.macSigning.teamId,
+    signing.teamId,
+    "Mac signing team changed",
+  );
   for (const name of [
     "dependencies",
+    "dependency-security",
     "ftp-fixtures",
     "build",
     "unit",

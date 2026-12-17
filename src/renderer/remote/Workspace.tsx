@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
-import { Terminal as TerminalIcon } from "lucide-react";
+import { KeyRound, Terminal as TerminalIcon } from "lucide-react";
 import { SearchAddon } from "@xterm/addon-search";
 import { Modal } from "../components";
 import { defaultShortcuts, shortcutMatch } from "../../shared/shortcuts";
@@ -48,7 +48,7 @@ import {
   type FitMode,
 } from "./fit";
 import { viewerTerminal, watchHistory } from "./history";
-import { historyView } from "./history-view";
+import { historyView, marginWheel } from "./history-view";
 type Props = {
   client: Client;
   state: RemoteWorkspace;
@@ -304,6 +304,7 @@ function Panel({
   }, [active, id, appearance.fontSize, changeAppearance]);
   const s = state.sessions[id],
     node = useRef<HTMLDivElement>(null),
+    [hiddenInput, setHiddenInput] = useState(false),
     [inputState, setInputState] = useState<
       "preparing" | "ready" | { paused: string }
     >("preparing"),
@@ -314,6 +315,7 @@ function Panel({
   const control = inputState === "ready";
   const generation = s?.generation,
     connected = s?.status === "connected";
+  const privateInput = connected && control && hiddenInput;
   const resume = useRef(() => {});
   useEffect(() => {
     if (!node.current || !connected || !generation) return;
@@ -527,6 +529,7 @@ function Panel({
     }
     let draggingSlider = false;
     let requestedTop = false;
+    const wheelLines = marginWheel();
     const pointerDown = (event: PointerEvent) => {
       dragging = true;
       draggingSlider =
@@ -541,7 +544,37 @@ function Panel({
       dragging = false;
     };
     const scroll = (event: WheelEvent) => {
-      if (event.deltaY < 0) history?.prioritize(2);
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        !event.deltaY ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        term.buffer.active.type !== "normal" ||
+        term.modes.mouseTrackingMode !== "none"
+      )
+        return;
+      requestedTop = event.deltaY < 0;
+      if (requestedTop) history?.prioritize(2);
+      if (event.target !== el || !term.element) return;
+      // An oversized grid has its own outer scroll range. Let the browser
+      // pan it to the edge first, even over the padding.
+      if (
+        event.deltaY < 0
+          ? el.scrollTop > 0
+          : el.scrollTop + el.clientHeight < el.scrollHeight - 1
+      )
+        return;
+      const lines = wheelLines(
+        event.deltaY,
+        event.deltaMode,
+        term.element.offsetHeight,
+        term.rows + range.extra,
+      );
+      event.preventDefault();
+      if (lines) term.scrollLines(lines);
     };
     const history = state.progressiveHistory
       ? watchHistory(
@@ -563,7 +596,8 @@ function Panel({
                 y === shift + range.extra &&
                 !query.current
               )
-                term.scrollToTop();
+                term.scrollToLine(range.extra);
+              requestedTop = false;
             },
             busy: () =>
               dragging || composing || performance.now() - compositionEnd < 40,
@@ -579,7 +613,8 @@ function Panel({
       });
     visibility?.observe(el);
     el.addEventListener("pointerdown", pointerDown);
-    el.addEventListener("wheel", scroll);
+    // xterm consumes wheel events inside the grid before they bubble.
+    el.addEventListener("wheel", scroll, { capture: true, passive: false });
     window.addEventListener("pointerup", pointerUp);
     window.addEventListener("pointercancel", pointerUp);
     window.addEventListener("blur", pointerUp);
@@ -593,9 +628,10 @@ function Panel({
       composing = false;
       compositionEnd = performance.now();
     });
-    term.buffer.onBufferChange((buffer) =>
-      history?.need(buffer.type === "normal"),
-    );
+    term.buffer.onBufferChange((buffer) => {
+      requestedTop = false;
+      history?.need(buffer.type === "normal");
+    });
     term.onScroll((y) => {
       if (y < term.buffer.active.baseY) history?.prioritize(2);
     });
@@ -631,6 +667,7 @@ function Panel({
     const setLease = (next?: string) => {
       if (next !== lease) {
         hint?.reset();
+        setHiddenInput(false);
         burst.cancel();
         queue.close();
         queue = newQueue();
@@ -644,6 +681,7 @@ function Panel({
       term.options.disableStdin = !lease;
       setInputState(lease ? "ready" : "preparing");
     };
+    setHiddenInput(false);
     setInputState("preparing");
     clearNotice();
     const acquire = async () => {
@@ -697,6 +735,7 @@ function Panel({
       if (disposed || msg.id !== id) return;
       switch (msg.kind) {
         case "screen":
+          requestedTop = false;
           if (msg.readlineHints === true && !host && !hint)
             hint = bindViewerHint(term, el, () =>
               lease && current(lease) && !composing && !dragging
@@ -744,8 +783,15 @@ function Panel({
         case "hint":
           hint?.receive(msg);
           break;
+        case "hidden-input":
+          if (lease && msg.lease === lease && msg.id === id) {
+            setHiddenInput(msg.active === true);
+            hint?.clear();
+          }
+          break;
         case "control":
           setLease(msg.lease);
+          setHiddenInput(!!msg.lease && msg.hiddenInput === true);
           if (!msg.lease) {
             client.reclaimed.set(id, generation);
             setInputState({ paused: reclaimed });
@@ -788,7 +834,7 @@ function Panel({
       history?.dispose();
       historyRef.current = undefined;
       el.removeEventListener("pointerdown", pointerDown);
-      el.removeEventListener("wheel", scroll);
+      el.removeEventListener("wheel", scroll, true);
       window.removeEventListener("pointerup", pointerUp);
       window.removeEventListener("pointercancel", pointerUp);
       window.removeEventListener("blur", pointerUp);
@@ -928,7 +974,11 @@ function Panel({
           draggable={!!state.layoutActions}
           onDragStart={(e) => startLayoutDrag(e.dataTransfer, tab.id, pane)}
         >
-          <TerminalIcon size={14} />
+          {privateInput ? (
+            <KeyRound size={14} aria-label="숨김 입력" />
+          ) : (
+            <TerminalIcon size={14} />
+          )}
           <strong data-tooltip={title}>
             {uploading ? <span role="status">이미지 전송 중…</span> : title}
           </strong>
@@ -1030,7 +1080,11 @@ function Panel({
         />
       )}
       {edge && <div className={"drop-zone " + edge}>여기에 놓아 분할</div>}
-      <div className="remote-screen" ref={node} />
+      <div
+        className="remote-screen"
+        ref={node}
+        data-hidden-input={privateInput || undefined}
+      />
       {historyStatus && !notice && (
         <div className="orbit-history-status" role="status">
           {historyStatus}

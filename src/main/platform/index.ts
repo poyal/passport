@@ -16,12 +16,17 @@ import { windowsBatteryPercent } from "./win32/power";
 import { waitForWindowsDeviceStorage } from "./win32/device-storage";
 import { authenticateMacOwner } from "./darwin/owner-auth";
 import { authenticateWindowsOwner } from "./win32/owner-auth";
+import { loadWindowBinding } from "./shared/owner-auth";
+import { hiddenInputReader } from "./darwin/hidden-input";
 
 // Factories only capture dependencies. Reading shells, opening OS services and
 // creating sockets must wait for an explicit call by the owning service.
 const services: Record<string, PlatformServices> = {
   darwin: {
     id: "darwin",
+    hiddenInputReader,
+    passwordInput: (handle, active) =>
+      loadWindowBinding("darwin").passwordInput(handle, active),
     authenticateOwner: authenticateMacOwner,
     batteryPercent: darwinBatteryPercent,
     powerSource: darwinPowerSource,
@@ -35,6 +40,9 @@ const services: Record<string, PlatformServices> = {
   },
   win32: {
     id: "win32",
+    // ConPTY does not report a child application's console input mode.
+    passwordInput: (handle, active) =>
+      loadWindowBinding("win32").passwordInput(handle, active),
     authenticateOwner: authenticateWindowsOwner,
     waitForDeviceStorage: waitForWindowsDeviceStorage,
     batteryPercent: windowsBatteryPercent,

@@ -76,6 +76,7 @@ export const terminalSettingsSchema = z.object({
   profiles: z.array(startupProfileSchema).max(100).default([]),
   autoLogLocal: z.boolean().default(false),
   inlineAutosuggestions: z.boolean().default(false),
+  englishForPasswords: z.boolean().default(true),
   cliAccess: controlModeSchema.default("off"),
 });
 export type TerminalSettings = z.infer<typeof terminalSettingsSchema>;
@@ -142,6 +143,7 @@ export function defaultTerminalSettings(
     profiles: [],
     autoLogLocal: false,
     inlineAutosuggestions: false,
+    englishForPasswords: true,
     cliAccess: "off",
   };
 }

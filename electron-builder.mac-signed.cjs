@@ -1,26 +1,26 @@
 const base = require("./package.json").build;
+const { appId, macSigning } = require("./scripts/mac-signing.mjs");
 
 // Keep a fixed signer across updates. Never inherit the preview's ad-hoc identity.
-const certificate = process.env.CSC_NAME?.trim();
-if (
-  !certificate ||
-  !/^Developer ID Application: .+ \([A-Z0-9]{10}\)$/.test(certificate)
-) {
-  throw new Error(
-    "Set CSC_NAME to the full Developer ID Application certificate name " +
-      "shown by `security find-identity -v -p codesigning`. " +
-      "A signed build cannot use an ad-hoc identity. " +
-      "See AGENTS.md.",
-  );
-}
+if (base.appId !== appId || macSigning(process.env).mode !== "developer-id")
+  throw new Error("Expected the Passport Developer ID signing configuration");
+const certificate = process.env.CSC_NAME.trim();
+const output = process.env.PASSPORT_MAC_RELEASE_OUTPUT;
 
 module.exports = {
   ...base,
   extends: null,
+  ...(output && {
+    electronDist: "node_modules/electron/dist",
+    directories: { ...base.directories, output },
+  }),
   forceCodeSigning: true,
+  dmg: { ...base.dmg, sign: true },
   mac: {
     ...base.mac,
     type: "distribution",
+    hardenedRuntime: true,
+    notarize: true,
     // electron-builder adds the certificate type itself.
     identity: certificate.replace(/^Developer ID Application: /, ""),
   },

@@ -475,6 +475,7 @@ export type Bootstrap = {
   shells: ShellInfo[];
 };
 export type SessionState = {
+  hiddenInput?: boolean;
   generation?: string;
   activeAgent?: "codex" | "claude";
   resumeMessage?: string;

@@ -2,6 +2,45 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#ifdef __APPLE__
+#include <termios.h>
+#endif
+
+// Only the main process supplies window handles and PTY descriptors.
+bool passwordInput(uintptr_t window, bool begin);
+
+static napi_value changeInput(napi_env env, napi_callback_info info) {
+  size_t count = 2, bytes = 0;
+  napi_value args[2], result;
+  void* handle = nullptr;
+  bool begin = false, changed = false;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) == napi_ok &&
+      count == 2 && napi_get_buffer_info(env, args[0], &handle, &bytes) == napi_ok &&
+      handle && bytes == sizeof(uintptr_t) &&
+      napi_get_value_bool(env, args[1], &begin) == napi_ok) {
+    uintptr_t owner = 0;
+    std::memcpy(&owner, handle, bytes);
+    if (owner) changed = passwordInput(owner, begin);
+  }
+  napi_get_boolean(env, changed, &result);
+  return result;
+}
+
+#ifdef __APPLE__
+static napi_value hiddenInput(napi_env env, napi_callback_info info) {
+  size_t count = 1;
+  napi_value arg, result;
+  int32_t fd = -1;
+  termios flags{};
+  const bool hidden =
+      napi_get_cb_info(env, info, &count, &arg, nullptr, nullptr) == napi_ok &&
+      count == 1 && napi_get_value_int32(env, arg, &fd) == napi_ok &&
+      fd >= 0 && tcgetattr(fd, &flags) == 0 &&
+      (flags.c_lflag & (ICANON | ECHO | ECHONL)) == ICANON;
+  napi_get_boolean(env, hidden, &result);
+  return result;
+}
+#endif
 
 // Called on a worker. No password, PIN, or biometric data crosses this boundary.
 const char* verifyOwner(uintptr_t owner, const std::u16string& reason);
@@ -61,5 +100,11 @@ NAPI_MODULE_INIT() {
   napi_value fn;
   napi_create_function(env, "verify", NAPI_AUTO_LENGTH, verify, nullptr, &fn);
   napi_set_named_property(env, exports, "verify", fn);
+  napi_create_function(env, "passwordInput", NAPI_AUTO_LENGTH, changeInput, nullptr, &fn);
+  napi_set_named_property(env, exports, "passwordInput", fn);
+#ifdef __APPLE__
+  napi_create_function(env, "hiddenInput", NAPI_AUTO_LENGTH, hiddenInput, nullptr, &fn);
+  napi_set_named_property(env, exports, "hiddenInput", fn);
+#endif
   return exports;
 }

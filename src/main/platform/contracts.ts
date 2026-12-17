@@ -96,6 +96,8 @@ export interface ActivityEndpoint {
 }
 export interface PlatformServices {
   readonly id: PlatformId;
+  passwordInput(handle: Buffer, active: boolean): boolean;
+  hiddenInputReader?(pty: IPty): (() => boolean) | undefined;
   authenticateOwner(
     win: Pick<BrowserWindow, "getNativeWindowHandle">,
     reason: string,

@@ -1,5 +1,8 @@
 import { isLanAddress, type RemoteMessage } from "../../shared/remote";
 import type { Diagnostics } from "./diagnostics";
+import type { DisconnectTrigger } from "../../shared/remote-diagnostics";
+import type { EventCode } from "../../shared/remote-events";
+import { probeLabel, TransportProbes } from "./transport-probes";
 import { historyWindow } from "./history-blocks";
 import {
   chunk,
@@ -21,12 +24,23 @@ export class Link {
   private closed = false;
   private open = false;
   private peerReady = false;
-  private outgoing: { part: Uint8Array<ArrayBuffer>; sent?: () => void }[] = [];
+  private outgoing: {
+    part: Uint8Array<ArrayBuffer>;
+    sent?: () => void;
+    stamp?: () => Uint8Array<ArrayBuffer>;
+  }[] = [];
+  private probes: TransportProbes;
+  private probeAttempted = false;
+  private inputs = new Map<number, number>();
   private queued = 0;
   private compact = false;
   private reader = new FrameReader();
-  private decoding = new FrameQueue(() => this.close("전송 형식 오류"));
-  private encoding = new FrameQueue(() => this.close("전송 대기 한도 초과"));
+  private decoding = new FrameQueue(() =>
+    this.close("전송 형식 오류", "frameErrors"),
+  );
+  private encoding = new FrameQueue(() =>
+    this.close("전송 대기 한도 초과", "queueCloses"),
+  );
   private history: Uint8Array<ArrayBuffer>[] = [];
   private packingHistory = false;
   private timer?: number;
@@ -36,8 +50,12 @@ export class Link {
   constructor(
     readonly sid: string,
     private receive: (packet: RemoteMessage) => void,
-    private ended: (reason: string) => void,
-    private stats?: (text: string) => void,
+    private ended: (
+      reason: string,
+      trigger: DisconnectTrigger,
+      receiveGap: number,
+    ) => void,
+    private stats?: (summary: string, details: string) => void,
     stun?: string,
     localStun?: string,
     private diagnostics?: Diagnostics,
@@ -46,20 +64,68 @@ export class Link {
       iceServers: [localStun, stun].flatMap((urls) => (urls ? [{ urls }] : [])),
     });
     const pc = this.pc;
+    pc.oniceconnectionstatechange = () => {
+      switch (pc.iceConnectionState) {
+        case "checking":
+          this.record("iceChecking");
+          break;
+        case "connected":
+        case "completed":
+          this.record("iceConnected");
+          break;
+        case "disconnected":
+          this.record("iceDisconnected");
+          break;
+        case "failed":
+          this.record("iceFailed");
+          break;
+      }
+    };
+    this.probes = new TransportProbes(
+      diagnostics,
+      (probe) => {
+        if (
+          this.open &&
+          !this.closed &&
+          this.queued < 64 * 1024 &&
+          !this.history.length
+        )
+          this.send({ kind: "keepalive", probe });
+      },
+      () => this.open && this.allowed(),
+    );
     pc.onconnectionstatechange = () => {
       if (["failed", "closed", "disconnected"].includes(pc.connectionState))
-        this.close("기기 간 연결 끊김");
+        this.close(
+          "기기 간 연결 끊김",
+          pc.connectionState === "closed" ? "channelCloses" : undefined,
+        );
       if (pc.connectionState === "connected") {
+        this.record("connected");
         const ice = pc.sctp?.transport.iceTransport;
         if (ice)
           ice.onselectedcandidatepairchange = () => {
+            this.record("routeChanged");
             this.verified = false;
             void this.verify().catch(() => this.close());
           };
         void this.verify().catch(() => this.close());
       }
     };
-    pc.ondatachannel = (e) => this.bind(e.channel);
+    pc.ondatachannel = ({ channel }) => {
+      if (channel.label !== probeLabel) return this.bind(channel);
+      if (!this.diagnostics && this.open && this.allowed())
+        this.probes.attach(channel);
+      else channel.close();
+    };
+  }
+  private record(code: EventCode) {
+    if (this.closed) return;
+    if (this.diagnostics) this.diagnostics.events.record(code);
+    else
+      void bridge
+        .request({ kind: "link-event", sid: this.sid, code })
+        .catch(() => {});
   }
   private async verify() {
     const n = ++this.version,
@@ -91,8 +157,12 @@ export class Link {
         [
           ...(isLanAddress(address) ? ["내부망"] : []),
           local.protocol?.toUpperCase(),
-          local.candidateType + " ↔ " + remote.candidateType,
           rtt === undefined ? undefined : rtt + " ms",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        [
+          local.candidateType + " ↔ " + remote.candidateType,
           Math.ceil((pair.bytesReceived + pair.bytesSent) / 1024) + " KiB",
         ].join(" · "),
       );
@@ -119,7 +189,11 @@ export class Link {
     dc.binaryType = "arraybuffer";
     dc.bufferedAmountLowThreshold = 128 * 1024;
     dc.onbufferedamountlow = () => this.flush();
-    dc.onerror = dc.onclose = () => this.close("기기 간 연결 종료");
+    dc.onerror = () => {
+      this.record("channelError");
+      this.close("기기 간 연결 종료", "channelCloses");
+    };
+    dc.onclose = () => this.close("기기 간 연결 종료", "channelCloses");
     dc.onmessage = (e) => {
       try {
         if (
@@ -140,25 +214,58 @@ export class Link {
         )
           throw Error();
         this.last = Date.now();
+        const received = performance.now();
         const bytes = new Uint8Array(e.data as ArrayBuffer);
         this.diagnostics?.traffic("receivedKiB", bytes.byteLength);
         this.decoding.push(bytes.length, () => {
           const result = this.reader.read(bytes, this.compact);
           if (result instanceof Promise)
-            return result.then((plain) => this.deliver(plain));
-          if (result) this.deliver(result);
+            return result.then((plain) => this.deliver(plain, received));
+          if (result) this.deliver(result, received);
         });
       } catch {
-        this.close("전송 형식 오류");
+        this.close("전송 형식 오류", "frameErrors");
       }
     };
   }
-  private deliver(bytes: Uint8Array) {
+  private deliver(bytes: Uint8Array, received: number) {
     if (this.closed) return;
     if (!this.allowed()) return this.close();
     const packet = JSON.parse(decoder.decode(bytes));
     if (typeof packet?.kind !== "string") throw Error();
-    if (packet.kind !== "keepalive") this.receive(packet);
+    if (packet.kind === "keepalive")
+      return this.probes.orderedEcho(packet.probe);
+    if (this.diagnostics) {
+      if (packet.kind === "reply")
+        packet.decodeMs = Math.round(performance.now() - received);
+      // Older apps reject a second data channel. Wait for an explicit
+      // capability before creating one. A failed probe never drops input.
+      if (
+        packet.kind === "workspace" &&
+        packet.timingV1 === true &&
+        !this.probeAttempted
+      ) {
+        this.probeAttempted = true;
+        try {
+          this.probes.attach(
+            this.pc.createDataChannel(probeLabel, {
+              ordered: false,
+              maxRetransmits: 0,
+            }),
+          );
+        } catch {
+          this.probes.close();
+        }
+      }
+    } else if (
+      packet.kind === "input" &&
+      packet.timingV1 === true &&
+      Number.isSafeInteger(packet.seq) &&
+      this.inputs.size < 512
+    ) {
+      this.inputs.set(packet.seq, received);
+    }
+    this.receive(packet);
   }
   private async activate() {
     const until = Date.now() + 15000;
@@ -179,7 +286,7 @@ export class Link {
           if (this.closed) return;
           this.timer = window.setInterval(() => {
             if (Date.now() - this.last > 19000)
-              return this.close("상대 기기 응답 없음");
+              return this.close("상대 기기 응답 없음", "heartbeatTimeouts");
             this.send({ kind: "keepalive" });
             void this.verify().catch(() => this.close());
           }, 5000);
@@ -212,20 +319,57 @@ export class Link {
       await bridge.request({ kind: "signal", sid: this.sid, sdp });
       await this.activate();
     } catch (e) {
+      this.record("signalFailed");
       this.close(e instanceof Error ? e.message : "직결 실패");
     }
   }
   accept(sdp: string) {
-    void this.pc
-      .setRemoteDescription({ type: "answer", sdp })
-      .catch(() => this.close());
+    void this.pc.setRemoteDescription({ type: "answer", sdp }).catch(() => {
+      this.record("signalFailed");
+      this.close();
+    });
   }
   send(packet: RemoteMessage, sent?: () => void) {
     if (!this.open || !this.allowed()) {
       this.close();
       return false;
     }
+    if (
+      (!this.diagnostics && packet.kind === "workspace") ||
+      (this.diagnostics && packet.kind === "input")
+    ) {
+      packet = { ...packet, timingV1: true };
+      if (this.diagnostics) this.probes.input();
+    }
     const bytes = encoder.encode(JSON.stringify(packet));
+    const received =
+      packet.kind === "reply" ? this.inputs.get(packet.seq) : undefined;
+    if (received !== undefined) this.inputs.delete(packet.seq);
+    // Time on the host from the final input frame through decoding, IPC,
+    // admission and the return queue. No absolute times leave the machine.
+    let stamp: (() => Uint8Array<ArrayBuffer>) | undefined;
+    if (
+      received !== undefined &&
+      this.compact &&
+      bytes.length <= chunk - 256 &&
+      !packet.error
+    ) {
+      const queued = performance.now();
+      stamp = () => {
+        const now = performance.now();
+        return encoder.encode(
+          JSON.stringify({
+            ...packet,
+            peerMs: Math.round(now - received),
+            peerQueueMs: Math.round(now - queued),
+            peerBufferedKiB: Math.ceil(
+              (this.channel?.bufferedAmount ?? 0) / 1024,
+            ),
+            peerLagMs: this.probes.delay(),
+          }),
+        );
+      };
+    }
     if (packet.kind === "history") {
       if (packet.phase === "part") {
         // A single credited history job per connection. A fresh begin
@@ -239,7 +383,7 @@ export class Link {
     }
     const reserved = bytes.length + 4;
     if (reserved + this.queued > limit) {
-      this.close("전송 대기 한도 초과");
+      this.close("전송 대기 한도 초과", "queueCloses");
       return false;
     }
     this.queued += reserved;
@@ -247,7 +391,7 @@ export class Link {
       if (this.closed) return;
       this.queued -= reserved;
       for (const part of frames(value, this.compact)) {
-        this.outgoing.push({ part, sent });
+        this.outgoing.push({ part, sent, stamp });
         sent = undefined;
         this.queued += part.length;
       }
@@ -266,11 +410,12 @@ export class Link {
     try {
       while (this.outgoing.length && dc.bufferedAmount < 512 * 1024) {
         if (!this.allowed()) return this.close();
-        const { part, sent } = this.outgoing.shift()!;
+        const { part, sent, stamp } = this.outgoing.shift()!;
         this.queued -= part.length;
-        dc.send(part);
+        const payload = stamp?.() ?? part;
+        dc.send(payload);
         sent?.();
-        this.diagnostics?.traffic("sentKiB", part.byteLength);
+        this.diagnostics?.traffic("sentKiB", payload.byteLength);
         this.diagnostics?.peak(
           "bufferedKiB",
           Math.ceil(dc.bufferedAmount / 1024),
@@ -303,13 +448,25 @@ export class Link {
         });
       }
     } catch {
+      this.record("sendFailed");
       this.close();
     }
   }
-  close(reason = "직결 종료") {
+  close(reason = "직결 종료", trigger?: DisconnectTrigger) {
     if (this.closed) return;
+    // Sample before pc.close() changes the observed state to "closed".
+    trigger ??=
+      this.pc.connectionState === "disconnected"
+        ? "rtcDisconnects"
+        : this.pc.connectionState === "failed"
+          ? "rtcFailures"
+          : "otherCloses";
+    const receiveGap = Date.now() - this.last;
+    this.record(trigger);
     this.closed = true;
     clearInterval(this.timer);
+    this.probes.close();
+    this.inputs.clear();
     this.outgoing = [];
     this.history = [];
     this.encoding.close();
@@ -322,10 +479,11 @@ export class Link {
     }
     this.channel = undefined;
     this.pc.onconnectionstatechange = this.pc.ondatachannel = null;
+    this.pc.oniceconnectionstatechange = null;
     const ice = this.pc.sctp?.transport.iceTransport;
     if (ice) ice.onselectedcandidatepairchange = null;
     this.pc.close();
     void bridge.request({ kind: "closed", sid: this.sid }).catch(() => {});
-    this.ended(reason);
+    this.ended(reason, trigger, receiveGap);
   }
 }

@@ -11,6 +11,36 @@ export const guiCheckModes = {
   "packaged-gui": "hidden",
   "packaged-desktop": "desktop",
 };
+export function guiChecksFor(platform) {
+  return platform === "darwin"
+    ? {
+        ...guiCheckModes,
+        "source-keychain": "hidden",
+        "packaged-keychain": "hidden",
+      }
+    : guiCheckModes;
+}
+
+// Use the same partition for Playwright discovery, execution and publication.
+// Its two raw reports must account for every hidden test exactly once.
+export function guiPartition(full, platform, label) {
+  if (platform !== "darwin" || label.endsWith("-desktop"))
+    return { policy: full, args: [] };
+  const early = label.endsWith("-keychain");
+  const { policy, hash } = full;
+  const titles = policy.tests
+    .filter((entry) => entry.macKeychain)
+    .map((entry) => entry.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  assert.ok(titles.length, "Missing Mac Keychain test policy");
+  const pattern = `(?:${titles.join("|")})$`;
+  const tests = policy.tests.filter(
+    (entry) => Boolean(entry.macKeychain) === early,
+  );
+  return {
+    policy: { policy: { ...policy, tests }, hash },
+    args: ["--grep", early ? pattern : `^(?!.*${pattern})`],
+  };
+}
 const optionalFeatures = ["docker", "stress", "throughput", "native-ai"];
 export function requestedGuiFeatures(env = process.env) {
   return [
@@ -45,6 +75,11 @@ export function loadGuiPolicy(root = defaultRoot) {
     assert.ok(
       [undefined, "hidden", "desktop"].includes(entry.mode),
       "Unknown policy mode",
+    );
+    assert.ok(
+      entry.macKeychain === undefined ||
+        (entry.macKeychain === true && (entry.mode || "hidden") === "hidden"),
+      "Keychain tests must run hidden",
     );
     assert.ok(
       entry.optional === undefined || optionalFeatures.includes(entry.optional),

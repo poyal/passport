@@ -257,6 +257,35 @@ function fixture() {
   };
   return { env, invoke, id, tab, access, open };
 }
+
+it("shares only the hidden-input flag with the current controller for this live stream", async () => {
+  const { env, id, access, open } = fixture();
+  const state = env.states.get(id)!;
+  state.hiddenInput = true;
+  const owner = open(),
+    other = open();
+  const lease = await owner.attach();
+  expect(owner.messages.find((m) => m.kind === "control")?.hiddenInput).toBe(
+    true,
+  );
+  other.session.refresh();
+  other.session.hiddenInputChanged(id);
+  expect(other.messages.some((m) => m.kind === "hidden-input")).toBe(false);
+  expect(other.messages.at(-1)?.value.sessions[id].hiddenInput).toBeUndefined();
+  state.hiddenInput = false;
+  owner.session.hiddenInputChanged(id);
+  expect(owner.messages.at(-1)).toEqual({
+    kind: "hidden-input",
+    id,
+    stream: owner.stream,
+    lease,
+    active: false,
+  });
+  access.reclaim(id);
+  const count = owner.messages.length;
+  owner.session.hiddenInputChanged(id);
+  expect(owner.messages).toHaveLength(count);
+});
 it("limits Readline offers to a compatible controller and accepts only the last visible suffix once", async () => {
   const { env, open, id, invoke, access } = fixture();
   env.readlineEnabled = () => true;

@@ -6,10 +6,26 @@ import {
   watchAgentAlignment,
 } from "../src/renderer/remote/fit";
 import { viewerTerminal } from "../src/renderer/remote/history";
-import { extraRows, historyView } from "../src/renderer/remote/history-view";
+import {
+  extraRows,
+  historyView,
+  marginWheel,
+} from "../src/renderer/remote/history-view";
 import { agentBoundary } from "../src/renderer/agent-history";
 
 describe("Orbit terminal fitting", () => {
+  it("scrolls the margins in pixels, lines and pages, with independent trackpad remainders", () => {
+    const scroll = marginWheel();
+    expect(scroll(-5, 0, 800, 40)).toBeCloseTo(0);
+    expect(scroll(-15, 0, 800, 40)).toBe(-1);
+    expect(scroll(19, 0, 800, 40)).toBe(0);
+    expect(scroll(-21, 0, 800, 40)).toBe(-1);
+    expect(scroll(3, 1, 800, 40)).toBe(3);
+    expect(scroll(-1, 2, 800, 40)).toBe(-40);
+    expect(scroll(-1, 0, 0, 40)).toBe(0);
+    expect(marginWheel()(100, 0, 800, 64)).toBe(8);
+  });
+
   it.each([0, 100])(
     "excludes older output through a repaint, trim and clear with %i prior lines",
     async (lines) => {

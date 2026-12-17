@@ -8,6 +8,14 @@ export function listenForSessions() {
   const links = new Map<string, Link>(),
     streams = new Map<string, () => void>();
   const bridge = window.remotePassport;
+  const note = (code: "online" | "offline" | "appError") => {
+    for (const sid of links.keys())
+      void bridge.request({ kind: "link-event", sid, code }).catch(() => {});
+  };
+  window.addEventListener("online", () => note("online"));
+  window.addEventListener("offline", () => note("offline"));
+  window.addEventListener("error", () => note("appError"));
+  window.addEventListener("unhandledrejection", () => note("appError"));
   const outputs = new Map<string, Set<(frame: RemoteMessage) => void>>();
   const histories = new Map<string, (msg: RemoteMessage) => void>();
   const hintControls = new Map<string, (msg: RemoteMessage) => void>();
@@ -177,9 +185,12 @@ export function listenForSessions() {
           (data) => {
             if (data.kind === "leave")
               return link.close("상대 원격 창이 닫혔습니다.");
-            void bridge
-              .request({ kind: "request", sid, data })
-              .catch(() => link.close());
+            void bridge.request({ kind: "request", sid, data }).catch(() => {
+              void bridge
+                .request({ kind: "link-event", sid, code: "ipcFailed" })
+                .catch(() => {});
+              link.close();
+            });
           },
           () => links.delete(sid),
           undefined,

@@ -9,6 +9,8 @@ import {
   schemaVersion,
   sourceState,
   assertSameSource,
+  assertInteractiveChecks,
+  assertUpdateRestored,
   installerName,
   hashFile,
   writeJSON,
@@ -17,13 +19,23 @@ import {
 } from "./release-core.mjs";
 import { runCommand } from "./release-process.mjs";
 import { beginWindowsPtyAudit } from "./windows-pty-audit.mjs";
-import { prepareUpdatePackage } from "./update-package.mjs";
+import { prepareUpdatePackage, preflightUpdate } from "./update-package.mjs";
+import {
+  appId,
+  builderConfigArgs,
+  macSigning,
+  checkMacTools,
+  checkNotaryProfile,
+  notarizeDmg,
+  verifyDeveloperId,
+} from "./mac-signing.mjs";
 import {
   claimMacKeychainBatch,
   preparedMacInstaller,
 } from "./mac-keychain-batch.mjs";
 import { summarizeElectronLifecycle } from "./e2e-lifecycle.mjs";
 import {
+  guiPartition,
   loadGuiPolicy,
   requestedGuiFeatures,
   validateGuiReport,
@@ -33,7 +45,7 @@ const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const options = parseArguments(process.argv.slice(2));
 if (options.help) {
   console.log(
-    "npm run release:verify -- --preview [--desktop]\nnpm run release:verify -- --desktop [--mac-keychain-batch]\nOn macOS the default runs noninteractive preparation. Add --mac-keychain-batch once for the final candidate to run GUI, native Keychain and update checks together. Formal verification requires --desktop.",
+    "npm run release:verify -- --preview [--desktop]\nnpm run release:verify -- --desktop [--mac-keychain-batch [--manifest <prepared>]]\nFor one-pass Mac verification use --desktop --mac-keychain-batch. Without the batch macOS stops after packaging. Formal Mac signing uses CSC_NAME and APPLE_KEYCHAIN_PROFILE. Preview never submits to Apple. Formal verification requires --desktop.",
   );
 } else {
   assert.ok(
@@ -76,14 +88,23 @@ async function verify() {
   const target = `${process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : "unsupported"}-${process.arch}`;
   const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
   const name = installerName(pkg.version, target);
+  const updates = await preflightUpdate(process.env);
+  const signing = mac ? macSigning(process.env, options.preview) : undefined;
+  const developerId = signing?.mode === "developer-id";
+  if (developerId) assert.equal(pkg.build.appId, appId);
   const prepared = options.manifests.length
     ? await preparedMacInstaller(
         root,
         options.manifests[0],
         pkg.version,
         source,
+        signing,
       )
     : undefined;
+  if (developerId && !prepared) checkMacTools(signing, process.env);
+  console.log(
+    `[local release] ${target} preflight: updates=${updates}, signing=${signing?.mode ?? "Windows"}`,
+  );
   const cargo = process.env.PASSPORT_CARGO || "cargo";
   let rustVersion;
   try {
@@ -173,6 +194,18 @@ async function verify() {
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.PASSPORT_E2E_EXECUTABLE;
+  // Do not pass publishing credentials to npm scripts, test apps or shells.
+  for (const key of [
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "PASSPORT_UPDATE_PRIVATE_KEY_FILE",
+  ])
+    delete env[key];
+  if (mac) {
+    for (const key of Object.keys(env))
+      if (/^(APPLE_|CSC_)/.test(key) && key !== "CSC_IDENTITY_AUTO_DISCOVERY")
+        delete env[key];
+  }
   const step = async (name, action) => {
     const entry = {
       name,
@@ -213,15 +246,19 @@ async function verify() {
       PASSPORT_E2E_LIFECYCLE_LOG: lifecycleFile,
     };
     const discovery = path.join(checks, `${label}-discovery.json`);
+    const { policy, args } = guiPartition(
+      loadGuiPolicy(root),
+      process.platform,
+      label,
+    );
     await node(
       `${label}-discovery`,
       "node_modules/@playwright/test/cli.js",
-      ["test", "--list"],
+      ["test", "--list", ...args],
       {
         env: { ...guiEnv, PASSPORT_TEST_REPORT: discovery },
       },
     );
-    const policy = loadGuiPolicy(root);
     validateGuiReport(
       JSON.parse(await fs.readFile(discovery, "utf8")),
       {
@@ -239,7 +276,13 @@ async function verify() {
     await node(
       label,
       "node_modules/@playwright/test/cli.js",
-      ["test", "--max-failures=1", "--output", path.join(checks, label)],
+      [
+        "test",
+        ...args,
+        "--max-failures=1",
+        "--output",
+        path.join(checks, label),
+      ],
       {
         timeout:
           (12 +
@@ -324,6 +367,16 @@ async function verify() {
   let mount;
   try {
     await save();
+    if (mac && options["mac-keychain-batch"]) {
+      await claimMacKeychainBatch(root, pkg.version, source.commit, id);
+      console.log(
+        "[local release] Mac 승인 구간을 시작합니다. 시스템 창에서만 승인해 주세요.",
+      );
+    }
+    if (developerId && !prepared)
+      await step("notary-profile", async () =>
+        checkNotaryProfile(process.env.APPLE_KEYCHAIN_PROFILE),
+      );
     // A release always starts from locked dependencies. Iterative development
     // uses release:check / focused tests; it does not repeat this full pipeline.
     await step("dependencies", () =>
@@ -379,18 +432,18 @@ async function verify() {
     await step("build", () =>
       npm("build", ["run", "build"], { timeout: 15 * 60 * 1000 }),
     );
-    await step("unit", () => npm("unit", ["run", "check"]));
-    await step("release-tests", () =>
-      npm("release-tests", ["run", "test:release"]),
-    );
-    const sourceGui = async () => {
-      await step("source-gui", () => gui("source-gui"));
-      if (options.desktop)
-        await step("source-desktop", () =>
-          gui("source-desktop", undefined, "desktop"),
+    const backgroundChecks = async () => {
+      await step("unit", () => npm("unit", ["run", "check"]));
+      await step("release-tests", () =>
+        npm("release-tests", ["run", "test:release"]),
+      );
+      if (updates)
+        await step("native-updater", () =>
+          node("native-updater", "scripts/test-updater.mjs", [], {
+            timeout: 300000,
+          }),
         );
     };
-    if (!mac) await sourceGui();
     const installer = path.join(build, name);
     await step("package", async () => {
       if (prepared) {
@@ -418,13 +471,26 @@ async function verify() {
           `--${process.arch}`,
           "--publish",
           "never",
-          // Package the exact locked Electron installed by npm ci. Avoid a
-          // second download of the same runtime during local verification.
-          "--config.electronDist=node_modules/electron/dist",
-          `--config.directories.output=${build}`,
+          ...builderConfigArgs(developerId, build),
         ],
-        { timeout: 15 * 60 * 1000 },
+        {
+          timeout: (developerId ? 45 : 15) * 60 * 1000,
+          env: developerId
+            ? {
+                ...env,
+                PASSPORT_MAC_RELEASE_OUTPUT: build,
+                CSC_NAME: process.env.CSC_NAME,
+                APPLE_KEYCHAIN_PROFILE: process.env.APPLE_KEYCHAIN_PROFILE,
+              }
+            : env,
+        },
       );
+      if (developerId)
+        await notarizeDmg(
+          command,
+          installer,
+          process.env.APPLE_KEYCHAIN_PROFILE,
+        );
     });
     const installerHash = await hashFile(installer);
     let executable;
@@ -449,6 +515,13 @@ async function verify() {
           "--strict",
           app,
         ]);
+        if (developerId)
+          await verifyDeveloperId(command, signing, installer, app);
+        record.macSigning = {
+          ...signing,
+          appId,
+          installerSha256: installerHash,
+        };
       } else {
         await command("installer-scope", "pwsh", [
           "-NoProfile",
@@ -499,20 +572,11 @@ async function verify() {
       await fs.access(executable);
     });
     const output = path.join(build, "updates");
-    if (process.env.PASSPORT_UPDATE_PUBLIC_KEY) {
-      assert.ok(
-        process.env.PASSPORT_UPDATE_PRIVATE_KEY_FILE,
-        "Update signing key is required",
-      );
-      assert.ok(
-        process.env.PASSPORT_UPDATE_PREVIOUS_APP,
-        "A previous packaged app with the same update key is required for an actual version-to-version update test",
-      );
-      await fs.access(process.env.PASSPORT_UPDATE_PREVIOUS_APP);
-      const appDirectory =
-        process.platform === "darwin"
-          ? path.resolve(executable, "../../..")
-          : path.dirname(executable);
+    const appDirectory =
+      process.platform === "darwin"
+        ? path.resolve(executable, "../../..")
+        : path.dirname(executable);
+    if (updates) {
       const names = await prepareUpdatePackage({
         app: appDirectory,
         output,
@@ -529,13 +593,9 @@ async function verify() {
           sha256: await hashFile(path.join(output, name)),
         })),
       );
-      await step("native-updater", () =>
-        node("native-updater", "scripts/test-updater.mjs", [], {
-          timeout: 300000,
-        }),
-      );
     }
     if (mac && !options["mac-keychain-batch"]) {
+      await backgroundChecks();
       assertSameSource(source, await sourceState(root));
       record.artifact = {
         name,
@@ -550,13 +610,11 @@ async function verify() {
       );
       return;
     }
-    if (mac) {
-      await claimMacKeychainBatch(root, pkg.version, source.commit, id);
+    assertSameSource(source, await sourceState(root));
+    if (mac)
       console.log(
-        "[local release] Starting the single Mac Keychain batch for this version.",
+        "[local release] 최종 DMG 확인 완료. 지금부터 Mac 키체인 창이 나타날 수 있습니다.",
       );
-      await sourceGui();
-    }
     await step("packaged-smoke", () =>
       node(
         "packaged-smoke",
@@ -567,8 +625,7 @@ async function verify() {
         },
       ),
     );
-    await step("packaged-gui", () => gui("packaged-gui", executable));
-    if (process.env.PASSPORT_UPDATE_PUBLIC_KEY) {
+    if (updates) {
       const updateReport = path.join(checks, "installed-update.json");
       const legacyWindows =
         process.platform === "win32" && pkg.version === "1.4.2";
@@ -587,6 +644,10 @@ async function verify() {
       );
       record.checks.find((c) => c.name === "installed-update").report =
         relative(updateReport);
+      assertUpdateRestored(
+        JSON.parse(await fs.readFile(updateReport, "utf8")),
+        record,
+      );
       record.evidence.push({
         path: relative(updateReport),
         sha256: await hashFile(updateReport),
@@ -617,10 +678,29 @@ async function verify() {
         });
       }
     }
-    if (options.desktop)
+    if (mac) {
+      await step("packaged-keychain", () =>
+        gui("packaged-keychain", executable),
+      );
+      await step("source-keychain", () => gui("source-keychain"));
+    }
+    if (options.desktop) {
+      await step("source-desktop", () =>
+        gui("source-desktop", undefined, "desktop"),
+      );
       await step("packaged-desktop", () =>
         gui("packaged-desktop", executable, "desktop"),
       );
+      assertInteractiveChecks(record, updates);
+      record.interactiveChecksFinishedAt = new Date().toISOString();
+      await save();
+      console.log(
+        `[local release] ${target} 승인·데스크톱 검사 완료. 남은 검증 중에는 기기와 로그인 세션을 유지해 주세요.`,
+      );
+    }
+    await backgroundChecks();
+    await step("source-gui", () => gui("source-gui"));
+    await step("packaged-gui", () => gui("packaged-gui", executable));
     assert.equal(
       await hashFile(installer),
       installerHash,

@@ -11,12 +11,15 @@ import type { PtyBehavior } from "./platform/contracts";
 import { localTerminalEnv } from "./terminal-env";
 import { TerminalInputQueue, ptyInputWriter } from "./terminal-input";
 import { ReadlineSuggestions } from "./readline-suggestions";
+import { watchHiddenInput } from "./password-input";
 import {
   drainTerminalOutput,
   outputHighWater,
   outputLowWater,
 } from "./terminal-output";
 type LocalSession = {
+  hiddenInput?: boolean;
+  mode?: ReturnType<typeof watchHiddenInput>;
   readline?: ReadlineSuggestions;
   generation: string;
   pty: pty.IPty;
@@ -36,7 +39,11 @@ export class LocalSessions {
   private pendingExits = new Set<Promise<void>>();
   private shuttingDown = false;
   sessions = new Map<string, LocalSession>();
-  constructor(readonly emit: (e: AppEvent) => void) {}
+  constructor(
+    readonly emit: (e: AppEvent) => void,
+    private modeChanged?: (id: string, generation: string) => void,
+    private activeInput?: (id: string) => boolean,
+  ) {}
   open(id: string, config: LocalShell, launch?: LaunchSpec) {
     if (this.shuttingDown) throw new Error("앱을 종료하고 있습니다.");
     this.close(id);
@@ -94,8 +101,20 @@ export class LocalSessions {
       ),
     };
     this.sessions.set(id, entry);
+    const readMode = this.modeChanged && platform.hiddenInputReader?.(terminal);
+    if (readMode)
+      entry.mode = watchHiddenInput(
+        readMode,
+        (hidden) => {
+          if (this.sessions.get(id) !== entry || !entry.alive) return;
+          entry.hiddenInput = hidden;
+          this.modeChanged?.(id, entry.generation);
+        },
+        () => !!this.activeInput?.(id),
+      );
     entry.dataListener = terminal.onData((data) => {
       if (this.sessions.get(id) !== entry) return;
+      entry.mode?.output();
       entry.behavior.observeOutput(data);
       entry.queue += data;
       if (Buffer.byteLength(entry.queue) + entry.inFlight >= outputHighWater)
@@ -103,6 +122,7 @@ export class LocalSessions {
       this.flush(id);
     });
     terminal.onExit(() => {
+      entry.mode?.dispose();
       entry.readline?.cancel();
       entry.alive = false;
       entry.inputQueue.dispose();
@@ -269,6 +289,7 @@ export class LocalSessions {
     if (!s) return;
     s.readline?.cancel();
     this.sessions.delete(id);
+    s.mode?.dispose();
     s.inputQueue.dispose();
     if (s.timer) clearImmediate(s.timer);
     clearTimeout(s.startupTimer);

@@ -9,7 +9,48 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { preflightUpdate } from "../scripts/update-package.mjs";
+import { checkPublicationAccess } from "../scripts/release-preflight.mjs";
+import { reviewFiles } from "../scripts/release-reviews.mjs";
+
+test("release cleanup keeps untracked, linked, replaced and edited review files", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "passport-review-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const root = path.join(dir, "project");
+  await fs.mkdir(root);
+  const names = ["one", "two", "three", "four", "five"].map(
+    (n) => "Passport-" + n + ".html",
+  );
+  const files = names.map((n) => path.join(dir, n));
+  for (const file of files) await fs.writeFile(file, "review");
+  await assert.rejects(reviewFiles(root, "track", ["../Passport-one.html"]));
+  await reviewFiles(root, "track", names.slice(0, 4));
+  await fs.writeFile(files[1], "keep");
+  await fs.rename(files[2], path.join(dir, "saved"));
+  await fs.writeFile(files[2], "review");
+  await fs.link(files[3], path.join(dir, "linked"));
+  assert.deepEqual((await reviewFiles(root, "clean")).removed, [names[0]]);
+  assert.deepEqual(
+    (await reviewFiles(root, "list")).remaining.sort(),
+    names.slice(1).sort(),
+  );
+  assert.deepEqual((await reviewFiles(root, "clean")).removed, []);
+});
 import {
+  appId,
+  builderConfigArgs,
+  assertSigningEvidence,
+  checkIdentity,
+  developerRequirement,
+  macSigning,
+  macSigningChecks,
+  notarizeDmg,
+  signingMode,
+  verifyDeveloperId,
+} from "../scripts/mac-signing.mjs";
+import {
+  assertInteractiveChecks,
   repository,
   schemaVersion,
   requiredChecks,
@@ -51,7 +92,8 @@ import {
   newPtyProcesses,
 } from "../scripts/windows-pty-audit.mjs";
 import {
-  guiCheckModes,
+  guiChecksFor,
+  guiPartition,
   loadGuiPolicy,
   requestedGuiFeatures,
   validateGuiReport,
@@ -107,6 +149,13 @@ test("installed update waits for the helper and requires its final commit", asyn
   await assert.rejects(verifyUpdateCompletion(dir), /did not commit/);
 });
 test("Mac Keychain preparation requires encryption availability and a valid round trip", () => {
+  assert.throws(
+    () =>
+      verifyEncryption({
+        app: { commandLine: { hasSwitch: () => true } },
+      }),
+    /mock Keychain/,
+  );
   assert.throws(
     () =>
       verifyEncryption({
@@ -256,8 +305,13 @@ test("Windows PTY audit scopes paths and distinguishes reused process IDs", () =
   ]);
 });
 
-function guiReport(platform = "darwin", mode = "hidden", optional = []) {
-  const entries = loadGuiPolicy().policy.tests.filter(
+function guiReport(
+  platform = "darwin",
+  mode = "hidden",
+  optional = [],
+  policy = loadGuiPolicy(),
+) {
+  const entries = policy.policy.tests.filter(
     (entry) => (entry.mode || "hidden") === mode,
   );
   const specs = entries.map((entry) => {
@@ -351,8 +405,11 @@ async function fixture(t, target = "mac-arm64") {
   }
   const platform = target.startsWith("mac") ? "darwin" : "win32";
   const checks = requiredChecks.map((name) => ({ name, status: "passed" }));
-  for (const [name, mode] of Object.entries(guiCheckModes)) {
-    const report = guiReport(platform, mode);
+  for (const [name, mode] of Object.entries(guiChecksFor(platform))) {
+    if (!checks.some((c) => c.name === name))
+      checks.push({ name, status: "passed" });
+    const { policy } = guiPartition(loadGuiPolicy(), platform, name);
+    const report = guiReport(platform, mode, [], policy);
     const filename = `release/checks/test/${name}.json`;
     await fs.writeFile(path.join(root, filename), JSON.stringify(report));
     evidence.push({
@@ -365,7 +422,7 @@ async function fixture(t, target = "mac-arm64") {
         mode,
         report: filename,
         tests: report.stats,
-        coverage: validateGuiReport(report, { platform, mode }),
+        coverage: validateGuiReport(report, { platform, mode }, policy),
       },
     );
   }
@@ -391,8 +448,240 @@ async function fixture(t, target = "mac-arm64") {
       sha256: sha256(bytes),
     },
   };
+  if (platform === "darwin") {
+    receipt.macSigning = {
+      mode: signingMode(process.env),
+      appId,
+      teamId: "TEAM123456",
+      installerSha256: receipt.artifact.sha256,
+    };
+    for (const check of macSigningChecks) {
+      const file = `release/checks/test/${check}.log`;
+      await fs.writeFile(path.join(root, file), check);
+      evidence.push({ path: file, sha256: sha256(check) });
+    }
+  }
   return { root, receipt, bytes, git };
 }
+
+test("formal Mac signing needs a local Developer ID and notary profile, with no silent fallback", () => {
+  const env = {
+    CSC_NAME: "Developer ID Application: Passport Test (TEAM123456)",
+    APPLE_KEYCHAIN_PROFILE: "test-only",
+  };
+  assert.throws(() => macSigning({}), /CSC_NAME/);
+  assert.throws(() => macSigning({ ...env, CSC_NAME: "-" }), /Developer ID/);
+  assert.throws(
+    () => macSigning({ ...env, APPLE_KEYCHAIN_PROFILE: "" }),
+    /profile/,
+  );
+  assert.throws(
+    () => macSigning({ ...env, APPLE_TEAM_ID: "OTHER12345" }),
+    /team/,
+  );
+  assert.throws(
+    () => macSigning({ ...env, APPLE_ID: "other" }),
+    /Unset APPLE_ID/,
+  );
+  assert.throws(() => macSigning({ ...env, PASSPORT_MAC_SIGNING: "unknown" }));
+  assert.deepEqual(macSigning(env, true), { mode: "ad-hoc" });
+  assert.deepEqual(macSigning({ PASSPORT_MAC_SIGNING: "ad-hoc" }), {
+    mode: "ad-hoc",
+  });
+  assert.deepEqual(macSigning(env), {
+    mode: "developer-id",
+    teamId: "TEAM123456",
+  });
+  const line = `1) 123 "${env.CSC_NAME}"`;
+  checkIdentity(line, env.CSC_NAME);
+  assert.throws(() => checkIdentity("", env.CSC_NAME));
+  assert.throws(() => checkIdentity(line + "\n" + line, env.CSC_NAME));
+  assert.deepEqual(builderConfigArgs(true, "fixture"), [
+    "--config",
+    "electron-builder.mac-signed.cjs",
+  ]);
+  const config = JSON.parse(
+    execFileSync(
+      process.execPath,
+      ["-p", "JSON.stringify(require('./electron-builder.mac-signed.cjs'))"],
+      {
+        env: {
+          ...env,
+          PASSPORT_MAC_RELEASE_OUTPUT: "fixture",
+          SystemRoot: process.env.SystemRoot,
+        },
+        encoding: "utf8",
+      },
+    ),
+  );
+  assert.equal(config.forceCodeSigning, true);
+  assert.equal(config.electronDist, "node_modules/electron/dist");
+  assert.equal(config.directories.output, "fixture");
+  assert.equal(config.appId, appId);
+  assert.equal(config.mac.identity, "Passport Test (TEAM123456)");
+  assert.equal(config.mac.notarize, true);
+  assert.equal(config.mac.hardenedRuntime, true);
+  assert.equal(config.dmg.sign, true);
+});
+
+test("notarization precedes hashing, verifies both tickets and rejects other signing teams", async (t) => {
+  const calls = [];
+  const run = async (label, tool, args) => calls.push({ label, tool, args });
+  const { receipt } = await fixture(t);
+  receipt.macSigning.mode = "developer-id";
+  await notarizeDmg(run, "candidate.dmg", "fixture-profile");
+  await verifyDeveloperId(
+    run,
+    receipt.macSigning,
+    "candidate.dmg",
+    "Passport.app",
+  );
+  assert.deepEqual(
+    calls.map((c) => c.label),
+    ["dmg-notary", "dmg-staple", ...macSigningChecks],
+  );
+  assert.ok(calls[0].args.includes("--wait"));
+  assert.match(
+    calls.find((c) => c.label === "app-signature").args.join(" "),
+    /io\.passport\.desktop.*TEAM123456/,
+  );
+  assert.throws(() => developerRequirement("invalid"));
+  assertSigningEvidence(receipt, "developer-id");
+  assert.throws(() => assertSigningEvidence(receipt, "ad-hoc"), /mode/);
+  const changed = structuredClone(receipt);
+  changed.artifact.sha256 = "0".repeat(64);
+  assert.throws(
+    () => assertSigningEvidence(changed, "developer-id"),
+    /different DMG/,
+  );
+  receipt.evidence = receipt.evidence.filter(
+    (e) => !e.path.endsWith("app-ticket.log"),
+  );
+  assert.throws(
+    () => assertSigningEvidence(receipt, "developer-id"),
+    /app-ticket/,
+  );
+  let submitted = 0;
+  await assert.rejects(
+    notarizeDmg(
+      async () => {
+        submitted++;
+        throw new Error("rejected");
+      },
+      "candidate.dmg",
+      "test",
+    ),
+  );
+  assert.equal(submitted, 1);
+});
+
+test("Mac early and remaining discovery cover the entire hidden inventory without overlap", () => {
+  const all = loadGuiPolicy();
+  const early = guiPartition(all, "darwin", "packaged-keychain");
+  const rest = guiPartition(all, "darwin", "packaged-gui");
+  for (const entry of all.policy.tests.filter(
+    (e) => (e.mode ?? "hidden") === "hidden",
+  )) {
+    const title = `${entry.file} ${entry.title}`;
+    assert.equal(new RegExp(early.args[1]).test(title), !!entry.macKeychain);
+    assert.equal(new RegExp(rest.args[1]).test(title), !entry.macKeychain);
+    assert.notEqual(
+      early.policy.policy.tests.includes(entry),
+      rest.policy.policy.tests.includes(entry),
+    );
+  }
+  const earlyIds = early.policy.policy.tests.map((e) => e.id);
+  assert.ok(earlyIds.includes("session-resume.restart-after-enable"));
+  assert.ok(earlyIds.includes("session-resume.native-agents"));
+  assert.ok(earlyIds.some((id) => id.startsWith("docker-ssh.")));
+  assert.deepEqual(guiPartition(all, "win32", "source-gui").args, []);
+  assert.deepEqual(guiPartition(all, "darwin", "source-desktop").args, []);
+});
+
+test("release handoff waits for every interactive check including installed update when configured", async (t) => {
+  for (const target of ["mac-arm64", "win-x64"]) {
+    const { receipt } = await fixture(t, target);
+    assertInteractiveChecks(receipt, false);
+    assert.throws(
+      () => assertInteractiveChecks(receipt, true),
+      /installed-update/,
+    );
+    receipt.checks.push({ name: "installed-update", status: "passed" });
+    assertInteractiveChecks(receipt, true);
+    for (const step of receipt.checks.filter((c) =>
+      /desktop|keychain|smoke|installed-update/.test(c.name),
+    )) {
+      step.status = "running";
+      assert.throws(() => assertInteractiveChecks(receipt, true), /incomplete/);
+      step.status = "passed";
+    }
+  }
+});
+
+test("publication preflight checks permissions and only dry-runs Git", async () => {
+  const origin = "git@github.com:poyal/passport.git";
+  const calls = [];
+  const run = (...args) => calls.push(args);
+  const access = (push) => async (url, options) => {
+    assert.equal(url, "https://api.github.com/repos/poyal/passport");
+    assert.equal(options.redirect, "error");
+    return { ok: true, json: async () => ({ permissions: { push } }) };
+  };
+  await assert.rejects(
+    checkPublicationAccess("", origin, "2.0.0", access(true), run),
+  );
+  await assert.rejects(
+    checkPublicationAccess("test", origin, "2.0.0", access(false), run),
+  );
+  await assert.rejects(
+    checkPublicationAccess(
+      "test",
+      origin + ".other",
+      "2.0.0",
+      access(true),
+      run,
+    ),
+  );
+  assert.equal(calls.length, 0);
+  await checkPublicationAccess("test", origin, "2.0.0", access(true), run);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(0, 2), [
+    "git",
+    ["push", "--dry-run", "--no-verify", "origin", "HEAD:refs/tags/v2.0.0"],
+  ]);
+});
+
+test("update preflight rejects partial credentials and mismatched keys before any builds", async (t) => {
+  assert.equal(await preflightUpdate({}), false);
+  const { root } = await fixture(t);
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const env = {
+    PASSPORT_UPDATE_PRIVATE_KEY_FILE: path.join(root, "fixture.pem"),
+  };
+  await assert.rejects(preflightUpdate(env), /together/);
+  await fs.writeFile(
+    env.PASSPORT_UPDATE_PRIVATE_KEY_FILE,
+    privateKey.export({ type: "pkcs8", format: "pem" }),
+    { mode: 0o600 },
+  );
+  env.PASSPORT_UPDATE_PUBLIC_KEY = publicKey.export({
+    type: "spki",
+    format: "pem",
+  });
+  env.PASSPORT_UPDATE_PREVIOUS_APP = root;
+  await assert.rejects(preflightUpdate(env), /ENOENT/);
+  const exe = path.join(
+    root,
+    process.platform === "darwin" ? "Contents/MacOS/Passport" : "Passport.exe",
+  );
+  await fs.mkdir(path.dirname(exe), { recursive: true });
+  await fs.writeFile(exe, "");
+  assert.equal(await preflightUpdate(env), true);
+  env.PASSPORT_UPDATE_PUBLIC_KEY = generateKeyPairSync(
+    "ed25519",
+  ).publicKey.export({ type: "spki", format: "pem" });
+  await assert.rejects(preflightUpdate(env), /differs/);
+});
 
 test("concurrent Mac batches and a rebuilt candidate get one launch opportunity for the version", async (t) => {
   const { root, receipt } = await fixture(t);
@@ -419,8 +708,21 @@ test("the final Mac batch reuses only the prepared clean source and exact DMG", 
   receipt.desktopChecks = true;
   await save();
   const load = (source = receipt.source) =>
-    preparedMacInstaller(root, file, receipt.version, source);
+    preparedMacInstaller(
+      root,
+      file,
+      receipt.version,
+      source,
+      receipt.macSigning,
+    );
   assert.equal((await load()).sha256, receipt.artifact.sha256);
+  await assert.rejects(
+    preparedMacInstaller(root, file, receipt.version, receipt.source, {
+      ...receipt.macSigning,
+      teamId: "TEAM654321",
+    }),
+    /team changed/,
+  );
   await assert.rejects(
     validateReceipt(root, receipt, receipt.source),
     /completed/,
@@ -541,6 +843,7 @@ test("update payloads require version-to-version evidence and are published with
     kind: "installed-update",
     status: "passed",
     nativeEncryption: true,
+    credentialsRestored: true,
     platform: "win32",
     from: "1.9.0",
     to: "2.0.0",
@@ -558,6 +861,7 @@ test("update payloads require version-to-version evidence and are published with
   for (const incomplete of [
     { ...result, status: "flow-verified", nativeEncryption: false },
     { ...result, nativeEncryption: false },
+    { ...result, credentialsRestored: false },
   ]) {
     await fs.writeFile(path.join(root, report), JSON.stringify(incomplete));
     receipt.evidence.at(-1).sha256 = await hashFile(path.join(root, report));
@@ -789,13 +1093,18 @@ test("discovery detects a filtered native desktop test before any app launch", (
   );
 });
 
-for (const name of Object.keys(guiCheckModes)) {
+for (const name of Object.keys(guiChecksFor("darwin"))) {
   test(`publication rereads ${name} results even when receipt and hash claim success`, async (t) => {
     const { root, receipt } = await fixture(t);
     const check = receipt.checks.find((check) => check.name === name);
     const file = path.join(root, check.report);
     const report = JSON.parse(await fs.readFile(file, "utf8"));
-    skipSpec(report, report.suites[0].specs[0]);
+    skipSpec(
+      report,
+      report.suites[0].specs.find(
+        (spec) => spec.tests[0].status === "expected",
+      ),
+    );
     await fs.writeFile(file, JSON.stringify(report));
     receipt.evidence.find((item) => item.path === check.report).sha256 =
       await hashFile(file);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
 import { Diagnostics } from "./diagnostics";
+import type { DisconnectTrigger } from "../../shared/remote-diagnostics";
 import { HistoryQueue } from "./history-blocks";
 const bridge = window.remotePassport;
 // Recover short route changes quickly and still cover a minute-long outage.
@@ -20,12 +21,13 @@ const streamEvents = new Set([
   "size",
   "output",
   "control",
+  "hidden-input",
   "retry",
   "history",
   "hint",
 ]);
 const leaseId = z.uuidv4();
-type Take = { id: string; lease?: string };
+type Take = { id: string; lease?: string; hiddenInput?: boolean };
 type Probe = { first: number; second?: number; timer: number };
 export class Client {
   readonly history = new HistoryQueue();
@@ -62,11 +64,27 @@ export class Client {
     if ((this.retry !== undefined || this.waitingForNetwork) && !this.closed)
       void this.connect();
   };
+  private networkUp = () => {
+    this.diagnostics.events.record("online");
+    this.online();
+  };
+  private networkDown = () => this.diagnostics.events.record("offline");
+  private appError = () => this.diagnostics.events.record("appError");
   listeners = new Map<string, (msg: RemoteMessage) => void>();
   constructor(private event: (msg: RemoteMessage) => void) {
-    window.addEventListener("online", this.online);
+    window.addEventListener("online", this.networkUp);
+    window.addEventListener("offline", this.networkDown);
+    window.addEventListener("error", this.appError);
+    window.addEventListener("unhandledrejection", this.appError);
     window.addEventListener("beforeunload", this.leave);
     this.off = bridge.listen((msg) => {
+      if (
+        msg.kind === "system-event" &&
+        (msg.code === "suspend" || msg.code === "resume")
+      ) {
+        this.diagnostics.events.record(msg.code);
+        return;
+      }
       if (msg.kind === "peer-online") {
         this.online();
         return;
@@ -83,7 +101,14 @@ export class Client {
         return;
       }
       if (msg.sid !== this.link?.sid) return;
-      if (msg.kind === "local-guide") this.event(msg);
+      if (msg.kind === "local-guide") {
+        if (msg.waiting || this.guideLost)
+          this.diagnostics.events.record(
+            msg.waiting ? "guideLost" : "guideRestored",
+          );
+        this.guideLost = !!msg.waiting;
+        this.event(msg);
+      }
       if (msg.kind === "leave") this.leave();
       if (msg.kind === "answer") this.link?.accept(msg.sdp);
       if (msg.kind === "stop") {
@@ -100,6 +125,8 @@ export class Client {
     this.probe = undefined;
     if (!this.closed) this.event({ kind: "checking", value: false });
   }
+  private guideLost = false;
+  private nextEventShare = 0;
   private checkPeer() {
     const link = this.link;
     if (!link) return this.online();
@@ -115,7 +142,10 @@ export class Client {
         probe.timer = window.setTimeout(() => {
           if (this.probe === probe && this.link === link) {
             console.warn("[Orbit] workspace did not answer either probe");
-            link.close("상대 기기 응답 없음 · 다시 연결 중");
+            link.close(
+              "상대 기기 응답 없음 · 다시 연결 중",
+              "workspaceTimeouts",
+            );
           }
         }, 7000);
         link.send({ kind: "probe", seq: probe.second });
@@ -125,9 +155,13 @@ export class Client {
     this.event({ kind: "checking", value: true });
     link.send({ kind: "probe", seq: probe.first });
   }
-  private reset(reason: string) {
+  private reset(
+    reason: string,
+    trigger: DisconnectTrigger = "otherCloses",
+    receiveGap?: number,
+  ) {
     if (this.established && !this.prior && !this.closed)
-      this.diagnostics.add("disconnects");
+      this.diagnostics.disconnected(trigger, receiveGap);
     this.stopProbe();
     this.link = undefined;
     this.prior = undefined;
@@ -167,6 +201,7 @@ export class Client {
   async connect() {
     if (this.link || this.closed || this.connecting) return;
     this.connecting = true;
+    this.diagnostics.events.record(this.established ? "retry" : "connecting");
     if (this.waitingForNetwork) this.attempt = 0;
     this.waitingForNetwork = false;
     clearTimeout(this.retry);
@@ -178,6 +213,7 @@ export class Client {
       });
       if (this.closed) return;
       this.seq = 0;
+      this.nextEventShare = 0;
       this.prior = { ids: retired, instance };
       this.event({ kind: "name", name, tab });
       const link = (this.link = new Link(
@@ -185,24 +221,37 @@ export class Client {
         (msg) => {
           if (this.link === link) this.receive(msg);
         },
-        (reason) => {
-          if (this.link === link) this.reset(reason);
+        (reason, trigger, receiveGap) => {
+          if (this.link === link) this.reset(reason, trigger, receiveGap);
         },
-        (text) => this.event({ kind: "stats", text }),
+        (summary, details) => this.event({ kind: "stats", summary, details }),
         stun,
         undefined,
         this.diagnostics,
       ));
       void link.start();
     } catch (e) {
+      this.diagnostics.events.record("ipcFailed");
       this.reset((e as Error).message);
     } finally {
       this.connecting = false;
     }
   }
   private receive(msg: RemoteMessage) {
+    if (msg.kind === "diagnostic-events") {
+      if (
+        !this.prior &&
+        this.established &&
+        performance.now() >= this.nextEventShare &&
+        this.diagnostics.events.acceptPeer(msg.events)
+      ) {
+        this.nextEventShare = performance.now() + 1000;
+        this.event({ kind: "diagnostic-received" });
+      }
+      return;
+    }
     if (msg.kind === "guide-expired") {
-      this.link?.close("상대 PC의 안내 서버 재연결 대기 중");
+      this.link?.close("상대 PC의 안내 서버 재연결 대기 중", "guideTimeouts");
       return;
     }
     if (msg.kind === "reply") {
@@ -219,6 +268,7 @@ export class Client {
       )
         this.stopProbe();
       if (!req) return;
+      if (msg.error) this.diagnostics.events.record("requestFailed");
       this.pending.delete(msg.seq);
       clearTimeout(req.timeout);
       if (req.timing) {
@@ -227,6 +277,7 @@ export class Client {
           this.diagnostics.reply(
             performance.now() - req.timing.sent,
             msg.hostMs,
+            msg,
           );
       }
       if (msg.error) req.reject(Error(String(msg.error)));
@@ -239,8 +290,16 @@ export class Client {
         // Only the matching successful request can enable keyboard input.
         if (take && take.id === msg.id && !take.lease) {
           const result = leaseId.safeParse(msg.lease);
-          if (result.success) take.lease = result.data;
+          if (result.success) {
+            take.lease = result.data;
+            take.hiddenInput = msg.hiddenInput === true;
+          }
         }
+        return;
+      }
+      if (msg.kind === "hidden-input" && take) {
+        if (take.id === msg.id && take.lease && take.lease === msg.lease)
+          take.hiddenInput = msg.active === true;
         return;
       }
       if (
@@ -259,6 +318,7 @@ export class Client {
         // The first workspace proves that the host has accepted this link.
         // Queue retirement before React mounts panels and requests a watch.
         if (this.prior) {
+          this.diagnostics.workspaceReady();
           const prior = this.prior;
           this.prior = undefined;
           void this.call("retire", prior).catch(() => {});
@@ -282,7 +342,13 @@ export class Client {
       )
         return;
       if (!request.lease) throw Error("조작권을 확인할 수 없습니다.");
-      listener({ kind: "control", id, stream, lease: request.lease });
+      listener({
+        kind: "control",
+        id,
+        stream,
+        lease: request.lease,
+        ...(request.hiddenInput ? { hiddenInput: true } : {}),
+      });
     } finally {
       if (this.taking.get(stream) === request) this.taking.delete(stream);
     }
@@ -297,12 +363,18 @@ export class Client {
         return reject(Error("연결 상태와 입력 대기량을 확인하세요."));
       }
       const timeout = window.setTimeout(() => {
+        this.diagnostics.events.record("requestTimeout");
         this.pending.delete(seq);
         if (timing) this.diagnostics.add("failures");
         reject(Error("응답 시간 초과 · 작업 결과를 확인하세요."));
       }, 45000);
       this.pending.set(seq, { resolve, reject, timeout, timing });
-      const packet = { seq, kind, input };
+      const packet = {
+        seq,
+        kind,
+        input,
+        ...(kind === "retire" ? { eventLogV1: true } : {}),
+      };
       if (kind === "input" || kind === "paste") this.history.input();
       if (!timing) this.link.send(packet);
       else {
@@ -320,11 +392,15 @@ export class Client {
     this.closed = true;
     this.history.reset();
     this.stopProbe();
-    window.removeEventListener("online", this.online);
+    window.removeEventListener("online", this.networkUp);
+    window.removeEventListener("offline", this.networkDown);
+    window.removeEventListener("error", this.appError);
+    window.removeEventListener("unhandledrejection", this.appError);
     window.removeEventListener("beforeunload", this.leave);
     clearTimeout(this.retry);
     this.off();
     this.link?.close();
+    this.diagnostics.events.clear();
   }
   fileChannel() {
     const link = this.link;

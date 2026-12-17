@@ -8,10 +8,7 @@ JetBrains Mono: Copyright JetBrains s.r.o., SIL Open Font License 1.1. 앱에 40
 
 ## 로컬 셸 자동완성
 
-로컬 셸 자동완성 관련 배포 리소스와 저장소에 보관한 소스의 고지입니다.
-
-- [zsh-autosuggestions v0.7.1](https://github.com/zsh-users/zsh-autosuggestions/tree/v0.7.1) · MIT. 배포 스크립트의 SHA-256은 `eec7ba8f7a71414ace0ea0fab0908d005b24cf65d83b169c0ff97815d3cfc51a`입니다. 원문은 앱 리소스의 `terminal/autosuggestions/zsh/LICENSE`에 있습니다.
-- [ble.sh 1529427](https://github.com/akinomyoga/ble.sh/tree/1529427) · BSD-3-Clause 및 동봉 고지. `ble-nightly-20261031+1529427.tar.xz`의 SHA-256은 `d80197ac0733872d1795134df8cd252d07f49813996312da0e40827e9abc451c`입니다. 소스와 라이선스는 저장소의 `resources/terminal/autosuggestions/bash/`에 보관합니다. Windows 설치본에는 포함하지 않습니다.
+- [zsh-autosuggestions v0.7.1](https://github.com/zsh-users/zsh-autosuggestions/tree/e52ee8ca55bcc56a17c828767a3f98f22a68d4eb) · MIT. macOS 앱은 스크립트와 라이선스를 함께 배포합니다. 라이선스 원문은 앱 리소스의 `terminal/autosuggestions/vendor/zsh/LICENSE`에 있습니다.
 
 ## 터미널 팔레트
 

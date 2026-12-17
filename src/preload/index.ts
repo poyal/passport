@@ -146,3 +146,30 @@ const remote: Bridge = {
   },
 };
 contextBridge.exposeInMainWorld("remotePassport", remote);
+
+// Only report focus, never the contents of an input or the terminal buffer.
+// The isolated preload owns the channel, including for Orbit viewer windows.
+let passwordFocus = false;
+function updatePasswordFocus() {
+  const field = document.activeElement;
+  const active =
+    document.hasFocus() &&
+    !!field &&
+    (field.matches('input[type="password"]:not(:disabled):not([readonly])') ||
+      (field.matches("textarea.xterm-helper-textarea") &&
+        !!field.closest('[data-hidden-input="true"]')));
+  if (active === passwordFocus) return;
+  passwordFocus = active;
+  ipcRenderer.send("passport:password-focus", active);
+}
+document.addEventListener("focusin", updatePasswordFocus);
+document.addEventListener("focusout", () =>
+  queueMicrotask(updatePasswordFocus),
+);
+window.addEventListener("focus", updatePasswordFocus);
+window.addEventListener("blur", updatePasswordFocus);
+new MutationObserver(updatePasswordFocus).observe(document, {
+  attributes: true,
+  subtree: true,
+  attributeFilter: ["data-hidden-input", "type", "readonly", "disabled"],
+});

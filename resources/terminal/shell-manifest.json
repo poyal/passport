@@ -1,0 +1,9 @@
+{
+  "name": "zsh-autosuggestions",
+  "version": "0.7.1",
+  "source": "https://raw.githubusercontent.com/zsh-users/zsh-autosuggestions/e52ee8ca55bcc56a17c828767a3f98f22a68d4eb/",
+  "sha256": {
+    "zsh-autosuggestions.zsh": "eec7ba8f7a71414ace0ea0fab0908d005b24cf65d83b169c0ff97815d3cfc51a",
+    "LICENSE": "4598a6be0b8d7f2b708da5259d2a30d4e15e59b3c66781bab9e27744a9f859d8"
+  }
+}

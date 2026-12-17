@@ -78,6 +78,7 @@ export type GroupState = {
     device: string;
     name: string;
     incoming: boolean;
+    eventLog?: boolean;
     ready: boolean;
     panes: number;
   }[];

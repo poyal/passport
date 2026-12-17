@@ -1,5 +1,7 @@
 // Playwright evaluates this function inside the packaged application's main process.
-export function verifyEncryption({ safeStorage }) {
+export function verifyEncryption({ app, safeStorage }) {
+  if (app?.commandLine.hasSwitch("use-mock-keychain"))
+    throw new Error("A mock Keychain cannot verify this release");
   if (!safeStorage.isEncryptionAvailable())
     throw new Error("macOS Keychain encryption is unavailable");
   const probe = "Passport release Keychain preparation";

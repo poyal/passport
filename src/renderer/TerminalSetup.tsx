@@ -720,6 +720,18 @@ export function TerminalSettings() {
       </section>
       <section className="settings-card">
         <ToggleField
+          label="비밀번호 입력 시 영문 자동 전환"
+          checked={settings.englishForPasswords}
+          onChange={(englishForPasswords) => void save({ englishForPasswords })}
+        />
+        <p className="hint">
+          한글 입력 중 Passport의 암호 입력란이나 Mac 로컬 터미널의 숨김 입력에
+          포커스가 있으면 영문으로 전환합니다. 원격 조작 중에는 입력하는 기기에
+          적용됩니다. SSH 접속 후와 Windows 터미널 내부에서는 전환하지 않습니다.
+        </p>
+      </section>
+      <section className="settings-card">
+        <ToggleField
           label="로컬 셸 인라인 자동완성"
           checked={settings.inlineAutosuggestions}
           onChange={(inlineAutosuggestions) =>

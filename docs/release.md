@@ -9,6 +9,14 @@
 3. 로컬 검증, 실제 창 표시·데스크톱 검사, GitHub 게시, 사용자 설치본 교체를 구분합니다. 사용자가 이미 요청한 범위는 다시 허락을 묻지 않고 수행합니다. 일반 릴리즈 요청만으로 창 표시를 허용받았다고 해석하지 않습니다.
 4. 다른 작업 폴더·컴퓨터에서 같은 버전을 게시 중인지 확인합니다. 여러 플랫폼의 게시 담당자를 하나로 정하거나 순차 실행합니다. 로컬 잠금은 컴퓨터 간 중복 게시를 막지 못합니다.
 
+### 사용자가 자리를 비우기 전
+
+1. 시작할 때 대상 OS, 실제 창·포커스·클립보드 검사와 게시 범위 중 아직 결정되지 않은 내용만 한 번에 확인합니다. Mac 서명과 공증에 Apple 전송이 포함되며 시스템 승인 창이 여러 번 나올 수 있음을 안내합니다.
+2. 게시할 기기에서 아래 사전 점검을 실행합니다. Mac은 로그인된 데스크톱에서 진행합니다. Windows와 Mac의 정식 검증을 같은 커밋으로 **동시에 시작**합니다. Mac은 한 번에 검증하는 명령을 기본으로 사용합니다.
+3. 두 기기의 실제 진행 단계로 예상 대기 시간을 알리고, 서명·키체인 승인이 필요할 때 바로 안내합니다. Apple 처리 시간은 일정하지 않습니다. 첫 승인이나 타임아웃만 보고 자리를 비워도 된다고 안내하지 않습니다.
+4. 게시 인증 점검이 통과하고 대상 기기마다 같은 후보의 `interactiveChecksFinishedAt` 또는 최종 `verified`를 확인합니다. 실행 중인 검증이 실패하거나 승인 창이 남아 있으면 먼저 확인합니다. 확인이 끝나면 **이제 자리를 비우셔도 됩니다. 두 기기는 켜 두고 잠자기와 로그아웃을 피해주세요.** 라고 알립니다. 이 시점에도 검증은 진행 중일 수 있습니다. 예외적인 재인증이나 검증 오류가 발생하면 따로 알립니다.
+5. 남은 단위·배포 정책·업데이터·숨김 GUI 검사를 모두 통과한 뒤에만 승인된 범위에서 게시합니다. 양쪽 OS를 함께 요청받으면 두 결과를 함께 확인합니다. 최종 공개 검증과 정리까지 끝난 뒤 기기를 꺼도 되는 시점을 따로 안내합니다.
+
 **정식 검증에는 `--desktop`이 필수입니다.** 실제 데스크톱 검사를 명시적으로 허용받지 않았다면 숨김 preview와 준비 작업까지 수행하고 해당 조건만 확인합니다. preview를 정식 검증으로 고치거나 데스크톱 검사를 자동 허용하지 않습니다. 게시 요청을 받았고 정식 검증을 통과했다면 아래 계획 확인부터 게시 완료까지 진행합니다.
 
 ## 환경과 인증
@@ -18,13 +26,14 @@
 - 게시 인증은 `GH_TOKEN`, `GITHUB_TOKEN`, 또는 `gh auth login`으로 준비합니다. 게시 도구는 환경 변수 또는 `gh auth token`의 캡처된 출력을 사용합니다. GitHub의 `poyal/passport`에 Release·자산을 쓸 수 있는 권한이 필요합니다. 토큰을 문서·명령 인수·로그에 출력하지 않습니다.
 - 소스·태그 push에 필요한 Git 원격 인증도 준비합니다. Release API 인증과 Git push 인증은 별개입니다. 게시 스크립트는 push나 태그 생성을 대신하지 않습니다.
 - 새 검증마다 도구 버전과 출처를 기록합니다. 현재 파이프라인은 Node 최소 버전과 Cargo 실행 여부를 확인하지만 모든 도구의 패치 버전을 고정하지는 않습니다. 다른 OS·ABI의 네이티브 산출물은 재사용하지 않습니다.
-- Mac의 새 ad-hoc 후보가 실제 `safeStorage`를 사용할 때 macOS가 사용자에게 키체인 접근을 요청할 수 있습니다. `한 번 허용`은 현재 접근에만 적용됩니다. 앱 재시작, 서명 변경, 키체인 잠금에 따라 macOS가 다시 요청할 수 있습니다. 암호는 Mac 시스템 창에서만 입력합니다.
-- 일반 Mac 검증은 앱을 띄우지 않고 DMG 검사까지 수행합니다. 양쪽 플랫폼을 배포할 때는 Windows 정식 검증과 Mac 준비 결과를 확인한 뒤 최종 DMG 한 개로 아래 배치를 한 번 실행합니다. 실제 암호화·복호화를 설치본 PTY smoke와 같은 프로세스에서 수행하며, 구버전에서 자격 증명을 복원하는 실제 업데이트와 정상 종료 검사도 유지합니다. OS 승인 준비는 180초, smoke 자체는 45초, 정상 종료는 10초입니다. 실패하면 별도 키체인 시험이나 다른 후보를 자동으로 다시 열지 않습니다.
+- Mac의 코드 서명 개인 키, 공증용 프로필, Passport의 `safeStorage` 키체인 항목은 각각 다른 권한을 사용합니다. 앱의 암호화·복호화 시험은 최종 DMG 안의 설치본 PTY smoke와 같은 프로세스에서 수행합니다. 구버전과 새 버전의 실제 업데이트 복원도 검사합니다. OS 승인 준비는 180초, smoke 자체는 45초, 정상 종료는 10초입니다. 실패 후 다른 후보를 자동 실행하지 않습니다.
+- 앱과 요청된 항목을 직접 확인하고, 신뢰하는 정식 서명 Passport의 해당 항목에만 필요하면 [항상 허용](https://support.apple.com/ko-kr/guide/mac-help/kychn002/mac)을 선택합니다. 한 번 허용은 현재 접근에만 적용됩니다. 구버전에서 전환할 때, 키체인이 잠겼을 때, [앱이 변경된 경우](https://support.apple.com/ko-kr/guide/keychain-access/kyca1331/mac) 다시 요청할 수 있습니다. 서명 키 전체나 모든 앱의 접근 권한을 열지 않습니다. 암호는 Mac의 시스템 창 또는 공식 도구의 보안 입력란에만 입력합니다.
 - Mac SSH의 `Background` 세션은 로그인 사용자의 키체인 상호작용이 거부될 수 있습니다. `launchctl managername`과 `security show-keychain-info ~/Library/Keychains/login.keychain-db`로 확인하고, `User interaction is not allowed`이면 키체인 잠금·접근 제어·HOME을 바꾸지 않습니다. 실제 데스크톱 검사 허용 범위에서 같은 사용자의 `gui/<UID>` 로그인 세션에 일회성 LaunchAgent를 등록해 **전체 정식 검증**을 실행합니다. 임시 plist·실행 스크립트는 `build/toolchains/`에 두고 Node·Rust·Python 경로를 명시하며 로그를 작업 폴더에 저장합니다. `launchctl bootstrap gui/<UID> <plist>`로 시작한 작업의 종료 코드·manifest·DMG 분리를 확인한 뒤 `launchctl bootout gui/<UID>/<Label>`로 등록을 해제합니다. 임시 작업을 로그인 시 자동 실행되는 `~/Library/LaunchAgents`에 설치하거나 키체인 승인을 자동 클릭하지 않습니다.
 
 현재 명령 설명은 산출물 생성 없이 확인할 수 있습니다.
 
 ```sh
+npm run release:preflight -- --help
 npm run release:verify -- --help
 npm run release:publish -- --help
 ```
@@ -55,6 +64,25 @@ npm run release:check
 
 `release:check`는 타입·단위·게시 정책을 확인하는 빠른 검사이며 정식 검증을 대신하지 않습니다. 정식 검증 시작부터 게시 완료까지 추적 파일·HEAD를 바꾸지 않습니다. 검증 후 새 문서 커밋을 만들면 소스 일치 검사를 통과하지 못하므로, 실제 검사 수·최종 해시·공개 결과는 게시 후 별도 문서 커밋에 확정합니다.
 
+게시할 기기에서는 검증 시작 전에 다음을 실행합니다. 현재 커밋과 원격 주소, GitHub 저장소의 push 권한, 태그에 대한 Git 인증을 확인합니다. 실제 태그·릴리즈를 만들지 않습니다. 저장소 접근 확인만으로 토큰의 세부 권한이나 이후의 인증 만료까지 보장할 수 없으므로 게시 시 다시 검사합니다.
+
+```sh
+npm run release:preflight
+```
+
+### Mac 정식 서명 준비
+
+1. 릴리즈 Mac의 로그인 키체인에 [Developer ID Application 인증서](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)와 짝이 맞는 개인 키를 준비합니다. Xcode의 계정 설정이나 Apple Developer 계정에서 준비할 수 있습니다. `security find-identity -v -p codesigning`으로 유효한 이름을 확인합니다. Apple Development 인증서로 대체하지 않습니다.
+2. 최초 한 번 Mac에서 `xcrun notarytool store-credentials Passport-Notary`를 실행하고 대화형 입력을 따릅니다. 암호·키는 명령 인수, 채팅, 로그, 저장소나 실행 스크립트에 넣지 않습니다.
+3. 아래 두 값만 해당 검증 프로세스에 전달합니다. 서명 이름에는 도구에서 확인한 전체 이름과 팀 ID를 사용합니다. `APPLE_ID`, `APPLE_API_KEY`, `CSC_LINK` 등 다른 인증 방식과 섞지 않습니다.
+
+```sh
+export CSC_NAME='Developer ID Application: 발급받은 이름 (실제팀ID)'
+export APPLE_KEYCHAIN_PROFILE='Passport-Notary'
+```
+
+기본 정식 모드는 `developer-id`입니다. 서명 이름·개인 키·공증 프로필이 빠지거나 다른 팀의 기존 서명과 충돌하면 중단합니다. 기존 ad-hoc 앱에서 처음 넘어오는 경우는 허용합니다. 정식 서명 전환 전 기존 임시 서명으로 배포하기로 **명시적으로 결정한 경우에만** Mac 검증과 게시 프로세스 양쪽에서 `PASSPORT_MAC_SIGNING=ad-hoc`을 지정합니다. 이 경우 Apple 공증은 수행하지 않습니다. 숨김 preview도 ad-hoc을 사용하며 Apple에 제출하지 않습니다.
+
 ## 2. 후보 검증
 
 `release:verify`는 `npm ci` 다음에 `dependency-security` 검사를 기록합니다. 설치 버전 불일치, npm 보안 조회 실패 또는 high·critical 등급 공지가 있으면 검증을 중단합니다. `release:publish -- --execute`도 게시 전에 같은 잠금 파일을 다시 조회합니다. 이 단계에는 npm 레지스트리 접근이 필요합니다. 이전에 생성한 검증 기록에 해당 단계가 없으면 새 검증을 진행하세요.
@@ -65,19 +93,23 @@ npm run release:check
 npm run release:verify -- --preview
 ```
 
-정식 후보는 실제 데스크톱 검사 허용을 받은 상태에서 각 OS에서 실행합니다.
+정식 후보는 실제 데스크톱 검사 허용을 받은 상태에서 각 OS에서 실행합니다. 앱 내 업데이트 환경 변수를 사용하는 경우 빌드 전에 키 쌍 일치 여부와 이전 설치본 실행 파일을 확인합니다.
 
 ```sh
-npm run release:verify -- --desktop
+# Windows
+npm.cmd run release:verify -- --desktop
+
+# Mac
+npm run release:verify -- --desktop --mac-keychain-batch
 ```
 
-Mac에서 위 명령은 키체인 창을 열지 않고 준비된 DMG와 `awaiting-mac-keychain-batch` 기록을 만듭니다. 준비 기록은 게시할 수 없습니다. Windows와 함께 배포할 때는 같은 커밋의 Windows 정식 검증이 통과한 뒤, Mac에서 그 DMG로 다음 명령을 한 번 실행합니다.
+Mac은 위 명령 한 번으로 서명·공증부터 설치본 검사까지 수행합니다. Windows 완료를 기다리거나 같은 의존성 설치·빌드를 반복할 필요가 없습니다. 먼저 패키징만 해 두어야 하는 경우 Mac에서 `npm run release:verify -- --desktop`을 실행합니다. 이때도 서명 및 공증에 승인이 필요할 수 있습니다. Passport를 열기 전에 중단한 `awaiting-mac-keychain-batch` 기록은 게시할 수 없습니다. 이 경로를 썼다면 준비한 DMG를 다음 명령으로 이어서 검증합니다.
 
 ```sh
 npm run release:verify -- --desktop --mac-keychain-batch --manifest release/checks/<준비-실행-ID>/verification.json
 ```
 
-최종 배치는 커밋·작업 상태·DMG 크기·SHA-256·패키징 로그를 대조하고 같은 DMG 바이트를 사용합니다. `--preview`는 배치에 쓸 수 없습니다. 앱 실행 직전 `release/checks/mac-keychain-batch-v<버전>.json`을 생성하므로 같은 작업 사본의 같은 버전에서는 중단·실패·후보 변경 뒤에도 다른 승인 배치를 자동으로 시작할 수 없습니다. 현재 승인 창과 시험 앱을 닫고 원인을 확인합니다. 추가 배치는 사용자가 다시 요청한 경우에만 이전 실행과 마커의 소유권을 확인한 뒤 진행합니다. 작업 사본을 바꿔 자동 재시도하지 않습니다.
+이어받을 때 커밋·작업 상태·서명 방식·팀·DMG 크기·SHA-256·패키징 로그를 대조하고 같은 DMG 바이트를 사용합니다. `--preview`는 배치에 쓸 수 없습니다. 승인 배치 시작 시 `release/checks/mac-keychain-batch-v<버전>.json`을 생성하므로 같은 작업 사본의 같은 버전에서는 중단·실패·후보 변경 뒤에도 다른 승인 배치를 자동으로 시작할 수 없습니다. 현재 승인 창과 시험 앱을 닫고 원인을 확인합니다. 추가 배치는 사용자가 다시 요청한 경우에만 이전 실행과 마커의 소유권을 확인한 뒤 진행합니다. 작업 사본을 바꿔 자동 재시도하지 않습니다.
 
 GUI는 숨김 모드로, 실제 포커스·클립보드는 별도 desktop 단계로 실행합니다. Mac은 사전 준비와 서명 파일 검사를 마친 후에 소스 앱과 설치본을 실행합니다. 각 단계는 다음과 같습니다.
 
@@ -85,11 +117,14 @@ GUI는 숨김 모드로, 실제 포커스·클립보드는 별도 desktop 단계
 | --- | --- |
 | dependencies·ftp-fixtures | `npm ci`, FTP/FTPS Python fixture·OpenSSL 준비 |
 | Windows 도구·runtime | PowerShell 등 필수 도구, 고정 해시 Portable Git 준비 |
-| build·unit·release-tests | Rust helper·앱 빌드, 타입·단위·통합, 배포 정책 회귀 |
-| source-gui·source-desktop | 소스 앱의 전체 정책 대상 GUI·정상 종료·데스크톱 검사 |
+| build | Rust helper·앱 빌드 |
 | package·installer | 같은 소스를 DMG/NSIS로 패키징하고 설치 파일 검사 |
 | packaged-smoke | 설치 파일 내부 앱의 실제 PTY·helper·정상 종료 |
-| packaged-gui·packaged-desktop | 최종 설치 파일 내부 앱의 같은 GUI·데스크톱 검사 |
+| installed-update | 업데이트 배포 시 이전 버전에서 새 버전으로 실제 교체·암호 복원 |
+| packaged-keychain·source-keychain | Mac에서 세션 복원과 선택한 실제 CLI·Docker 인증 검사를 먼저 실행 |
+| source-desktop·packaged-desktop | 소스와 최종 설치본의 실제 데스크톱 검사 후 승인 구간 종료 시각 기록 |
+| unit·release-tests·native-updater | 타입·단위·통합, 배포 정책 회귀, 업데이트 배포 시 네이티브 도우미 검사 |
+| source-gui·packaged-gui | 소스와 설치본의 나머지 숨김 GUI·정상 종료 검사 |
 | 최종 확인 | 소스 불변·설치 파일 해시·원본 보고서·수명 감사 확인 |
 
 Mac은 DMG를 검증하고 읽기 전용으로 마운트해 내부 앱의 codesign 무결성과 실행을 확인합니다. Windows는 NSIS 현재 사용자 범위·`/allusers` 거절을 검사하고 설치 파일의 페이로드를 추출해 실행합니다. 기존 사용자 설치 앱을 교체하는 단계는 아닙니다.
@@ -108,7 +143,7 @@ release/checks/<실행-ID>/                 로그·원본 GUI 보고서·수명
 
 게시할 manifest는 `status: verified`, `preview: false`, 깨끗한 소스여야 합니다. `preview-verified`·실패·부분 검사 결과는 게시할 수 없습니다. 필요한 단계가 각각 한 번씩 통과해야 하며 설치본·증거 파일 해시가 그대로여야 합니다.
 
-GUI는 `tests/e2e/release-policy.json`의 안정적인 ID·파일·제목·모드·플랫폼·생략 조건을 실행 전 목록과 실행 후 개별 결과에 대조합니다. 필수 시험의 누락·생략·중단·예상 실패·재시도·flaky는 실패입니다. 집계 숫자나 manifest의 status만 고쳐 통과시킬 수 없습니다. 게시 도구도 원본 GUI 보고서 네 개를 다시 판정합니다.
+GUI는 `tests/e2e/release-policy.json`의 안정적인 ID·파일·제목·모드·플랫폼·생략 조건을 실행 전 목록과 실행 후 개별 결과에 대조합니다. 필수 시험의 누락·생략·중단·예상 실패·재시도·flaky는 실패입니다. Mac의 숨김 검사는 `macKeychain: true` 항목과 나머지로 나누며 새로 키체인을 쓰는 시험도 표시합니다. 게시 도구는 원본 GUI 보고서 전부를 다시 판정합니다. Windows는 4개, Mac은 6개입니다.
 
 다른 플랫폼 전용 시험과 미선택 Docker·장시간 부하·설치된 AI CLI 검사만 정책에 따라 생략합니다. `PASSPORT_DOCKER_MANIFEST`, `PASSPORT_UI_STRESS=1`, `PASSPORT_TEXT_BENCH=1`, `PASSPORT_NATIVE_AI=1`을 지정한 선택 검사는 통과가 필수입니다. Windows 내장 Bash·cmd·Windows PowerShell·PowerShell 7, DPAPI·드라이브 검사는 환경 미준비를 이유로 생략할 수 없습니다. 고정 검사 수를 복사하지 말고 실제 정책과 보고서를 확인합니다.
 
@@ -120,7 +155,7 @@ E2E 수명은 실행별 launches·exits·auditedShutdowns가 같고 숨김 표�
 
 설치 파일 내부 앱의 자동 검사와 깨끗한 계정에서의 실제 설치·제거·업그레이드, 물리 IME, OS 알림, 실제 AI 서비스, LAN의 다른 PC, 최소 지원 OS 실기는 구분합니다. 필요한 수동 검사는 격리 계정·VM 등에서 수행하고 기기·소스·범위·미실행 항목을 최종 문서에 남깁니다. 사용자 설치본 교체는 요청된 범위에서만 수행하며 데이터 보존·복구 확인이 끝나기 전 백업을 삭제하지 않습니다.
 
-현재 Mac 패키징은 ad-hoc 서명이며 Developer ID·Apple 공증을 포함하지 않습니다. codesign 무결성 성공은 공증·Gatekeeper 승인과 다릅니다. Developer ID 배포로 전환할 때는 `electron-builder.mac-signed.cjs`의 요구 설정·`CSC_NAME`과 공증을 준비하고 정식 검증의 패키징 단계에도 같은 설정을 적용해야 합니다. 별도로 만든 signed DMG를 기존 manifest에 끼워 넣지 않습니다.
+정식 Mac 검증은 `electron-builder.mac-signed.cjs`로 Hardened Runtime과 Developer ID 서명을 적용합니다. 앱의 Apple 공증·티켓 첨부 후 서명된 DMG도 공증하고 티켓을 첨부한 최종 파일로 해시를 계산합니다. 앱 ID `io.passport.desktop`, 지정한 팀과 Apple 인증서 체인, 앱과 DMG의 티켓, 앱의 Gatekeeper 평가를 검사합니다. 게시 시 같은 DMG 해시와 증거 파일을 다시 대조합니다. 별도 빌드한 DMG로 교체하지 않습니다. 공증은 키체인 접근 승인과 별개입니다.
 
 ### 앱 내 업데이트를 포함하는 배포
 
@@ -218,11 +253,15 @@ Mac 검증 후 DMG 분리가 실패하면 로그의 마운트 경로와 사용 �
 
 ## 산출물 정리
 
+미리보기 HTML·스크린샷·비교 보고서·일회성 설치 자료는 저장소 안의 `release/reviews/`에 만듭니다. 저장소 상위 폴더에도 남은 자료가 있는지 시작할 때와 공개 다운로드 검증 후 `node scripts/release-reviews.mjs list`로 확인합니다. 이름만 보고 지우지 않습니다.
+
+상위 폴더에서 이 프로젝트가 만든 것으로 확인한 일회성 파일 중 사용이 끝나고 보관 요청이 없는 파일만 `node scripts/release-reviews.mjs track <파일명> ...`으로 개별 등록합니다. 연결된 서비스나 사용자 자료, 서명 키·백업과 수동 시험 환경은 제외합니다. 같은 작업 사본에서 공개 다운로드 검증이 끝나면 등록 당시의 절대 경로·파일 식별자·시간·SHA-256이 모두 일치하는 일반 파일만 자동 정리합니다. 별도 사본에서 게시했다면 검증 완료 후 원래 사본에서 `node scripts/release-reviews.mjs clean`을 실행합니다. 미등록·변경 파일과 링크는 보존합니다. 남은 목록과 정리 결과를 확인합니다.
+
 `release/`는 **작업 중 임시 공간**입니다. 빌드는 `release/builds/`, 검증은 `release/checks/`, 게시 준비·복사본은 `release/packages/`, 설치 교체 중 복구본은 `release/backups/`를 사용합니다. 기존 도구의 release 루트 출력도 임시 생성물입니다. `release:publish --execute`의 `release/packages/v<버전>/local/<대상>/` 복사본도 영구 보관소가 아닙니다.
 
 검증·게시·복구를 재개할 동안에는 필요한 파일을 유지합니다. 작업 종료 시 최종 결과를 문서에 반영하고, 게시 작업이라면 공개 다운로드까지 확인한 뒤 성공·실패 빌드·설치 파일·로그·스크린샷·trace·임시 프로필·작업용 복구본을 삭제합니다. 최신 하나·직전본·실패·KEEP 표시라는 이유만으로 남기거나 다른 폴더에 옮겨 보관하지 않습니다. 사용을 마친 `release/` 자체도 제거합니다.
 
-함께 정리할 생성물은 [개발 가이드의 목록](development.md#폴더와-빌드-결과)을 따릅니다. 특히 `native/helper/target/`, `resources/terminal/helper/`·`runtime/`도 포함합니다. **`native/helper`의 Rust 소스·Cargo.lock, `resources/terminal/runtime-manifest.json`, `build/installer.nsh`, `assets` 원본·라이선스는 삭제하지 않습니다.** 폴더 이름만 보고 전체를 지우지 않습니다.
+함께 정리할 생성물은 [개발 가이드의 목록](development.md#폴더와-빌드-결과)을 따릅니다. 특히 `native/helper/target/`, `resources/terminal/helper/`·`runtime/`·`autosuggestions/vendor/zsh/`도 포함합니다. **`native/helper`의 Rust 소스·Cargo.lock, `resources/terminal/`의 `runtime-manifest.json`과 `shell-manifest.json`, `build/installer.nsh`, `assets` 원본·라이선스는 삭제하지 않습니다.** 폴더 이름만 보고 전체를 지우지 않습니다.
 
 삭제 전에는 실행 중인 빌드·검사·앱, 마운트된 DMG, 다른 작업에서 사용하는 경로를 확인합니다. 사용자 설치 앱·실제 DB·앱 데이터 폴더의 자동 백업은 작업 생성물과 별개입니다. 설치 교체·복구가 진행 중이면 복구본은 완료 뒤 정리합니다.
 

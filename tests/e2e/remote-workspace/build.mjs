@@ -3,6 +3,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { build as vite } from "vite";
 import { guideArtifact } from "./guide.mjs";
+import { prepareShell } from "../../../scripts/prepare-shell.mjs";
 
 // Build from the repository root into a NEW disposable directory. Production
 // bundles never import the sharing hook or the test controller.
@@ -117,6 +118,8 @@ await build({
   format: "esm",
   outfile: path.join(out, "station.mjs"),
 });
+// These fixtures are shared across OSes, even when built on Windows.
+await prepareShell("darwin");
 for (const name of ["editing", "autosuggestions"]) {
   await fs.cp(
     path.join("resources/terminal", name),

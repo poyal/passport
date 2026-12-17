@@ -7,7 +7,12 @@ type Verifier = {
   verify(handle: Buffer, reason: string): Promise<string>;
 };
 
-function load(id: PlatformId): Verifier {
+type WindowBinding = Verifier & {
+  passwordInput(handle: Buffer, active: boolean): boolean;
+  hiddenInput?(fd: number): boolean;
+};
+
+export function loadWindowBinding(id: PlatformId): WindowBinding {
   const root = app.isPackaged
     ? process.resourcesPath
     : path.join(app.getAppPath(), "resources");
@@ -24,7 +29,7 @@ function load(id: PlatformId): Verifier {
 export function ownerAuthentication(
   id: PlatformId,
   setup: string,
-  module: (platform: PlatformId) => Verifier = load,
+  module: (platform: PlatformId) => Verifier = loadWindowBinding,
 ): PlatformServices["authenticateOwner"] {
   return async (win, reason) => {
     let result: string;

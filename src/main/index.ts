@@ -98,6 +98,7 @@ import {
 } from "../shared/paste";
 import { terminalLinkURL } from "./terminal-links";
 import { platform } from "./platform";
+import { bindPasswordInput } from "./password-input";
 import { prepareLaunch, previewEnvironment } from "./startup";
 import {
   selectedProfiles,
@@ -389,6 +390,12 @@ const emit = (event: AppEvent, replay = false) => {
     event.state.generation ??=
       event.state.environment?.sessionInstanceId ??
       resume?.generation(event.state.id);
+    const local = locals?.sessions.get(event.state.id);
+    event.state.hiddenInput =
+      (event.state.status === "connected" &&
+        local?.generation === event.state.generation &&
+        local?.hiddenInput) ||
+      undefined;
     event.state.activeAgent =
       event.state.status === "connected"
         ? activity?.activeAgent(event.state.id, event.state.generation)
@@ -1031,6 +1038,7 @@ async function call<K extends Call>(
     case "activity.focus":
       if (i.paneId) assertOwned(i.paneId, caller);
       focusedPanes.set(caller.id, i.paneId);
+      if (i.paneId) locals.sessions.get(i.paneId)?.mode?.activate();
       if (i.paneId && isPaneViewed(i.paneId)) activity.readPane(i.paneId);
       return;
     case "activity.settings":
@@ -2139,6 +2147,11 @@ async function createWindow({
   if (offscreenWindow)
     win.webContents.on("paint", ({ texture }) => texture?.release());
   platform.desktop.configureWindow(win, desktopContext, e2eWindowMode);
+  bindPasswordInput(
+    win,
+    () => currentDocument().settings.terminal.englishForPasswords,
+    platform.passwordInput,
+  );
   if (developmentBuild)
     win.on("page-title-updated", (event) => event.preventDefault());
   if (e2eWindowMode) {
@@ -2476,7 +2489,20 @@ void app
             force: true,
           })
           .catch(() => {});
-    locals = new LocalSessions(emit);
+    locals = new LocalSessions(
+      emit,
+      (id, generation) => {
+        const state = states.get(id);
+        if (state?.status !== "connected" || state.generation !== generation)
+          return;
+        emit({ kind: "session", state: { ...state } });
+        remote?.hiddenInputChanged(id);
+      },
+      (id) => {
+        for (const pane of focusedPanes.values()) if (pane === id) return true;
+        return !!remote?.hasControl(id);
+      },
+    );
     resume = new SessionResume(store, {
       owner: ownerOf,
       send: (owner, event) => {
@@ -2564,6 +2590,7 @@ void app
         windows,
         owners,
         states,
+        checkInputMode: (id) => locals.sessions.get(id)?.mode?.activate(),
         readlineEnabled: (id) =>
           !!locals.sessions.get(id)?.launch?.readlineSuggestions,
         images: {

@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
 import { measure } from "./typing.mjs";
 import { checkDiagnostics } from "./diagnostics.mjs";
+import { observe, interrupt, reconnect } from "./transfer-check.mjs";
 const { product, expected } = await import(
   pathToFileURL(path.resolve(process.argv[2], "station.mjs"))
 );
@@ -34,6 +35,8 @@ const sides = [0, 1].map(() => ({
     last: 0,
   })),
   timers = new Set();
+const stages = process.argv.includes("--stages");
+let dropNext = false;
 let loss = 0,
   rtt = 0,
   seed = 0x9ba3;
@@ -69,7 +72,16 @@ async function patchPeer(side, page, init) {
     if (from.port !== a.port || !b.port) return;
     a.seen++;
     a.udpBytes += bytes.length;
-    if (rand() * 100 < loss) {
+    // In this isolated loopback case keep STUN checks alive during a
+    // data outage. Also try dropping just one viewer DTLS application
+    // record while allowing subsequent traffic in both directions.
+    const stun = bytes.length >= 20 && bytes.readUInt32BE(4) === 0x2112a442;
+    if (dropNext && side === 1 && !stun && bytes.length > 120) {
+      dropNext = false;
+      a.dropped++;
+      return;
+    }
+    if ((!stages || !stun) && rand() * 100 < loss) {
       a.dropped++;
       return;
     }
@@ -151,10 +163,31 @@ async function main() {
     { identity, generation } = initial;
   await patchPeer(0, host.station.page, false);
   await patchPeer(1, viewer.station.page, true);
+  const events = process.argv.includes("--events");
+  if (events) await observe(viewer);
   const shown = viewer.station.app.waitForEvent("window");
   console.log("open", await w.open({ id, identity }));
   const view = await shown;
   await w.take();
+  async function reconnectBeforeReport() {
+    if (!events) return;
+    const previous = (await w.state()).connections[0].sid;
+    await interrupt(view);
+    // The fresh ICE transports use new source ports on the same test path.
+    for (const side of sides) side.port = 0;
+    await reconnect(view);
+    await expect
+      .poll(async () =>
+        (await h.state()).connections
+          .filter((c) => c.ready && c.eventLog)
+          .map((c) => c.sid),
+      )
+      .toEqual([(await w.state()).connections[0].sid]);
+    assert.notEqual((await w.state()).connections[0].sid, previous);
+    console.log(
+      "PASS fresh link in the same viewer before the diagnostic snapshot",
+    );
+  }
   let record = "작성 중";
   async function exact(timeout = 40000) {
     const target = hash(record);
@@ -189,6 +222,60 @@ async function main() {
   record += "hold";
   await exact();
   console.log("PASS verified 100% loss with 1.8s stall and exact recovery");
+  if (stages) {
+    // Put the next input in a separate 5s bucket. Block only the fixture
+    // main process so its WebRTC renderer can continue to answer probes.
+    await wait(5300);
+    await host.station.app.evaluate(() => {
+      setTimeout(
+        () =>
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100),
+        100,
+      );
+    });
+    await wait(260);
+    await view.keyboard.insertText("ipc");
+    record += "ipc";
+    await exact();
+    await wait(5300);
+    // Simulate a full host send buffer. Only the normal stream is held,
+    // leaving the comparison stream and main process responsive.
+    await host.station.page.evaluate(() => {
+      const proto = RTCDataChannel.prototype;
+      const saved = Object.getOwnPropertyDescriptor(proto, "bufferedAmount");
+      const blocked = new Set();
+      Object.defineProperty(proto, "bufferedAmount", {
+        configurable: true,
+        get() {
+          if (this.label !== "passport-v1") return saved.get.call(this);
+          blocked.add(this);
+          return 512 * 1024;
+        },
+      });
+      setTimeout(() => {
+        Object.defineProperty(proto, "bufferedAmount", saved);
+        for (const dc of blocked)
+          dc.dispatchEvent(new Event("bufferedamountlow"));
+      }, 1400);
+    });
+    await view.keyboard.insertText("queue");
+    record += "queue";
+    await exact();
+    await wait(6800);
+    const before = sides[1].dropped;
+    dropNext = true;
+    await view.keyboard.insertText("gap");
+    await wait(40);
+    await view.keyboard.insertText("end");
+    record += "gapend";
+    await exact();
+    assert.equal(sides[1].dropped, before + 1);
+    await wait(850);
+    await reconnectBeforeReport();
+    await checkDiagnostics(host, viewer, view, false);
+    await exact();
+    return;
+  }
   if (process.argv.includes("--typing")) {
     for (const [loss, rtt] of [
       [0, 80],
@@ -204,6 +291,7 @@ async function main() {
     await wait(800);
     await exact();
     if (process.argv.includes("--diagnostics")) {
+      await reconnectBeforeReport();
       await checkDiagnostics(
         host,
         viewer,

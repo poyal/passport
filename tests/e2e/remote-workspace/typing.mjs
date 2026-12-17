@@ -56,7 +56,7 @@ export async function measure(page, base, interval, count) {
     const original = RTCDataChannel.prototype.send;
     let channel;
     RTCDataChannel.prototype.send = function (data) {
-      if (!channel) {
+      if (!channel && this.label === "passport-v1") {
         channel = this;
         channel.addEventListener("message", handler, true);
       }

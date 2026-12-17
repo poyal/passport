@@ -141,11 +141,15 @@ export function fitViewer(
       }
       return box;
     };
-    // client dimensions exclude any scrollbar on the other axis. Leave
-    // room for the pane's padding and fractional device-pixel rounding.
+    // Fitting both axes removes overflow. Ignore any scrollbars left by
+    // manual zoom or the toolbox, otherwise the fit depends on the last
+    // layout. Single-axis modes still need space for the other scrollbar.
     const available = {
-      width: container.clientWidth - 16,
-      height: container.clientHeight - 16,
+      width:
+        (mode === "both" ? container.offsetWidth : container.clientWidth) - 16,
+      height:
+        (mode === "both" ? container.offsetHeight : container.clientHeight) -
+        16,
     };
     apply(term, fittedFontSize(mode, available, measure));
   };

@@ -141,6 +141,33 @@ async function layout(p) {
   );
   assert.deepEqual(overflow, []);
 }
+async function linkHeading(view, compact) {
+  const status = view.locator(".orbit-status");
+  await expect(status).toHaveAttribute("data-tooltip", /직결.*↔.*KiB/);
+  const full = await status.getAttribute("data-tooltip");
+  await expect(status).toHaveAttribute("aria-label", full);
+  await expect
+    .poll(() =>
+      status.evaluate((el) => ({
+        clipped: el.scrollWidth > el.clientWidth + 1,
+        compact: !el.innerText.includes("↔"),
+        connected: el.innerText.includes("직결"),
+      })),
+    )
+    .toEqual({ clipped: false, compact, connected: true });
+}
+async function wheelInMargin(view, side, delta) {
+  const point = await view.locator(".remote-screen").evaluate((el, side) => {
+    const rect = el.getBoundingClientRect();
+    const grid = el.querySelector(".xterm").getBoundingClientRect();
+    const x = side === "right" ? (grid.right + rect.right) / 2 : rect.left + 48;
+    const y = side === "top" ? (grid.top + rect.top) / 2 : rect.top + 100;
+    return { x, y, blank: document.elementFromPoint(x, y) === el };
+  }, side);
+  assert(point.blank, "Expected an empty " + side + " margin");
+  await view.mouse.move(point.x, point.y);
+  await view.mouse.wheel(0, delta);
+}
 async function fitModes(user, view, original, hostGrid, dragSample) {
   const screen = view.locator(".remote-screen");
   const geometry = () =>
@@ -233,6 +260,37 @@ async function expandedHistory(user, view, hostPage, key) {
   await key("h");
   const tall = await full();
   await checkPreedit(screen, view);
+  // Below 1200px the toolbox overlays the pane. Use a docked toolbox to
+  // exercise a real grid refit while the reader is away from the live end.
+  await resize(user, view, 1240, 1360);
+  await expect
+    .poll(async () => (await inspect()).font)
+    .toBeGreaterThan(tall.font);
+  const docked = await full();
+  await wheelInMargin(view, "top", -600);
+  await expect
+    .poll(async () => (await inspect()).first)
+    .toBeLessThan(docked.first - 5);
+  const readingFirst = (await inspect()).first;
+  await button(view, "외형").click();
+  await expect
+    .poll(async () => (await inspect()).count)
+    .toBeGreaterThan(docked.count);
+  await expect
+    .poll(inspect)
+    .toMatchObject({ first: readingFirst, intact: true });
+  await button(view, "도구 패널 닫기").click();
+  await expect.poll(inspect).toMatchObject({
+    first: readingFirst,
+    intact: true,
+    count: docked.count,
+    font: docked.font,
+  });
+  await wheelInMargin(view, "top", 8000);
+  await expect(screen).toContainText("STATUS READY");
+  await resize(user, view, 940, 1040);
+  await expect.poll(async () => (await inspect()).font).toBe(tall.font);
+  await full();
   const text = (n) => "Orbit-" + String(n).padStart(3, "0");
   await selectText(view, text(tall.first + 1));
   // Drag from the extra history to a host row in a single native selection.
@@ -391,6 +449,13 @@ async function agentAlignment(user, view, sample, hostPage) {
   await key("d");
   await expect(title).toHaveText("Codex");
   await aligned(true);
+  await button(view, "외형").click();
+  await button(view, "도구 패널 닫기").click();
+  await aligned(true);
+  await wheelInMargin(view, "top", -1000000);
+  await expect(screen).toContainText("ORBIT-HISTORY-0000");
+  await wheelInMargin(view, "top", 1000000);
+  await expect(screen).toContainText("STATUS READY");
   await selectText(view, sample, true);
   await resize(user, view, 880, 580);
   await aligned(true);
@@ -404,6 +469,11 @@ async function agentAlignment(user, view, sample, hostPage) {
   await selectText(view, sample);
   await modes.selectOption("both");
   await button(view, "도구 패널 닫기").click();
+  await expect.poll(position).toMatchObject({ bottom: true, vertical: false });
+  await wheelInMargin(view, "right", -1000000);
+  await expect(screen).toContainText("ORBIT-HISTORY-0000");
+  await wheelInMargin(view, "right", 1000000);
+  await expect(screen).toContainText("STATUS READY");
   await resize(user, view, 940, 1040);
   await aligned(true);
   await expandedHistory(user, view, hostPage, key);
@@ -503,15 +573,8 @@ async function copyInvite({ app, page }) {
     });
   }
 }
-async function searchDuringHistory(view) {
+async function holdHistory(view) {
   const screen = view.locator(".remote-screen");
-  const rows = screen.locator(".xterm-rows");
-  const field = view.getByLabel("터미널 출력 검색");
-  const count = view.locator(".search-count");
-  const shortcut = "ControlOrMeta+Shift+f";
-  const query = "ORBIT-HISTORY-2";
-  // Hold the insertion until the search has selected the first match in
-  // the initial tail. The complete history contains rows 2000 through 2399.
   // A fast host may already have supplied every block by the time Playwright
   // attaches to the window. Subscribe before opening the pane again.
   await button(view, "시작").click();
@@ -526,7 +589,26 @@ async function searchDuringHistory(view) {
     observer.observe(document.body, { childList: true, subtree: true });
   });
   await view.locator(".workspace-select").first().click();
-  await expect(rows).toContainText("작성 중");
+  await expect(screen).toContainText("작성 중");
+}
+async function searchDuringHistory(view) {
+  const screen = view.locator(".remote-screen");
+  const rows = screen.locator(".xterm-rows");
+  const field = view.getByLabel("터미널 출력 검색");
+  const count = view.locator(".search-count");
+  const shortcut = "ControlOrMeta+Shift+f";
+  const query = "ORBIT-HISTORY-2";
+  // Reaching the initial tail's top should still reach the actual first
+  // line once the rest arrives, without needing another wheel event.
+  await holdHistory(view);
+  await wheelInMargin(view, "top", -1000000);
+  await expect(rows).toContainText("ORBIT-HISTORY-2");
+  await expect(rows).not.toContainText("ORBIT-HISTORY-0000");
+  await screen.dispatchEvent("pointercancel", { bubbles: true });
+  await expect(rows).toContainText("ORBIT-HISTORY-0000", { timeout: 15000 });
+  // Hold the insertion until the search has selected the first match in
+  // the initial tail. The complete history contains rows 2000 through 2399.
+  await holdHistory(view);
   await view.keyboard.press(shortcut);
   await field.fill(query);
   await expect(count).toHaveText(/^1\/[1-9]\d*$/);
@@ -800,8 +882,10 @@ async function main() {
       await scroll(false);
       await expect(rows).toContainText(initial.identity);
     };
+    await linkHeading(view, true);
     await history();
     await resize(user, view, 2120, 1360);
+    await linkHeading(view, false);
     const full = await selectText(view, dragSample, true);
     assert(full.font > 14 && full.font <= 36);
     assert.equal(full.rows, small.rows);

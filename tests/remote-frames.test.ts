@@ -12,7 +12,313 @@ import {
 import { RemoteInput, needsControl } from "../src/renderer/remote/input";
 import { remoteScreen } from "../src/renderer/remote/screen";
 import { Diagnostics } from "../src/renderer/remote/diagnostics";
-import { diagnosticSamples } from "../src/shared/remote-diagnostics";
+import { diagnosticEvents, EventTimeline } from "../src/shared/remote-events";
+import {
+  compatibleReport,
+  diagnosticSamples,
+  type DiagnosticReport,
+} from "../src/shared/remote-diagnostics";
+import {
+  TransportProbes,
+  probeLabel,
+} from "../src/renderer/remote/transport-probes";
+
+it("pairs host stages only with the slowest reply and downgrades a copy for old guides", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1000000);
+    const log = new Diagnostics();
+    log.reply(320, 240, { peerMs: 260, peerQueueMs: 5, decodeMs: 4 });
+    log.reply(2929, 0, {
+      peerMs: 8,
+      peerQueueMs: 2,
+      decodeMs: 1,
+      peerLagMs: 7,
+      peerBufferedKiB: 11,
+    });
+    log.reply(26, 5, { peerMs: 22, decodeMs: 1 });
+    log.peak("orderedMs", 311);
+    vi.advanceTimersByTime(5000);
+    log.peak("viewerLagMs", 132);
+    const rows = log.snapshot();
+    expect(rows[0]).toMatchObject({
+      slowReplies: 2,
+      replyMs: 2929,
+      peerMs: 8,
+      peerQueueMs: 2,
+      decodeMs: 1,
+      peerBufferedKiB: 11,
+      hostMs: 240,
+      outsideMs: 2920,
+    });
+    expect(diagnosticSamples.safeParse(rows).success).toBe(true);
+    const old = compatibleReport(
+      {
+        format: 1,
+        platform: "darwin",
+        version: "1.5.4",
+        samples: rows,
+      },
+      "basic",
+    );
+    expect(old.samples).toEqual([
+      { agoSec: 5, slowReplies: 2, replies: 3, replyMs: 2929, hostMs: 240 },
+    ]);
+    expect(rows[0].orderedMs).toBe(311);
+    log.reply(1, 0, { peerMs: 100, decodeMs: 0 });
+    expect(log.snapshot()[1].outsideMs).toBeUndefined();
+    log.reply(300, 0, { peerMs: 200, decodeMs: 0 });
+    log.reply(400, 0);
+    expect(log.snapshot()[1]).not.toHaveProperty("peerMs");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("limits the timeline to ten minutes, coalesces bursts and freezes the reviewed ages", () => {
+  vi.useFakeTimers();
+  try {
+    const log = new EventTimeline();
+    log.record("offline");
+    vi.advanceTimersByTime(499);
+    log.record("offline");
+    vi.advanceTimersByTime(1);
+    log.record("offline");
+    vi.advanceTimersByTime(599499);
+    const reviewed = log.snapshot();
+    expect(reviewed.map((e) => e.agoMs)).toEqual([599999, 599499]);
+    vi.advanceTimersByTime(1);
+    expect(log.snapshot().map((e) => e.agoMs)).toEqual([599500]);
+    vi.advanceTimersByTime(500);
+    expect(log.snapshot()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(reviewed).toHaveLength(2);
+    log.record("online");
+    vi.setSystemTime(Date.now() - 10000);
+    expect(log.snapshot()).toEqual([]);
+    log.clear();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("rebases only validated host events and preserves local evidence in a full timeline", () => {
+  vi.useFakeTimers();
+  try {
+    const log = new EventTimeline();
+    for (let i = 0; i < 110; i++) {
+      log.record(i % 2 ? "connected" : "retry");
+      vi.advanceTimersByTime(10);
+    }
+    const local = log.snapshot();
+    expect(local).toHaveLength(100);
+    expect(local[0].agoMs).toBe(1000);
+    const row = { source: "local", code: "iceFailed", agoMs: 250 } as const;
+    for (const invalid of [
+      [],
+      Array(101).fill(row),
+      [{ ...row, agoMs: 600000 }],
+      [{ ...row, agoMs: -1 }],
+      [{ ...row, agoMs: 0.5 }],
+      [{ ...row, code: "raw error" }],
+      [{ ...row, text: "private" }],
+      [row, { ...row, agoMs: 251 }],
+      [{ ...row, source: "peer" }],
+    ])
+      expect(log.acceptPeer(invalid)).toBe(false);
+    expect(log.snapshot()).toEqual(local);
+    expect(log.acceptPeer(Array(100).fill(row))).toBe(true);
+    const merged = log.snapshot();
+    expect(diagnosticEvents.safeParse(merged).success).toBe(true);
+    expect(merged).toHaveLength(100);
+    expect(merged.filter((e) => e.source === "local")).toEqual(
+      local.slice(-50),
+    );
+    expect(log.acceptPeer([row])).toBe(true);
+    vi.advanceTimersByTime(50);
+    const events = log.snapshot();
+    expect(events.filter((e) => e.source === "peer")).toEqual([
+      { ...row, source: "peer", agoMs: 300 },
+    ]);
+    const report = {
+      format: 1,
+      platform: "win32",
+      version: "1.5.4",
+      samples: [{ agoSec: 0, inputs: 1 }],
+      events,
+    } satisfies DiagnosticReport;
+    expect(compatibleReport(report, "stages")).not.toHaveProperty("events");
+    expect(report.events).toEqual(log.snapshot());
+    log.clear();
+    expect(log.snapshot()).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("captures the WebRTC state before teardown and emits no duplicate close signal", async () => {
+  const request = vi.fn().mockResolvedValue(undefined);
+  class Peer {
+    static latest: Peer;
+    connectionState = "connected";
+    onconnectionstatechange?: () => void;
+    constructor() {
+      Peer.latest = this;
+    }
+    close() {
+      this.connectionState = "closed";
+    }
+  }
+  vi.stubGlobal("window", { remotePassport: { request } });
+  vi.stubGlobal("RTCPeerConnection", Peer);
+  vi.useFakeTimers();
+  try {
+    const { Link } = await import("../src/renderer/remote/link");
+    for (const [state, trigger] of [
+      ["disconnected", "rtcDisconnects"],
+      ["failed", "rtcFailures"],
+    ] as const) {
+      const ended = vi.fn();
+      const link = new Link("fixture", vi.fn(), ended);
+      vi.advanceTimersByTime(65);
+      Peer.latest.connectionState = state;
+      Peer.latest.onconnectionstatechange!();
+      link.close();
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(ended).toHaveBeenCalledWith(expect.any(String), trigger, 65);
+      expect(Peer.latest.connectionState).toBe("closed");
+    }
+    expect(request.mock.calls.map(([message]) => message)).toEqual([
+      { kind: "link-event", sid: "fixture", code: "rtcDisconnects" },
+      { kind: "closed", sid: "fixture" },
+      { kind: "link-event", sid: "fixture", code: "rtcFailures" },
+      { kind: "closed", sid: "fixture" },
+    ]);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
+it("tracks one outage through retries and times recovery only on a new workspace", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1000000);
+    const log = new Diagnostics();
+    log.workspaceReady();
+    expect(log.snapshot()).toEqual([]);
+    log.disconnected("rtcDisconnects", 87);
+    vi.advanceTimersByTime(1500);
+    log.disconnected("otherCloses");
+    vi.advanceTimersByTime(990);
+    log.workspaceReady();
+    vi.advanceTimersByTime(1000);
+    log.workspaceReady();
+    vi.advanceTimersByTime(2000);
+    log.disconnected("workspaceTimeouts", 12000);
+    log.peak("peerLagMs", 5);
+    vi.advanceTimersByTime(5000);
+    log.workspaceReady();
+    const samples = log.snapshot();
+    expect(samples).toEqual([
+      {
+        agoSec: 10,
+        disconnects: 1,
+        rtcDisconnects: 1,
+        lastReceiveGapMs: 87,
+        reconnectMs: 2490,
+      },
+      {
+        agoSec: 5,
+        disconnects: 1,
+        workspaceTimeouts: 1,
+        lastReceiveGapMs: 12000,
+        peerLagMs: 5,
+      },
+      { agoSec: 0, reconnectMs: 5000 },
+    ]);
+    expect(diagnosticSamples.safeParse(samples).success).toBe(true);
+    const report = {
+      format: 1,
+      platform: "darwin",
+      version: "1.5.4",
+      samples,
+    } as const;
+    expect(compatibleReport(report, "stages").samples).toEqual([
+      { agoSec: 10, disconnects: 1 },
+      { agoSec: 5, disconnects: 1, peerLagMs: 5 },
+    ]);
+    expect(compatibleReport(report, "basic").samples).toEqual([
+      { agoSec: 10, disconnects: 1 },
+      { agoSec: 5, disconnects: 1 },
+    ]);
+    expect(samples[0].rtcDisconnects).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("compares echoes by sequence, ignores duplicates and stops measuring on close", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  try {
+    vi.setSystemTime(1000000);
+    const log = new Diagnostics();
+    const ordered = vi.fn();
+    let direct = true;
+    const probes = new TransportProbes(log, ordered, () => direct);
+    const channel = {
+      label: probeLabel,
+      maxRetransmits: 0,
+      ordered: false,
+      send: vi.fn(),
+      close: vi.fn(),
+      readyState: "open",
+      bufferedAmount: 0,
+    } as unknown as RTCDataChannel;
+    const echo = (id: number) =>
+      channel.onmessage!.call(
+        channel,
+        new MessageEvent("message", { data: new Uint32Array([id]).buffer }),
+      );
+    probes.attach(channel);
+    probes.input();
+    vi.advanceTimersByTime(500);
+    expect(ordered).toHaveBeenCalledWith(1);
+    vi.advanceTimersByTime(9);
+    echo(1);
+    echo(1);
+    vi.advanceTimersByTime(510);
+    probes.orderedEcho(2);
+    vi.advanceTimersByTime(91);
+    probes.orderedEcho(1);
+    echo(2);
+    expect(log.snapshot()[0]).toMatchObject({
+      probes: 2,
+      orderedMs: 610,
+      unorderedMs: 110,
+      probeGapMs: 601,
+    });
+    vi.advanceTimersByTime(5500);
+    expect(log.snapshot().some((row) => row.probeTimeouts)).toBe(true);
+    direct = false;
+    const sent = ordered.mock.calls.length;
+    probes.input();
+    vi.advanceTimersByTime(1500);
+    expect(channel.send).toHaveBeenCalledTimes(sent);
+    expect(ordered).toHaveBeenCalledTimes(sent);
+    probes.close();
+    const before = log.snapshot();
+    vi.advanceTimersByTime(1000);
+    expect(log.snapshot()).toEqual(before);
+    expect(channel.close).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
 
 it("keeps brief stalls, not individual keystrokes, in a bounded diagnostic window", () => {
   vi.useFakeTimers();

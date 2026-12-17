@@ -10,10 +10,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
 import {
-  guiCheckModes,
+  guiChecksFor,
+  guiPartition,
   loadGuiPolicy,
   validateGuiReport,
 } from "./release-gui-policy.mjs";
+import { assertSigningEvidence, signingMode } from "./mac-signing.mjs";
 
 export const repository = "poyal/passport";
 // Approved for the previously unpublished Windows 1.1.1 installer only.
@@ -73,7 +75,7 @@ export function usesWindows135Source(receipt) {
     receipt.source.commit !== windows135Release.releaseCommit
   );
 }
-export const schemaVersion = 3;
+export const schemaVersion = 4;
 export const targets = {
   "mac-arm64": { platform: "darwin", arch: "arm64", extension: "dmg" },
   "win-x64": { platform: "win32", arch: "x64", extension: "exe" },
@@ -205,6 +207,35 @@ export async function releasePath(root, relative) {
   );
   return filename;
 }
+export function assertInteractiveChecks(record, updates) {
+  const names = ["packaged-smoke", "source-desktop", "packaged-desktop"];
+  if (record.target === "mac-arm64")
+    names.push("packaged-keychain", "source-keychain");
+  if (updates) names.push("installed-update");
+  for (const name of names)
+    assert.deepEqual(
+      record.checks
+        .filter((step) => step.name === name)
+        .map((step) => step.status),
+      ["passed"],
+      `Interactive check incomplete: ${name}`,
+    );
+}
+
+export function assertUpdateRestored(updateReport, receipt) {
+  assert.equal(updateReport.kind, "installed-update");
+  assert.equal(updateReport.status, "passed");
+  assert.equal(updateReport.nativeEncryption, true);
+  assert.equal(updateReport.credentialsRestored, true);
+  assert.equal(updateReport.platform, receipt.environment.platform);
+  assert.notEqual(updateReport.from, updateReport.to);
+  assert.equal(updateReport.to, receipt.version);
+  assert.equal(
+    updateReport.packageSha256,
+    receipt.updateArtifacts.find((a) => a.name.endsWith(".zip")).sha256,
+  );
+}
+
 export async function validateReceipt(root, receipt, state) {
   state ??= await sourceState(root);
   assert.equal(
@@ -336,6 +367,8 @@ export async function validateReceipt(root, receipt, state) {
   assert.equal(receipt.environment.platform, targets[receipt.target].platform);
   assert.equal(receipt.environment.arch, targets[receipt.target].arch);
   const filename = await releasePath(root, receipt.artifact.path);
+  if (receipt.target === "mac-arm64")
+    assertSigningEvidence(receipt, signingMode(process.env));
   if (receipt.updateArtifacts !== undefined) {
     const platformTarget = `${receipt.environment.platform}-${receipt.environment.arch}`;
     assert.deepEqual(
@@ -377,16 +410,7 @@ export async function validateReceipt(root, receipt, state) {
       1,
       "Missing installed-update report evidence",
     );
-    assert.equal(updateReport.kind, "installed-update");
-    assert.equal(updateReport.status, "passed");
-    assert.equal(updateReport.nativeEncryption, true);
-    assert.equal(updateReport.platform, receipt.environment.platform);
-    assert.notEqual(updateReport.from, updateReport.to);
-    assert.equal(updateReport.to, receipt.version);
-    assert.equal(
-      updateReport.packageSha256,
-      receipt.updateArtifacts.find((a) => a.name.endsWith(".zip")).sha256,
-    );
+    assertUpdateRestored(updateReport, receipt);
     if (receipt.target === "win-x64" && receipt.version === "1.4.2") {
       assert.equal(updateReport.from, "1.4.1");
       assert.equal(updateReport.updaterSource, "previous-release");
@@ -439,8 +463,11 @@ export async function validateReceipt(root, receipt, state) {
     Array.isArray(receipt.guiOptionalFeatures),
     "Missing optional GUI feature selection",
   );
-  for (const [name, mode] of Object.entries(guiCheckModes)) {
-    const check = receipt.checks.find((check) => check.name === name);
+  const platform = receipt.environment.platform;
+  for (const [name, mode] of Object.entries(guiChecksFor(platform))) {
+    const matches = receipt.checks.filter((check) => check.name === name);
+    assert.equal(matches.length, 1, `Missing or duplicate GUI check: ${name}`);
+    const [check] = matches;
     assert.equal(check.mode, mode, `Wrong GUI mode for ${name}`);
     const reportPath = await releasePath(root, check.report);
     assert.equal(
@@ -456,7 +483,7 @@ export async function validateReceipt(root, receipt, state) {
         mode,
         optional: receipt.guiOptionalFeatures,
       },
-      policy,
+      guiPartition(policy, platform, name).policy,
     );
     assert.deepEqual(
       check.tests,

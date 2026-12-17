@@ -1,4 +1,8 @@
-import type { DiagnosticSample } from "../../shared/remote-diagnostics";
+import type {
+  DiagnosticSample,
+  DisconnectTrigger,
+} from "../../shared/remote-diagnostics";
+import { EventTimeline } from "../../shared/remote-events";
 
 type Counters = Omit<DiagnosticSample, "agoSec">;
 const bucket = () => Math.floor(Date.now() / 5000);
@@ -7,7 +11,25 @@ const limit = (n: number) => Math.min(1_000_000, Math.max(0, Math.round(n)));
 // Only the viewer owns this ring. No key contents, absolute keystroke times,
 // remote strings, terminal ids or addresses in the diagnostic data.
 export class Diagnostics {
+  readonly events = new EventTimeline();
   private rows = new Map<number, Counters>();
+  private disconnectedAt?: number;
+  disconnected(trigger: DisconnectTrigger, receiveGap?: number) {
+    // A failed retry cannot start a second outage or replace its original trigger.
+    if (this.disconnectedAt !== undefined) return;
+    this.disconnectedAt = performance.now();
+    this.events.record(trigger);
+    this.add("disconnects");
+    this.add(trigger);
+    this.peak("lastReceiveGapMs", receiveGap);
+  }
+  workspaceReady() {
+    this.events.record("workspaceReady");
+    if (this.disconnectedAt === undefined) return;
+    const elapsed = performance.now() - this.disconnectedAt;
+    this.disconnectedAt = undefined;
+    if (elapsed <= 600000) this.peak("reconnectMs", elapsed);
+  }
   private prune(at: number) {
     for (const t of this.rows.keys()) {
       if (t > at || at - t >= 120) this.rows.delete(t);
@@ -30,18 +52,29 @@ export class Diagnostics {
       | "slowReplies"
       | "failures"
       | "disconnects"
-      | "recoveries",
+      | DisconnectTrigger
+      | "recoveries"
+      | "probes"
+      | "probeTimeouts",
   ) {
+    if (field === "probeTimeouts") this.events.record("probeTimeout");
     const row = this.row();
     row[field] = limit((row[field] ?? 0) + 1);
   }
   peak(
     field:
       | "queueMs"
+      | "lastReceiveGapMs"
+      | "reconnectMs"
       | "replyMs"
       | "hostMs"
       | "renderMs"
       | "rttMs"
+      | "viewerLagMs"
+      | "peerLagMs"
+      | "orderedMs"
+      | "unorderedMs"
+      | "probeGapMs"
       | "pending"
       | "bufferedKiB",
     value: unknown,
@@ -55,11 +88,46 @@ export class Diagnostics {
     const row = this.row();
     row[field] = Math.min(1_000_000, (row[field] ?? 0) + bytes / 1024);
   }
-  reply(elapsed: number, host: unknown) {
+  reply(
+    elapsed: number,
+    host: unknown,
+    detail?: Readonly<Record<string, unknown>>,
+  ) {
     this.add("replies");
-    if (elapsed >= 200) this.add("slowReplies");
-    this.peak("replyMs", elapsed);
+    if (elapsed >= 200) {
+      this.add("slowReplies");
+      this.events.record("slowReply");
+    }
     this.peak("hostMs", host);
+    this.peak("peerLagMs", detail?.peerLagMs);
+    const row = this.row();
+    // Pair the slowest reply with its own stages. Never subtract peaks
+    // from different inputs or clocks on different machines.
+    if (row.replyMs !== undefined && row.replyMs >= limit(elapsed)) return;
+    row.replyMs = limit(elapsed);
+    delete row.peerMs;
+    delete row.peerQueueMs;
+    delete row.peerBufferedKiB;
+    delete row.decodeMs;
+    delete row.outsideMs;
+    const { peerMs, peerQueueMs, decodeMs, peerBufferedKiB } = detail ?? {};
+    const valid = (n: unknown): n is number =>
+      typeof n === "number" &&
+      Number.isSafeInteger(n) &&
+      n >= 0 &&
+      n <= 1_000_000;
+    if (valid(decodeMs)) row.decodeMs = decodeMs;
+    if (
+      !valid(peerMs) ||
+      !valid(decodeMs) ||
+      peerMs + decodeMs > row.replyMs + 1
+    )
+      return;
+    row.peerMs = peerMs;
+    if (valid(peerQueueMs) && peerQueueMs <= peerMs)
+      row.peerQueueMs = peerQueueMs;
+    if (valid(peerBufferedKiB)) row.peerBufferedKiB = peerBufferedKiB;
+    row.outsideMs = Math.max(0, row.replyMs - peerMs - decodeMs);
   }
   snapshot(): DiagnosticSample[] {
     const now = bucket();
