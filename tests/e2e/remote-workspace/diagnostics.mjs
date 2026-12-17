@@ -97,6 +97,22 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
     const peer = modal.getByLabel("상대 기기 기록 포함");
     await expect(local).not.toBeChecked();
     await expect(peer).not.toBeChecked();
+    for (const checkbox of [local, peer]) {
+      const aligned = await checkbox.evaluate((box) => {
+        const row = box.closest("label");
+        const rect = (el) => el.getBoundingClientRect();
+        const middle = (el) => rect(el).top + rect(el).height / 2;
+        return (
+          rect(box).right < rect(row.children[1]).left &&
+          Math.abs(middle(box) - middle(row.children[1])) < 2 &&
+          row.scrollWidth <= row.clientWidth
+        );
+      });
+      assert(aligned, "diagnostic checkbox and label should share a row");
+    }
+    await expect(modal.locator(".diagnostic-events summary")).toContainText(
+      "중 0건 선택",
+    );
     await modal.getByText("기록 미리 보기", { exact: false }).click();
     await expect(
       modal.getByRole("list", { name: "오류·연결 기록" }),
@@ -128,6 +144,10 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
     assert(localReport.samples.some((r) => r.rtcDisconnects === 1));
     assert(localReport.samples.some((r) => r.reconnectMs > 0));
     await peer.check();
+    const count = await modal.locator(".diagnostic-events li").count();
+    await expect(modal.locator(".diagnostic-events summary")).toContainText(
+      count + "건 중 " + count + "건 선택",
+    );
     await click("파일로 저장");
     await expect
       .poll(

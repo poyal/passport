@@ -345,14 +345,12 @@ function Panel({
       term.focus();
     let fit: (resizing?: boolean) => void = () => {};
     updateAppearance.current = (settings, mode, report) => {
-      const { theme, cursorBlink, cursorStyle, fontWeight, lineHeight } =
-        settings;
+      const { theme, cursorBlink, cursorStyle, fontWeight } = settings;
       term.options = {
         theme: getTheme(theme).theme,
         cursorBlink,
         cursorStyle,
         fontWeight,
-        lineHeight,
       };
       // Skip measuring the temporary 80x24 grid before the first screen.
       const measure = fitViewer(el, settings, mode);

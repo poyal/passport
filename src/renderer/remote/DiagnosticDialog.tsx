@@ -62,7 +62,8 @@ export function DiagnosticDialog({
   const [events] = useState(() => log.events.snapshot());
   const [local, setLocal] = useState(false);
   const [peer, setPeer] = useState(false);
-  const hasPeer = events.some((e) => e.source === "peer");
+  const localCount = events.filter((e) => e.source === "local").length;
+  const peerCount = events.length - localCount;
   const selected = events.filter((e) => (e.source === "local" ? local : peer));
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState("");
@@ -259,9 +260,13 @@ export function DiagnosticDialog({
         </p>
       </details>
       {!!events.length && (
-        <section className="diagnostic-events">
+        <section className="diagnostic-events" aria-label="오류 및 연결 기록">
+          <div className="diagnostic-heading">
+            <strong>오류 및 연결 기록</strong>
+            <span>전체 {events.length}건</span>
+          </div>
           <div className="diagnostic-options">
-            {events.some((e) => e.source === "local") && (
+            {localCount > 0 && (
               <label>
                 <input
                   type="checkbox"
@@ -269,10 +274,11 @@ export function DiagnosticDialog({
                   disabled={busy || !!receipt}
                   onChange={(e) => setLocal(e.target.checked)}
                 />
-                내 오류·연결 기록 포함
+                <span>내 오류·연결 기록 포함</span>
+                <span aria-hidden="true">{localCount}건</span>
               </label>
             )}
-            {hasPeer && (
+            {peerCount > 0 && (
               <label>
                 <input
                   type="checkbox"
@@ -280,18 +286,22 @@ export function DiagnosticDialog({
                   disabled={busy || !!receipt}
                   onChange={(e) => setPeer(e.target.checked)}
                 />
-                상대 기기 기록 포함
+                <span>상대 기기 기록 포함</span>
+                <span aria-hidden="true">{peerCount}건</span>
               </label>
             )}
           </div>
           <details className="diagnostic-stages">
             <summary>
-              기록 미리 보기 · {events.length}건 중 {selected.length}건 선택
+              기록 미리 보기
+              <span aria-live="polite">
+                {events.length}건 중 {selected.length}건 선택
+              </span>
             </summary>
             <p>
               진단 창을 열기 전 경과 시간입니다. 선택한 기기의 기록만 파일과
               전송에 포함됩니다.
-              {hasPeer &&
+              {peerCount > 0 &&
                 " 상대 기록은 수신 시각에 맞춘 근삿값이며 같은 기기의 다른 원격 창 기록도 포함될 수 있습니다."}
             </p>
             <ol tabIndex={0} aria-label="오류·연결 기록">
@@ -303,7 +313,10 @@ export function DiagnosticDialog({
                   }
                 >
                   <span>{(agoMs / 1000).toFixed(3)}초 전</span>
-                  <span>{source === "local" ? "내 기기" : "상대 기기"}</span>
+                  <span>
+                    {source === "local" ? "내 기기" : "상대 기기"}
+                    {(source === "local" ? local : peer) && " ✓"}
+                  </span>
                   <span>{eventLabel[code]}</span>
                 </li>
               ))}

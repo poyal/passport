@@ -103,11 +103,20 @@ export function fitViewer(
   settings: Appearance,
   mode: FitMode,
 ) {
-  const { fontSize, letterSpacing } = settings;
+  const { fontSize, letterSpacing, lineHeight } = settings;
+  // In the default full view, spend spare leading on larger glyphs before
+  // leaving a wide strip unused. Keep explicit spacing and zoom modes intact.
+  const flexible = mode === "both" && lineHeight === 1.2 && letterSpacing === 0;
+  const minimum = flexible ? 1 : lineHeight;
   const grids = measured.get(settings) ?? new Map<string, Sizes>();
   measured.set(settings, grids);
-  const apply = (term: Terminal, size: number) => {
-    const spacing = (letterSpacing * size) / fontSize;
+  const apply = (
+    term: Terminal,
+    size: number,
+    leading = minimum,
+    spacing = (letterSpacing * size) / fontSize,
+  ) => {
+    if (term.options.lineHeight !== leading) term.options.lineHeight = leading;
     if (term.options.letterSpacing !== spacing)
       term.options.letterSpacing = spacing;
     if (term.options.fontSize !== size) term.options.fontSize = size;
@@ -121,7 +130,8 @@ export function fitViewer(
     }
     const area = term.element;
     if (!area || !area.offsetWidth || !area.offsetHeight) return;
-    const current = [term.cols, term.rows, window.devicePixelRatio].join("/");
+    const dpr = window.devicePixelRatio;
+    const current = [term.cols, term.rows, dpr, minimum].join("/");
     let measurements = grids.get(current);
     if (!measurements) {
       if (grids.size >= 32) grids.delete(grids.keys().next().value!);
@@ -151,6 +161,45 @@ export function fitViewer(
         (mode === "both" ? container.offsetHeight : container.clientHeight) -
         16,
     };
-    apply(term, fittedFontSize(mode, available, measure));
+    let size = fittedFontSize(mode, available, measure);
+    if (!flexible) return apply(term, size);
+    let box = measure(size);
+    if (box.height * lineHeight <= available.height)
+      return apply(term, size, lineHeight);
+    // xterm rounds letter spacing to whole device pixels, so a single
+    // increment may move the right edge by ~100px. When a noticeable gap
+    // remains, try one more increment, giving up at most 6% of font size.
+    const step = term.cols / dpr;
+    const spare = Math.min(available.width - box.width, box.width * 0.1);
+    let spacing = Math.max(0, Math.floor(spare / step));
+    const target = available.width - (spacing + 1) * step;
+    const candidate = Math.floor((size * target * 10) / box.width) / 10;
+    if (
+      spare - spacing * step > step / 4 &&
+      candidate < size &&
+      candidate >= Math.max(minAuto, size * 0.94)
+    ) {
+      const smaller = measure(candidate);
+      if (
+        smaller.width <= target &&
+        smaller.width + step > box.width &&
+        (spacing + 1) * step <= smaller.width * 0.1
+      ) {
+        size = candidate;
+        box = smaller;
+        spacing++;
+      }
+    }
+    // Restore the configured line height up to the last whole device pixel.
+    const row = Math.round((box.height * dpr) / term.rows);
+    const height = Math.floor((available.height * dpr) / term.rows);
+    const leading = Math.max(1, Math.min(lineHeight, height / row));
+    apply(term, size, leading, spacing);
+    // Guard the last pixel on fractional-scale displays.
+    if (
+      area.offsetWidth > available.width ||
+      (hostHeight?.() ?? area.offsetHeight) > available.height
+    )
+      apply(term, size);
   };
 }

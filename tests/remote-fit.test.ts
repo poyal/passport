@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Terminal } from "@xterm/xterm";
+import { appearanceSchema } from "../src/shared/model";
 import {
+  fitViewer,
   fittedFontSize,
   hasAgentFooter,
   manualFontSize,
@@ -14,6 +17,71 @@ import {
 import { agentBoundary } from "../src/renderer/agent-history";
 
 describe("Orbit terminal fitting", () => {
+  it.each([1, 1.25, 1.5, 2])(
+    "fills a wide pane at %sx without clipping the footer or changing the host grid",
+    (dpr) => {
+      vi.stubGlobal("window", { devicePixelRatio: dpr });
+      try {
+        const settings = appearanceSchema.parse({});
+        const pane = {
+          offsetWidth: 1218,
+          offsetHeight: 1067,
+          clientWidth: 1218,
+          clientHeight: 1067,
+        } as HTMLElement;
+        const options = { fontSize: 14, lineHeight: 1.2, letterSpacing: 0 };
+        // As in the DOM renderer, spacing and line height use device pixels.
+        const element = {
+          get offsetWidth() {
+            const cell =
+              options.fontSize * 0.6 * dpr + Math.round(options.letterSpacing);
+            return Math.round((cell * 93) / dpr);
+          },
+          get offsetHeight() {
+            const glyph = Math.ceil(options.fontSize * 1.3 * dpr);
+            return Math.round(
+              (Math.floor(glyph * options.lineHeight) * 39) / dpr,
+            );
+          },
+        };
+        const term = {
+          cols: 93,
+          rows: 39,
+          element,
+          options,
+        } as unknown as Terminal;
+        const auto = fitViewer(pane, settings, "both");
+        auto(term);
+        const first = { ...options };
+        expect(element.offsetWidth).toBeGreaterThan(1140);
+        expect(element.offsetWidth).toBeLessThanOrEqual(1202);
+        expect(element.offsetHeight).toBeLessThanOrEqual(1051);
+        expect(options.lineHeight).toBeGreaterThanOrEqual(1);
+        expect(options.lineHeight).toBeLessThan(settings.lineHeight);
+        fitViewer(pane, settings, "height")(term);
+        expect(options.lineHeight).toBe(1.2);
+        expect(options.letterSpacing).toBe(0);
+        expect(element.offsetHeight).toBeLessThanOrEqual(1051);
+        fitViewer(pane, settings, "manual")(term);
+        expect(options).toEqual({
+          fontSize: 14,
+          lineHeight: 1.2,
+          letterSpacing: 0,
+        });
+        auto(term);
+        expect(options).toEqual(first);
+        fitViewer(pane, { ...settings, lineHeight: 1.5 }, "both")(term);
+        expect(options.lineHeight).toBe(1.5);
+        expect(options.letterSpacing).toBe(0);
+        fitViewer(pane, { ...settings, letterSpacing: 1 }, "both")(term);
+        expect(options.letterSpacing).toBe(options.fontSize / 14);
+        expect(options.lineHeight).toBe(1.2);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("scrolls the margins in pixels, lines and pages, with independent trackpad remainders", () => {
     const scroll = marginWheel();
     expect(scroll(-5, 0, 800, 40)).toBeCloseTo(0);

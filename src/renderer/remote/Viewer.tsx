@@ -595,7 +595,9 @@ export function Viewer() {
                             <p className="hint">
                               {fitMode === "manual"
                                 ? "모든 패널에 같은 글자 크기를 적용합니다."
-                                : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다."}
+                                : fitMode === "both"
+                                  ? "기본 줄 간격과 자간을 패널 너비에 맞춰 조절합니다. 글자 크기를 바꾸면 수동으로 전환됩니다."
+                                  : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다."}
                             </p>
                             <TerminalDisplayFields
                               appearance={
