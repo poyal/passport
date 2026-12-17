@@ -7,7 +7,6 @@ import { sshFixture } from "../fixtures/ssh-server";
 import { hostSchema } from "../../src/shared/model";
 import { closeCleanly } from "../fixtures/electron-exit";
 import { reusableApp } from "../fixtures/reusable-app";
-import { waitForLocalPrompt } from "../fixtures/terminal-ready";
 
 test.describe("local workspace UI", () => {
   const suite = reusableApp({ name: "local-workspace" });
@@ -374,23 +373,25 @@ test.describe("local workspace UI", () => {
 });
 
 test("manually launched CLI wrappers deliver completion and input alerts and respect foreground policy @desktop", async () => {
-  // Codex also reads config from working-directory ancestors. A Windows user
-  // Temp directory is beneath USERPROFILE, so CODEX_HOME alone cannot isolate
-  // this fixture from the real user's .codex/config.toml.
-  const tempRoot =
-    process.platform === "win32"
-      ? path.join(process.env.SystemRoot || "C:\\Windows", "Temp")
-      : os.tmpdir();
   const directory = await fs.mkdtemp(
-    path.join(tempRoot, "passport-notify-e2e-"),
+    path.join(os.tmpdir(), "passport-notify-e2e-"),
   );
+  // Codex checks cwd ancestors even with CODEX_HOME set. Use the drive root
+  // only as the Windows cwd, keeping all fixture writes inside the temp tree.
+  const cwd =
+    process.platform === "win32" ? path.parse(directory).root : directory;
   const codexHome = path.join(directory, "codex");
   await fs.mkdir(codexHome);
   const bin = path.join(directory, "bin");
   await fs.mkdir(bin);
   const shellDirectory = path.join(directory, "shell");
-  if (process.platform === "darwin") {
-    await fs.mkdir(shellDirectory);
+  await fs.mkdir(shellDirectory);
+  if (process.platform === "win32") {
+    await fs.writeFile(
+      path.join(shellDirectory, ".bash_profile"),
+      "HISTFILE=/dev/null\nPS1='PASSPORT_FIXTURE_READY $ '\n",
+    );
+  } else if (process.platform === "darwin") {
     await fs.writeFile(
       path.join(shellDirectory, ".zshrc"),
       "HISTFILE=/dev/null\nPROMPT='PASSPORT_FIXTURE_READY > '\n",
@@ -450,7 +451,9 @@ console.log('CLI_FIXTURE_FINISHED');
       PASSPORT_E2E_NOTIFICATIONS: "1",
       CODEX_HOME: codexHome,
       CLAUDE_CONFIG_DIR: path.join(directory, "claude"),
-      ...(process.platform === "darwin" ? { ZDOTDIR: shellDirectory } : {}),
+      ...(process.platform === "win32"
+        ? { HOME: shellDirectory }
+        : { ZDOTDIR: shellDirectory }),
     },
   });
   try {
@@ -489,7 +492,7 @@ console.log('CLI_FIXTURE_FINISHED');
         });
     });
     await page.evaluate(
-      async ({ bin, directory }) => {
+      async ({ bin, cwd }) => {
         const b = await window.passport.call("bootstrap", undefined);
         b.document.settings.notifications = {
           claude: true,
@@ -501,7 +504,7 @@ console.log('CLI_FIXTURE_FINISHED');
         };
         b.document.settings.terminal.shell =
           b.platform === "win32" ? "passport-bash" : "zsh";
-        b.document.settings.terminal.cwd = directory;
+        b.document.settings.terminal.cwd = cwd;
         b.document.settings.terminal.profiles.push({
           id: "fixture-path",
           name: "Fixture CLI",
@@ -517,7 +520,7 @@ console.log('CLI_FIXTURE_FINISHED');
         ];
         await window.passport.call("save", b.document);
       },
-      { bin, directory },
+      { bin, cwd },
     );
     await page
       .getByRole("button", { name: "새 로컬 터미널", exact: true })
@@ -534,11 +537,11 @@ console.log('CLI_FIXTURE_FINISHED');
     const pane = (
       await page.evaluate(() => window.passport.call("bootstrap", undefined))
     ).sessionStates[0].id;
-    if (process.platform === "darwin")
-      await expect(page.locator(".xterm-rows")).toContainText(
-        "PASSPORT_FIXTURE_READY > ",
-      );
-    else await waitForLocalPrompt(page);
+    await expect(page.locator(".xterm-rows")).toContainText(
+      process.platform === "win32"
+        ? "PASSPORT_FIXTURE_READY $"
+        : "PASSPORT_FIXTURE_READY > ",
+    );
     // This case checks native foreground notification policy, not keyboard
     // composition. Deliver its setup command atomically so the desktop IME
     // or a held physical modifier cannot alter the shell's return marker.
