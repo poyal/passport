@@ -177,6 +177,10 @@ try {
         });
       const { document } = await window.passport.call("bootstrap");
       document.settings.terminal.profileIds = ["unix-shortcuts"];
+      // Once the previous version supports this option, verify an explicit
+      // opt-out survives the upgrade instead of just comparing two defaults.
+      if (Object.hasOwn(document.settings.terminal, "englishForPasswords"))
+        document.settings.terminal.englishForPasswords = false;
       document.settings.shortcuts.darwin.zoomReset = [];
       document.settings.shortcuts.win32.zoomReset = [];
       document.hosts = [
@@ -296,6 +300,12 @@ try {
   // for those users and preserve the preference when it already exists.
   if (!Object.hasOwn(before.settings.terminal, "inlineAutosuggestions")) {
     before.settings.terminal.inlineAutosuggestions = false;
+  }
+  if (
+    manifest.version.localeCompare("1.5.5", "en", { numeric: true }) >= 0 &&
+    !Object.hasOwn(before.settings.terminal, "englishForPasswords")
+  ) {
+    before.settings.terminal.englishForPasswords = true;
   }
   const restored = await nextPage.evaluate(
     async () => (await window.passport.call("bootstrap")).document,
