@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { electron } from "../../scripts/e2e-electron.mjs";
 import { closeCleanly } from "../fixtures/electron-exit";
+import { isolateShell } from "../fixtures/reusable-app";
 const sh = (s: string) => "'" + s.replaceAll("'", "'\"'\"'") + "'";
 const ps = (s: string) => "'" + s.replaceAll("'", "''") + "'";
 const boot = (page: Page) =>
@@ -14,6 +15,7 @@ const ready = (page: Page, id: string) =>
       async () =>
         (await boot(page)).sessionStates.find((s) => s.id === id)?.environment
           ?.status,
+      { timeout: 15000 },
     )
     .toBe("ready");
 const input = (page: Page, id: string, data: string) =>
@@ -47,6 +49,7 @@ test("restores history and cwd only when a saved tab is selected and preserves e
     });
   let application = await launch();
   try {
+    if (process.platform === "win32") await isolateShell(application, dir);
     let page = await application.firstWindow();
     await page.waitForSelector(".home-view");
     await page.evaluate(async (cwd) => {
@@ -93,6 +96,9 @@ test("restores history and cwd only when a saved tab is selected and preserves e
       await expect(
         page.locator(".view:not([hidden]) .xterm-rows"),
       ).toContainText("HISTORY_" + letter);
+      await expect(
+        page.locator(".view:not([hidden]) .pane-title span"),
+      ).toHaveText(project);
     }
     await page.getByRole("button", { name: "Resume A", exact: true }).click();
     const originalGroup = await page.evaluate(
@@ -104,6 +110,7 @@ test("restores history and cwd only when a saved tab is selected and preserves e
     );
     await closeCleanly(application);
     application = await launch();
+    if (process.platform === "win32") await isolateShell(application, dir);
     page = await application.firstWindow();
     await ready(page, targets[0].paneId);
     let b = await boot(page);
@@ -111,6 +118,9 @@ test("restores history and cwd only when a saved tab is selected and preserves e
       b.sessionStates.filter((s) => s.status === "connected").map((s) => s.id),
     ).toEqual([targets[0].paneId]);
     expect(b.sessionStates[0].environment?.cwd).toBe(project);
+    await expect(
+      page.locator(".view:not([hidden]) .pane-title span"),
+    ).toHaveText(project);
     await expect(page.locator(".view:not([hidden]) .xterm-rows")).toContainText(
       "HISTORY_A 한글💻 é",
     );
@@ -502,6 +512,7 @@ setInterval(()=>{},1000);
     },
   });
   try {
+    if (process.platform === "win32") await isolateShell(application, dir);
     const page = await application.firstWindow();
     await page.waitForSelector(".home-view");
     // This test checks the encryption boundary, not OS Keychain/DPAPI behavior.
@@ -586,6 +597,7 @@ setInterval(()=>{},1000);
         });
       }, target);
     }
+    await Promise.all(targets.map((target) => ready(page, target.paneId)));
     await expect.poll(async () => (await captures()).length).toBe(4);
     // Both shells start asynchronously. Match captures to their owning panes;
     // process readiness order is not a session restoration contract.
@@ -716,6 +728,7 @@ setInterval(()=>{},1000);
       );
   let application = await launch();
   try {
+    if (process.platform === "win32") await isolateShell(application, dir);
     let page = await application.firstWindow();
     await page.waitForSelector(".home-view");
     // Real app restart: use the app's normal encryption/decryption on both launches.
@@ -837,6 +850,7 @@ setInterval(()=>{},1000);
     }
     await closeCleanly(application);
     application = await launch();
+    if (process.platform === "win32") await isolateShell(application, dir);
     page = await application.firstWindow();
     // Only the previously selected Claude tab reconnects initially.
     await expect.poll(async () => (await captures()).length).toBe(5);

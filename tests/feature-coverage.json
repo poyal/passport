@@ -189,6 +189,7 @@
         "large-paste.local-integrity",
         "large-paste.ssh-fifo",
         "paste.literal-text-files-no-duplicate",
+        "paste.windows-cli-image-focus",
         "paste.mac-composition",
         "paste.image-and-original-pane",
         "paste.finder-native-full-paths",
@@ -250,6 +251,7 @@
       ],
       "e2e": [
         "workspace-identity.plain-ai-icons",
+        "workspace-identity.live-paths",
         "workspace-identity.ai-icons",
         "workspace-identity.template-tags",
         "layout-drag.nested-horizontal-groups-fill-the-available-space-even-when-minim",

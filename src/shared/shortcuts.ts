@@ -481,6 +481,31 @@ export function managedTerminalKey(
 
 export type ShortcutContext =
   "standard" | "editing" | "terminal" | "files" | "dialog" | "recording";
+
+// When the renderer consumes the letter, the Windows menu bar sees only
+// Alt down/up and takes focus. Pair the release with the managed chord,
+// even when that chord has already moved focus to another pane or dialog.
+export class TerminalAlt {
+  private used = false;
+
+  reset() {
+    this.used = false;
+  }
+
+  consumeRelease(
+    input: { type: string; key: string; alt: boolean; isAutoRepeat: boolean },
+    managed: boolean,
+  ) {
+    if (input.key === "Alt") {
+      const consume = input.type === "keyUp" && this.used;
+      if (input.type === "keyUp" || !input.isAutoRepeat) this.reset();
+      return consume;
+    }
+    if (input.type === "keyDown" && input.alt && managed) this.used = true;
+    return false;
+  }
+}
+
 /** Let renderer-owned keys reach the page before native menu accelerators. */
 export function ignoreShortcutMenu(
   context: ShortcutContext,

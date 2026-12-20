@@ -3,7 +3,7 @@ import { reusableApp } from "../fixtures/reusable-app";
 
 const suite = reusableApp({
   name: "prompt-edit",
-  env: { HISTFILE: "/dev/null" },
+  isolatedShell: true,
 });
 
 test("native shell editors delete and position the cursor in the real draft", async () => {
@@ -13,35 +13,6 @@ test("native shell editors delete and position the cursor in the real draft", as
     process.platform === "darwin"
       ? (["zsh", "bash"] as const)
       : (["passport-bash", "pwsh", "windows-powershell"] as const);
-  await suite.application.evaluate(({ app }, directory) => {
-    Object.assign(process.env, {
-      HOME: directory,
-      ZDOTDIR: directory,
-    });
-    if (process.platform !== "win32") return;
-    // PSReadLine uses the Windows known folder even when APPDATA is overridden.
-    // Set its history path before the first read, as in terminal-startup.test.ts.
-    const require = process
-      .getBuiltinModule("node:module")!
-      .createRequire(app.getAppPath() + "/package.json");
-    const pty: typeof import("node-pty") = require("node-pty");
-    const spawn = pty.spawn;
-    pty.spawn = (file, args, options) => {
-      if (Array.isArray(args) && /(?:pwsh|powershell)\.exe$/i.test(file)) {
-        const command = args.indexOf("-Command") + 1;
-        if (!command)
-          throw new Error("Expected the PowerShell editor startup command");
-        args = [...args];
-        args[command] =
-          "Import-Module PSReadLine; Set-PSReadLineOption -HistorySavePath '" +
-          directory.replaceAll("'", "''") +
-          "/history.txt'; " +
-          args[command];
-        args.unshift("-NoProfile");
-      }
-      return spawn(file, args, options);
-    };
-  }, suite.directory);
   const modes = shells.map((shell) => ({ shell, suggestions: false }));
   modes.unshift({ shell: shells[0], suggestions: true });
   for (const { shell, suggestions } of modes) {

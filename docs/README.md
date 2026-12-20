@@ -8,6 +8,7 @@
 | 공통 개발 규칙·환경 준비·플랫폼 계약·검사·E2E 작성 | [공통 개발 규칙](development.md) |
 | 버전 준비·검증·태그·GitHub 게시·실패 후 재개·정리 | [릴리즈 가이드](release.md) |
 | AI 작업의 기본 지침 | [루트 AGENTS](../AGENTS.md) |
+| 검증 준비 중인 Mac·Windows 버전 1.5.7 | [1.5.7 검증 기록](releases/v1.5.7/AGENTS.md) · [1.5.7 사용자 문서](releases/v1.5.7/README.md) |
 | 현재 Mac·Windows 버전 1.5.6 | [1.5.6 검증 기록](releases/v1.5.6/AGENTS.md) · [1.5.6 사용자 문서](releases/v1.5.6/README.md) |
 | 이전 Mac·Windows 버전 1.5.5 | [1.5.5 검증 기록](releases/v1.5.5/AGENTS.md) · [1.5.5 사용자 문서](releases/v1.5.5/README.md) |
 | 이전 Mac·Windows 버전 1.5.4 | [1.5.4 검증 기록](releases/v1.5.4/AGENTS.md) · [1.5.4 사용자 문서](releases/v1.5.4/README.md) |

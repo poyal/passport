@@ -235,6 +235,78 @@ it.each(["codex", "claude"])(
   },
 );
 
+it("keeps shell and foreground workspace paths bound to the live generation", async () => {
+  const store = new Store(directory(), vault);
+  const changes = vi.fn();
+  const service = new ActivityService(store.db, {
+    workspace: () => "workspace",
+    changed: vi.fn(),
+    notify: vi.fn(),
+    ready: vi.fn(),
+    error: vi.fn(),
+    runtimeChanged: changes,
+  });
+  try {
+    const generation = randomUUID();
+    const { PASSPORT_TOKEN: token } = service.register("pane", generation);
+    const shell = directory(),
+      project = path.join(shell, "project"),
+      next = path.join(shell, "next");
+    const current = () => service.currentCwd("pane", generation);
+    const prompt = {
+      generation,
+      token,
+      source: "terminal",
+      event: "cwd",
+      cwd: shell,
+    };
+    service.receive({ ...prompt, generation: randomUUID() });
+    service.receive({ ...prompt, token: "f".repeat(64) });
+    service.receive({ ...prompt, cwd: "relative" });
+    service.receive({ ...prompt, cwd: shell + "\x1b]0;title" });
+    expect(current()).toBeUndefined();
+    service.receive(prompt);
+    service.receive(prompt);
+    expect(current()).toBe(shell);
+    expect(changes).toHaveBeenCalledTimes(1);
+    for (const source of ["codex", "claude"]) {
+      const run = { generation, token, source, agentRun: source + "-run" };
+      service.receive({
+        ...run,
+        event: "run-start",
+        cwd: shell,
+        displayCwd: project,
+      });
+      service.receive({
+        ...run,
+        event: "session-start",
+        cwd: next,
+        agentRun: "nested",
+      });
+      service.receive({ ...run, event: "tool-done", cwd: next });
+      service.receive({ ...prompt, cwd: next });
+      expect(current()).toBe(project);
+      service.receive({ ...run, event: "turn-start", cwd: shell });
+      expect(current()).toBe(shell);
+      service.receive({ ...run, event: "run-end" });
+      service.receive({ ...run, event: "completed", cwd: project });
+      expect(current()).toBe(next);
+      service.receive(prompt);
+    }
+    const fresh = randomUUID();
+    service.register("pane", fresh);
+    service.shellCwd("pane", generation, project);
+    service.receive(prompt);
+    expect(current()).toBeUndefined();
+    expect(service.currentCwd("pane", fresh)).toBeUndefined();
+    expect(store.db.prepare("SELECT * FROM session_resume").all()).toEqual([]);
+    expect(service.list()).toEqual([]);
+  } finally {
+    await service.close();
+    store.close();
+  }
+});
+
 it("tracks authenticated outer AI runs independently of notifications without persisting runtime identity", async () => {
   const store = new Store(directory(), vault);
   const changes: (string | undefined)[] = [];
@@ -245,7 +317,7 @@ it("tracks authenticated outer AI runs independently of notifications without pe
     notify,
     ready: () => {},
     error: () => {},
-    agentChanged: (pane, generation) =>
+    runtimeChanged: (pane, generation) =>
       changes.push(service.activeAgent(pane, generation)),
   });
   try {

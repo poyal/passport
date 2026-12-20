@@ -76,6 +76,12 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   const hints =
     process.platform === "win32" ? page.locator(".readline-hint") : rows;
   const input = page.locator(".xterm-helper-textarea");
+  // A file or command result can arrive while the Bash prompt hook is still
+  // updating Readline. Wait for the next editable prompt before sending keys.
+  const waitForPrompt = async () => {
+    if (process.platform === "win32")
+      await expect(rows).toContainText(/suggest>\s*$/);
+  };
   await expect(rows).toContainText("suggest>", { timeout: 30000 });
   await input.focus();
   // Exercise the very first interactive edit cycle.
@@ -96,6 +102,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
       fs.access(path.join(home, ".cache", "blesh")),
     ).rejects.toMatchObject({ code: "ENOENT" });
   }
+  await waitForPrompt();
   await input.pressSequentially("cat exa", { delay: 50 });
   await expect(hints).toContainText("한글.txt", { timeout: 20000 });
   if (process.platform === "win32") {
@@ -109,6 +116,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   await expect(rows).not.toContainText("inline-path-ok");
   await input.press("Enter");
   await expect(rows).toContainText("inline-path-ok");
+  await waitForPrompt();
 
   await input.pressSequentially("echo ac");
   await input.press("ArrowLeft");
@@ -119,6 +127,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   const readFile = (name: string) =>
     fs.readFile(path.join(home, name), "utf8").catch(() => "");
   await expect.poll(() => readFile("edited")).toBe("abcd\n");
+  await waitForPrompt();
 
   await input.pressSequentially("sh password.sh");
   await input.press("Enter");
@@ -135,6 +144,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   await expect
     .poll(() => readFile("password-result"))
     .toBe("probe-hidden-value");
+  await waitForPrompt();
   await input.pressSequentially("probe-hidden");
   await expect(rows).not.toContainText("probe-hidden-value");
   if (process.platform === "win32") await expect(hints).toHaveCount(0);
@@ -155,6 +165,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
     expect(await fs.readFile(path.join(home, "key-" + mode), "utf8")).toMatch(
       /^\x1b(?:\[|O)C$/,
     );
+    await waitForPrompt();
   }
 
   const seed = "echo history-ok >> accepted";
@@ -163,6 +174,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   await input.press("Enter");
   const read = () => fs.readFile(result, "utf8").catch(() => "");
   await expect.poll(read).toBe("history-ok\n");
+  await waitForPrompt();
   await input.press("Control+l");
   await input.pressSequentially("echo hist", { delay: 25 });
   await expect(hints).toContainText(">> accepted");
@@ -172,6 +184,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
   await expect.poll(read).toBe("history-ok\nhistory-ok\n");
   if (process.platform === "win32") {
     // Accepting Enter alone must never insert a visible suggestion.
+    await waitForPrompt();
     await input.pressSequentially("echo hist");
     await expect(hints).toContainText(">> accepted");
     await input.press("Enter");
@@ -180,6 +193,7 @@ test("accepts local path and history suggestions only in the shell editor", asyn
       page.locator(".xterm-rows > div").filter({ hasText: /^hist\s*$/ }),
     ).toHaveCount(1);
     expect(await read()).toBe("history-ok\nhistory-ok\n");
+    await waitForPrompt();
     // Prompt tracing must not print the shell's earlier history assignments.
     await input.pressSequentially("set -x");
     await input.press("Enter");

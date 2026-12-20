@@ -18,6 +18,7 @@ export function reusableApp(options: {
   name: string;
   platform?: NodeJS.Platform;
   advanceClockMs?: number;
+  isolatedShell?: boolean;
   env?: NodeJS.ProcessEnv;
 }) {
   let application: ElectronApplication;
@@ -113,6 +114,7 @@ export function reusableApp(options: {
       },
     });
     pid = application.process().pid!;
+    if (options.isolatedShell) await isolateShell(application, directory);
     page = await application.firstWindow();
     page.on("pageerror", pageError);
     await page.waitForSelector(".home-view");
@@ -221,4 +223,38 @@ export function reusableApp(options: {
     },
     reset,
   };
+}
+
+// Applies for this isolated application's lifetime. Keep Electron's own HOME
+// unchanged (Keychain), and set the PSReadLine history path before first input.
+export async function isolateShell(
+  application: ElectronApplication,
+  directory: string,
+) {
+  await application.evaluate(({ app }, directory) => {
+    const require = process
+      .getBuiltinModule("node:module")!
+      .createRequire(app.getAppPath() + "/package.json");
+    const pty: typeof import("node-pty") = require("node-pty");
+    const spawn = pty.spawn;
+    pty.spawn = (file, args, options) => {
+      if (Array.isArray(args) && /(?:pwsh|powershell)\.exe$/i.test(file)) {
+        const command = args.indexOf("-Command") + 1;
+        if (!command)
+          throw new Error("Expected the PowerShell editor startup command");
+        args = [...args];
+        args[command] =
+          "Import-Module PSReadLine; Set-PSReadLineOption -HistorySavePath '" +
+          directory.replaceAll("'", "''") +
+          "/history.txt'; " +
+          args[command];
+        args.unshift("-NoProfile");
+      }
+      return spawn(file, args, {
+        ...options,
+        env: { ...options?.env, HOME: directory, HISTFILE: "/dev/null" },
+      });
+    };
+    process.env.ZDOTDIR = directory;
+  }, directory);
 }

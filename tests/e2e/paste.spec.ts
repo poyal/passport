@@ -233,6 +233,54 @@ test("terminal paste preserves literal text and file paths without duplicate inp
   }
 });
 
+test("Windows CLI image input leaves the terminal focused after Alt is released @desktop", async () => {
+  test.skip(process.platform !== "win32", "Requires the Windows menu bar.");
+  const focused = () =>
+    application.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      return (
+        win.isMenuBarVisible() && win.isFocused() && win.webContents.isFocused()
+      );
+    });
+  await application.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].focus(),
+  );
+  await page.locator(".view:not([hidden]) .xterm-helper-textarea").focus();
+  await expect.poll(focused).toBe(true);
+  await inject({ "image/png": "CLI owns the clipboard" });
+  for (const altFirst of [false, true, false]) {
+    await application.evaluate(({ BrowserWindow }, altFirst) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents;
+      if (!contents.isFocused()) throw Error("Terminal lost native focus");
+      contents.sendInputEvent({
+        type: "keyDown",
+        keyCode: "Alt",
+        modifiers: ["alt"],
+      });
+      contents.sendInputEvent({
+        type: "keyDown",
+        keyCode: "V",
+        modifiers: ["alt"],
+      });
+      for (const keyCode of altFirst ? ["Alt", "V"] : ["V", "Alt"]) {
+        contents.sendInputEvent({
+          type: "keyUp",
+          keyCode,
+          modifiers: keyCode === "V" && !altFirst ? ["alt"] : [],
+        });
+      }
+    }, altFirst);
+    await page.keyboard.press("7");
+    await expect.poll(focused).toBe(true);
+  }
+  await expect
+    .poll(async () => (await inputs()).map((i) => i.data).join(""))
+    .toBe("\x1bv7".repeat(3));
+  expect(
+    await application.evaluate(() => (globalThis as any).__pasteReads),
+  ).toBe(0);
+});
+
 test("image paste saves readable PNG and pending paste stays with its original connected pane", async () => {
   await application.evaluate(({ clipboard, nativeImage }) => {
     const png = nativeImage

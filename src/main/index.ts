@@ -1,4 +1,8 @@
-import { ignoreShortcutMenu, type ShortcutContext } from "../shared/shortcuts";
+import {
+  ignoreShortcutMenu,
+  TerminalAlt,
+  type ShortcutContext,
+} from "../shared/shortcuts";
 import { errorMessage } from "../shared/errors";
 import {
   app,
@@ -399,6 +403,11 @@ const emit = (event: AppEvent, replay = false) => {
     event.state.activeAgent =
       event.state.status === "connected"
         ? activity?.activeAgent(event.state.id, event.state.generation)
+        : undefined;
+    event.state.currentCwd =
+      event.state.status === "connected" &&
+      local?.generation === event.state.generation
+        ? activity?.currentCwd(event.state.id, event.state.generation)
         : undefined;
     event.state.resumeMessage ??= resumeMessages.get(event.state.id);
     event.state.resumeNeedsReconnect =
@@ -1319,11 +1328,17 @@ async function call<K extends Call>(
                 restoreCwd: !!savedResume?.cwd && local.cwd === savedResume.cwd,
               },
             );
-            if (resume.enabled && snapshot.shell === "cmd")
+            if (snapshot.shell === "cmd")
               cwdParsers.set(
                 i.id,
                 new ResumeOutput(generation, (kind, value) => {
-                  if (kind === "cwd") resume.cwd(i.id, value);
+                  if (
+                    kind !== "cwd" ||
+                    locals.sessions.get(i.id)?.generation !== generation
+                  )
+                    return;
+                  activity.shellCwd(i.id, generation, value);
+                  resume.cwd(i.id, value);
                 }),
               );
             locals.open(i.id, pane.local, launch);
@@ -2167,7 +2182,9 @@ async function createWindow({
   if (!window) window = win;
   for (const w of store.read().workspaces)
     if (!owners.has(w.id)) owners.set(w.id, win.id);
-  win.webContents.on("before-input-event", (_event, input) => {
+  const terminalAlt = platform.id === "win32" ? new TerminalAlt() : undefined;
+  win.on("blur", () => terminalAlt?.reset());
+  win.webContents.on("before-input-event", (nativeEvent, input) => {
     const event = {
       key: input.key,
       code: input.code,
@@ -2177,14 +2194,16 @@ async function createWindow({
       shiftKey: input.shift,
       isComposing: input.isComposing,
     };
-    win.webContents.setIgnoreMenuShortcuts(
-      ignoreShortcutMenu(
-        keyboardContexts.get(win.id) || "standard",
-        event,
-        (documentCache ??= store.read()).settings.shortcuts,
-        platform.id,
-      ),
+    const context = keyboardContexts.get(win.id) || "standard";
+    const managed = ignoreShortcutMenu(
+      context,
+      event,
+      (documentCache ??= store.read()).settings.shortcuts,
+      platform.id,
     );
+    if (terminalAlt?.consumeRelease(input, context === "terminal" && managed))
+      nativeEvent.preventDefault();
+    win.webContents.setIgnoreMenuShortcuts(managed);
   });
   win.on("closed", () => keyboardContexts.delete(win.id));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -2217,11 +2236,13 @@ async function createWindow({
       }
   };
   win.webContents.on("render-process-gone", () => {
+    terminalAlt?.reset();
     remote?.windowChanged(win);
     releaseConnections();
   });
   win.webContents.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
+      terminalAlt?.reset();
       keyboardContexts.delete(win.id);
       win.webContents.setIgnoreMenuShortcuts(false);
       releaseConnections();
@@ -2514,7 +2535,7 @@ void app
     activity = new ActivityService(store.db, {
       readline: (id, generation, cwd, raw) =>
         locals.readlinePrompt(id, generation, cwd, raw),
-      agentChanged: (id, generation) => {
+      runtimeChanged: (id, generation) => {
         const state = states.get(id);
         if (state?.status === "connected" && state.generation === generation)
           emit({ kind: "session", state: { ...state } });

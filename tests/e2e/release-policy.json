@@ -46,6 +46,11 @@
       "title": "plain terminals detect typed AI commands without notification or resume profiles"
     },
     {
+      "id": "workspace-identity.live-paths",
+      "file": "workspace-identity.spec.ts",
+      "title": "live pane paths follow plain shells, profile shortcuts and Codex independently"
+    },
+    {
       "id": "workspace-identity.ai-icons",
       "file": "workspace-identity.spec.ts",
       "title": "AI tab icons follow live runs while manual choices templates and window moves preserve identity"
@@ -444,6 +449,13 @@
       "id": "paste.literal-text-files-no-duplicate",
       "file": "paste.spec.ts",
       "title": "terminal paste preserves literal text and file paths without duplicate input or Enter"
+    },
+    {
+      "id": "paste.windows-cli-image-focus",
+      "file": "paste.spec.ts",
+      "title": "Windows CLI image input leaves the terminal focused after Alt is released",
+      "platforms": ["win32"],
+      "mode": "desktop"
     },
     {
       "id": "paste.image-and-original-pane",

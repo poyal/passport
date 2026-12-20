@@ -906,7 +906,7 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     platform: "darwin",
     mode: "hidden",
   });
-  assert.equal(coverage.passed, 117);
+  assert.equal(coverage.passed, 118);
   assert.equal(coverage.skipped, 12);
   assert.equal(
     coverage.tests.filter(
@@ -924,7 +924,7 @@ test("GUI policy records platform exclusions and optional skips explicitly", () 
     platform: "win32",
     mode: "hidden",
   });
-  assert.equal(windows.passed, 118);
+  assert.equal(windows.passed, 119);
   assert.equal(windows.skipped, 11);
   assert.equal(
     windows.tests.filter(
@@ -1078,7 +1078,7 @@ test("discovery detects a filtered native desktop test before any app launch", (
       undefined,
       true,
     ).discovered,
-    5,
+    6,
   );
   report.suites[0].specs.pop();
   assert.throws(

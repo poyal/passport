@@ -13,6 +13,7 @@ import {
   macCompositionAction,
   managedFileMenuKey,
   ignoreShortcutMenu,
+  TerminalAlt,
 } from "../src/shared/shortcuts";
 
 const legacy = {
@@ -35,6 +36,41 @@ const event = (key: string, fields = {}) => ({
   ...fields,
 });
 describe("platform shortcut settings", () => {
+  it("suppresses only the Alt release paired with a terminal shortcut in this window", () => {
+    const alt = new TerminalAlt(),
+      other = new TerminalAlt();
+    const press = {
+      type: "keyDown",
+      key: "Alt",
+      alt: true,
+      isAutoRepeat: false,
+    };
+    const release = { ...press, type: "keyUp", alt: false };
+    const settings = structuredClone(defaultShortcuts);
+    settings.win32.cliImage = ["Alt+I"];
+    for (const key of ["v", "i", "ArrowRight"]) {
+      const managed = ignoreShortcutMenu(
+        "terminal",
+        event(key, { altKey: true }),
+        settings,
+        "win32",
+      );
+      expect(alt.consumeRelease(press, false)).toBe(false);
+      expect(alt.consumeRelease({ ...press, key }, managed)).toBe(false);
+      expect(alt.consumeRelease({ ...press, isAutoRepeat: true }, false)).toBe(
+        false,
+      );
+      expect(other.consumeRelease(release, false)).toBe(false);
+      expect(alt.consumeRelease(release, false)).toBe(true);
+      expect(alt.consumeRelease(press, false)).toBe(false);
+      expect(alt.consumeRelease(release, false)).toBe(false);
+    }
+    alt.consumeRelease({ ...press, key: "v" }, true);
+    alt.reset();
+    expect(alt.consumeRelease(release, false)).toBe(false);
+    alt.consumeRelease({ ...press, key: "x" }, false);
+    expect(alt.consumeRelease(release, false)).toBe(false);
+  });
   it("recognizes configured Mac paste and newline gestures while the IME owns printable keys", () => {
     const keys = defaultShortcuts.darwin;
     const composing = { isComposing: true, keyCode: 229 };

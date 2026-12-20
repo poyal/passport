@@ -120,6 +120,13 @@ function Leaf({
     ),
     [moving, setMoving] = useState(false);
   const status = app.sessionStates[pane.id]?.status ?? "disconnected";
+  const localPath = pane.local
+    ? app.sessionStates[pane.id]?.currentCwd ||
+      app.sessionStates[pane.id]?.environment?.cwd ||
+      pane.local.cwd ||
+      app.document.settings.terminal.cwd ||
+      app.boot.home
+    : undefined;
   const hiddenInput =
     status === "connected" && app.sessionStates[pane.id]?.hiddenInput === true;
   const dropError = !pane.local
@@ -443,13 +450,8 @@ function Leaf({
                   : "로컬"
               : host.name}
           </strong>
-          <span>
-            {pane.local
-              ? app.sessionStates[pane.id]?.environment?.cwd ||
-                pane.local.cwd ||
-                app.document.settings.terminal.cwd ||
-                app.boot.home
-              : `${host.username}@${host.address}`}
+          <span title={localPath}>
+            {localPath ?? `${host.username}@${host.address}`}
           </span>
         </div>
         <span

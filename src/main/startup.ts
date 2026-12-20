@@ -120,7 +120,10 @@ function unixEntries(profiles: StartupProfile[], helper: string) {
       p.entries.map((e) => {
         const label = `${p.name} · ${e.kind === "path" ? e.value : e.name}`;
         if (e.kind === "alias") {
-          const definition = `unalias ${q(e.name)} 2>/dev/null; function ${e.name}() { command ${[e.command, ...e.args].map(q).join(" ")} "$@"; }`;
+          const invoke = ["cd", "pushd", "popd"].includes(e.command)
+            ? "builtin"
+            : "command";
+          const definition = `unalias ${q(e.name)} 2>/dev/null; function ${e.name}() { ${invoke} ${[e.command, ...e.args].map(q).join(" ")} "$@"; }`;
           return `if ${e.overwrite ? "true" : `! type ${q(e.name)} >/dev/null 2>&1`}; then ${definition}; ${result(`${label}: 적용`)}; else ${result(`${label}: 기존 명령 유지`)}; fi`;
         }
         if (e.kind === "env")
@@ -211,7 +214,7 @@ export function prepareLaunch(
     restoreCwd?: boolean;
   } = { enabled: false },
 ): LaunchSpec {
-  const profiles = selectedProfiles(settings, config.profiles);
+  const selected = selectedProfiles(settings, config.profiles);
   const env: NodeJS.ProcessEnv = {
     ...localTerminalEnv(),
     ...credentials,
@@ -220,7 +223,8 @@ export function prepareLaunch(
   platform.terminal.configureEnvironment(env, snapshot, resourceRoot());
   // Expose the bundled CLI even for a plain shell with no startup profiles.
   // Change only this PTY's environment, including Windows' case-insensitive PATH.
-  const cliDirectory = path.dirname(helperPath());
+  const helper = helperPath();
+  const cliDirectory = path.dirname(helper);
   const pathKey =
     Object.keys(env).find((name) => name.toUpperCase() === "PATH") || "PATH";
   const inheritedPath = env[pathKey] || "";
@@ -239,8 +243,24 @@ export function prepareLaunch(
   const bashEditor = `source ${shQuote(bashFile(path.join(editing, "enable.bash")))} ${shQuote(snapshot.sessionInstanceId)}`;
   const powerShell = shell === "pwsh" || shell === "windows-powershell";
   const psEditor = `& ${psQuote(path.join(editing, "enable.ps1"))} ${psQuote(snapshot.sessionInstanceId)}`;
+  // Report at prompt boundaries even without session restoration. Avoid a
+  // helper process on every unchanged prompt, and leave the user's prompt intact.
+  const unixCwd = `if [[ "\${__passport_last_cwd-}" != "$PWD" ]]; then ${shQuote(bashFile(helper))} cwd && __passport_last_cwd=$PWD; fi`;
+  const psCwd = `$global:PassportPreviousPrompt = $function:prompt
+$global:__PassportLastCwd = $null
+function global:prompt {
+  $passportPrompt = & $global:PassportPreviousPrompt
+  if ($PWD.Provider.Name -eq 'FileSystem' -and $global:__PassportLastCwd -cne $PWD.ProviderPath) {
+    $passportExit = $ExecutionContext.SessionState.PSVariable.GetValue('global:LASTEXITCODE')
+    & ${psQuote(helper)} cwd
+    if ($LASTEXITCODE -eq 0) { $global:__PassportLastCwd = $PWD.ProviderPath }
+    $global:LASTEXITCODE = $passportExit
+  }
+  $passportPrompt
+}`;
+  const cmdCwd = `$E]777;passport-cwd;${snapshot.sessionInstanceId};$P$E\\`;
   if (
-    !profiles.length &&
+    !selected.length &&
     !config.agent &&
     !resume.enabled &&
     !suggestions &&
@@ -249,7 +269,8 @@ export function prepareLaunch(
     // Preserve native Bash login/logout startup. A profile which replaces
     // PROMPT_COMMAND retains ownership; no edit marker means no synthetic input.
     if (shell === "bash" || shell === "passport-bash")
-      env.PROMPT_COMMAND = `${env.PROMPT_COMMAND ? env.PROMPT_COMMAND + "; " : ""}${bashEditor}`;
+      env.PROMPT_COMMAND = `${env.PROMPT_COMMAND ? env.PROMPT_COMMAND + "; " : ""}${bashEditor}; ${unixCwd}`;
+    if (shell === "cmd") env.PROMPT = cmdCwd + (env.PROMPT || "$P$G");
     snapshot.status = "ready";
     return {
       executable: snapshot.executable,
@@ -257,7 +278,7 @@ export function prepareLaunch(
         snapshot.shell === "cmd"
           ? []
           : powerShell
-            ? ["-NoLogo", "-NoExit", "-Command", psEditor]
+            ? ["-NoLogo", "-NoExit", "-Command", `${psCwd}\n${psEditor}`]
             : ["-l"],
       cwd: snapshot.cwd,
       env,
@@ -265,7 +286,6 @@ export function prepareLaunch(
       cleanup: () => {},
     };
   }
-  const helper = helperPath();
   if (!fs.existsSync(helper))
     throw new Error(
       "Passport helper가 없습니다. 앱을 다시 설치하거나 npm run build:helper를 실행하세요.",
@@ -278,9 +298,41 @@ export function prepareLaunch(
     return file;
   };
   const cleanup = () => fs.rmSync(directory, { recursive: true, force: true });
+  // Dispatch bare CLI aliases through the same launcher as typed commands.
+  // Keep explicit paths and the original profiles untouched.
+  const aliasHelper = shell === "passport-bash" ? bashFile(helper) : helper;
+  const profiles = selected.map((profile) => ({
+    ...profile,
+    entries: profile.entries.map((entry) => {
+      if (entry.kind !== "alias") return entry;
+      const agent = platform.terminal.profileKey(entry.command);
+      return agent === "codex" || agent === "claude"
+        ? {
+            ...entry,
+            command: aliasHelper,
+            args: ["run", agent, ...entry.args],
+          }
+        : entry;
+    }),
+  }));
   const integration = profiles.some(
     (p) => p.integration === "ai-notifications",
   );
+  // A prepended CLI directory can precede the bundled launchers. Keep that
+  // PATH order for the real executable, and never overwrite a profile alias.
+  const prependsPath = profiles.some((p) =>
+    p.entries.some((e) => e.kind === "path" && e.position === "prepend"),
+  );
+  const wrapAgent = (agent: "codex" | "claude") =>
+    (prependsPath || (integration && notifications[agent]) || resume.enabled) &&
+    !profiles.some((p) =>
+      p.entries.some(
+        (e) =>
+          e.kind === "alias" &&
+          e.overwrite &&
+          platform.terminal.profileKey(e.name) === agent,
+      ),
+    );
   env.PASSPORT_RESUME = resume.enabled ? "1" : "0";
   env.PASSPORT_CLAUDE =
     (integration && notifications.claude) || resume.enabled ? "1" : "0";
@@ -343,17 +395,14 @@ export function prepareLaunch(
       body += `cd -- ${q(bashFile(snapshot.cwd))} || ${q(helperUnix)} result '이전 작업 폴더를 열 수 없습니다.'\n`;
     if (readlineSuggestions)
       body += `source ${q(bashFile(path.join(assets, "enable.bash")))} ${q(helperUnix)} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
-    if (resume.enabled || readlineSuggestions) {
-      const cwd = resume.enabled ? `${q(helperUnix)} cwd` : ":";
-      const report = readlineSuggestions
-        ? `if [[ -n \${__passport_readline_helper-} ]]; then __passport_readline_prompt; else ${cwd}; fi`
-        : cwd;
-      body += `function __passport_cwd() { local passport_status=$?; ${report}; return $passport_status; }\n`;
-      body +=
-        shell === "zsh"
-          ? "autoload -Uz add-zsh-hook\nadd-zsh-hook precmd __passport_cwd\n"
-          : `if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a '* ]]; then PROMPT_COMMAND+=(__passport_cwd); else PROMPT_COMMAND="__passport_cwd\${PROMPT_COMMAND:+; $PROMPT_COMMAND}"; fi\n`;
-    }
+    const report = readlineSuggestions
+      ? `if [[ -n \${__passport_readline_helper-} ]]; then __passport_readline_prompt; else ${unixCwd}; fi`
+      : unixCwd;
+    body += `function __passport_cwd() { local passport_status=$?; ${report}; return $passport_status; }\n`;
+    body +=
+      shell === "zsh"
+        ? "autoload -Uz add-zsh-hook\nadd-zsh-hook precmd __passport_cwd\n"
+        : `if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a '* ]]; then PROMPT_COMMAND+=(__passport_cwd); else PROMPT_COMMAND="__passport_cwd\${PROMPT_COMMAND:+; $PROMPT_COMMAND}"; fi\n`;
     if (shell === "passport-bash") {
       // User startup may replace PROMPT_COMMAND/PS0. Preserve string and array
       // hooks, and avoid duplicating the inherited marker.
@@ -362,8 +411,8 @@ export function prepareLaunch(
       body += `if [[ "\${PROMPT_COMMAND[*]}" != *"133;A;passport=${snapshot.sessionInstanceId}"* ]]; then\nif [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a '* ]]; then PROMPT_COMMAND+=(${shQuote(prompt)}); else PROMPT_COMMAND="\${PROMPT_COMMAND:+$PROMPT_COMMAND; }${prompt}"; fi\nfi\nif [[ "$PS0" != *$'${command}'* ]]; then PS0=$'${command}'"$PS0"; fi\n`;
     }
     for (const agent of ["claude", "codex"] as const)
-      if ((integration && notifications[agent]) || resume.enabled)
-        body += `unalias ${agent} 2>/dev/null\nfunction ${agent}() { ${q(helperUnix)} run ${agent} "$@"; }\n`;
+      if (wrapAgent(agent))
+        body += `if ! alias ${agent} >/dev/null 2>&1 && ! typeset -f ${agent} >/dev/null 2>&1; then function ${agent}() { ${q(helperUnix)} run ${agent} "$@"; }; fi\n`;
     if (suggestions && shell === "zsh")
       body += `source ${q(bashFile(path.join(assets, "enable.zsh")))} || ${q(helperUnix)} result '인라인 자동완성을 시작하지 못했습니다.'\n`;
     body +=
@@ -404,11 +453,10 @@ export function prepareLaunch(
     }
     if (resume.restoreCwd)
       body += `Set-Location -LiteralPath ${psQuote(snapshot.cwd)}\r\n`;
-    if (resume.enabled)
-      body += `$global:PassportPreviousPrompt = $function:prompt\r\nfunction global:prompt { $passportExit = $global:LASTEXITCODE; & ${psQuote(helper)} cwd; $global:LASTEXITCODE = $passportExit; & $global:PassportPreviousPrompt }\r\n`;
+    body += psCwd + "\r\n";
     for (const agent of ["claude", "codex"] as const)
-      if ((integration && notifications[agent]) || resume.enabled)
-        body += `function global:${agent} { & ${psQuote(helper)} run ${agent} @args }\r\n`;
+      if (wrapAgent(agent))
+        body += `if (!(Test-Path Alias:${agent}) -and !(Test-Path Function:${agent})) { function global:${agent} { & ${psQuote(helper)} run ${agent} @args } }\r\n`;
     if (suggestions)
       body += `try { & ${psQuote(path.join(assets, "powershell", "enable.ps1"))} } catch { & ${psQuote(helper)} result '인라인 자동완성을 시작하지 못했습니다.' }\r\n`;
     body += psEditor + "\r\n";
@@ -427,10 +475,9 @@ export function prepareLaunch(
       cmdEntries(profiles, helper) +
       "\r\n";
     if (resume.restoreCwd) body += `cd /d "${cmdValue(snapshot.cwd)}"\r\n`;
-    if (resume.enabled)
-      body += `if not defined PROMPT set "PROMPT=$P$G"\r\nset "PROMPT=$E]777;passport-cwd;${snapshot.sessionInstanceId};$P$E\\%PROMPT%"\r\n`;
+    body += `if not defined PROMPT set "PROMPT=$P$G"\r\nset "PROMPT=${cmdCwd}%PROMPT%"\r\n`;
     for (const agent of ["claude", "codex"] as const)
-      if ((integration && notifications[agent]) || resume.enabled)
+      if (wrapAgent(agent))
         body += `"${cmdValue(helper)}" macro ${agent} "${cmdValue(helper)}" 1 run ${agent}\r\n`;
     body += `"${cmdValue(helper)}" ready\r\n`;
     if (launchAgent) body += `"${cmdValue(helper)}" ${launchAgent}\r\n`;

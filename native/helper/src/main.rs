@@ -255,15 +255,18 @@ fn probe(executable: &PathBuf, argument: &str, limit: u64) -> Option<String> {
         thread::sleep(Duration::from_millis(10));
     }
 }
+fn codex_value_option(arg: &str) -> bool {
+    matches!(arg, "-c" | "--config" | "-p" | "--profile" | "-m" | "--model"
+        | "-a" | "--ask-for-approval" | "-s" | "--sandbox" | "-C" | "--cd"
+        | "--enable" | "--disable" | "--local-provider" | "--add-dir" | "-i" | "--image")
+}
 fn codex_interactive(args: &[String]) -> bool {
     if args.iter().any(|a| matches!(a.as_str(), "--remote" | "--help" | "-h" | "--version" | "-V")
         || a.starts_with("--remote=")) { return false; }
     let mut values = false;
     for arg in args {
         if values { values = false; continue; }
-        if matches!(arg.as_str(), "-c" | "--config" | "-p" | "--profile" | "-m" | "--model"
-            | "-a" | "--ask-for-approval" | "-s" | "--sandbox" | "-C" | "--cd"
-            | "--enable" | "--disable" | "--local-provider" | "--add-dir" | "-i" | "--image") {
+        if codex_value_option(arg) {
             values = true;
         } else if arg == "--" { return true; }
         else if !arg.starts_with('-') {
@@ -275,6 +278,37 @@ fn codex_interactive(args: &[String]) -> bool {
         }
     }
     true
+}
+// Resolve only the explicit local workspace. The renderer never needs the
+// command line, profile, prompt, or any of the additional --add-dir paths.
+fn codex_directory(args: &[String], cwd: &std::path::Path) -> Option<String> {
+    if !codex_interactive(args) { return None; }
+    let mut iter = args.iter().map(String::as_str);
+    let mut target = None;
+    while let Some(arg) = iter.next() {
+        if arg == "--" { break; }
+        if matches!(arg, "-C" | "--cd") {
+            target = Some(iter.next()?);
+        } else if let Some(value) = arg.strip_prefix("--cd=") {
+            target = Some(value);
+        } else if let Some(value) = arg.strip_prefix("-C") {
+            target = Some(value.strip_prefix('=').unwrap_or(value));
+        } else if codex_value_option(arg) {
+            iter.next()?;
+        }
+    }
+    let path = cwd.join(target.filter(|s| !s.is_empty())?);
+    if !path.is_dir() { return None; }
+    let resolved = fs::canonicalize(path).ok()?;
+    let text = resolved.to_str()?;
+    // canonicalize uses extended-length paths on Windows, unlike cmd and PowerShell.
+    #[cfg(windows)]
+    let text = if let Some(unc) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
+    };
+    (text.len() <= 4096).then(|| text.to_string())
 }
 fn codex_overrides(args: &[String]) -> (bool, [bool; 3]) {
     let mut notify = false;
@@ -469,8 +503,15 @@ fn run(agent: &str, args: &[String], restored_pwd: Option<&str>) -> i32 {
     // Child hooks receive the run ID. The parent includes it explicitly below.
     let mut start = event(agent, "run-start", &Value::Null);
     start["agentRun"] = run.clone().into();
-    if env::var("PASSPORT_RESUME").as_deref() == Ok("1") {
+    if cwd.is_absolute() && cwd.to_string_lossy().len() <= 4096 {
         start["cwd"] = cwd.to_string_lossy().into_owned().into();
+        if agent == "codex" {
+            if let Some(path) = codex_directory(args, &cwd) {
+                start["displayCwd"] = path.into();
+            }
+        }
+    }
+    if env::var("PASSPORT_RESUME").as_deref() == Ok("1") {
         #[cfg(unix)]
         if let Some(pwd) = pwd.filter(|p| p != &cwd) {
             start["pwd"] = pwd.to_string_lossy().into_owned().into();
@@ -687,6 +728,20 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert!(String::from_utf8_lossy(&output.stdout).contains("running 0 tests"));
+    }
+    #[test]
+    fn codex_workspace_skips_profile_values_and_prompt_text() {
+        let cwd = env::current_dir().unwrap();
+        let dir = |args: &[&str]| codex_directory(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &cwd);
+        let expected = dir(&["--cd", "src"]);
+        assert!(expected.as_deref().is_some_and(|p| std::path::Path::new(p).ends_with("src")));
+        for opt in ["-Csrc", "-C=src", "--cd=src"] {
+            assert_eq!(dir(&["--profile", "work", opt]), expected);
+        }
+        assert_eq!(dir(&["-p", "work", "resume", "id", "-C", "./src"]), expected);
+        assert_eq!(dir(&["--profile", "--cd=src", "--", "--cd", "src"]), None);
+        assert_eq!(dir(&["--remote", "server", "-C", "src"]), None);
+        assert_eq!(dir(&["-C", "Cargo.toml"]), None);
     }
     #[test]
     fn standalone_codex_only_for_local_interactive_clients() {

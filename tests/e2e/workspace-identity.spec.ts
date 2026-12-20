@@ -7,7 +7,7 @@ import { hostSchema, type Pane, type Workspace } from "../../src/shared/model";
 import { LOCAL_HOST_ID } from "../../src/shared/advanced";
 import { cloneWorkspaces } from "../../src/shared/workspace-templates";
 
-const suite = reusableApp({ name: "workspace-identity" });
+const suite = reusableApp({ name: "workspace-identity", isolatedShell: true });
 const local = (): Pane => ({
   kind: "pane",
   id: id(),
@@ -139,9 +139,148 @@ console.log('PLAIN_AGENT_READY_' + process.argv[2] + ' ' + JSON.stringify(proces
   }
 });
 
+test("live pane paths follow plain shells, profile shortcuts and Codex independently", async () => {
+  const { page, directory } = suite;
+  const root = await fs.realpath(directory);
+  const win = process.platform === "win32";
+  const bin = path.join(root, "path-bin");
+  const project = "한글 & project";
+  const folder = path.join(root, project);
+  const agent = path.join(folder, "agent");
+  await fs.mkdir(bin);
+  await fs.mkdir(agent, { recursive: true });
+  const script = path.join(bin, "fixture.cjs");
+  await fs.writeFile(
+    script,
+    `
+const fs = require("node:fs"), path = require("node:path");
+if (process.argv.includes("--version")) { console.log("fixture"); process.exit(0); }
+const args = process.argv.slice(2);
+if (!["--profile work -C agent", "--profile work --cd=agent"].includes(args.join(" "))) process.exit(2);
+process.chdir(args.at(-1).replace(/^--cd=/, ""));
+fs.writeFileSync(path.join(__dirname, "running"), process.cwd());
+const end = Date.now() + 15000;
+setInterval(() => {
+  if (!fs.existsSync(path.join(__dirname, "running")) || Date.now() > end) process.exit(0);
+}, 50);
+`,
+  );
+  await fs.writeFile(
+    path.join(bin, win ? "codex.cmd" : "codex"),
+    win
+      ? `@"${process.execPath}" "${script}" %*\r\n`
+      : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  for (const shell of win
+    ? (["cmd", "pwsh", "windows-powershell", "passport-bash"] as const)
+    : (["zsh", "bash"] as const)) {
+    await test.step(shell, async () => {
+      const plain = local(),
+        custom = local();
+      plain.local = { shell, cwd: root, profiles: { mode: "none", ids: [] } };
+      custom.local = { shell, cwd: root };
+      const workspace = { id: id(), name: shell, root: split([plain, custom]) };
+      await page.evaluate(
+        async ({ workspace, shell, bin, project, plain, custom }) => {
+          const b = await window.passport.call("bootstrap", undefined);
+          const settings = b.document.settings;
+          settings.sessionResume = false;
+          settings.notifications.codex = false;
+          settings.terminal.profiles = [
+            {
+              id: "path-probe",
+              name: "Project",
+              revision: 1,
+              origin: "user",
+              platforms: ["win32", "darwin"],
+              shells: [shell],
+              entries: [
+                { kind: "path", value: bin, position: "prepend" },
+                {
+                  kind: "alias",
+                  name: "jump",
+                  command:
+                    shell === "pwsh" || shell === "windows-powershell"
+                      ? "Set-Location"
+                      : "cd",
+                  args: [project],
+                  overwrite: true,
+                },
+                {
+                  kind: "alias",
+                  name: "projectai",
+                  command: "codex",
+                  args: ["--profile", "work", "-C", "agent"],
+                  overwrite: true,
+                },
+              ],
+            },
+          ];
+          settings.terminal.profileIds = ["path-probe", "ai-notifications"];
+          b.document.workspaces = [workspace];
+          await window.passport.call("save", b.document);
+          for (const pane of [plain, custom])
+            await window.passport.call("session.connect", {
+              id: pane.id,
+              hostId: pane.hostId,
+            });
+        },
+        { workspace, shell, bin, project, plain, custom },
+      );
+      await page.locator(".workspace-select").click();
+      const state = async (pane: Pane) =>
+        page.evaluate(
+          async (id) =>
+            (
+              await window.passport.call("bootstrap", undefined)
+            ).sessionStates.find((s) => s.id === id),
+          pane.id,
+        );
+      const input = (pane: Pane, data: string) =>
+        page.evaluate((args) => window.passport.call("session.input", args), {
+          id: pane.id,
+          data: data + "\r",
+        });
+      const header = (pane: Pane) =>
+        page.locator(`[data-pane-id="${pane.id}"] .pane-title span`);
+      for (const pane of [plain, custom])
+        await expect
+          .poll(async () => (await state(pane))?.currentCwd, { timeout: 15000 })
+          .toBe(root);
+      await input(plain, "pushd path-bin");
+      await expect(header(plain)).toHaveText(bin);
+      await input(custom, "jump");
+      await expect(header(custom)).toHaveText(folder);
+      await expect(header(custom)).toHaveAttribute("title", folder);
+      await input(custom, "cd nonexistent-folder");
+      const running = path.join(bin, "running");
+      for (const command of ["projectai", "codex --profile work --cd=agent"]) {
+        await input(custom, command);
+        await expect
+          .poll(() => fs.readFile(running, "utf8").catch(() => ""))
+          .toBe(agent);
+        await expect(header(custom)).toHaveText(agent);
+        expect((await state(custom))?.environment?.cwd).toBe(root);
+        await expect(header(plain)).toHaveText(bin);
+        await fs.unlink(running);
+        await expect(header(custom)).toHaveText(folder);
+      }
+      await input(plain, "popd");
+      await expect(header(plain)).toHaveText(root);
+      await page.evaluate(async () => {
+        const b = await window.passport.call("bootstrap", undefined);
+        b.document.workspaces = [];
+        await window.passport.call("save", b.document);
+      });
+      await expect(page.locator(".workspace-tab")).toHaveCount(0);
+    });
+  }
+});
+
 test("AI tab icons follow live runs while manual choices templates and window moves preserve identity", async () => {
   const { page, application, directory } = suite;
-  const bin = path.join(directory, "identity-bin");
+  const bin = path.join(await fs.realpath(directory), "identity-bin");
   await fs.mkdir(bin);
   const script = path.join(bin, "agent.cjs");
   await fs.writeFile(
@@ -160,7 +299,7 @@ process.stdin.on('data', data => {
         token: process.env.PASSPORT_TOKEN,
         generation: process.env.PASSPORT_GENERATION,
         agentRun: process.env.PASSPORT_AGENT_RUN,
-        source: agent, event: 'completed'
+        source: agent, event: 'completed', cwd: __dirname
       }) + '\\n'));
     socket.on('error', error => { throw error; });
     socket.on('close', () => console.log('IDENTITY_WAITING'));
@@ -232,6 +371,7 @@ process.stdin.on('data', data => {
     await expect(tab.locator(`.local-icon.${agent}`)).toBeVisible();
     await input("complete\r");
     await expect(page.locator(".xterm-rows")).toContainText("IDENTITY_WAITING");
+    await expect(page.locator(".pane-title span")).toHaveText(bin);
     await expect(tab.locator(`.local-icon.${agent}`)).toBeVisible();
     await page.reload();
     // Renderer navigation deliberately releases connections in Passport.
@@ -245,6 +385,11 @@ process.stdin.on('data', data => {
       pane,
     );
     await expect(tab.locator(`.local-icon.${agent}`)).toBeVisible();
+    await expect(page.locator(".xterm-rows")).toContainText(
+      `IDENTITY_READY_${agent}`,
+    );
+    await input("complete\r");
+    await expect(page.locator(".pane-title span")).toHaveText(bin);
     await page.getByRole("button", { name: "탭 설정", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "작업 탭 편집" });
     await expect(
@@ -314,12 +459,14 @@ process.stdin.on('data', data => {
     await expect(
       target.locator(`.workspace-tab .local-icon.${agent}`),
     ).toBeVisible();
+    await expect(target.locator(".pane-title span")).toHaveText(bin);
     await target.evaluate(
       ({ workspaceId, target }) =>
         window.passport.call("window.move", { workspaceId, target }),
       { workspaceId: workspace.id, target: boot.windowId },
     );
     await expect(tab.locator(`.local-icon.${agent}`)).toBeVisible();
+    await expect(page.locator(".pane-title span")).toHaveText(bin);
     await target.close();
     if (agent === "codex") {
       await input("exit\r");

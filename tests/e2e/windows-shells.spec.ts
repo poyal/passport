@@ -5,7 +5,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const suite = reusableApp({ name: "windows-shells", platform: "win32" });
+const suite = reusableApp({
+  name: "windows-shells",
+  platform: "win32",
+  isolatedShell: true,
+});
 
 for (const shell of [
   "passport-bash",

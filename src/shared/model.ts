@@ -478,6 +478,8 @@ export type SessionState = {
   hiddenInput?: boolean;
   generation?: string;
   activeAgent?: "codex" | "claude";
+  /** Live local display path. The launch environment remains a snapshot. */
+  currentCwd?: string;
   resumeMessage?: string;
   resumeNeedsReconnect?: boolean;
   id: string;

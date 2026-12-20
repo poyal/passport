@@ -47,6 +47,7 @@ const wire = z.object({
   summary: z.string().max(800).optional(),
   exitCode: z.number().int().optional(),
   cwd: z.string().max(4096).optional(),
+  displayCwd: z.string().max(4096).optional(),
   readline: z.string().max(8192).optional(),
   pwd: z.string().max(4096).optional(),
   home: z.string().max(4096).optional(),
@@ -63,11 +64,21 @@ type Live = {
   since: number;
   parser: OscNotifications;
   enabled: { claude: boolean; codex: boolean };
-  activeRun?: { id: string; source: "claude" | "codex" };
+  shellCwd?: string;
+  activeRun?: { id: string; source: "claude" | "codex"; cwd?: string };
   turns: Map<string, { epoch: number; completed: boolean }>;
   emitted: Set<string>;
   pending: Map<string, { timer: ReturnType<typeof setTimeout>; event: Wire }>;
 };
+
+function displayPath(value?: string) {
+  return value &&
+    value.length <= 4096 &&
+    !/[\x00-\x1f\x7f-\x9f]/.test(value) &&
+    platform.terminal.paths.isAbsolute(value)
+    ? value
+    : undefined;
+}
 
 // Stream parser runs once on original PTY output in main. Snapshot replay never
 // enters it, and control strings split across output chunks remain intact.
@@ -166,7 +177,7 @@ export class ActivityService {
         paneId: string,
         event: import("./session-resume").ResumeAgentEvent,
       ) => void;
-      agentChanged?: (paneId: string, generation: string) => void;
+      runtimeChanged?: (paneId: string, generation: string) => void;
       workspace: (paneId: string) => string | undefined;
       changed: (items: Activity[]) => void;
       notify: (item: Activity) => void;
@@ -242,7 +253,8 @@ export class ActivityService {
     const old = this.live.get(paneId);
     this.live.delete(paneId);
     if (old) {
-      if (old.activeRun) this.callbacks.agentChanged?.(paneId, old.generation);
+      if (old.activeRun)
+        this.callbacks.runtimeChanged?.(paneId, old.generation);
       for (const pending of old.pending.values()) clearTimeout(pending.timer);
       for (const row of this.rows)
         if (row.generation === old.generation) row.resolved = true;
@@ -254,6 +266,25 @@ export class ActivityService {
     return entry?.generation === generation
       ? entry?.activeRun?.source
       : undefined;
+  }
+  currentCwd(paneId: string, generation: string | undefined) {
+    const entry = this.live.get(paneId);
+    if (entry && entry.generation === generation)
+      return entry.activeRun?.cwd ?? entry.shellCwd;
+  }
+  shellCwd(paneId: string, generation: string, value: string) {
+    const entry = this.live.get(paneId);
+    const cwd = displayPath(value);
+    if (
+      !entry ||
+      entry.generation !== generation ||
+      !cwd ||
+      entry.shellCwd === cwd
+    )
+      return;
+    entry.shellCwd = cwd;
+    if (!entry.activeRun?.cwd)
+      this.callbacks.runtimeChanged?.(paneId, generation);
   }
   restrictAgents(allowed: { claude: boolean; codex: boolean }) {
     let changed = false;
@@ -323,21 +354,44 @@ export class ActivityService {
       );
       return;
     }
-    if (event.source === "terminal") return;
+    if (event.source === "terminal") {
+      if (event.event === "cwd" && event.cwd)
+        this.shellCwd(entry.paneId, entry.generation, event.cwd);
+      return;
+    }
     const run = event.agentRun || event.run;
     // Runtime identity also serves resume-only sessions with notifications off.
     // Keep the outer run bound until its own exit; turns and nested runs do not
     // replace it, and only authenticated events from this generation reach here.
     if (run && event.event === "run-start" && !entry.activeRun) {
-      entry.activeRun = { id: run, source: event.source };
-      this.callbacks.agentChanged?.(entry.paneId, entry.generation);
+      entry.activeRun = {
+        id: run,
+        source: event.source,
+        cwd: displayPath(event.displayCwd) ?? displayPath(event.cwd),
+      };
+      this.callbacks.runtimeChanged?.(entry.paneId, entry.generation);
     } else if (
       event.event === "run-end" &&
       entry.activeRun?.id === run &&
       entry.activeRun?.source === event.source
     ) {
       entry.activeRun = undefined;
-      this.callbacks.agentChanged?.(entry.paneId, entry.generation);
+      this.callbacks.runtimeChanged?.(entry.paneId, entry.generation);
+    } else if (
+      run &&
+      entry.activeRun?.id === run &&
+      entry.activeRun.source === event.source &&
+      ["session-start", "turn-start", "completed", "stop-candidate"].includes(
+        event.event,
+      )
+    ) {
+      // Only root session/turn hooks describe the workspace. A tool may run
+      // in an unrelated subdirectory without changing the user's project.
+      const cwd = displayPath(event.cwd);
+      if (cwd && cwd !== entry.activeRun.cwd) {
+        entry.activeRun.cwd = cwd;
+        this.callbacks.runtimeChanged?.(entry.paneId, entry.generation);
+      }
     }
     if (!entry.enabled[event.source]) return;
     if (event.event === "run-start") {
