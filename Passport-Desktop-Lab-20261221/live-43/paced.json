@@ -1,0 +1,1760 @@
+{
+ "date": "2026-12-26",
+ "deadlineMs": 850,
+ "clock": "macCommitToWindowsDrawReturn",
+ "sequence": "AABB",
+ "timingSample": "onTime",
+ "cases": [
+  {
+   "date": "2026-12-26",
+   "sessionOK": true,
+   "metrics": {
+    "liveMs": 169500,
+    "frames": 2643,
+    "changed": 2642,
+    "rawBytes": 10335246592,
+    "deltaWireBytes": 133309894,
+    "payload": 133064400,
+    "zlibRects": 0,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 2642,
+    "p50Ms": 12,
+    "p95Ms": 316,
+    "readMs": 168449,
+    "scaleMs": 868,
+    "socketMs": 154,
+    "firstHeaderMs": 113459,
+    "bodyP50Ms": 7,
+    "bodyP95Ms": 105,
+    "repairs": 0,
+    "changedRepairs": 0,
+    "repairBytes": 0,
+    "overlayHits": 0,
+    "fullHits": 0,
+    "fixed": 0,
+    "notify": 1570,
+    "copiedBytes": 2650093760,
+    "copyMs": 396,
+    "confirmations": 0,
+    "rawIDs": 48,
+    "bitmapIDs": 48,
+    "mismatchRaw": 0,
+    "mismatchBitmap": 0,
+    "mixedMarkers": 159,
+    "repeatedMarkers": 2317,
+    "sentRecords": 321,
+    "verifiedRecords": 8758,
+    "inputs": 0
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "arm": "A",
+     "syncStartMs": 0.825,
+     "syncEndMs": 0.947,
+     "offsetChangeMs": -1.325,
+     "maxCommitMs": 0.31,
+     "pushRound": 1,
+     "active": 0,
+     "fallback": 0,
+     "subscriptions": 0,
+     "pushUpdates": 0,
+     "keepalives": 0,
+     "outgoing": 176,
+     "pullRequests": 173,
+     "pullRetries": 0,
+     "pullPictures": 173,
+     "intervalRequested": 0,
+     "codecRound": 1,
+     "mvsFull": 173,
+     "mvsPartial": 0,
+     "quant": 1,
+     "mvsBytes": 25459292,
+     "zlib": 0,
+     "raw": 0,
+     "decodeUs": 8839517,
+     "pipeAndDecodeMs": 9967,
+     "fullRequests": 0,
+     "regionRequests": 0,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 26,
+     "drawn": 26,
+     "onTime": 25,
+     "msMedian": 196,
+     "p95": 317,
+     "max": 610,
+     "decodeMedian": 177,
+     "drawOnlyMedian": 18,
+     "under100": 0,
+     "late": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       1,
+       6
+      ],
+      [
+       1,
+       7
+      ],
+      [
+       1,
+       8
+      ],
+      [
+       1,
+       18
+      ],
+      [
+       1,
+       19
+      ],
+      [
+       1,
+       21
+      ],
+      [
+       1,
+       22
+      ],
+      [
+       1,
+       23
+      ],
+      [
+       1,
+       24
+      ],
+      [
+       1,
+       33
+      ],
+      [
+       1,
+       35
+      ],
+      [
+       1,
+       37
+      ],
+      [
+       1,
+       38
+      ],
+      [
+       1,
+       39
+      ],
+      [
+       1,
+       40
+      ],
+      [
+       1,
+       49
+      ],
+      [
+       1,
+       53
+      ],
+      [
+       1,
+       54
+      ],
+      [
+       1,
+       55
+      ],
+      [
+       1,
+       56
+      ]
+     ],
+     "sweeps": 0,
+     "fullReplies": 0,
+     "bytes": 25090058
+    },
+    {
+     "round": 2,
+     "arm": "A",
+     "syncStartMs": 0.718,
+     "syncEndMs": 1.077,
+     "offsetChangeMs": -1.385,
+     "maxCommitMs": 0.23,
+     "pushRound": 2,
+     "active": 0,
+     "fallback": 0,
+     "subscriptions": 0,
+     "pushUpdates": 0,
+     "keepalives": 0,
+     "outgoing": 140,
+     "pullRequests": 140,
+     "pullRetries": 0,
+     "pullPictures": 140,
+     "intervalRequested": 0,
+     "codecRound": 2,
+     "mvsFull": 140,
+     "mvsPartial": 0,
+     "quant": 0,
+     "mvsBytes": 26449860,
+     "zlib": 0,
+     "raw": 0,
+     "decodeUs": 9060144,
+     "pipeAndDecodeMs": 10054,
+     "fullRequests": 0,
+     "regionRequests": 0,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 26,
+     "drawn": 26,
+     "onTime": 24,
+     "msMedian": 206,
+     "p95": 701,
+     "max": 718,
+     "decodeMedian": 187.5,
+     "drawOnlyMedian": 19,
+     "under100": 1,
+     "late": [
+      [
+       2,
+       1
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       2,
+       6
+      ],
+      [
+       2,
+       7
+      ],
+      [
+       2,
+       17
+      ],
+      [
+       2,
+       18
+      ],
+      [
+       2,
+       19
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       2,
+       21
+      ],
+      [
+       2,
+       22
+      ],
+      [
+       2,
+       24
+      ],
+      [
+       2,
+       35
+      ],
+      [
+       2,
+       36
+      ],
+      [
+       2,
+       37
+      ],
+      [
+       2,
+       38
+      ],
+      [
+       2,
+       40
+      ],
+      [
+       2,
+       50
+      ],
+      [
+       2,
+       51
+      ],
+      [
+       2,
+       52
+      ],
+      [
+       2,
+       53
+      ],
+      [
+       2,
+       54
+      ],
+      [
+       2,
+       56
+      ]
+     ],
+     "sweeps": 0,
+     "fullReplies": 0,
+     "bytes": 25870526
+    },
+    {
+     "round": 3,
+     "arm": "B",
+     "syncStartMs": 0.762,
+     "syncEndMs": 0.832,
+     "offsetChangeMs": -1.37,
+     "maxCommitMs": 0.23,
+     "pushRound": 3,
+     "active": 1,
+     "fallback": 0,
+     "subscriptions": 1,
+     "pushUpdates": 1193,
+     "keepalives": 0,
+     "outgoing": 2,
+     "pullRequests": 0,
+     "pullRetries": 0,
+     "pullPictures": 0,
+     "intervalRequested": 100,
+     "codecRound": 3,
+     "mvsFull": 346,
+     "mvsPartial": 847,
+     "quant": 0,
+     "mvsBytes": 39353659,
+     "zlib": 0,
+     "raw": 0,
+     "decodeUs": 15109286,
+     "pipeAndDecodeMs": 17256,
+     "fullRequests": 0,
+     "regionRequests": 0,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 48,
+     "drawn": 48,
+     "onTime": 48,
+     "msMedian": 122,
+     "p95": 740,
+     "max": 842,
+     "decodeMedian": 96.5,
+     "drawOnlyMedian": 20.5,
+     "under100": 15,
+     "late": [],
+     "sweeps": 0,
+     "fullReplies": 0,
+     "bytes": 37286846
+    },
+    {
+     "round": 4,
+     "arm": "B",
+     "syncStartMs": 0.78,
+     "syncEndMs": 1.105,
+     "offsetChangeMs": -1.368,
+     "maxCommitMs": 0.23,
+     "pushRound": 4,
+     "active": 1,
+     "fallback": 0,
+     "subscriptions": 0,
+     "pushUpdates": 1133,
+     "keepalives": 0,
+     "outgoing": 0,
+     "pullRequests": 0,
+     "pullRetries": 0,
+     "pullPictures": 0,
+     "intervalRequested": 100,
+     "codecRound": 4,
+     "mvsFull": 335,
+     "mvsPartial": 798,
+     "quant": 0,
+     "mvsBytes": 41767320,
+     "zlib": 0,
+     "raw": 0,
+     "decodeUs": 15181021,
+     "pipeAndDecodeMs": 17242,
+     "fullRequests": 0,
+     "regionRequests": 0,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 48,
+     "drawn": 48,
+     "onTime": 47,
+     "msMedian": 132,
+     "p95": 668,
+     "max": 698,
+     "decodeMedian": 96,
+     "drawOnlyMedian": 20,
+     "under100": 17,
+     "late": [
+      [
+       4,
+       58
+      ]
+     ],
+     "sweeps": 0,
+     "fullReplies": 0,
+     "bytes": 39634321
+    }
+   ],
+   "groups": {
+    "A": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 52,
+      "drawn": 52,
+      "onTime": 49,
+      "msMedian": 196,
+      "p95": 610,
+      "max": 718,
+      "decodeMedian": 177,
+      "drawOnlyMedian": 18,
+      "under100": 1,
+      "late": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        1,
+        7
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        1,
+        18
+       ],
+       [
+        1,
+        19
+       ],
+       [
+        1,
+        21
+       ],
+       [
+        1,
+        22
+       ],
+       [
+        1,
+        23
+       ],
+       [
+        1,
+        24
+       ],
+       [
+        1,
+        33
+       ],
+       [
+        1,
+        35
+       ],
+       [
+        1,
+        37
+       ],
+       [
+        1,
+        38
+       ],
+       [
+        1,
+        39
+       ],
+       [
+        1,
+        40
+       ],
+       [
+        1,
+        49
+       ],
+       [
+        1,
+        53
+       ],
+       [
+        1,
+        54
+       ],
+       [
+        1,
+        55
+       ],
+       [
+        1,
+        56
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        2,
+        5
+       ],
+       [
+        2,
+        6
+       ],
+       [
+        2,
+        7
+       ],
+       [
+        2,
+        17
+       ],
+       [
+        2,
+        18
+       ],
+       [
+        2,
+        19
+       ],
+       [
+        2,
+        20
+       ],
+       [
+        2,
+        21
+       ],
+       [
+        2,
+        22
+       ],
+       [
+        2,
+        24
+       ],
+       [
+        2,
+        35
+       ],
+       [
+        2,
+        36
+       ],
+       [
+        2,
+        37
+       ],
+       [
+        2,
+        38
+       ],
+       [
+        2,
+        40
+       ],
+       [
+        2,
+        50
+       ],
+       [
+        2,
+        51
+       ],
+       [
+        2,
+        52
+       ],
+       [
+        2,
+        53
+       ],
+       [
+        2,
+        54
+       ],
+       [
+        2,
+        56
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 50960584
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 1,
+      "drawn": 1,
+      "onTime": 1,
+      "msMedian": 173,
+      "p95": 173,
+      "max": 173,
+      "decodeMedian": 144,
+      "drawOnlyMedian": 29,
+      "under100": 0,
+      "late": [
+       [
+        2,
+        1
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 541428
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 5,
+      "drawn": 5,
+      "onTime": 3,
+      "msMedian": 459,
+      "p95": 701,
+      "max": 701,
+      "decodeMedian": 440,
+      "drawOnlyMedian": 19,
+      "under100": 0,
+      "late": [
+       [
+        1,
+        33
+       ],
+       [
+        1,
+        49
+       ],
+       [
+        2,
+        17
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 2430564
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 14,
+      "drawn": 14,
+      "onTime": 13,
+      "msMedian": 193,
+      "p95": 718,
+      "max": 718,
+      "decodeMedian": 174,
+      "drawOnlyMedian": 18,
+      "under100": 1,
+      "late": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        1,
+        7
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        1,
+        18
+       ],
+       [
+        1,
+        19
+       ],
+       [
+        1,
+        21
+       ],
+       [
+        1,
+        22
+       ],
+       [
+        1,
+        23
+       ],
+       [
+        1,
+        24
+       ],
+       [
+        1,
+        35
+       ],
+       [
+        1,
+        37
+       ],
+       [
+        1,
+        38
+       ],
+       [
+        1,
+        39
+       ],
+       [
+        1,
+        40
+       ],
+       [
+        1,
+        53
+       ],
+       [
+        1,
+        54
+       ],
+       [
+        1,
+        55
+       ],
+       [
+        1,
+        56
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        2,
+        5
+       ],
+       [
+        2,
+        6
+       ],
+       [
+        2,
+        7
+       ],
+       [
+        2,
+        18
+       ],
+       [
+        2,
+        19
+       ],
+       [
+        2,
+        20
+       ],
+       [
+        2,
+        21
+       ],
+       [
+        2,
+        22
+       ],
+       [
+        2,
+        24
+       ],
+       [
+        2,
+        35
+       ],
+       [
+        2,
+        36
+       ],
+       [
+        2,
+        37
+       ],
+       [
+        2,
+        38
+       ],
+       [
+        2,
+        40
+       ],
+       [
+        2,
+        50
+       ],
+       [
+        2,
+        51
+       ],
+       [
+        2,
+        52
+       ],
+       [
+        2,
+        53
+       ],
+       [
+        2,
+        54
+       ],
+       [
+        2,
+        56
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 2767812
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 32,
+      "msMedian": 199,
+      "p95": 299,
+      "max": 317,
+      "decodeMedian": 180.5,
+      "drawOnlyMedian": 18,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 45220780
+     },
+     "static": {
+      "sent": 64,
+      "confirmed": 64,
+      "decoded": 20,
+      "drawn": 20,
+      "onTime": 17,
+      "msMedian": 193,
+      "p95": 718,
+      "max": 718,
+      "decodeMedian": 174,
+      "drawOnlyMedian": 19,
+      "under100": 1,
+      "late": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        1,
+        7
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        1,
+        18
+       ],
+       [
+        1,
+        19
+       ],
+       [
+        1,
+        21
+       ],
+       [
+        1,
+        22
+       ],
+       [
+        1,
+        23
+       ],
+       [
+        1,
+        24
+       ],
+       [
+        1,
+        33
+       ],
+       [
+        1,
+        35
+       ],
+       [
+        1,
+        37
+       ],
+       [
+        1,
+        38
+       ],
+       [
+        1,
+        39
+       ],
+       [
+        1,
+        40
+       ],
+       [
+        1,
+        49
+       ],
+       [
+        1,
+        53
+       ],
+       [
+        1,
+        54
+       ],
+       [
+        1,
+        55
+       ],
+       [
+        1,
+        56
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        2,
+        5
+       ],
+       [
+        2,
+        6
+       ],
+       [
+        2,
+        7
+       ],
+       [
+        2,
+        17
+       ],
+       [
+        2,
+        18
+       ],
+       [
+        2,
+        19
+       ],
+       [
+        2,
+        20
+       ],
+       [
+        2,
+        21
+       ],
+       [
+        2,
+        22
+       ],
+       [
+        2,
+        24
+       ],
+       [
+        2,
+        35
+       ],
+       [
+        2,
+        36
+       ],
+       [
+        2,
+        37
+       ],
+       [
+        2,
+        38
+       ],
+       [
+        2,
+        40
+       ],
+       [
+        2,
+        50
+       ],
+       [
+        2,
+        51
+       ],
+       [
+        2,
+        52
+       ],
+       [
+        2,
+        53
+       ],
+       [
+        2,
+        54
+       ],
+       [
+        2,
+        56
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 5739804
+     },
+     "path": {
+      "n": 49,
+      "headerMedian": 110,
+      "bodyMedian": 96,
+      "scaleMedian": 1,
+      "uiMedian": 18,
+      "before100": 2
+     },
+     "messages": {
+      "pushUpdates": 0,
+      "subscriptions": 0,
+      "keepalives": 0,
+      "outgoing": 316,
+      "pullRequests": 313,
+      "pullRetries": 0,
+      "pullPictures": 313,
+      "fullRequests": 0,
+      "regionRequests": 0
+     },
+     "quality": {
+      "n": 52,
+      "koreanDiff": 0,
+      "asciiDiff": 0,
+      "lostInk": 0,
+      "mae": 0.618,
+      "missedInkPct": 0,
+      "maxDiff": 0,
+      "ideal": 52
+     },
+     "codec": {
+      "mvsFull": 313,
+      "mvsPartial": 0,
+      "quant": 1,
+      "mvsBytes": 51909152,
+      "decodeUs": 17899661,
+      "pipeAndDecodeMs": 20021,
+      "zlib": 0,
+      "raw": 0
+     },
+     "displayed": {
+      "count": 52,
+      "msMedian": 210,
+      "p95": 864,
+      "max": 937,
+      "late": 3,
+      "unseen": 44
+     }
+    },
+    "B": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 96,
+      "drawn": 96,
+      "onTime": 95,
+      "msMedian": 126,
+      "p95": 730,
+      "max": 842,
+      "decodeMedian": 96,
+      "drawOnlyMedian": 20,
+      "under100": 32,
+      "late": [
+       [
+        4,
+        58
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 76921167
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 2,
+      "drawn": 2,
+      "onTime": 2,
+      "msMedian": 269,
+      "p95": 290,
+      "max": 290,
+      "decodeMedian": 234.5,
+      "drawOnlyMedian": 34.5,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 1628666
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 6,
+      "drawn": 6,
+      "onTime": 6,
+      "msMedian": 576,
+      "p95": 754,
+      "max": 754,
+      "decodeMedian": 557,
+      "drawOnlyMedian": 20,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 10090940
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 56,
+      "drawn": 56,
+      "onTime": 56,
+      "msMedian": 100,
+      "p95": 137,
+      "max": 156,
+      "decodeMedian": 80,
+      "drawOnlyMedian": 22.5,
+      "under100": 32,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 1116084
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 31,
+      "msMedian": 556,
+      "p95": 740,
+      "max": 842,
+      "decodeMedian": 538,
+      "drawOnlyMedian": 19,
+      "under100": 0,
+      "late": [
+       [
+        4,
+        58
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 64085477
+     },
+     "static": {
+      "sent": 64,
+      "confirmed": 64,
+      "decoded": 64,
+      "drawn": 64,
+      "onTime": 64,
+      "msMedian": 100.5,
+      "p95": 562,
+      "max": 754,
+      "decodeMedian": 81.5,
+      "drawOnlyMedian": 22.5,
+      "under100": 32,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 12835690
+     },
+     "path": {
+      "n": 95,
+      "headerMedian": 87,
+      "bodyMedian": 1,
+      "scaleMedian": 0,
+      "uiMedian": 20,
+      "before100": 52
+     },
+     "messages": {
+      "pushUpdates": 2326,
+      "subscriptions": 1,
+      "keepalives": 0,
+      "outgoing": 2,
+      "pullRequests": 0,
+      "pullRetries": 0,
+      "pullPictures": 0,
+      "fullRequests": 0,
+      "regionRequests": 0
+     },
+     "quality": {
+      "n": 96,
+      "koreanDiff": 0,
+      "asciiDiff": 0,
+      "lostInk": 0,
+      "mae": 0.618,
+      "missedInkPct": 0,
+      "maxDiff": 0,
+      "ideal": 96
+     },
+     "codec": {
+      "mvsFull": 681,
+      "mvsPartial": 1645,
+      "quant": 0,
+      "mvsBytes": 81120979,
+      "decodeUs": 30290307,
+      "pipeAndDecodeMs": 34498,
+      "zlib": 0,
+      "raw": 0
+     },
+     "displayed": {
+      "count": 96,
+      "msMedian": 127.5,
+      "p95": 738,
+      "max": 911,
+      "late": 1,
+      "unseen": 0
+     }
+    }
+   },
+   "total": {
+    "sent": 192,
+    "confirmed": 192,
+    "decoded": 148,
+    "drawn": 148,
+    "onTime": 144,
+    "msMedian": 173.5,
+    "p95": 701,
+    "max": 842,
+    "decodeMedian": 154.5,
+    "drawOnlyMedian": 19,
+    "under100": 33,
+    "late": [
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      5
+     ],
+     [
+      1,
+      6
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      18
+     ],
+     [
+      1,
+      19
+     ],
+     [
+      1,
+      21
+     ],
+     [
+      1,
+      22
+     ],
+     [
+      1,
+      23
+     ],
+     [
+      1,
+      24
+     ],
+     [
+      1,
+      33
+     ],
+     [
+      1,
+      35
+     ],
+     [
+      1,
+      37
+     ],
+     [
+      1,
+      38
+     ],
+     [
+      1,
+      39
+     ],
+     [
+      1,
+      40
+     ],
+     [
+      1,
+      49
+     ],
+     [
+      1,
+      53
+     ],
+     [
+      1,
+      54
+     ],
+     [
+      1,
+      55
+     ],
+     [
+      1,
+      56
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      2,
+      4
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      2,
+      17
+     ],
+     [
+      2,
+      18
+     ],
+     [
+      2,
+      19
+     ],
+     [
+      2,
+      20
+     ],
+     [
+      2,
+      21
+     ],
+     [
+      2,
+      22
+     ],
+     [
+      2,
+      24
+     ],
+     [
+      2,
+      35
+     ],
+     [
+      2,
+      36
+     ],
+     [
+      2,
+      37
+     ],
+     [
+      2,
+      38
+     ],
+     [
+      2,
+      40
+     ],
+     [
+      2,
+      50
+     ],
+     [
+      2,
+      51
+     ],
+     [
+      2,
+      52
+     ],
+     [
+      2,
+      53
+     ],
+     [
+      2,
+      54
+     ],
+     [
+      2,
+      56
+     ],
+     [
+      4,
+      58
+     ]
+    ],
+    "sweeps": 0,
+    "fullReplies": 0,
+    "bytes": 127881751
+   },
+   "rows": [
+    {"round":1,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":231,"late":626,"responses":7,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":271525,"decoded":144,"drawn":173,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":143,"unpacked":144,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":201,"late":638,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":287,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":209,"late":653,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":249,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":195,"late":637,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":108215,"decoded":287,"drawn":305,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":227,"unpacked":286,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":211,"late":652,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":48738,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":209,"late":654,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":275,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":208,"late":651,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":1566,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":204,"late":653,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":3947,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":206,"late":653,"responses":4,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1088201,"decoded":162,"drawn":181,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":60,"unpacked":161,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":204,"late":651,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1351480,"decoded":177,"drawn":196,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":75,"unpacked":176,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":203,"late":636,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1349986,"decoded":228,"drawn":247,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":125,"unpacked":227,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":205,"late":654,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1361081,"decoded":199,"drawn":218,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":90,"unpacked":197,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":208,"late":648,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":537164,"decoded":144,"drawn":163,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":50,"unpacked":143,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":203,"late":647,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":284,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":202,"late":641,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":565,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":201,"late":629,"responses":3,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":135722,"decoded":592,"drawn":610,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":567,"unpacked":592,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":210,"late":651,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":251,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":208,"late":654,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":48097,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":207,"late":641,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":222,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":210,"late":643,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":95639,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":205,"late":647,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1353191,"decoded":150,"drawn":168,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":55,"unpacked":149,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":204,"late":645,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1355794,"decoded":226,"drawn":244,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":131,"unpacked":225,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":207,"late":640,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1625531,"decoded":164,"drawn":182,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":54,"unpacked":163,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":199,"late":633,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1348699,"decoded":281,"drawn":299,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":181,"unpacked":279,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":200,"late":642,"responses":1,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":270253,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":206,"late":646,"responses":1,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":271763,"decoded":154,"drawn":172,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":47,"unpacked":152,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":208,"late":656,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":131,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":202,"late":640,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":136804,"decoded":270,"drawn":288,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":269,"unpacked":270,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":205,"late":652,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":251,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":208,"late":647,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":48045,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":206,"late":650,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":226,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":205,"late":643,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":136062,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":200,"late":632,"responses":6,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1631138,"decoded":128,"drawn":149,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":30,"unpacked":126,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":207,"late":652,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1082602,"decoded":161,"drawn":179,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":48,"unpacked":159,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":200,"late":631,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1622107,"decoded":147,"drawn":165,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":42,"unpacked":145,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":211,"late":643,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1354538,"decoded":299,"drawn":317,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":190,"unpacked":298,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":203,"late":650,"responses":1,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":270738,"decoded":855,"drawn":873,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":759,"unpacked":853,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":200,"late":630,"responses":30,"covered":1,"whole":0,"exact":25,"sweep":0,"wait":0,"requestAt":-1,"payload":357687,"decoded":120,"drawn":142,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":119,"unpacked":120,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":203,"late":639,"responses":6,"covered":1,"whole":0,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":46753,"decoded":99,"drawn":117,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":99,"unpacked":99,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":208,"late":651,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":12572,"decoded":111,"drawn":128,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":110,"unpacked":111,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":207,"late":649,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":110,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":203,"late":652,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":9393,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":208,"late":648,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":251,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":209,"late":643,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":71006,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":1,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":204,"late":645,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1352346,"decoded":184,"drawn":202,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":91,"unpacked":183,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":203,"late":641,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1635369,"decoded":257,"drawn":277,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":157,"unpacked":255,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":200,"late":647,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1345230,"decoded":267,"drawn":286,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":168,"unpacked":266,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":1,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":206,"late":650,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1347974,"decoded":261,"drawn":280,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":168,"unpacked":260,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":230,"late":661,"responses":2,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":269903,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":205,"late":645,"responses":4,"covered":1,"whole":0,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":108404,"decoded":174,"drawn":193,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":173,"unpacked":174,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":206,"late":642,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":9081,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":205,"late":654,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":39657,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":210,"late":656,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":401,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":205,"late":656,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":107586,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":205,"late":642,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":225,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":207,"late":652,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":1206,"decoded":54,"drawn":78,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":53,"unpacked":54,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":200,"late":642,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1363725,"decoded":166,"drawn":184,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":66,"unpacked":164,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":173,"late":653,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1620262,"decoded":203,"drawn":222,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":101,"unpacked":202,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":203,"late":644,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1348553,"decoded":272,"drawn":292,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":168,"unpacked":270,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":206,"late":648,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1630838,"decoded":165,"drawn":183,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":62,"unpacked":164,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":203,"late":649,"responses":1,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":268590,"decoded":918,"drawn":937,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":819,"unpacked":916,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":205,"late":644,"responses":2,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":269176,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":204,"late":649,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":253,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":172,"late":623,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":93189,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":201,"late":647,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":401,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":209,"late":658,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":53121,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":203,"late":643,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":350,"decoded":693,"drawn":718,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":692,"unpacked":692,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":201,"late":635,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":720,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":205,"late":643,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1350228,"decoded":147,"drawn":165,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":48,"unpacked":146,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":204,"late":651,"responses":4,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1085488,"decoded":157,"drawn":176,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":48,"unpacked":155,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":207,"late":652,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1623289,"decoded":168,"drawn":190,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":49,"unpacked":167,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":203,"late":644,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1616515,"decoded":215,"drawn":234,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":119,"unpacked":214,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":198,"late":638,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":541787,"decoded":683,"drawn":701,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":569,"unpacked":681,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":205,"late":647,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":2383,"decoded":122,"drawn":156,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":120,"unpacked":122,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":211,"late":641,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":3870,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":204,"late":640,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":135953,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":202,"late":649,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":400,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":209,"late":652,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":3848,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":198,"late":642,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":136138,"decoded":445,"drawn":463,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":444,"unpacked":445,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":209,"late":641,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":733,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":203,"late":644,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1360554,"decoded":154,"drawn":172,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":51,"unpacked":153,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":203,"late":645,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1352695,"decoded":244,"drawn":263,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":144,"unpacked":243,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":172,"late":650,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1350704,"decoded":201,"drawn":219,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":107,"unpacked":200,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":205,"late":643,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1627614,"decoded":156,"drawn":174,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":57,"unpacked":155,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":208,"late":648,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":542032,"decoded":440,"drawn":459,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":344,"unpacked":439,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":211,"late":644,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":251,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":210,"late":647,"responses":2,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":72155,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":204,"late":641,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":162,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":207,"late":650,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":48050,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":210,"late":651,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":376,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":"NA","unpacked":"NA","glyph":0},
+    {"round":2,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":204,"late":637,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":72254,"decoded":203,"drawn":242,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":201,"unpacked":203,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":171,"late":650,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":72358,"decoded":844,"drawn":864,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":811,"unpacked":843,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":197,"late":646,"responses":5,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1351819,"decoded":151,"drawn":171,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":55,"unpacked":150,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":211,"late":654,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1365425,"decoded":232,"drawn":250,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":137,"unpacked":230,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":210,"late":649,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1618674,"decoded":165,"drawn":183,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":57,"unpacked":164,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":2,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":211,"late":653,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1349130,"decoded":232,"drawn":250,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":138,"unpacked":231,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":232,"late":626,"responses":40,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":865413,"decoded":248,"drawn":290,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":247,"unpacked":248,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":205,"late":644,"responses":7,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":15541,"decoded":52,"drawn":75,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":51,"unpacked":52,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":209,"late":653,"responses":9,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":45808,"decoded":91,"drawn":113,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":71,"unpacked":90,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":202,"late":649,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":670,"decoded":93,"drawn":129,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":91,"unpacked":92,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":206,"late":640,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":426,"decoded":78,"drawn":99,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":77,"unpacked":78,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":206,"late":646,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":233,"decoded":96,"drawn":113,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":95,"unpacked":95,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":207,"late":650,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":43861,"decoded":84,"drawn":114,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":83,"unpacked":84,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":208,"late":650,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":17099,"decoded":60,"drawn":84,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":59,"unpacked":60,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":199,"late":636,"responses":47,"covered":1,"whole":0,"exact":44,"sweep":0,"wait":0,"requestAt":-1,"payload":1644923,"decoded":155,"drawn":174,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":95,"unpacked":154,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":207,"late":651,"responses":25,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1902012,"decoded":566,"drawn":585,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":466,"unpacked":565,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":210,"late":642,"responses":44,"covered":1,"whole":0,"exact":23,"sweep":0,"wait":0,"requestAt":-1,"payload":2057372,"decoded":462,"drawn":483,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":354,"unpacked":460,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":206,"late":648,"responses":43,"covered":1,"whole":0,"exact":22,"sweep":0,"wait":0,"requestAt":-1,"payload":1890155,"decoded":678,"drawn":699,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":563,"unpacked":677,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":198,"late":631,"responses":86,"covered":1,"whole":0,"exact":64,"sweep":0,"wait":0,"requestAt":-1,"payload":1612486,"decoded":524,"drawn":544,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":414,"unpacked":522,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":196,"late":629,"responses":119,"covered":1,"whole":0,"exact":107,"sweep":0,"wait":0,"requestAt":-1,"payload":73527,"decoded":68,"drawn":96,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":67,"unpacked":68,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":210,"late":648,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":248,"decoded":82,"drawn":119,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":82,"unpacked":82,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":206,"late":653,"responses":9,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":3577,"decoded":60,"drawn":85,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":59,"unpacked":60,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":208,"late":650,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":802,"decoded":108,"drawn":125,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":107,"unpacked":108,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":202,"late":640,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":219,"decoded":89,"drawn":106,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":88,"unpacked":89,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":208,"late":651,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":35695,"decoded":107,"drawn":125,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":107,"unpacked":107,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":207,"late":657,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":16019,"decoded":54,"drawn":79,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":53,"unpacked":54,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":197,"late":627,"responses":41,"covered":1,"whole":0,"exact":38,"sweep":0,"wait":0,"requestAt":-1,"payload":1989233,"decoded":158,"drawn":177,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":70,"unpacked":157,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":206,"late":642,"responses":42,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":2095017,"decoded":594,"drawn":613,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":489,"unpacked":593,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":209,"late":648,"responses":48,"covered":1,"whole":0,"exact":13,"sweep":0,"wait":0,"requestAt":-1,"payload":1934370,"decoded":699,"drawn":721,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":582,"unpacked":697,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":198,"late":629,"responses":40,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":2139757,"decoded":711,"drawn":730,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":592,"unpacked":709,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":209,"late":640,"responses":33,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":930993,"decoded":387,"drawn":420,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":387,"unpacked":387,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":206,"late":656,"responses":7,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":23565,"decoded":73,"drawn":98,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":72,"unpacked":73,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":203,"late":637,"responses":9,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":70175,"decoded":63,"drawn":100,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":50,"unpacked":63,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":208,"late":642,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1390,"decoded":101,"drawn":137,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":100,"unpacked":101,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":200,"late":644,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":154,"decoded":94,"drawn":112,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":94,"unpacked":94,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":204,"late":638,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":234,"decoded":83,"drawn":100,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":82,"unpacked":83,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":207,"late":650,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":62828,"decoded":73,"drawn":91,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":73,"unpacked":73,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":206,"late":654,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":20226,"decoded":47,"drawn":68,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":46,"unpacked":47,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":204,"late":640,"responses":44,"covered":1,"whole":0,"exact":41,"sweep":0,"wait":0,"requestAt":-1,"payload":2183509,"decoded":84,"drawn":103,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":42,"unpacked":83,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":206,"late":640,"responses":35,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":2276426,"decoded":604,"drawn":622,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":500,"unpacked":603,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":211,"late":652,"responses":42,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":2053694,"decoded":720,"drawn":738,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":619,"unpacked":719,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":204,"late":633,"responses":41,"covered":1,"whole":0,"exact":20,"sweep":0,"wait":0,"requestAt":-1,"payload":2180729,"decoded":563,"drawn":582,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":462,"unpacked":562,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":203,"late":641,"responses":46,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1623499,"decoded":715,"drawn":754,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":715,"unpacked":715,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":205,"late":641,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":14895,"decoded":51,"drawn":80,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":51,"unpacked":51,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":202,"late":646,"responses":8,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":28712,"decoded":81,"drawn":114,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":60,"unpacked":80,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":203,"late":644,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1165,"decoded":99,"drawn":135,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":99,"unpacked":99,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":207,"late":653,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":144,"decoded":97,"drawn":115,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":96,"unpacked":97,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":203,"late":639,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":202,"decoded":80,"drawn":98,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":79,"unpacked":80,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":212,"late":658,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":26322,"decoded":81,"drawn":98,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":80,"unpacked":81,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":209,"late":657,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":14582,"decoded":68,"drawn":99,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":67,"unpacked":68,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":195,"late":633,"responses":50,"covered":1,"whole":0,"exact":47,"sweep":0,"wait":0,"requestAt":-1,"payload":1785235,"decoded":162,"drawn":180,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":75,"unpacked":161,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":211,"late":644,"responses":30,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1842556,"decoded":824,"drawn":842,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":716,"unpacked":822,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":201,"late":638,"responses":52,"covered":1,"whole":0,"exact":8,"sweep":0,"wait":0,"requestAt":-1,"payload":2114945,"decoded":721,"drawn":740,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":608,"unpacked":719,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":3,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":206,"late":650,"responses":46,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":1646203,"decoded":619,"drawn":637,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":516,"unpacked":617,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":236,"late":631,"responses":24,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":763253,"decoded":221,"drawn":248,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":201,"unpacked":220,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":204,"late":646,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1100,"decoded":96,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":96,"unpacked":96,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":202,"late":644,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":86,"decoded":80,"drawn":100,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":79,"unpacked":80,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":202,"late":644,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":596,"decoded":89,"drawn":126,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":88,"unpacked":89,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":205,"late":643,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":150,"decoded":82,"drawn":100,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":82,"unpacked":82,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":208,"late":645,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":42408,"decoded":87,"drawn":105,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":87,"unpacked":87,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":206,"late":644,"responses":6,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":16141,"decoded":58,"drawn":90,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":58,"unpacked":58,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":202,"late":636,"responses":12,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":46208,"decoded":70,"drawn":89,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":58,"unpacked":69,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":202,"late":637,"responses":37,"covered":1,"whole":0,"exact":37,"sweep":0,"wait":0,"requestAt":-1,"payload":2193457,"decoded":153,"drawn":171,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":57,"unpacked":151,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":210,"late":646,"responses":22,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2014403,"decoded":416,"drawn":435,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":313,"unpacked":414,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":208,"late":647,"responses":35,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":2011170,"decoded":657,"drawn":678,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":557,"unpacked":656,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":206,"late":648,"responses":47,"covered":1,"whole":0,"exact":17,"sweep":0,"wait":0,"requestAt":-1,"payload":2111449,"decoded":610,"drawn":629,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":506,"unpacked":609,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":202,"late":635,"responses":47,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":1840968,"decoded":648,"drawn":668,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":538,"unpacked":647,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":202,"late":638,"responses":12,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":57097,"decoded":128,"drawn":150,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":99,"unpacked":127,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":205,"late":648,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":1652,"decoded":35,"drawn":68,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":35,"unpacked":35,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":205,"late":639,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":584,"decoded":99,"drawn":156,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":98,"unpacked":99,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":203,"late":646,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":137,"decoded":79,"drawn":97,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":79,"unpacked":79,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":205,"late":644,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":35264,"decoded":76,"drawn":94,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":75,"unpacked":76,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":199,"late":645,"responses":7,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":17262,"decoded":71,"drawn":99,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":71,"unpacked":71,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":203,"late":643,"responses":12,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":38863,"decoded":78,"drawn":97,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":65,"unpacked":77,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":196,"late":630,"responses":36,"covered":1,"whole":0,"exact":36,"sweep":0,"wait":0,"requestAt":-1,"payload":1926367,"decoded":188,"drawn":206,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":66,"unpacked":187,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":203,"late":643,"responses":46,"covered":1,"whole":0,"exact":20,"sweep":0,"wait":0,"requestAt":-1,"payload":1962316,"decoded":538,"drawn":556,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":477,"unpacked":536,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":200,"late":638,"responses":26,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2013417,"decoded":536,"drawn":557,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":423,"unpacked":534,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":194,"late":628,"responses":35,"covered":1,"whole":0,"exact":31,"sweep":0,"wait":0,"requestAt":-1,"payload":1930248,"decoded":372,"drawn":394,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":329,"unpacked":371,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":203,"late":639,"responses":31,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":1985162,"decoded":543,"drawn":562,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":438,"unpacked":542,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":197,"late":639,"responses":12,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":84764,"decoded":114,"drawn":135,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":86,"unpacked":113,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":208,"late":644,"responses":3,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":145,"decoded":92,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":91,"unpacked":92,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":209,"late":657,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":580,"decoded":81,"drawn":118,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":80,"unpacked":81,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":206,"late":639,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":132,"decoded":82,"drawn":100,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":81,"unpacked":82,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":199,"late":647,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":57874,"decoded":73,"drawn":91,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":73,"unpacked":73,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":204,"late":654,"responses":8,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":21122,"decoded":51,"drawn":73,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":50,"unpacked":50,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":200,"late":630,"responses":11,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":59163,"decoded":43,"drawn":80,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":42,"unpacked":43,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":197,"late":633,"responses":33,"covered":1,"whole":0,"exact":33,"sweep":0,"wait":0,"requestAt":-1,"payload":1999618,"decoded":164,"drawn":185,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":69,"unpacked":163,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":205,"late":647,"responses":41,"covered":1,"whole":0,"exact":20,"sweep":0,"wait":0,"requestAt":-1,"payload":2182631,"decoded":501,"drawn":520,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":384,"unpacked":500,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":207,"late":639,"responses":40,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":2210449,"decoded":679,"drawn":698,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":577,"unpacked":677,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":199,"late":637,"responses":42,"covered":1,"whole":0,"exact":21,"sweep":0,"wait":0,"requestAt":-1,"payload":2224693,"decoded":538,"drawn":556,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":438,"unpacked":536,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":202,"late":640,"responses":38,"covered":1,"whole":0,"exact":17,"sweep":0,"wait":0,"requestAt":-1,"payload":2097832,"decoded":571,"drawn":590,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":464,"unpacked":570,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":203,"late":631,"responses":4,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":458,"decoded":96,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":95,"unpacked":96,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":206,"late":628,"responses":121,"covered":1,"whole":0,"exact":120,"sweep":0,"wait":0,"requestAt":-1,"payload":21501,"decoded":85,"drawn":102,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":84,"unpacked":85,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":205,"late":642,"responses":32,"covered":1,"whole":0,"exact":17,"sweep":0,"wait":0,"requestAt":-1,"payload":5225,"decoded":51,"drawn":83,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":50,"unpacked":51,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":173,"late":654,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":134,"decoded":69,"drawn":87,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":68,"unpacked":69,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":200,"late":646,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":29254,"decoded":57,"drawn":83,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":56,"unpacked":57,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":173,"late":644,"responses":12,"covered":1,"whole":0,"exact":8,"sweep":0,"wait":0,"requestAt":-1,"payload":30537,"decoded":65,"drawn":101,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":64,"unpacked":65,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":206,"late":641,"responses":9,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":29328,"decoded":71,"drawn":90,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":60,"unpacked":71,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":204,"late":642,"responses":37,"covered":1,"whole":0,"exact":37,"sweep":0,"wait":0,"requestAt":-1,"payload":2047556,"decoded":164,"drawn":185,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":68,"unpacked":163,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":202,"late":642,"responses":53,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":1559628,"decoded":892,"drawn":911,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0,"header":780,"unpacked":891,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":201,"late":635,"responses":44,"covered":1,"whole":0,"exact":22,"sweep":0,"wait":0,"requestAt":-1,"payload":2208332,"decoded":506,"drawn":525,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":404,"unpacked":505,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512},
+    {"round":4,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":209,"late":651,"responses":47,"covered":1,"whole":0,"exact":20,"sweep":0,"wait":0,"requestAt":-1,"payload":1753607,"decoded":524,"drawn":543,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0,"header":417,"unpacked":523,"glyph":1,"koreanDiff":0,"asciiDiff":0,"lostInk":0,"lumaError":4512}
+   ],
+   "variant": "mvs-paced",
+   "session": {
+    "source": "macOS",
+    "target": "Windows Home",
+    "points": [
+     2560,
+     1440
+    ],
+    "pixels": [
+     5120,
+     2880
+    ],
+    "format": "MVS preferred, RGB565 Zlib/Raw fallback. Pull then push, 100ms requested",
+    "securityType": 33,
+    "encryptedStream": 1103,
+    "credentialsSubmitted": 1,
+    "logins": 1,
+    "readOnly": true,
+    "filesOnMac": 0,
+    "fastPixels": true,
+    "avx2": true,
+    "requestedIntervalMs": 100,
+    "mask": {
+     "width": 320,
+     "height": 24,
+     "koreanInk": 371,
+     "asciiInk": 316,
+     "pixels": 7296
+    }
+   },
+   "checks": {
+    "notShown": 48,
+    "incompleteCoverage": 40,
+    "noExactDespiteCoverage": 7,
+    "lateDraw": 4,
+    "decodeWithoutDraw": 0,
+    "remainingRemotePids": 0,
+    "remainingRemoteConnections": 0,
+    "remainingViewers": 0
+   },
+   "order": "AABB",
+   "deadlineMs": 850,
+   "readOnly": true,
+   "purePush": false
+  }
+ ]
+}

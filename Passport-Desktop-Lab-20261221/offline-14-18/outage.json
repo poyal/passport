@@ -1,0 +1,102 @@
+[
+  {
+    "side": "screen",
+    "seconds": 1,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 1007,
+    "backlog": 0
+  },
+  {
+    "side": "screen",
+    "seconds": 3,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 3010,
+    "backlog": 0
+  },
+  {
+    "side": "screen",
+    "seconds": 5,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 5012,
+    "backlog": 0
+  },
+  {
+    "side": "screen",
+    "seconds": 10,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 10002,
+    "backlog": 0
+  },
+  {
+    "side": "screen",
+    "seconds": 20,
+    "same": false,
+    "links": 2,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 20021,
+    "backlog": 0
+  },
+  {
+    "side": "request",
+    "seconds": 1,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 1008,
+    "backlog": 0
+  },
+  {
+    "side": "request",
+    "seconds": 3,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 3010,
+    "backlog": 0
+  },
+  {
+    "side": "request",
+    "seconds": 5,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 5013,
+    "backlog": 0
+  },
+  {
+    "side": "request",
+    "seconds": 10,
+    "same": true,
+    "links": 1,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 10003,
+    "backlog": 0
+  },
+  {
+    "side": "request",
+    "seconds": 20,
+    "same": false,
+    "links": 2,
+    "discarded": 1,
+    "keys": 1,
+    "elapsedMs": 20022,
+    "backlog": 0
+  }
+]

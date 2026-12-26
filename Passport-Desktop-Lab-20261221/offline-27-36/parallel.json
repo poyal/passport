@@ -1,0 +1,36 @@
+{
+  "engine": "159.0.4402.78",
+  "w": 3840,
+  "h": 2160,
+  "count": 36,
+  "trials": [
+    {
+      "workers": 1,
+      "streams": 2,
+      "total": 72,
+      "ms": 1424,
+      "perStreamFPS": 25.3
+    },
+    {
+      "workers": 2,
+      "streams": 2,
+      "total": 72,
+      "ms": 1449,
+      "perStreamFPS": 24.8
+    },
+    {
+      "workers": 2,
+      "streams": 2,
+      "total": 72,
+      "ms": 1412,
+      "perStreamFPS": 25.5
+    },
+    {
+      "workers": 1,
+      "streams": 2,
+      "total": 72,
+      "ms": 1513,
+      "perStreamFPS": 23.8
+    }
+  ]
+}

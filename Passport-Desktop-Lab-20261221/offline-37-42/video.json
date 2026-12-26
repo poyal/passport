@@ -1,0 +1,1213 @@
+{
+  "engine": "159.0.4402.78",
+  "width": 3840,
+  "height": 2160,
+  "seconds": 6,
+  "fps": 30,
+  "workloads": [
+    {
+      "info": {
+        "kind": "motion",
+        "bytes": 4427354,
+        "encodeMs": 2818.2,
+        "keys": 4
+      },
+      "profile": [
+        {
+          "mode": "decode",
+          "seen": 60,
+          "ms": 345.6,
+          "fps": 173.61,
+          "submitToOutput": {
+            "n": 60,
+            "median": 7,
+            "p95": 26.1,
+            "max": 48.3,
+            "aboveBudget": 2
+          },
+          "draw": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "mode": "direct",
+          "seen": 60,
+          "ms": 1252.8,
+          "fps": 47.89,
+          "submitToOutput": {
+            "n": 60,
+            "median": 25,
+            "p95": 32.6,
+            "max": 37.4,
+            "aboveBudget": 2
+          },
+          "draw": {
+            "n": 60,
+            "median": 16.1,
+            "p95": 22.5,
+            "max": 25.3,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 40.6,
+            "p95": 51.3,
+            "max": 53.8,
+            "aboveBudget": 52
+          }
+        },
+        {
+          "mode": "copy",
+          "seen": 60,
+          "ms": 2734,
+          "fps": 21.95,
+          "submitToOutput": {
+            "n": 60,
+            "median": 51,
+            "p95": 72.9,
+            "max": 81.2,
+            "aboveBudget": 59
+          },
+          "draw": {
+            "n": 60,
+            "median": 17.5,
+            "p95": 24.4,
+            "max": 30.2,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 60,
+            "median": 19.1,
+            "p95": 23.5,
+            "max": 28.8,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.3,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 90.4,
+            "p95": 105.1,
+            "max": 126.5,
+            "aboveBudget": 60
+          }
+        },
+        {
+          "mode": "copy",
+          "seen": 60,
+          "ms": 2794.6,
+          "fps": 21.47,
+          "submitToOutput": {
+            "n": 60,
+            "median": 52.7,
+            "p95": 67.2,
+            "max": 77.2,
+            "aboveBudget": 59
+          },
+          "draw": {
+            "n": 60,
+            "median": 18.5,
+            "p95": 24.6,
+            "max": 28.1,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 60,
+            "median": 19.5,
+            "p95": 24.7,
+            "max": 27,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 91.7,
+            "p95": 107.6,
+            "max": 114.8,
+            "aboveBudget": 60
+          }
+        },
+        {
+          "mode": "direct",
+          "seen": 60,
+          "ms": 1466.8,
+          "fps": 40.91,
+          "submitToOutput": {
+            "n": 60,
+            "median": 27.2,
+            "p95": 42.2,
+            "max": 49.2,
+            "aboveBudget": 12
+          },
+          "draw": {
+            "n": 60,
+            "median": 18.3,
+            "p95": 25.4,
+            "max": 28.7,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 47.5,
+            "p95": 62.8,
+            "max": 75,
+            "aboveBudget": 59
+          }
+        },
+        {
+          "mode": "decode",
+          "seen": 60,
+          "ms": 295.4,
+          "fps": 203.11,
+          "submitToOutput": {
+            "n": 60,
+            "median": 7.4,
+            "p95": 16,
+            "max": 21.5,
+            "aboveBudget": 0
+          },
+          "draw": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "policy": "both",
+          "turns": false,
+          "total": 180,
+          "ms": 7524.6,
+          "shown": 180,
+          "hidden": 180,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 6,
+          "visibleFPS": 23.92,
+          "firstMs": 38.4,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 649.13,
+            "p95": 1423.83,
+            "max": 1555.43,
+            "aboveBudget": 180
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 20.1,
+            "p95": 27.1,
+            "max": 31,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 41,
+            "p95": 53.4,
+            "max": 67.8,
+            "aboveBudget": 178
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 50.1,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 28.3,
+            "p95": 44.2,
+            "max": 53.33,
+            "aboveBudget": 47
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.6,
+            "p95": 23.4,
+            "max": 28.1,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 31.9,
+            "p95": 48.9,
+            "max": 54,
+            "aboveBudget": 78
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "park",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 180,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 40.8,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 25.93,
+            "p95": 37,
+            "max": 42.27,
+            "aboveBudget": 28
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.2,
+            "p95": 24.1,
+            "max": 28.5,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 33,
+            "p95": 46,
+            "max": 51.1,
+            "aboveBudget": 85
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "park",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 180,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 39.2,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 27.93,
+            "p95": 42.27,
+            "max": 59.5,
+            "aboveBudget": 45
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.4,
+            "p95": 26.2,
+            "max": 30.5,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 31.8,
+            "p95": 49.2,
+            "max": 56.9,
+            "aboveBudget": 76
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 39,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 26.6,
+            "p95": 38.77,
+            "max": 48.27,
+            "aboveBudget": 34
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.2,
+            "p95": 24.1,
+            "max": 27.3,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 32.2,
+            "p95": 46.9,
+            "max": 55.2,
+            "aboveBudget": 83
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "both",
+          "turns": false,
+          "total": 180,
+          "ms": 7481,
+          "shown": 180,
+          "hidden": 180,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 6,
+          "visibleFPS": 24.06,
+          "firstMs": 64.6,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 539.73,
+            "p95": 1388.63,
+            "max": 1490.93,
+            "aboveBudget": 180
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 19.6,
+            "p95": 27.1,
+            "max": 32,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 40.3,
+            "p95": 52.5,
+            "max": 58.1,
+            "aboveBudget": 173
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": true,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 46.2,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 26.63,
+            "p95": 41.97,
+            "max": 53.1,
+            "aboveBudget": 42
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 17.4,
+            "p95": 22.7,
+            "max": 30,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 31.8,
+            "p95": 49,
+            "max": 64,
+            "aboveBudget": 79
+          },
+          "switchMs": {
+            "n": 2,
+            "median": 23.6,
+            "p95": 26,
+            "max": 26,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "park",
+          "turns": true,
+          "total": 180,
+          "ms": 6000,
+          "shown": 171,
+          "hidden": 0,
+          "decoded": 171,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 9,
+          "maxQueue": 1,
+          "visibleFPS": 28.5,
+          "firstMs": 36.7,
+          "arrivalToMarker": {
+            "n": 171,
+            "median": 26.07,
+            "p95": 37.93,
+            "max": 50.27,
+            "aboveBudget": 23
+          },
+          "drawToMarker": {
+            "n": 171,
+            "median": 17.5,
+            "p95": 24.1,
+            "max": 31.9,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 170,
+            "median": 33,
+            "p95": 46.6,
+            "max": 301.6,
+            "aboveBudget": 84
+          },
+          "switchMs": {
+            "n": 2,
+            "median": 48.8,
+            "p95": 290.2,
+            "max": 290.2,
+            "aboveBudget": 2
+          }
+        }
+      ]
+    },
+    {
+      "info": {
+        "kind": "text",
+        "bytes": 2153460,
+        "encodeMs": 1996.6,
+        "keys": 4
+      },
+      "profile": [
+        {
+          "mode": "decode",
+          "seen": 60,
+          "ms": 334.6,
+          "fps": 179.32,
+          "submitToOutput": {
+            "n": 60,
+            "median": 8.1,
+            "p95": 24.2,
+            "max": 34.6,
+            "aboveBudget": 1
+          },
+          "draw": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "mode": "direct",
+          "seen": 60,
+          "ms": 1563.8,
+          "fps": 38.37,
+          "submitToOutput": {
+            "n": 60,
+            "median": 29.8,
+            "p95": 39.9,
+            "max": 55.8,
+            "aboveBudget": 18
+          },
+          "draw": {
+            "n": 60,
+            "median": 20.2,
+            "p95": 28,
+            "max": 32.5,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.1,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 52.4,
+            "p95": 64.8,
+            "max": 73.6,
+            "aboveBudget": 59
+          }
+        },
+        {
+          "mode": "copy",
+          "seen": 60,
+          "ms": 2613.1,
+          "fps": 22.96,
+          "submitToOutput": {
+            "n": 60,
+            "median": 49.2,
+            "p95": 57.7,
+            "max": 74.7,
+            "aboveBudget": 59
+          },
+          "draw": {
+            "n": 60,
+            "median": 17.1,
+            "p95": 22.2,
+            "max": 28.6,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 60,
+            "median": 18.2,
+            "p95": 22.6,
+            "max": 25.3,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 86.6,
+            "p95": 96.9,
+            "max": 113.7,
+            "aboveBudget": 60
+          }
+        },
+        {
+          "mode": "copy",
+          "seen": 60,
+          "ms": 2605.1,
+          "fps": 23.03,
+          "submitToOutput": {
+            "n": 60,
+            "median": 50.4,
+            "p95": 59.8,
+            "max": 63.8,
+            "aboveBudget": 59
+          },
+          "draw": {
+            "n": 60,
+            "median": 17.1,
+            "p95": 22.3,
+            "max": 26.3,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 60,
+            "median": 18.7,
+            "p95": 22.2,
+            "max": 24,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 86.8,
+            "p95": 95.3,
+            "max": 98.1,
+            "aboveBudget": 60
+          }
+        },
+        {
+          "mode": "direct",
+          "seen": 60,
+          "ms": 1346.1,
+          "fps": 44.57,
+          "submitToOutput": {
+            "n": 60,
+            "median": 24.6,
+            "p95": 33.4,
+            "max": 49.1,
+            "aboveBudget": 4
+          },
+          "draw": {
+            "n": 60,
+            "median": 17.5,
+            "p95": 23.9,
+            "max": 27.9,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 60,
+            "median": 0,
+            "p95": 0.1,
+            "max": 0.2,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 60,
+            "median": 43.5,
+            "p95": 52.1,
+            "max": 66.8,
+            "aboveBudget": 60
+          }
+        },
+        {
+          "mode": "decode",
+          "seen": 60,
+          "ms": 262.2,
+          "fps": 228.83,
+          "submitToOutput": {
+            "n": 60,
+            "median": 7.2,
+            "p95": 15.3,
+            "max": 21.4,
+            "aboveBudget": 0
+          },
+          "draw": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "copy": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "read": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          },
+          "submitToMarker": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "policy": "both",
+          "turns": false,
+          "total": 180,
+          "ms": 6870,
+          "shown": 180,
+          "hidden": 180,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 6,
+          "visibleFPS": 26.2,
+          "firstMs": 36.7,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 472.13,
+            "p95": 841.63,
+            "max": 876.63,
+            "aboveBudget": 180
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.4,
+            "p95": 23.1,
+            "max": 28.7,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 37.6,
+            "p95": 44.2,
+            "max": 53.9,
+            "aboveBudget": 170
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": false,
+          "total": 180,
+          "ms": 6014.9,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 29.93,
+          "firstMs": 45,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 27.17,
+            "p95": 43.17,
+            "max": 53.23,
+            "aboveBudget": 30
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.4,
+            "p95": 24.6,
+            "max": 27.9,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 33.3,
+            "p95": 46.5,
+            "max": 57.4,
+            "aboveBudget": 88
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "park",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 180,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 56.9,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 25.33,
+            "p95": 36.17,
+            "max": 62.57,
+            "aboveBudget": 21
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.2,
+            "p95": 25.1,
+            "max": 31.6,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 32.7,
+            "p95": 45,
+            "max": 51.6,
+            "aboveBudget": 86
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "park",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 180,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 43.1,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 25.13,
+            "p95": 37.43,
+            "max": 43.73,
+            "aboveBudget": 28
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.4,
+            "p95": 24.5,
+            "max": 29.8,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 32.7,
+            "p95": 49.3,
+            "max": 56.2,
+            "aboveBudget": 82
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": false,
+          "total": 180,
+          "ms": 6000,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 30,
+          "firstMs": 37.8,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 27.73,
+            "p95": 48.37,
+            "max": 67.37,
+            "aboveBudget": 49
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 18.4,
+            "p95": 24.8,
+            "max": 31.3,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 31.9,
+            "p95": 48.6,
+            "max": 61.5,
+            "aboveBudget": 79
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "both",
+          "turns": false,
+          "total": 180,
+          "ms": 7865,
+          "shown": 180,
+          "hidden": 180,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 6,
+          "visibleFPS": 22.89,
+          "firstMs": 45.2,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 680.03,
+            "p95": 1769.53,
+            "max": 1871.53,
+            "aboveBudget": 180
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 21.2,
+            "p95": 28.1,
+            "max": 30.3,
+            "aboveBudget": 0
+          },
+          "spacing": {
+            "n": 179,
+            "median": 42.1,
+            "p95": 54.9,
+            "max": 59.3,
+            "aboveBudget": 176
+          },
+          "switchMs": {
+            "n": 0,
+            "median": 0,
+            "p95": 0,
+            "max": 0,
+            "aboveBudget": 0
+          }
+        },
+        {
+          "policy": "visible",
+          "turns": true,
+          "total": 180,
+          "ms": 6011.7,
+          "shown": 180,
+          "hidden": 0,
+          "decoded": 360,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 0,
+          "maxQueue": 1,
+          "visibleFPS": 29.94,
+          "firstMs": 50.7,
+          "arrivalToMarker": {
+            "n": 180,
+            "median": 35.77,
+            "p95": 56.4,
+            "max": 65.2,
+            "aboveBudget": 112
+          },
+          "drawToMarker": {
+            "n": 180,
+            "median": 22.7,
+            "p95": 29.5,
+            "max": 39.8,
+            "aboveBudget": 2
+          },
+          "spacing": {
+            "n": 179,
+            "median": 32,
+            "p95": 47,
+            "max": 51.7,
+            "aboveBudget": 72
+          },
+          "switchMs": {
+            "n": 2,
+            "median": 32.5,
+            "p95": 38.1,
+            "max": 38.1,
+            "aboveBudget": 1
+          }
+        },
+        {
+          "policy": "park",
+          "turns": true,
+          "total": 180,
+          "ms": 6000,
+          "shown": 171,
+          "hidden": 0,
+          "decoded": 171,
+          "skipped": 0,
+          "stale": 0,
+          "waitingForKey": 9,
+          "maxQueue": 2,
+          "visibleFPS": 28.5,
+          "firstMs": 50,
+          "arrivalToMarker": {
+            "n": 171,
+            "median": 31.83,
+            "p95": 50.17,
+            "max": 72.53,
+            "aboveBudget": 73
+          },
+          "drawToMarker": {
+            "n": 171,
+            "median": 22.3,
+            "p95": 30.4,
+            "max": 37.8,
+            "aboveBudget": 3
+          },
+          "spacing": {
+            "n": 170,
+            "median": 31.3,
+            "p95": 49.1,
+            "max": 311.5,
+            "aboveBudget": 69
+          },
+          "switchMs": {
+            "n": 2,
+            "median": 72.4,
+            "p95": 301.8,
+            "max": 301.8,
+            "aboveBudget": 2
+          }
+        }
+      ]
+    }
+  ]
+}

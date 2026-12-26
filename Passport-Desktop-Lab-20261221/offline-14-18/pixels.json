@@ -1,0 +1,491 @@
+{
+  "transactions": [
+    {
+      "kind": "text",
+      "n": 0,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 8294416,
+      "ms": 44.74,
+      "firstByteMs": 15.9,
+      "blitMs": 1.63,
+      "drawMs": 9.92,
+      "cpuCombinedMs": 78,
+      "peakBytes": [
+        4358144,
+        8294416,
+        8294416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 64,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 491552,
+      "ms": 4.01,
+      "firstByteMs": 1.84,
+      "blitMs": 0.8,
+      "drawMs": 0.9,
+      "cpuCombinedMs": 16,
+      "peakBytes": [
+        491552,
+        491552,
+        491552
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 128,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 491552,
+      "ms": 2.69,
+      "firstByteMs": 1.17,
+      "blitMs": 0.71,
+      "drawMs": 0.53,
+      "cpuCombinedMs": 0,
+      "peakBytes": [
+        491552,
+        491552,
+        491552
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 192,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 491552,
+      "ms": 2.95,
+      "firstByteMs": 1.2,
+      "blitMs": 0.71,
+      "drawMs": 0.57,
+      "cpuCombinedMs": 0,
+      "peakBytes": [
+        491552,
+        491552,
+        491552
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 1,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 8294416,
+      "ms": 36.35,
+      "firstByteMs": 13.12,
+      "blitMs": 0.84,
+      "drawMs": 6.91,
+      "cpuCombinedMs": 31,
+      "peakBytes": [
+        5128192,
+        8294416,
+        8294416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 2,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 8294416,
+      "ms": 28.98,
+      "firstByteMs": 11.05,
+      "blitMs": 0.83,
+      "drawMs": 5,
+      "cpuCombinedMs": 32,
+      "peakBytes": [
+        5701632,
+        8294416,
+        8294416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 3,
+      "size": "FHD",
+      "limited": false,
+      "bytes": 8294416,
+      "ms": 30.77,
+      "firstByteMs": 11.11,
+      "blitMs": 0.55,
+      "drawMs": 5.73,
+      "cpuCombinedMs": 94,
+      "peakBytes": [
+        5128192,
+        8294416,
+        8294416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "text",
+      "n": 0,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 152.05,
+      "firstByteMs": 60.16,
+      "blitMs": 6.61,
+      "drawMs": 38.98,
+      "cpuCombinedMs": 156,
+      "peakBytes": [
+        6258688,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 64,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 983072,
+      "ms": 7.94,
+      "firstByteMs": 3.34,
+      "blitMs": 2.7,
+      "drawMs": 2.3,
+      "cpuCombinedMs": 15,
+      "peakBytes": [
+        983072,
+        983072,
+        983072
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 128,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 983072,
+      "ms": 6.27,
+      "firstByteMs": 1.76,
+      "blitMs": 2.69,
+      "drawMs": 0.9,
+      "cpuCombinedMs": 0,
+      "peakBytes": [
+        983072,
+        983072,
+        983072
+      ],
+      "exact": true
+    },
+    {
+      "kind": "copy",
+      "n": 192,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 983072,
+      "ms": 10.57,
+      "firstByteMs": 3.75,
+      "blitMs": 4.33,
+      "drawMs": 2.16,
+      "cpuCombinedMs": 78,
+      "peakBytes": [
+        983072,
+        983072,
+        983072
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 1,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 130.51,
+      "firstByteMs": 48.12,
+      "blitMs": 2.66,
+      "drawMs": 22.15,
+      "cpuCombinedMs": 126,
+      "peakBytes": [
+        6307840,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 2,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 128.74,
+      "firstByteMs": 49.59,
+      "blitMs": 2.96,
+      "drawMs": 28.02,
+      "cpuCombinedMs": 156,
+      "peakBytes": [
+        6438912,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 3,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 112.65,
+      "firstByteMs": 40.94,
+      "blitMs": 2.38,
+      "drawMs": 20.23,
+      "cpuCombinedMs": 125,
+      "peakBytes": [
+        6602752,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 4,
+      "size": "UHD",
+      "limited": true,
+      "bytes": 33177616,
+      "ms": 1506.69,
+      "firstByteMs": 125.39,
+      "blitMs": 2.63,
+      "drawMs": 22.53,
+      "cpuCombinedMs": 156,
+      "peakBytes": [
+        671744,
+        2949120,
+        25427968
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 5,
+      "size": "UHD",
+      "limited": true,
+      "bytes": 33177616,
+      "ms": 1506.36,
+      "firstByteMs": 126.8,
+      "blitMs": 2.57,
+      "drawMs": 19.22,
+      "cpuCombinedMs": 250,
+      "peakBytes": [
+        606208,
+        2949120,
+        25346048
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 6,
+      "size": "HD",
+      "limited": true,
+      "bytes": 3686416,
+      "ms": 316.43,
+      "firstByteMs": 114.37,
+      "blitMs": 0.77,
+      "drawMs": 2.71,
+      "cpuCombinedMs": 15,
+      "peakBytes": [
+        458752,
+        2572304,
+        3686416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 7,
+      "size": "HD",
+      "limited": true,
+      "bytes": 3686416,
+      "ms": 314.67,
+      "firstByteMs": 112.46,
+      "blitMs": 0.32,
+      "drawMs": 2.21,
+      "cpuCombinedMs": 47,
+      "peakBytes": [
+        458752,
+        2621440,
+        3686416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 8,
+      "size": "HD",
+      "limited": true,
+      "bytes": 3686416,
+      "ms": 315.74,
+      "firstByteMs": 113.31,
+      "blitMs": 0.59,
+      "drawMs": 2.07,
+      "cpuCombinedMs": 32,
+      "peakBytes": [
+        458752,
+        2637840,
+        3686416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "text",
+      "n": 0,
+      "size": "UHD",
+      "limited": true,
+      "bytes": 33177616,
+      "ms": 1518.97,
+      "firstByteMs": 133.8,
+      "blitMs": 7.14,
+      "drawMs": 31.14,
+      "cpuCombinedMs": 203,
+      "peakBytes": [
+        671744,
+        2949120,
+        25559040
+      ],
+      "exact": true
+    },
+    {
+      "kind": "motion",
+      "n": 8,
+      "size": "HD",
+      "limited": true,
+      "bytes": 3686416,
+      "ms": 300.28,
+      "firstByteMs": 98.86,
+      "blitMs": 0.74,
+      "drawMs": 2.85,
+      "cpuCombinedMs": 15,
+      "peakBytes": [
+        524288,
+        2637840,
+        3686416
+      ],
+      "exact": true
+    },
+    {
+      "kind": "zrle",
+      "n": 0,
+      "size": "UHD",
+      "limited": true,
+      "bytes": 917238,
+      "ms": 364.8,
+      "firstByteMs": 233.27,
+      "blitMs": 96.55,
+      "drawMs": 130.03,
+      "cpuCombinedMs": 282,
+      "peakBytes": [
+        458752,
+        917238,
+        917238
+      ],
+      "exact": true
+    },
+    {
+      "kind": "text",
+      "n": 0,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 124.62,
+      "firstByteMs": 48.89,
+      "blitMs": 2.95,
+      "drawMs": 30.7,
+      "cpuCombinedMs": 125,
+      "peakBytes": [
+        6684672,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    },
+    {
+      "kind": "text",
+      "n": 0,
+      "size": "UHD",
+      "limited": false,
+      "bytes": 33177616,
+      "ms": 153.18,
+      "firstByteMs": 58.43,
+      "blitMs": 3.07,
+      "drawMs": 33.3,
+      "cpuCombinedMs": 141,
+      "peakBytes": [
+        5357568,
+        33177616,
+        33177616
+      ],
+      "exact": true
+    }
+  ],
+  "events": [
+    {
+      "event": "resize",
+      "target": "FHD",
+      "applied": "FHD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "UHD",
+      "applied": "UHD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "HD",
+      "applied": "HD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "UHD",
+      "applied": "UHD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "HD",
+      "applied": "HD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "UHD",
+      "applied": "UHD",
+      "denied": false
+    },
+    {
+      "event": "resize",
+      "target": "HD",
+      "applied": "UHD",
+      "denied": true
+    }
+  ],
+  "policy": {
+    "idleMs": 650,
+    "restoreMs": 2224.48,
+    "compressedRestoreMs": 1059.56,
+    "hiddenRequestsSuppressed": 60,
+    "replacedPendingRefresh": 99,
+    "controlCount": 24,
+    "frames": 24,
+    "deniedRetained": "UHD"
+  },
+  "peakRssMiB": 350.89
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Passport · 44차 정지 화면 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f4;color:#17383c;font:16px/1.74 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1040px;padding:25px;margin:auto}nav,footer,section,header{margin-bottom:19px}nav,footer,.links{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px}nav{justify-content:space-between}a{color:#00685a;text-underline-offset:4px}
+header,section{border-radius:14px;padding:23px 29px}header{background:#0d343a;color:#fff;border-top:5px solid #35bf9d}header small{color:#93ebd2;font-weight:700}
+h1,h2,h3{line-height:1.4;margin:8px 0 14px;letter-spacing:-.04em}h1{font-size:clamp(23px,4.3vw,35px)}h2{font-size:23px}h3{font-size:17px;margin-top:20px}p{margin:8px 0}section{background:white;border:1px solid #dae4e1}
+.sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.sizes div{background:#edf7f4;padding:15px 20px;border-radius:10px}.sizes b{display:block;color:#07695b;font-size:clamp(19px,3vw,26px)}.sizes span,.muted{color:#496267;font-size:14px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:10px 12px;border-bottom:1px solid #dbe5e2;text-align:left}thead{background:#edf4f2}
+@media(max-width:720px){main{padding:13px}.sizes{grid-template-columns:1fr}header,section{padding:16px}th,td{font-size:13px;padding:7px 4px}h2{font-size:20px}}
+</style>
+</head>
+<body><main>
+<nav><a href="index.html">← 43차 측정</a><a href="results-44.json">측정 결과 JSON</a><a href="round-45-46.html">45~46차 화면 갱신과 지연 →</a></nav>
+<header><small>PASSPORT · 44차 · 2026. 12. 26.</small><h1>작은 화면 변화가 누락되는 조건</h1><p>Mac mini의 화면을 Windows Home에서 확인했습니다. 시험 번호 42개를 850ms 간격으로 표시하고 Windows에서 처음 그린 시각을 비교했습니다.</p></header><section>
+<h2>정지 상태에서 작은 표시를 바꾼 결과</h2>
+<p>지정한 좌표 없이 작동하는 세 가지 방법 중 <strong>변경된 곳의 주변을 한 번만 다시 요청한 방식이 20건 중 16건</strong>을 표시했습니다. 이전 기본 방식은 5건을 표시했습니다. 최선의 방식에서도 4건을 놓쳐 실제 앱에는 반영하지 않았습니다.</p>
+<table><thead><tr><th>방식</th><th>표시 / 생성</th><th>중앙값</th><th>95백분위</th><th>최대</th></tr></thead><tbody><tr><td>43차 기본 방식</td><td>5 / 20</td><td>227ms</td><td>902ms</td><td>902ms</td></tr><tr><td>주변 한 번 확인</td><td>16 / 20</td><td>209.5ms</td><td>558ms</td><td>558ms</td></tr><tr><td>정지 후 추가 확인</td><td>7 / 20</td><td>186ms</td><td>240ms</td><td>240ms</td></tr><tr><td>넓은 영역 한 번 확인</td><td>14 / 20</td><td>165.5ms</td><td>424ms</td><td>424ms</td></tr></tbody></table>
+<p>남은 4건 중 3건은 시험 표시와 겹치는 갱신을 받았지만 다른 번호가 보였습니다. 한 건은 다른 영역의 갱신만 받았습니다. 해당 구간에 갱신 데이터가 왔어도 번호가 유효하지 않거나 이전 번호가 유지될 수 있습니다. 관측만으로 Mac의 화면 합성, 전송, 수신 측 처리 중 원인을 확정할 수 없습니다.</p>
+<p class="muted">표시된 번호만 지연 계산에 포함합니다. 7건만 성공한 방식의 최대 지연이 240ms로 낮아도 나머지 13건이 빠졌으므로 이 수치로 전체 성능이 좋다고 볼 수 없습니다.</p></section>
+<section><h2>같은 시험에서 무늬가 움직인 구간</h2>
+<table><thead><tr><th>방식</th><th>표시 / 생성</th><th>중앙값</th><th>95백분위</th><th>최대</th></tr></thead><tbody><tr><td>43차 기본 방식</td><td>22 / 22</td><td>244.5ms</td><td>374ms</td><td>481ms</td></tr><tr><td>주변 한 번 확인</td><td>22 / 22</td><td>230ms</td><td>268ms</td><td>269ms</td></tr><tr><td>정지 후 추가 확인</td><td>22 / 22</td><td>227.5ms</td><td>353ms</td><td>383ms</td></tr><tr><td>넓은 영역 한 번 확인</td><td>22 / 22</td><td>240.5ms</td><td>303ms</td><td>316ms</td></tr></tbody></table>
+<p>모든 방식에서 22개 번호를 전부 확인했습니다. 주변을 한 번 다시 요청할 때 95백분위는 268ms였습니다. 기본 방식의 374ms와 비교할 수 있으나 각 방식의 실행은 한 번씩입니다. 동일한 시험 패턴에서도 원격 화면 내용, 압축률과 회선 상태가 달라질 수 있습니다.</p>
+<h3>한 회 전체의 변경분 전송량</h3>
+<table><thead><tr><th>방식</th><th>실행 시간</th><th>변경분 수신</th><th>추가 요청</th></tr></thead><tbody><tr><td>43차 기본 방식</td><td>37.2초</td><td>700.6MiB</td><td>0회</td></tr><tr><td>주변 한 번 확인</td><td>37.3초</td><td>848.2MiB</td><td>23회</td></tr><tr><td>정지 후 추가 확인</td><td>37.2초</td><td>929.4MiB</td><td>70회</td></tr><tr><td>넓은 영역 한 번 확인</td><td>37.2초</td><td>845.9MiB</td><td>29회</td></tr></tbody></table>
+<p>각 수치는 최초 화면 수신 후 정지와 이동 구간을 합한 암호화된 수신 바이트입니다. 주변을 한 번 다시 받는 방식에서 기본 방식보다 약 21% 많았습니다. 관측된 전체 차이를 추가 요청만으로 설명할 수 없습니다.</p></section>
+<section><h2>원인을 구분하기 위해 실시한 별도 시험</h2><table><thead><tr><th>정지 상태의 비교 구간</th><th>표시 / 생성</th></tr></thead><tbody>
+<tr><td>기본 갱신</td><td>3 / 10</td></tr>
+<tr><td>왼쪽 위 8×8 영역도 요청</td><td>3 / 12</td></tr>
+<tr><td>시험 표시 위치를 미리 지정해 직접 요청</td><td>10 / 10</td></tr>
+<tr><td>Mac 시험 창에서 다시 그리기</td><td>2 / 10</td></tr></tbody></table>
+<p>직접 요청하는 구간은 정확한 시험 위치를 사전에 알고 있었고 다음 요청을 보내기 위해 대기한 시간이 일부 포함됩니다. 이 결과를 임의 위치의 변경에 대한 성공률로 사용할 수 없습니다. 이후 세 방식은 Mac이 보낸 갱신 위치와 크기로만 추가 요청을 정했습니다.</p>
+<p>주변을 한 번 다시 요청하는 시험에 앞서, 로그인과 암호화 직후 첫 화면이 4.7초 안에 도착하지 않은 연결이 한 건 있었습니다. 초기 메타데이터가 먼저 올 경우를 위해 최대 180ms 여유를 두고, 암호화된 초기 읽기 제한을 12초로 늘렸습니다. 이후 세 번 모두 화면 수신에 성공했으며 재발 여부는 추가 관찰이 필요합니다.</p></section>
+<section><h2>판정 기준</h2>
+<p>Mac이 Core Animation에 변경을 제출하기 시작한 시각부터 Windows 화면 그리기 함수가 끝난 시각까지 측정했습니다. 모니터의 물리적 표시 시점과 입력 왕복은 포함하지 않습니다. 누락된 번호는 표본에서 제외하고 중앙값은 짝수 표본에서 두 가운데 값의 평균을 사용했습니다. 95백분위는 올림 순위 기준입니다.</p>
+<p>모의 시험 13건에 통과했습니다. 갱신 영역 경계 33건을 확인했고, 실기에서 원격 입력은 보내지 않았습니다. Mac 시험 창과 관련 프로세스가 모두 종료됐으며 남은 화면 공유 연결은 0개입니다. 실험은 독립 도구에서만 진행했습니다.</p>
+<div class="links"><a href="README.md">실행 방법</a><a href="LiveCodec.cs">갱신 처리</a><a href="Timing43.cs">측정 기준</a><a href="results-44.json">번호별 측정 자료</a></div>
+</section></main></body></html>

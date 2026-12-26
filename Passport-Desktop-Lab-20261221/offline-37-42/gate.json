@@ -1,0 +1,34 @@
+{
+  "display": {
+    "header": "FreeRDP 3.35.0",
+    "transport": "mock",
+    "resizeEvents": 101,
+    "firstBurstSent": 1,
+    "confirmed": 2,
+    "timeout": true,
+    "sendFailure": true
+  },
+  "features": [
+    "SupportGraphicsPipeline",
+    "GfxH264",
+    "GfxAVC444",
+    "GfxAVC444v2",
+    "DynamicResolutionUpdate",
+    "AutoReconnectionEnabled",
+    "UseMultimon",
+    "DeviceRedirection",
+    "RedirectClipboard",
+    "RedirectDrives",
+    "SoftwareGdi"
+  ],
+  "VM": {
+    "cases": 65536,
+    "accepted": 1,
+    "deadline": true
+  },
+  "LOOPBACK_TEST": {
+    "cases": 65536,
+    "accepted": 1,
+    "deadline": true
+  }
+}

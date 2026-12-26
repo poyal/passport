@@ -1,0 +1,49 @@
+{
+  "stages": [
+    {
+      "tag": "ready",
+      "count": 12
+    },
+    {
+      "tag": "live",
+      "count": 12
+    },
+    {
+      "tag": "after-worker-exit",
+      "count": 8
+    },
+    {
+      "tag": "new-worker-ready",
+      "count": 12
+    },
+    {
+      "tag": "closed",
+      "count": 0
+    }
+  ],
+  "affected": 4,
+  "survivors": 8,
+  "reopened": 4,
+  "workersExited": 4,
+  "delivered": [
+    [
+      50,
+      50,
+      50,
+      50
+    ],
+    [
+      50,
+      50,
+      50,
+      50
+    ],
+    [
+      50,
+      50,
+      50,
+      50
+    ]
+  ],
+  "remaining": 0
+}

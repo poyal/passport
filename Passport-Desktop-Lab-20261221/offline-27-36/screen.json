@@ -1,0 +1,85 @@
+{
+  "engine": "159.0.4402.78",
+  "results": [
+    {
+      "w": 1920,
+      "h": 1080,
+      "frames": 18,
+      "received": 368,
+      "sent": 19,
+      "rawBytes": 18685952,
+      "pixelComparisons": 70502400,
+      "stats": {
+        "rows": {
+          "samples": 8,
+          "median": 5,
+          "p95": 14.6
+        },
+        "blit": {
+          "samples": 8,
+          "median": 2.3,
+          "p95": 3.8
+        },
+        "dirty": {
+          "samples": 16,
+          "median": 0.2,
+          "p95": 0.3
+        },
+        "repaint": {
+          "samples": 16,
+          "median": 2.9,
+          "p95": 4.5
+        },
+        "dirtyRepeat": {
+          "samples": 16,
+          "median": 0.1,
+          "p95": 0.3
+        }
+      }
+    },
+    {
+      "w": 3840,
+      "h": 2160,
+      "frames": 18,
+      "received": 1196,
+      "sent": 19,
+      "rawBytes": 68452352,
+      "pixelComparisons": 282009600,
+      "stats": {
+        "rows": {
+          "samples": 8,
+          "median": 20,
+          "p95": 27.1
+        },
+        "blit": {
+          "samples": 8,
+          "median": 8.7,
+          "p95": 14.8
+        },
+        "dirty": {
+          "samples": 16,
+          "median": 0.2,
+          "p95": 0.2
+        },
+        "repaint": {
+          "samples": 16,
+          "median": 9,
+          "p95": 14.3
+        },
+        "dirtyRepeat": {
+          "samples": 16,
+          "median": 0.1,
+          "p95": 0.3
+        }
+      }
+    }
+  ],
+  "negatives": {
+    "outside": "bounds",
+    "partial": "partial",
+    "cut": "eof",
+    "clipboard": "forbidden_message",
+    "excess": "rect_count",
+    "overlap": "overlap"
+  }
+}

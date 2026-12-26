@@ -1,0 +1,527 @@
+{
+  "time": "2026-12-26T00:41:05.9070450+09:00",
+  "scope": "isolated",
+  "mediaReplayed": false,
+  "baseline": {
+    "fixture": "local-only",
+    "node": "v26.13.0",
+    "browserRun": "2026-12-26T00:40:54.1527572+09:00",
+    "auth": {
+      "fixture": "memory",
+      "baselineEmptyAccepted": true,
+      "baselineFragmentedReadPastBudget": true,
+      "guardedEmptyAccepted": false,
+      "guardedFragmentDeadlineMs": 26000,
+      "malformedOrOversizeFieldsRejected": 10,
+      "metadataCases": 16,
+      "syntheticRecordsIn": 4,
+      "syntheticRecordsOut": 2,
+      "networkConnections": 0,
+      "realCredentials": 0
+    },
+    "display": {
+      "header": "FreeRDP 3.35.0",
+      "transport": "mock",
+      "resizeEvents": 101,
+      "firstBurstSent": 1,
+      "confirmed": 2,
+      "timeout": true,
+      "sendFailure": true
+    },
+    "media": {
+      "engine": "159.0.4402.78",
+      "sizes": [
+        375,
+        768,
+        1366
+      ],
+      "noVNC": {
+        "type33": {
+          "events": [
+            "disconnect"
+          ],
+          "afterVersion": 0,
+          "closed": true
+        },
+        "type30": 30,
+        "offered33Then30": 30,
+        "complete": 30,
+        "blocked": true,
+        "keys": [
+          1,
+          0
+        ],
+        "events": [
+          "connect",
+          "disconnect"
+        ],
+        "closed": true
+      },
+      "softwareRequested": true,
+      "runs": [
+        {
+          "w": 1280,
+          "h": 720,
+          "codec": "avc1.42001f",
+          "count": 60,
+          "chunks": 60,
+          "bytes": 546312,
+          "encodeMs": 346,
+          "decodeAndReadbackMs": 207,
+          "firstReadbackMs": 6,
+          "ordered": true,
+          "gated": true,
+          "resetKeyIndex": 6,
+          "resumed": true,
+          "errors": [],
+          "scheduledPayloadPeakBytes": {
+            "10": 11538,
+            "100": 32412,
+            "1000": 279305
+          },
+          "scheduledReadbackMs": {
+            "p50": 5.6,
+            "p95": 9.6,
+            "max": 18.7
+          },
+          "over33ms": 0
+        },
+        {
+          "w": 1920,
+          "h": 1080,
+          "codec": "avc1.420028",
+          "count": 60,
+          "chunks": 60,
+          "bytes": 1327636,
+          "encodeMs": 802,
+          "decodeAndReadbackMs": 450,
+          "firstReadbackMs": 10,
+          "ordered": true,
+          "gated": true,
+          "resetKeyIndex": 6,
+          "resumed": true,
+          "errors": [],
+          "scheduledPayloadPeakBytes": {
+            "10": 26704,
+            "100": 78382,
+            "1000": 679401
+          },
+          "scheduledReadbackMs": {
+            "p50": 9.6,
+            "p95": 24.1,
+            "max": 25.9
+          },
+          "over33ms": 0
+        },
+        {
+          "w": 3840,
+          "h": 2160,
+          "codec": "avc1.420033",
+          "count": 90,
+          "chunks": 90,
+          "bytes": 6232465,
+          "encodeMs": 3365,
+          "decodeAndReadbackMs": 2094,
+          "firstReadbackMs": 29,
+          "ordered": true,
+          "gated": true,
+          "resetKeyIndex": 6,
+          "resumed": true,
+          "errors": [],
+          "scheduledPayloadPeakBytes": {
+            "10": 84132,
+            "100": 244928,
+            "1000": 2117834
+          },
+          "scheduledReadbackMs": {
+            "p50": 26.4,
+            "p95": 38.1,
+            "max": 39.8
+          },
+          "over33ms": 24
+        }
+      ]
+    },
+    "adaptive": {
+      "source": "synthetic and repeated aggregate",
+      "ceilingMbps": 15,
+      "replaySample": {
+        "p95": 38.1,
+        "mbps": 16.942672,
+        "depth": 0
+      },
+      "replayTarget": 1080,
+      "scriptedTransitions": [
+        [
+          2,
+          1080
+        ],
+        [
+          10,
+          720
+        ],
+        [
+          25,
+          1080
+        ],
+        [
+          40,
+          2160
+        ]
+      ],
+      "alternatingSamples": 500,
+      "oscillations": 0,
+      "unconfirmedSwitches": 0
+    },
+    "broker": {
+      "refused": 59,
+      "cycles": 2000,
+      "transitions": 100000,
+      "queuedFrames": 1000,
+      "coalesced": 999,
+      "lastSequence": 1001,
+      "capBytes": 201326592,
+      "peakStagingBytes": 199065600,
+      "simulatedWorkerLoss": {
+        "before": 12,
+        "unaffected": 8
+      },
+      "logMax": 128,
+      "remaining": {
+        "bytes": 0,
+        "tabs": 0,
+        "groups": 0
+      }
+    },
+    "distributionSources": [
+      {
+        "name": "FreeRDP 3.35.0",
+        "archiveBytes": 8780376,
+        "sha256": "67FCD6A45D752FCCFECDF098089ADA262B448FD3BCEDE7DA9D38219CF3F72313",
+        "fileCount": 3357,
+        "unpackedBytes": 76831220.0
+      },
+      {
+        "name": "noVNC 1.7.0",
+        "archiveBytes": 155185,
+        "sha256": "32689F18D6ABE96BC6530828A6BD0B9AE33BDA07C083A6575ED255B5A8F2E903",
+        "fileCount": 66,
+        "unpackedBytes": 634905.0
+      }
+    ]
+  },
+  "gate": {
+    "display": {
+      "header": "FreeRDP 3.35.0",
+      "transport": "mock",
+      "resizeEvents": 101,
+      "firstBurstSent": 1,
+      "confirmed": 2,
+      "timeout": true,
+      "sendFailure": true
+    },
+    "features": [
+      "SupportGraphicsPipeline",
+      "GfxH264",
+      "GfxAVC444",
+      "GfxAVC444v2",
+      "DynamicResolutionUpdate",
+      "AutoReconnectionEnabled",
+      "UseMultimon",
+      "DeviceRedirection",
+      "RedirectClipboard",
+      "RedirectDrives",
+      "SoftwareGdi"
+    ],
+    "VM": {
+      "cases": 65536,
+      "accepted": 1,
+      "deadline": true
+    },
+    "LOOPBACK_TEST": {
+      "cases": 65536,
+      "accepted": 1,
+      "deadline": true
+    }
+  },
+  "resize": {
+    "heights": [
+      720,
+      1080,
+      2160,
+      1080,
+      720,
+      1080,
+      2160
+    ],
+    "continuousSessions": 1,
+    "unannouncedSize": "held for approval",
+    "lateFrame": "ignored",
+    "pending4kOf12": 1,
+    "deniedWithoutClosing": 11,
+    "interruptions": 7,
+    "deadlineCycles": 1000,
+    "remaining": {
+      "tabs": 0,
+      "bytes": 0,
+      "reserved": 0
+    }
+  },
+  "safety": {
+    "scenarios": 14,
+    "rejected": 116,
+    "unrelatedPreserved": 14,
+    "realConnections": 0
+  },
+  "stress": {
+    "seeds": 6,
+    "transitions": 300000,
+    "reopens": 24551,
+    "resizes": 10262,
+    "shown": 40812,
+    "rollbacks": 1052,
+    "oldTickets": 153092,
+    "peak": 295424,
+    "remaining": 0
+  },
+  "apple": {
+    "engine": "159.0.4402.78",
+    "baseline": {
+      "type33": {
+        "events": [
+          "disconnect"
+        ],
+        "afterVersion": 0,
+        "closed": true
+      },
+      "type30": 30,
+      "offered33Then30": 30,
+      "complete": 30,
+      "blocked": true,
+      "keys": [
+        1,
+        0
+      ],
+      "events": [
+        "connect",
+        "disconnect"
+      ],
+      "closed": true
+    },
+    "rendered": 7,
+    "blocked": 19,
+    "matchedPixels": 448,
+    "externalPageRequests": 0,
+    "remaining": 0,
+    "cases": [
+      {
+        "mode": "only33",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "mixed",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "reverse",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "pkcs1",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "pending",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "early-empty",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "simple",
+        "result": "ok",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "only30",
+        "result": "type33",
+        "selected": 0,
+        "logins": 0,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "none",
+        "result": "type33",
+        "selected": 0,
+        "logins": 0,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "version",
+        "result": "banner",
+        "selected": 0,
+        "logins": 0,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "wrong-key",
+        "result": "pin",
+        "selected": 33,
+        "logins": 0,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "bad-length",
+        "result": "key_length",
+        "selected": 33,
+        "logins": 0,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "denied",
+        "result": "login_rejected_1",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "other",
+        "result": "other_console",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "observe",
+        "result": "control_unavailable",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "pending-denied",
+        "result": "console_not_granted",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "stalled",
+        "result": "console_pending",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "early-pixels",
+        "result": "pre_encoding_0",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "keys-only",
+        "result": "no_full_encryption",
+        "selected": 33,
+        "logins": 1,
+        "controls": 0,
+        "pixels": 0
+      },
+      {
+        "mode": "empty",
+        "result": "no_metadata",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 0
+      },
+      {
+        "mode": "timeout",
+        "result": "incomplete",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 0
+      },
+      {
+        "mode": "huge",
+        "result": "geometry",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 0
+      },
+      {
+        "mode": "partial",
+        "result": "partial_tile",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "overlap",
+        "result": "partial_tile",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "resize",
+        "result": "resize",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      },
+      {
+        "mode": "truncated",
+        "result": "incomplete",
+        "selected": 33,
+        "logins": 1,
+        "controls": 1,
+        "pixels": 1
+      }
+    ]
+  }
+}

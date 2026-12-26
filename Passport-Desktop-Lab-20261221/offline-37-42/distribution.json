@@ -1,0 +1,251 @@
+{
+  "stock": {
+    "video": {
+      "bytes": 11631560,
+      "compressed": 4165728,
+      "mediaFoundationCompiled": true,
+      "external": [
+        "advapi32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "credui.dll",
+        "crypt32.dll",
+        "dbghelp.dll",
+        "kernel32.dll",
+        "ncrypt.dll",
+        "ntdll.dll",
+        "ole32.dll",
+        "rpcrt4.dll",
+        "shell32.dll",
+        "shlwapi.dll",
+        "user32.dll",
+        "vcruntime140.dll",
+        "ws2_32.dll"
+      ],
+      "disabledChannels": 8,
+      "manifest": {
+        "freerdp-client3.dll": {
+          "sha256": "F83ACBF71819BB7A54A75B3CE2D42A046F6CFF80E07E772D7EAB8EED8631014D",
+          "bytes": 310784
+        },
+        "freerdp3.dll": {
+          "sha256": "6117CD3C81A36DB5F6B7506B4F7163007B9F001A7E927BBABBF5FAC4044DBF22",
+          "bytes": 2067456
+        },
+        "libcrypto-3-x64.dll": {
+          "sha256": "DA12F180D7F897DBDEAA58B9891CC371E3DEF3C68D1975B8B9188ABE30F8344D",
+          "bytes": 7112192
+        },
+        "libssl-3-x64.dll": {
+          "sha256": "F729B49516BCAFE27743A2F6CD8BE0AAF072E71884901840D0445610D953D439",
+          "bytes": 1297408
+        },
+        "viewer.mjs": {
+          "sha256": "0D2F1E42CC47230FA8B12D0B3E6C33A63617DC335097202A02D1C49A19525678",
+          "bytes": 9340
+        },
+        "winpr3.dll": {
+          "sha256": "83E55FE0B3A33D1A08149D49AA545705E4417EF88239693E8F607FD82CDA8987",
+          "bytes": 793600
+        },
+        "notices/AUTHORS": {
+          "sha256": "16EE0EF356D5107A4BC039F91ABC99A341DC62B9AA8DD47547A2BAED38507509",
+          "bytes": 358
+        },
+        "notices/FreeRDP.txt": {
+          "sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30",
+          "bytes": 11358
+        },
+        "notices/LICENSE.MPL-2.0": {
+          "sha256": "FAB3DD6BDAB226F1C08630B1DD917E11FCB4EC5E1E020E2C16F83A0A13863E85",
+          "bytes": 16726
+        },
+        "notices/LICENSE.txt": {
+          "sha256": "3CCD2242D7F5B6C5AE831A486F63CCE1F18D8CD11C511F6A7A7251673763B2D1",
+          "bytes": 2163
+        },
+        "notices/OpenSSL.txt": {
+          "sha256": "7D5450CB2D142651B8AFA315B5F238EFC805DAD827D91BA367D8516BC9D49E7A",
+          "bytes": 10175
+        }
+      }
+    },
+    "gdi": {
+      "bytes": 11605448,
+      "compressed": 4150890,
+      "mediaFoundationCompiled": false,
+      "external": [
+        "advapi32.dll",
+        "api-ms-win-crt-convert-l1-1-0.dll",
+        "api-ms-win-crt-environment-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-time-l1-1-0.dll",
+        "api-ms-win-crt-utility-l1-1-0.dll",
+        "credui.dll",
+        "crypt32.dll",
+        "dbghelp.dll",
+        "kernel32.dll",
+        "ncrypt.dll",
+        "ntdll.dll",
+        "ole32.dll",
+        "rpcrt4.dll",
+        "shell32.dll",
+        "shlwapi.dll",
+        "user32.dll",
+        "vcruntime140.dll",
+        "ws2_32.dll"
+      ],
+      "disabledChannels": 8,
+      "manifest": {
+        "freerdp-client3.dll": {
+          "sha256": "0512D9E7B3EEB19E19244251FCA9BC330A127D751CB5C7B6E458F8903F56FDB2",
+          "bytes": 310272
+        },
+        "freerdp3.dll": {
+          "sha256": "908EC4D019F7EFAD5559D657D618D7B32088CE1B2221A62A53C4A40E48A4304A",
+          "bytes": 2041856
+        },
+        "libcrypto-3-x64.dll": {
+          "sha256": "DA12F180D7F897DBDEAA58B9891CC371E3DEF3C68D1975B8B9188ABE30F8344D",
+          "bytes": 7112192
+        },
+        "libssl-3-x64.dll": {
+          "sha256": "F729B49516BCAFE27743A2F6CD8BE0AAF072E71884901840D0445610D953D439",
+          "bytes": 1297408
+        },
+        "viewer.mjs": {
+          "sha256": "0D2F1E42CC47230FA8B12D0B3E6C33A63617DC335097202A02D1C49A19525678",
+          "bytes": 9340
+        },
+        "winpr3.dll": {
+          "sha256": "A66752F5D1ED691E903A5B80E1A7218FD1CA73994CDDEB862FDE1F6F4C86BF55",
+          "bytes": 793600
+        },
+        "notices/AUTHORS": {
+          "sha256": "16EE0EF356D5107A4BC039F91ABC99A341DC62B9AA8DD47547A2BAED38507509",
+          "bytes": 358
+        },
+        "notices/FreeRDP.txt": {
+          "sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30",
+          "bytes": 11358
+        },
+        "notices/LICENSE.MPL-2.0": {
+          "sha256": "FAB3DD6BDAB226F1C08630B1DD917E11FCB4EC5E1E020E2C16F83A0A13863E85",
+          "bytes": 16726
+        },
+        "notices/LICENSE.txt": {
+          "sha256": "3CCD2242D7F5B6C5AE831A486F63CCE1F18D8CD11C511F6A7A7251673763B2D1",
+          "bytes": 2163
+        },
+        "notices/OpenSSL.txt": {
+          "sha256": "7D5450CB2D142651B8AFA315B5F238EFC805DAD827D91BA367D8516BC9D49E7A",
+          "bytes": 10175
+        }
+      }
+    }
+  },
+  "review": {
+    "manifest": {
+      "freerdp-client3.dll": {
+        "bytes": 310272,
+        "sha256": "0512D9E7B3EEB19E19244251FCA9BC330A127D751CB5C7B6E458F8903F56FDB2"
+      },
+      "freerdp3.dll": {
+        "bytes": 2041856,
+        "sha256": "908EC4D019F7EFAD5559D657D618D7B32088CE1B2221A62A53C4A40E48A4304A"
+      },
+      "libcrypto-3-x64.dll": {
+        "bytes": 7112192,
+        "sha256": "DA12F180D7F897DBDEAA58B9891CC371E3DEF3C68D1975B8B9188ABE30F8344D"
+      },
+      "libssl-3-x64.dll": {
+        "bytes": 1297408,
+        "sha256": "F729B49516BCAFE27743A2F6CD8BE0AAF072E71884901840D0445610D953D439"
+      },
+      "viewer.mjs": {
+        "bytes": 9340,
+        "sha256": "0D2F1E42CC47230FA8B12D0B3E6C33A63617DC335097202A02D1C49A19525678"
+      },
+      "winpr3.dll": {
+        "bytes": 793600,
+        "sha256": "A66752F5D1ED691E903A5B80E1A7218FD1CA73994CDDEB862FDE1F6F4C86BF55"
+      },
+      "notices/AUTHORS": {
+        "bytes": 358,
+        "sha256": "16EE0EF356D5107A4BC039F91ABC99A341DC62B9AA8DD47547A2BAED38507509"
+      },
+      "notices/FreeRDP.txt": {
+        "bytes": 11358,
+        "sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+      },
+      "notices/LICENSE.MPL-2.0": {
+        "bytes": 16726,
+        "sha256": "FAB3DD6BDAB226F1C08630B1DD917E11FCB4EC5E1E020E2C16F83A0A13863E85"
+      },
+      "notices/LICENSE.txt": {
+        "bytes": 2163,
+        "sha256": "3CCD2242D7F5B6C5AE831A486F63CCE1F18D8CD11C511F6A7A7251673763B2D1"
+      },
+      "notices/OpenSSL.txt": {
+        "bytes": 10175,
+        "sha256": "7D5450CB2D142651B8AFA315B5F238EFC805DAD827D91BA367D8516BC9D49E7A"
+      },
+      "source/core/base64.js": {
+        "bytes": 4182,
+        "sha256": "76D6B7EC73AED8CBC72B49B8B865BCB334ACC59A6B0E96B19BC39C9E8E053AE3"
+      },
+      "source/core/decoders/raw.js": {
+        "bytes": 1622,
+        "sha256": "BC7D4517213DC1DF8626E8198EADF32B2C1946F75228B31387D3916963AF0727"
+      },
+      "source/core/display.js": {
+        "bytes": 18386,
+        "sha256": "10D298551124A172C97DCB54D8D30FCA416E6038B064C93BA5F7CF079FA4BF1F"
+      },
+      "source/core/util/int.js": {
+        "bytes": 326,
+        "sha256": "B1C4B7DEC2E7767322B3464F3C186B13138CDF341C621DB44DDD06CE78180C01"
+      },
+      "source/core/util/logging.js": {
+        "bytes": 1351,
+        "sha256": "C3A49715C9F908D5BB385DE5787E99B824FAF34D26036D993EEA4740BAC9D482"
+      },
+      "source/entry.mjs": {
+        "bytes": 114,
+        "sha256": "7E77422293E6A0E5717298C857B56D2B0EBAB91D23A6A67443DC73C6559BD74A"
+      },
+      "notices/SOURCE.txt": {
+        "bytes": 550,
+        "sha256": "58B4F446AF6C56AF6DBF43A059D8ACF785D8AB306658E31E4FFB9FDC8442BA2C"
+      }
+    },
+    "count": 18,
+    "bytes": 11631979,
+    "files": [
+      "core/base64.js",
+      "core/decoders/raw.js",
+      "core/display.js",
+      "core/util/int.js",
+      "core/util/logging.js"
+    ],
+    "entryMatches": true,
+    "rejectsInjectedFiles": true,
+    "rejectsHashMismatch": true,
+    "requiresSourceNotice": true,
+    "compressed": 4159546,
+    "roundTrip": true
+  }
+}

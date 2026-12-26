@@ -1,0 +1,1061 @@
+{
+  "date": "2026-12-21 KST",
+  "phase": "1 / isolated direct client",
+  "scope": {
+    "platforms": "Windows 11 Home x64 / macOS 27.3 arm64 Mac mini / isolated Alpine Linux 3.23.8 guest",
+    "clients": "FreeRDP 3.35.0 in standalone clients; RFB 3.8 VeNCrypt X509Plain in a standalone Node.js client",
+    "services": "xrdp 0.10.6, xorgxrdp 0.10.5, TigerVNC 1.15.0, i3lock 2.15",
+    "windowsServer": "FreeRDP 3.35.0 sample on loopback only. Changed bind address and flushed log output. Not Microsoft RDP.",
+    "transport": "Direct TCP to guest on Mac. No relay or SSH forwarding. SSH and SCP solely for test administration and evidence.",
+    "outOfScope": [
+      "Passport app",
+      "physical displays",
+      "Microsoft RDP / NLA login",
+      "UAC",
+      "macOS Screen Sharing",
+      "external network"
+    ]
+  },
+  "check": {
+    "rdpTLS13": "8",
+    "vncGuest": "10",
+    "vnDenied": "1",
+    "active": "0",
+    "rdpProcess": "1",
+    "vncProcess": "1"
+  },
+  "macSessions": [
+    "rdp.log 1 5 5 3 3",
+    "vnc.log 1 5 5 3 3"
+  ],
+  "shutdown": {
+    "disconnect": "1",
+    "secRecv": "7",
+    "active": "0",
+    "clicks": "7",
+    "keys": "7",
+    "started": "1"
+  },
+  "route": [
+    {
+      "port": 3389,
+      "result": "timeout",
+      "ms": 3505
+    },
+    {
+      "port": 5902,
+      "result": "timeout",
+      "ms": 3505
+    }
+  ],
+  "rdp": {
+    "rtry1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 22",
+        "PIXEL 104060 1071",
+        "PIXEL 9a4218 1401",
+        "PIXEL 188446 1445",
+        "END 1 3 19 1024 768"
+      ]
+    },
+    "rlock1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 24",
+        "PIXEL 188446 57",
+        "PIXEL 104060 109",
+        "PIXEL 9a4218 392",
+        "PIXEL 188446 433",
+        "PIXEL 262c35 474",
+        "END 1 4 24 1024 768"
+      ]
+    },
+    "runlock1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 24",
+        "PIXEL 262c35 58",
+        "PIXEL 773fa0 1019",
+        "PIXEL 104060 1071",
+        "END 1 3 25 1024 768"
+      ]
+    },
+    "rlock2": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 24",
+        "PIXEL 104060 57",
+        "PIXEL 9a4218 387",
+        "PIXEL 188446 426",
+        "PIXEL 262c35 468",
+        "END 1 4 24 1024 768"
+      ]
+    },
+    "runlock2": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 26",
+        "PIXEL 262c35 61",
+        "PIXEL 773fa0 1029",
+        "PIXEL 104060 1079",
+        "END 1 3 25 1024 768"
+      ]
+    },
+    "rlock3": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 24",
+        "PIXEL 104060 59",
+        "PIXEL 9a4218 395",
+        "PIXEL 188446 435",
+        "PIXEL 262c35 475",
+        "END 1 4 24 1024 768"
+      ]
+    },
+    "runlock3": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 25",
+        "PIXEL 262c35 61",
+        "PIXEL 773fa0 1021",
+        "PIXEL 104060 1076",
+        "END 1 3 25 1024 768"
+      ]
+    },
+    "rend1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 23",
+        "PIXEL 104060 59",
+        "PIXEL 9a4218 386",
+        "PIXEL 188446 431",
+        "END 1 3 19 1024 768"
+      ]
+    },
+    "rbad1": {
+      "rc": 3,
+      "output": [
+        "CERT 0",
+        "CONNECTFAIL ERRCONNECT_TLS_CONNECT_FAILED"
+      ]
+    },
+    "rnla1": {
+      "rc": 3,
+      "output": [
+        "CONNECTFAIL ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED"
+      ]
+    },
+    "close1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 33",
+        "PIXEL 104060 1099",
+        "PIXEL 9a4218 1424",
+        "PIXEL 188446 1465",
+        "END 1 3 19 1024 768"
+      ]
+    },
+    "grace1": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 32",
+        "PIXEL 188446 74",
+        "PIXEL 104060 116",
+        "PIXEL 9a4218 398",
+        "PIXEL 188446 449",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    },
+    "grace2": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 22",
+        "PIXEL 188446 54",
+        "PIXEL 104060 110",
+        "PIXEL 9a4218 382",
+        "PIXEL 188446 431",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    },
+    "grace3": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 25",
+        "PIXEL 188446 62",
+        "PIXEL 104060 114",
+        "PIXEL 9a4218 394",
+        "PIXEL 188446 445",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    },
+    "grace4": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 26",
+        "PIXEL 188446 62",
+        "PIXEL 104060 108",
+        "PIXEL 9a4218 385",
+        "PIXEL 188446 430",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    },
+    "grace5": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 25",
+        "PIXEL 188446 64",
+        "PIXEL 104060 108",
+        "PIXEL 9a4218 389",
+        "PIXEL 188446 428",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    },
+    "grace6": {
+      "rc": 0,
+      "output": [
+        "CERT 1",
+        "PROTOCOL 1",
+        "PIXEL ffffff 27",
+        "PIXEL 188446 65",
+        "PIXEL 104060 114",
+        "PIXEL 9a4218 390",
+        "PIXEL 188446 433",
+        "END 1 3 19 1024 768",
+        "GRACE 160"
+      ]
+    }
+  },
+  "vnc": {
+    "vntry1": {
+      "mode": "vntry1",
+      "port": 5902,
+      "states": [],
+      "result": "account",
+      "frames": 0,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true
+    },
+    "vntry2": {
+      "mode": "vntry2",
+      "port": 5902,
+      "states": [
+        "104060",
+        "9a4218",
+        "188446"
+      ],
+      "result": "ok",
+      "frames": 4,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "188446"
+    },
+    "vnend1": {
+      "mode": "vnend1",
+      "port": 5902,
+      "states": [
+        "104060",
+        "9a4218",
+        "188446"
+      ],
+      "result": "ok",
+      "frames": 4,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "188446"
+    },
+    "vnbad1": {
+      "mode": "vnbad1",
+      "port": 5902,
+      "states": [],
+      "result": "ERR_TLS_CERT_ALTNAME_INVALID",
+      "frames": 0,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ]
+    },
+    "vndeny1": {
+      "mode": "vndeny1",
+      "port": 5903,
+      "states": [],
+      "result": "account",
+      "frames": 0,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true
+    },
+    "vnlock1": {
+      "mode": "vnlock1",
+      "port": 5902,
+      "states": [
+        "104060",
+        "9a4218",
+        "188446",
+        "262c35"
+      ],
+      "result": "ok",
+      "frames": 5,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "262c35"
+    },
+    "vnunlock1": {
+      "mode": "vnunlock1",
+      "port": 5902,
+      "states": [
+        "262c35",
+        "773fa0",
+        "104060"
+      ],
+      "result": "ok",
+      "frames": 3,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "104060"
+    },
+    "vnlock2": {
+      "mode": "vnlock2",
+      "port": 5902,
+      "states": [
+        "104060",
+        "9a4218",
+        "188446",
+        "262c35"
+      ],
+      "result": "ok",
+      "frames": 5,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "262c35"
+    },
+    "vnunlock2": {
+      "mode": "vnunlock2",
+      "port": 5902,
+      "states": [
+        "262c35",
+        "773fa0",
+        "104060"
+      ],
+      "result": "ok",
+      "frames": 3,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "104060"
+    },
+    "vnlock3": {
+      "mode": "vnlock3",
+      "port": 5902,
+      "states": [
+        "104060",
+        "9a4218",
+        "188446",
+        "262c35"
+      ],
+      "result": "ok",
+      "frames": 5,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "262c35"
+    },
+    "vnunlock3": {
+      "mode": "vnunlock3",
+      "port": 5902,
+      "states": [
+        "262c35",
+        "773fa0",
+        "104060"
+      ],
+      "result": "ok",
+      "frames": 3,
+      "version": "RFB 003.008",
+      "direct": true,
+      "methods": [
+        19
+      ],
+      "offered": [
+        262
+      ],
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1024,
+        768
+      ],
+      "last": "104060"
+    }
+  },
+  "windows": [
+    {
+      "run": 1,
+      "clean": 0,
+      "ok": 3,
+      "neg": true,
+      "txAfterFirstInput": 3,
+      "mouse": 3,
+      "keys": 3,
+      "rows": [
+        {
+          "name": "loop1bad",
+          "status": 3,
+          "msg": "CERT 0\r\nCONNECTFAIL ERRCONNECT_TLS_CONNECT_FAILED"
+        },
+        {
+          "name": "loop1ok0",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 31\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 968\r\nPIXEL a0a0a0 968\r\nEND 1 2 10 800 600"
+        },
+        {
+          "name": "loop1ok1",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 16\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 969\r\nPIXEL a0a0a0 969\r\nEND 1 2 10 800 600"
+        },
+        {
+          "name": "loop1ok2",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 31\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 984\r\nPIXEL a0a0a0 984\r\nEND 1 2 10 800 600"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "clean": 2,
+      "ok": 3,
+      "neg": true,
+      "txAfterFirstInput": 0,
+      "mouse": 3,
+      "keys": 3,
+      "rows": [
+        {
+          "name": "loop2bad",
+          "status": 3,
+          "msg": "CERT 0\r\nCONNECTFAIL ERRCONNECT_TLS_CONNECT_FAILED"
+        },
+        {
+          "name": "loop2ok0",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 16\r\nPIXEL a0a0a0 32\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 969\r\nPIXEL a0a0a0 969\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop2ok1",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 16\r\nPIXEL a0a0a0 32\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 985\r\nPIXEL a0a0a0 985\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop2ok2",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 0\r\nPIXEL a0a0a0 15\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 984\r\nPIXEL a0a0a0 984\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "clean": 2,
+      "ok": 3,
+      "neg": true,
+      "txAfterFirstInput": 1,
+      "mouse": 3,
+      "keys": 3,
+      "rows": [
+        {
+          "name": "loop3bad",
+          "status": 3,
+          "msg": "CERT 0\r\nCONNECTFAIL ERRCONNECT_TLS_CONNECT_FAILED"
+        },
+        {
+          "name": "loop3ok0",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 16\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 969\r\nPIXEL a0a0a0 969\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop3ok1",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 15\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 968\r\nPIXEL a0a0a0 968\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop3ok2",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 31\r\nPIXEL a0a0a0 31\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 969\r\nPIXEL a0a0a0 969\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "clean": 3,
+      "ok": 3,
+      "neg": true,
+      "txAfterFirstInput": 0,
+      "mouse": 3,
+      "keys": 3,
+      "rows": [
+        {
+          "name": "loop4bad",
+          "status": 3,
+          "msg": "CERT 0\r\nCONNECTFAIL ERRCONNECT_TLS_CONNECT_FAILED"
+        },
+        {
+          "name": "loop4ok0",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 15\r\nPIXEL a0a0a0 46\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 968\r\nPIXEL a0a0a0 984\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop4ok1",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 31\r\nPIXEL a0a0a0 78\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 968\r\nPIXEL a0a0a0 1000\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        },
+        {
+          "name": "loop4ok2",
+          "status": 0,
+          "msg": "CERT 1\r\nPROTOCOL 1\r\nPIXEL ffffff 47\r\nPIXEL a0a0a0 79\r\nOPEN 1024 768 3\r\nMOVED 6\r\nPIXEL ffffff 969\r\nPIXEL a0a0a0 985\r\nEND 1 2 10 800 600\r\nGRACE 160"
+        }
+      ]
+    }
+  ],
+  "negative": {
+    "win": [
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "weak",
+        "connections": 1,
+        "seen": 12,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "unsupported-security",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "no-id",
+        "connections": 1,
+        "seen": 15,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "no-x509plain",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "wait",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "timeout",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "refused",
+        "connections": 0,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "ECONNREFUSED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "wrong-port",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "version",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "vn",
+        "label": "cancel",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": null,
+        "cancelled": true,
+        "err": "cancel",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "rd",
+        "label": "refused",
+        "connections": 0,
+        "seen": 0,
+        "left": 0,
+        "rc": 3,
+        "cancelled": false,
+        "err": "ERRCONNECT_CONNECT_FAILED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "rd",
+        "label": "wrong-port",
+        "connections": 2,
+        "seen": 90,
+        "left": 0,
+        "rc": 3,
+        "cancelled": false,
+        "err": "ERRCONNECT_CONNECT_TRANSPORT_FAILED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "win",
+        "protocol": "rd",
+        "label": "cancel",
+        "connections": 1,
+        "seen": 45,
+        "left": 0,
+        "rc": null,
+        "cancelled": true,
+        "err": "aborted",
+        "auth": false,
+        "pass": true
+      }
+    ],
+    "mac": [
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "weak",
+        "connections": 1,
+        "seen": 12,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "unsupported-security",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "no-id",
+        "connections": 1,
+        "seen": 15,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "no-x509plain",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "wait",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "timeout",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "refused",
+        "connections": 0,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "ECONNREFUSED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "wrong-port",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": 1,
+        "cancelled": false,
+        "err": "version",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "vn",
+        "label": "cancel",
+        "connections": 1,
+        "seen": 0,
+        "left": 0,
+        "rc": null,
+        "cancelled": true,
+        "err": "cancel",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "rd",
+        "label": "refused",
+        "connections": 0,
+        "seen": 0,
+        "left": 0,
+        "rc": 3,
+        "cancelled": false,
+        "err": "ERRCONNECT_CONNECT_FAILED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "rd",
+        "label": "wrong-port",
+        "connections": 2,
+        "seen": 90,
+        "left": 0,
+        "rc": 3,
+        "cancelled": false,
+        "err": "ERRCONNECT_CONNECT_TRANSPORT_FAILED",
+        "auth": false,
+        "pass": true
+      },
+      {
+        "side": "mac",
+        "protocol": "rd",
+        "label": "cancel",
+        "connections": 1,
+        "seen": 45,
+        "left": 0,
+        "rc": null,
+        "cancelled": true,
+        "err": "aborted",
+        "auth": false,
+        "pass": true
+      }
+    ]
+  },
+  "cancel": {
+    "win": [
+      {
+        "p": "rd",
+        "i": 1,
+        "count": 1,
+        "heldMs": 533,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 1,
+        "count": 1,
+        "heldMs": 503,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "rd",
+        "i": 2,
+        "count": 1,
+        "heldMs": 502,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 2,
+        "count": 1,
+        "heldMs": 502,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "rd",
+        "i": 3,
+        "count": 1,
+        "heldMs": 537,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 3,
+        "count": 1,
+        "heldMs": 505,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      }
+    ],
+    "mac": [
+      {
+        "p": "rd",
+        "i": 1,
+        "count": 1,
+        "heldMs": 511,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 1,
+        "count": 1,
+        "heldMs": 502,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "rd",
+        "i": 2,
+        "count": 1,
+        "heldMs": 510,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 2,
+        "count": 1,
+        "heldMs": 501,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "rd",
+        "i": 3,
+        "count": 1,
+        "heldMs": 511,
+        "left": 0,
+        "forced": false,
+        "code": 3,
+        "ack": true,
+        "ok": true
+      },
+      {
+        "p": "vn",
+        "i": 3,
+        "count": 1,
+        "heldMs": 502,
+        "left": 0,
+        "forced": false,
+        "code": 1,
+        "ack": true,
+        "ok": true
+      }
+    ]
+  },
+  "dns": {
+    "win": {
+      "code": "ENOTFOUND",
+      "connected": false
+    },
+    "mac": {
+      "code": "ENOTFOUND",
+      "connected": false
+    }
+  },
+  "evidenceHashes": {
+    "initial": "9fb7b03563697caf1d04fb4bf5e4adec1468ceb4e64c0bffa1273f040a2c201a",
+    "retest": "e6d2e332f1e9da79578b7626d860f7806c09b2afbc30c849b0a3f8530e5879d7"
+  },
+  "findings": [
+    "Windows cannot route directly to this private guest. These timeouts are not a protocol failure.",
+    "RDP pinned TLS and VNC X509Plain worked from the Mac. NLA-only with xrdp correctly ended without login. No real Windows authentication tested.",
+    "Eight positive connections for each protocol in the first VM. Same display test process, five pointer and key updates plus three lock and unlock cycles per protocol.",
+    "VNC authentication initially failed due to guest PAM package file group. Restored original package file metadata. Deliberately denied access on a separate VNC service also rejected the test user.",
+    "First Windows control client had C stream buffering and Winsock initialization errors; fixed in the standalone client for reruns. Both platforms attempted the same RDP destination twice when the peer terminated the handshake.",
+    "Windows sample runs 2 and 3 had partial buffered close logs; run 4 confirmed three clean exits. Negative certificate attempts are separate from successful sessions.",
+    "Stock xrdp logged 11 failed final replies in the original VM, including intentional failures. On the fresh VM, one with the baseline close and no new final-reply failures in six 160 ms grace trials. Seven receive errors remained. Not a universal timeout recommendation."
+  ]
+}

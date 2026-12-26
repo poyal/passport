@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Passport 원격 데스크톱 · 24~26차 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f2;color:#163036;font:16px/1.76 "Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1030px;margin:0 auto;padding:28px}a{color:#066760;text-underline-offset:4px}
+header,section,.cards article{border-radius:15px;padding:26px 30px;margin:15px 0}
+header{background:#0c3037;color:#fff}header p{max-width:810px;color:#e0efee}small{font-weight:bold;letter-spacing:.07em;color:#086a64}header small{color:#88e6ce}
+section,article{background:white;border:1px solid #dae2dd}h1,h2,h3{margin:7px 0 14px;line-height:1.45;letter-spacing:-.04em}h1{font-size:clamp(25px,4.1vw,37px)}h2{font-size:24px}h3{font-size:18px;margin-top:22px}p{margin:9px 0 12px}
+nav,footer{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cards article{margin:0;padding:16px 20px}.cards b{display:block;font-size:24px}
+.sub,.cards span{font-size:14px;color:#4b6369}table{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;text-align:right;font-size:15px}
+th,td{padding:9px 11px;border-bottom:1px solid #dbe6e3}th{background:#ecf5f2}tr>:first-child{text-align:left}li{margin-bottom:7px}ul,ol{padding-left:22px}
+.warning{background:#fff5e8;padding:12px 16px;border-left:4px solid #be6924;color:#714018}
+.flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:16px 0;justify-content:center}
+.flow b{background:#e1f3ed;color:#14574e;padding:8px 10px;border-radius:6px}
+code{font-size:.92em;background:#e9f1f0;border-radius:4px;padding:2px 4px}
+@media(max-width:690px){main{padding:15px 11px}header,section{padding:18px 15px}.cards{grid-template-columns:1fr;gap:6px}.cards article{padding:8px 14px}.cards b{font-size:19px}.flow b{font-size:12px;padding:4px}h2{font-size:21px}body{font-size:15px}td,th{font-size:12px;padding:8px 4px}}
+</style></head><body><main>
+<nav><b>PASSPORT &nbsp;/&nbsp; DESKTOP LAB</b><a href="../offline-19-23/index.html">19~23차</a><a href="measurements.json">측정 원본</a><a href="README.md">검사 방법</a></nav>
+<header><small>24~26차　·　2026. 12. 26　·　독립 시험</small>
+<h1>해상도를 바꿔도 탭이 유지됩니다</h1>
+<p>모의 RDP 연결에서 여섯 번 크기를 바꿨고, 가상 Mac 인증 후 noVNC로 합성 화면을 표시했습니다. Windows Pro의 중지 원인과 실제 Mac 계정 인증은 미확인입니다. 실기기 접속, 운영 앱 변경과 호스트 설정 변경은 없었습니다.</p></header>
+<div class="cards"><article><small>24　/　탭 관리</small><b>30만 회</b><span>교차 동작 후 잔여 탭과 버퍼 0</span></article>
+<article><small>25　/　APPLE 33</small><b>7건 표시 · 19건 차단</b><span>합성 화면 448픽셀 일치</span></article>
+<article><small>26　/　WINDOWS PRO</small><b>재시험 보류</b><span>모의 보호 조건 131,072개 확인</span></article></div>
+<section id="resize"><small>24　/　연결 수와 입력</small><h2>이전 크기의 화면과 입력이 새 탭 상태에 섞이지 않도록 했습니다</h2>
+<p>기존 모델에서는 720p에서 1080p로 바뀌면 크기 불일치로 세션이 닫혔습니다. 이제 변경 요청 전에 메모리를 예약하고, 요청한 크기의 화면을 전부 수신해 표시한 후에만 새 좌표의 입력을 허용합니다.</p>
+<div class="flow" aria-label="한 연결의 연속 해상도 변화"><b>720p</b>→<b>1080p</b>→<b>4K</b>→<b>1080p</b>→<b>720p</b>→<b>1080p</b>→<b>4K</b></div>
+<ul><li>승인 정보 없이 크기가 바뀌면 입력을 막고 확인을 기다립니다. 요청이 거부되거나 전송 후 2초 안에 표시되지 않으면 이전 크기로 돌아갑니다. 이전 크기의 새 화면까지 8초 안에 확인하지 못하면 종료합니다.</li>
+<li>승인 기한 전후 1,000회, 전환 중 중단 조건 7개를 검사했습니다. 탭이 숨겨진 동안 잠깐 끊어지면 같은 연결의 복귀를 최대 12초 기다립니다. 이전 입력은 재전송하지 않습니다.</li>
+<li>720p 탭 12개가 모두 열린 조건에서 표시 준비 버퍼 192MiB를 적용하니 1개만 4K로 올릴 수 있었습니다. 나머지 11개는 기존 탭을 유지했습니다. 전체 앱 프로세스의 메모리 한도는 측정하지 않았습니다.</li></ul>
+<table><thead><tr><th>반복 검사</th><th>횟수</th><th>확인 결과</th></tr></thead><tbody>
+<tr><td>기존 회귀 검사</td><td>100,000</td><td>통과</td></tr>
+<tr><td>추가 교차 동작</td><td>300,000</td><td>통과</td></tr>
+<tr><td>크기 변경 시작</td><td>10,262</td><td>자원 한도 준수</td></tr>
+<tr><td>이전 화면 표시 완료 통지</td><td>153,092</td><td>모두 무시</td></tr></tbody></table>
+<p class="sub">추가 시험의 크기 변경 및 과거 통지는 30만 회에 포함된 동작과 그 부가 검사입니다. <a href="resize.cjs">크기 변경 시험</a> · <a href="stress.cjs">무작위 순서 검사</a> · <a href="../offline-19-23/broker.cjs">탭 관리</a></p>
+</section>
+<section id="apple"><small>25　/　MAC 화면 공유</small><h2>인증과 화면 표시를 분리해 연결했습니다</h2>
+<p>기본 noVNC 1.7.0은 33만 제시받으면 접속을 종료했고 33과 30이 함께 있으면 30을 선택했습니다. 독립 클라이언트가 Apple 33과 암호화된 화면 응답을 처리하고, noVNC의 RawDecoder와 Display는 완성된 합성 타일만 표시하게 했습니다.</p>
+<ul><li>공개키 두 형식의 지문을 동일한 기준으로 비교합니다. Apple 33이 없거나 신원이 일치하지 않으면 계정 정보를 제출하지 않습니다.</li>
+<li>대기 상태 2·3은 제한 시간 안에서만 기다리며 허가 상태 0·4를 확인합니다. 화면 일부만 도착하거나 사각형이 겹쳐 빈 영역이 남으면 성공으로 기록하지 않습니다.</li>
+<li>정상 7건의 8×8 타일에서 색상·위치·투명도 448픽셀을 대조했습니다. 나머지 19건은 표시하지 않았습니다. 이 중 불완전한 타일 등 4건은 암호화된 제어 확인 후 화면 요청을 보낸 뒤 차단했습니다.</li></ul>
+<p class="warning">지난 Mac mini의 두 번의 거절은 계정 인증 단계에서 발생했습니다. 이번 대기 처리 수정은 그 뒤에 적용됩니다. 실제 계정과 권한, 전체 화면, 키와 마우스 조작은 검증이 남았습니다.</p>
+<p class="sub"><a href="apple-render.cjs">표시 연결</a> · <a href="FakeApple.cs">메모리 서버</a> · <a href="../offline-19-23/AppleChannel.cs">클라이언트</a> · <a href="https://github.com/peetinc/noVNC-ARD/blob/d699293635083c9e0c30c8f9480993865653772a/ard/ard-constants.js">비교한 공개 구현</a></p>
+</section>
+<section id="host"><small>26　/　WINDOWS PRO</small><h2>재시도 차단과 장애 원인 조사를 분리했습니다</h2>
+<p>보관한 덤프가 기존 SHA-256과 일치했습니다. 중지 코드 <code>0x119</code>의 인수 4개는 <code>0xC000</code>, <code>0x1</code>, <code>0x101A6</code>, <code>0x101D7</code>입니다. 화면 전환 큐 기록 갱신 중 중지된 경로는 기존 분석과 같습니다. <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x119---video-scheduler-internal-error">Microsoft의 코드 표</a>는 첫 인수 0xC000의 세부 의미를 명시하지 않습니다.</p>
+<ul>
+<li><a href="https://support.microsoft.com/en-us/servicing/os/windows-11/2026/12/kb5143579-windows-11-24h2-25h2-26h2-security-update">Windows 빌드 26300.10251</a>과 <a href="https://www.nvidia.com/download/driverResults.aspx/288950/en-us/1000/">NVIDIA 621.47</a>의 공개 정보에서 현상과 일치하는 수정 내역은 확인하지 못했습니다. <a href="https://www.nvidia.com/en-us/geforce/forums/game-ready-drivers/13/590374/announcing-geforce-hotfix-driver-61686-released-94/3624560/">616.86에서 다룬 RDP 검은 화면</a>은 다른 버전에서 보고된 증상입니다.</li>
+<li><a href="https://www.synaptics.com/sites/default/files/release_notes/2024-12/DisplayLink%20USB%20Graphics%20Software%20for%20Windows11.5%20M3-Release%20Notes.txt">DisplayLink 11.5 M3</a>의 그래픽 드라이버 번호는 당시 11.5.6380.0과 같습니다. <a href="https://www.synaptics.com/sites/default/files/release_notes/2026-12/DisplayLink%20USB%20Graphics%20Software%20for%20Windows12.4-Release%20Notes.txt">12.4 변경 내역</a>까지 대조했으나 동일 중지 오류의 원인은 확인되지 않았습니다.</li>
+<li>재부팅 후 GPU 하드웨어 예약이 켜져 있었습니다. <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/display/hardware-flip-queue">하드웨어 화면 전환 큐</a>와 관련 있는 조사 변수입니다. 활성화 여부만으로 특정 드라이버의 결함을 판정할 수 없습니다.</li>
+</ul>
+<h3>보호 로직 검증</h3>
+<p>독립 Mac 클라이언트의 실제 연결 직후 함수에 모의 설정을 넣었습니다. NLA용과 로컬 예제 TLS용 각각 65,536개 조합에서 의도한 조합 한 개씩만 통과했습니다. 첫 화면이 기한을 넘긴 경우와 예기치 않은 그래픽·장치 전달 설정을 거부합니다.</p>
+<p>탭 모델의 14가지 장애 시나리오에서 잘못된 요청 116건을 거절했고 다른 대상 세션은 모두 유지했습니다. 장애가 보고되면 해당 주소·신원을 같은 관리 프로세스에서 다시 사용하지 못하게 했습니다.</p>
+<p class="warning">호스트의 커널 중지 오류를 예방한다고 보장할 수 없습니다. 전체 Mac 앱 빌드와 실제 RDP 협상은 실행하지 않았습니다. 작업 저장과 재시험 범위가 별도로 확인되기 전까지 해당 Pro에는 접속하지 않습니다.</p>
+<p class="sub"><a href="../diagnosis.html">기존 덤프 분석</a> · <a href="../mac-rdp/session.c">독립 클라이언트</a> · <a href="gate.c">설정 검사</a> · <a href="safety.cjs">장애 처리 시험</a></p></section>
+<section id="performance"><small>추가 검사　/　4K</small><h2>4K의 30fps 처리 시간은 아직 일정하지 않습니다</h2>
+<p>GPU 가속을 끈 Edge에서 합성 H.264를 재생했습니다. 720p와 1080p는 60개씩 모두 33.3ms 안에 표식을 읽었습니다. 4K는 90개 중 24개가 기준을 초과했고 95백분위는 38.1ms였습니다. 이전 5개 초과 기록과 차이가 커서 단일 수치로 성능을 보장할 수 없습니다.</p>
+<table><thead><tr><th>같은 영상을 90장씩 2회 재생</th><th>기존 방식 초과</th><th>비교 방식 초과</th></tr></thead>
+<tbody><tr><td>불투명 캔버스 전체 복사</td><td>27 / 180</td><td>180 / 180</td></tr><tr><td>재생 시각 일괄 예약</td><td>34 / 180</td><td>23 / 180</td></tr></tbody></table>
+<p>전체 복사는 지연이 커졌습니다. 일괄 예약은 두 번에 각각 20개와 3개가 기준을 넘겼습니다. 두 방법은 추가 시험 옵션으로만 남겼습니다. 부하가 지속되면 지원 가능한 해상도로 낮추고 안정화 후 복원하는 정책을 유지했습니다.</p>
+<p class="sub">표시 표식 기준이며 실제 회선·모니터 출력·원격 입력 지연은 포함하지 않습니다. <a href="canvas.json">캔버스 비교</a> · <a href="timer.json">타이머 비교</a></p></section>
+<section id="next"><small>남은 검증</small><h2>다음 순서는 Mac mini의 공유 모드와 계정 권한 확인입니다</h2>
+<p>화면 공유 또는 원격 관리의 허용 사용자와 관찰·제어 권한을 먼저 확인합니다. 실기기 시험은 사용자 입회하에 별도로 진행합니다. 실제 로그인, 양방향 암호화, 전체 화면 표시, 제어, 잠금·복귀 순으로 확인하며 어느 단계든 실패하면 자동 재시도하지 않습니다.</p></section>
+<footer><a href="README.md">코드와 재현 방법</a><a href="measurements.json">시험 원본</a><a href="../offline-19-23/index.html">이전 보고서</a></footer>
+</main></body></html>

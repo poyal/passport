@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Passport 원격 데스크톱 · 37~42차 시험</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#113237;--accent:#006b5c;--muted:#475e63;--line:#dbe4df}
+body{background:#f2f5f2;color:var(--ink);margin:0;font:16px/1.74 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1072px;margin:auto;padding:26px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+nav,footer,.links{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;align-items:center}
+nav,footer{justify-content:space-between}
+header,section,.metrics article{padding:26px 30px;margin:16px 0;border-radius:16px}
+header{color:#fff;background:#0d343a;border-top:5px solid #35bf9d}
+header p{max-width:860px;color:#e6f5ee}
+section,article{background:#fff;border:1px solid var(--line)}
+small{font-weight:bold;letter-spacing:.045em;color:var(--accent)}
+header small{color:#96e9d6}
+h1,h2,h3{line-height:1.45;margin:9px 0 12px;letter-spacing:-.045em}
+h1{font-size:clamp(24px,4.1vw,36px)}h2{font-size:clamp(20px,3vw,25px)}h3{font-size:18px;margin-top:18px}p{margin:8px 0 13px}
+.metrics{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}.metrics article{margin:0;padding:17px 20px}
+.metrics b{display:block;color:var(--accent);font-size:26px;letter-spacing:-.04em}
+.metrics span,.sub{font-size:14px;color:var(--muted)}
+.note{padding:12px 16px;border-left:4px solid #d1902b;color:#703e0b;background:#fff7e9}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;font-size:15px;margin:14px 0}
+th,td{padding:9px;border-bottom:1px solid var(--line)}th{background:#edf6f3}
+tr>:first-child{text-align:left}li{margin-bottom:6px}ul{padding-left:20px}
+.chart{margin:20px 0;display:grid;grid-template-columns:auto 1fr auto;gap:9px 17px;align-items:center;font-size:15px;font-variant-numeric:tabular-nums}
+.track{background:#f0f4f2;border-radius:4px;height:13px;overflow:hidden}.track i{height:100%;display:block;background:#759092}.track .fast{background:#087f6e}
+.chart b{text-align:right}.number{white-space:nowrap}
+@media(max-width:680px){
+ main{padding:12px}header,section{padding:17px}body{font-size:15px}
+ .metrics{grid-template-columns:1fr;gap:6px}.metrics article{padding:12px 17px;display:flex;align-items:center;gap:14px}.metrics b{min-width:91px;font-size:21px}.metrics span{font-size:13px}
+ table,.chart{font-size:13px}th,td{padding:8px 3px}.chart{gap:9px 6px}
+}
+@media print{body{background:white;font-size:11pt}main{padding:0}header,header small,header p{color:var(--ink);background:white}table,.chart,.metrics,.note{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../offline-27-36/index.html">← 27~36차 보고서</a><a href="README.md">시험 방법과 소스</a></nav>
+<header><small>PASSPORT · 원격 데스크톱 &nbsp;/&nbsp; 37~42차 &nbsp;/&nbsp; 2026.12.26</small>
+<h1>4K 탭 전환과 실제 RDP 통신을 검증했습니다</h1>
+<p>활성 화면에 표시 작업을 집중해 평균 30 FPS를 확인했습니다. 실제 FreeRDP 통신에서는 화면을 다 받기 전에 입력이 열리는 문제를 고쳤습니다. 4K 시험은 합성 H.264 영상으로, RDP 시험은 이 PC 안의 고정 크기 화면으로 진행했습니다.</p></header>
+<div class="metrics">
+<article><b>30 FPS</b><span>12개 가상 탭에서 활성 4K 화면의 평균</span></article>
+<article><b>432 / 432</b><span>지연·손실 모형에서 응답한 RDP 입력 묶음</span></article>
+<article><b>2시간</b><span>탭 부하와 RDP 연결을 각각 유지한 시간</span></article>
+</div>
+<section id="pipeline"><small>37차 · 그리기 병목</small>
+<h2>화면 전체를 한 번 더 복사할 때 처리량이 크게 떨어졌습니다</h2>
+<table aria-label="가속을 끈 Edge에서 처리한 초당 프레임 수">
+<thead><tr><th>경로</th><th>빠른 변화</th><th>텍스트 변화</th></tr></thead>
+<tbody>
+<tr><td>디코딩만</td><td>173.61~203.11</td><td>179.32~228.83</td></tr>
+<tr><td>디코딩과 직접 그리기</td><td>40.91~47.89</td><td>38.37~44.57</td></tr>
+<tr><td>추가 전체 복사 포함</td><td>21.47~21.95</td><td>22.96~23.03</td></tr>
+</tbody></table>
+<p>직접 그리기는 디코딩된 화면을 캔버스에 한 번 그립니다. 두 번째 캔버스로 전체 픽셀을 읽고 다시 쓰는 과정은 빠른 변화에서 매회 중앙값 19.1~19.5 ms를 추가로 썼습니다. 시험 뷰어에서는 이 복사를 생략했습니다.</p>
+<p class="sub">단위는 FPS입니다. Edge에서 GPU 가속을 끄고 60장씩 경로별 2회 처리했습니다. 입력 영상은 미리 인코딩했습니다. 패널 출력, 회선 대역폭과 서버 인코딩은 측정에서 제외됩니다.</p>
+<div class="links"><a href="video.json">단계별 시간</a><a href="video.cjs">측정 코드</a></div>
+</section>
+<section id="tabs"><small>38차 · 활성 탭 우선 표시</small>
+<h2>탭을 바꿀 때 다음 기준 프레임을 기다리는 시간을 줄였습니다</h2>
+<p>빠르게 변하는 4K 화면 두 개를 함께 그리면 영상당 23.92~24.06 FPS였습니다. 숨은 화면은 디코딩만 유지하자 활성 화면은 두 번 모두 평균 30 FPS에 도달했습니다.</p>
+<p>12개 탭에서는 숨은 화면의 디코더를 닫고, 최근 기준 프레임부터 압축 데이터만 탭당 최대 2 MiB까지 남겼습니다. 다시 열면 디코더 상태를 복원하고 최신 화면부터 표시합니다. 화면이 준비될 때까지 입력을 허용하지 않는 상태로 표시합니다.</p>
+<h3>탭 전환 후 첫 화면까지 걸린 최장 시간</h3>
+<div class="chart" aria-label="각 영상별 18초 시험 2회에서 전환에 걸린 최대 시간">
+<span>빠른 변화 · 대기</span><div class="track"><i style="width:98.4%"></i></div><b>437.9 ms</b>
+<span>빠른 변화 · 복원</span><div class="track"><i class="fast" style="width:28.7%"></i></div><b>127.6 ms</b>
+<span>텍스트 · 대기</span><div class="track"><i style="width:100%"></i></div><b>445.2 ms</b>
+<span>텍스트 · 복원</span><div class="track"><i class="fast" style="width:21.0%"></i></div><b>93.7 ms</b>
+</div>
+<h3>60초씩 추가로 확인한 표시 지연</h3>
+<table aria-label="1초에 30장씩 60초 두 종류의 화면 시험">
+<thead><tr><th>시험 영상</th><th>표시한 수</th><th>33.33 ms 초과</th><th>95백분위</th></tr></thead>
+<tbody>
+<tr><td>빠른 변화</td><td>1,800장</td><td>495장</td><td>61.3 ms</td></tr>
+<tr><td>텍스트 변화</td><td>1,800장</td><td>467장</td><td>59.4 ms</td></tr>
+</tbody></table>
+<p class="note">전환 82회에서 화면 번호가 잘못 섞인 경우는 없었습니다. 다만 3,600장 중 962장(26.7%)은 예정 시각에서 한 프레임 이상 늦었습니다. 일정한 간격의 30 FPS는 추가 개선이 필요합니다.</p>
+<p class="sub">압축 조각 보관량은 전체 탭 합계 최대 8.33 MiB였습니다. 합성 스트림이 계속 들어온다는 가정입니다. 실제 서버가 숨은 화면의 전송을 멈추거나 코덱 상태를 따로 관리한다면 새로운 전체 화면을 요청해야 합니다.</p>
+<div class="links"><a href="switches.json">전환 비교</a><a href="sustained.json">60초 시험</a><a href="switching.cjs">복원 코드</a></div>
+</section>
+<section id="rdp"><small>39차 · FreeRDP 3.35.0</small>
+<h2>첫 화면의 빈 영역이 모두 채워질 때까지 입력을 막았습니다</h2>
+<p>수정 전에는 59개 띠 중 하나만 도착해도 준비 신호가 나왔습니다. 그때는 별도 검사 코드가 조기 입력을 막았습니다. 독립 클라이언트를 수정해 첫 화면의 수신 범위를 픽셀 단위로 확인하고, 매번 그리기 시작 전에 변경 영역 목록을 초기화합니다.</p>
+<ul>
+<li>1136×700 합성 화면의 모든 픽셀을 비교했습니다. 입력과 응답은 시험 전용 TLS 연결에서 실제 RDP 메시지로 주고받았습니다.</li>
+<li>화면이 없거나 한 조각만 오거나 가운데가 비어 있으면 기한이 지난 뒤 종료하고 입력을 보내지 않았습니다. 중복된 띠를 보내고 빈 부분을 마지막에 채우는 경우 정상 동작했습니다.</li>
+<li>인증서가 다르면 연결을 거부했습니다. 두 빌드가 각 16개 시나리오를 통과했습니다. 한 입력 묶음은 스캔 코드, 한글 ‘한’의 유니코드 입력, 마우스 이동과 클릭으로 구성했습니다.</li>
+</ul>
+<p class="sub">완전한 첫 화면을 보내지 않는 서버에서는 연결이 시간 초과될 수 있습니다. 모의 서버에 OS 계정이 없어 실제 NLA 로그인·로그인 화면·권한 상승·OS 입력기 동작을 판단할 수 없습니다.</p>
+<div class="links"><a href="before.json">수정 전</a><a href="../mac-rdp/session.c">수정한 시험 클라이언트</a><a href="wire.json">영상 옵션 빌드</a><a href="gdi.json">GDI 빌드</a><a href="gate.json">설정 검사</a></div>
+</section>
+<section id="recovery"><small>40차 · 전송 중단과 재연결</small>
+<h2>4초 전송 정지 후에는 같은 연결에서 이어졌습니다</h2>
+<p>250 ms, 1.5초, 4초 동안 전송을 보류한 뒤 모든 입력에 대한 화면 응답을 받았습니다. 4초 정지 때 한 입력은 약 4.04초를 기다렸습니다. 소켓을 완전히 닫은 경우에는 기존 연결을 종료하고 새 프로세스로 다시 연결했습니다. 처리 여부가 불분명한 이전 입력은 재전송하지 않았습니다.</p>
+<h3>입력을 넣은 시점부터 화면 응답까지 걸린 시간</h3>
+<table aria-label="손실 설정별 왕복 응답 시간 95백분위, 밀리초">
+<thead><tr><th>왕복 지연</th><th>0%</th><th>1%</th><th>2%</th><th>5%</th></tr></thead>
+<tbody>
+<tr><td>40 ms</td><td>67.8</td><td>68.0</td><td>131.8</td><td>145.0</td></tr>
+<tr><td>150 ms</td><td>175.2</td><td>305.5</td><td>307.2</td><td>319.9</td></tr>
+<tr><td>250 ms</td><td>276.2</td><td>517.2</td><td>518.2</td><td>517.3</td></tr>
+</tbody></table>
+<p class="sub">각 값은 ms 단위 95백분위입니다. 조건별 36회 중 첫 회는 지연 통계에서 제외했습니다. 12개 조건에서 시험 도구가 전송 조각 43개의 첫 전달을 생략하고 한 번씩 다시 보냈습니다. 최대 응답 시간은 519.1 ms였습니다. 운영체제나 실제 회선에서 패킷을 잃는 상황과는 차이가 있습니다.</p>
+<p>처음에는 지연을 주는 타이머가 데이터 순서를 뒤바꿀 가능성이 있었습니다. 양방향에 각각 전송 순서를 보존하는 대기열을 두고 다시 검사했습니다.</p>
+<div class="links"><a href="loss.json">12개 조건의 응답 시간</a><a href="delay.cjs">지연 모형</a><a href="wire.cjs">복구 시험</a></div>
+</section>
+<section id="stability"><small>41차 · 2시간 연속 시험 두 건</small><h2>하나의 RDP 연결에서 입력 7,201회에 모두 응답했습니다</h2><p>한국 시간 01시 35분부터 03시 35분까지 고정 크기 GDI 화면에서 1초마다 한 묶음씩 입력했습니다. 시작과 종료 시점의 입력을 포함합니다. 인증서를 확인하고 첫 화면을 받은 뒤 한 연결에서 시험을 마쳤습니다.</p><p>같은 PC 안에서 입력부터 응답 화면까지 걸린 시간은 중앙값 <strong>17.392 ms</strong>, 95백분위 29.415 ms, 최대 268.896 ms였습니다. 100 ms를 넘긴 입력은 2회였습니다. 매초 입력을 예약하는 시험 코드의 이벤트 대기 시간이 포함됩니다. 외부 회선과 모니터 출력은 제외했습니다.</p><table aria-label="RDP 프로세스 초기와 마지막 메모리 및 핸들 수"><thead><tr><th>프로세스</th><th>전용 메모리</th><th>작업 집합</th><th>핸들 수</th></tr></thead><tbody><tr><td>클라이언트</td><td>19.45 → 19.45</td><td>28.39 → 28.39</td><td>196 → 196</td></tr>
+<tr><td>모의 서버</td><td>10 → 10.26</td><td>18.56 → 18.61</td><td>187 → 187</td></tr></tbody></table><p class="sub">양쪽에서 각각 121회 표본을 수집했습니다. 클라이언트의 전용 메모리와 핸들 수 중앙값은 유지됐습니다. 모의 서버 전용 메모리는 0.26 MiB 증가한 뒤 마지막 80분간 10분 간격 비교에서 같은 값이었습니다. 전용 메모리와 작업 집합은 MiB, 핸들은 개수입니다. 화살표는 초기 구간과 마지막 10분 구간의 중앙값을 연결합니다.</p><h3>가상 탭 12개에서 총 345,409장을 처리했습니다</h3><p>01시 19분부터 03시 19분까지 주 화면 280,639장과 보조 화면 64,770장을 처리했습니다. 숨김과 복귀 717회, 중복 갱신 병합 11,228회, 한 프레임 이상 밀린 경우 65회였습니다.</p><table aria-label="가상 탭을 처리한 세 프로세스의 성능과 작업 집합"><thead><tr><th>화면</th><th>처리 수</th><th>FPS</th><th>지연</th><th>작업 집합 (MiB)</th></tr></thead><tbody><tr><td>4K</td><td>107,877</td><td>14.98</td><td>48</td><td>167.78 → 107.28</td></tr>
+<tr><td>FHD 1</td><td>86,377</td><td>12.00</td><td>10</td><td>90.28 → 76.16</td></tr>
+<tr><td>FHD 2</td><td>86,385</td><td>12.00</td><td>7</td><td>103.83 → 76.41</td></tr></tbody></table><p class="sub">주 화면 목표는 4K 15 FPS, FHD 각각 12 FPS였습니다. 메모리 복사와 비교를 시험했고 네트워크와 코덱은 제외했습니다. 종료 시 화면 버퍼, 예약량, 세션, 그룹은 모두 0이었고 자식 프로세스 3개가 정상 종료됐습니다. 2시간 관찰만으로 모든 장시간 누수 가능성을 배제할 수 없습니다.</p><div class="links"><a href="connected.json">RDP 2시간 표본</a><a href="endurance.json">탭 2시간 표본</a><a href="summary.json">집계</a></div></section>
+<section id="package"><small>42차 · 배포 구성과 장애 격리</small>
+<h2>시험 실행 파일을 제외하고 배포 후보의 내용을 확인했습니다</h2>
+<table aria-label="실험용 파일 묶음 용량">
+<thead><tr><th>구성</th><th>파일 수</th><th>압축 전</th><th>ZIP</th></tr></thead>
+<tbody>
+<tr><td>Media Foundation 활성</td><td>11</td><td>11.09 MiB</td><td>3.97 MiB</td></tr>
+<tr><td>GDI 진단용</td><td>11</td><td>11.07 MiB</td><td>3.96 MiB</td></tr>
+<tr><td>GDI와 뷰어 원본·고지</td><td>18</td><td>11.09 MiB</td><td>3.97 MiB</td></tr>
+</tbody></table>
+<p>모의 서버 및 시험 클라이언트 실행 파일을 묶음에서 제외했습니다. 허용 목록에 없는 파일, 잘못된 해시, 누락된 고지 목록을 거부했습니다. 압축을 푼 18개 파일의 크기와 해시가 원본과 일치했습니다.</p>
+<p>FreeRDP가 실험적이라고 경고한 Media Foundation을 끈 경우에도 GDI 통신은 정상 동작했습니다. 모의 서버의 NTLM 지원 경고와 Windows 설정 경로 경고를 별도로 기록했습니다. 클라이언트의 설정 위치는 시험 전용 폴더로 지정했습니다.</p>
+<p>실행 중인 RDP 클라이언트 하나를 강제 종료하는 시험을 세 번 반복했습니다. 매번 다른 연결은 32회, 새 연결은 6회의 왕복을 마쳤습니다. 이 방식이 그래픽 드라이버나 OS 중지 오류까지 예방하는지는 확인하지 못했습니다.</p>
+<p class="sub">noVNC에서 사용한 원본 5개와 진입점, 위치 안내문을 추가했습니다. 수신 서버, 완성된 클라이언트, VC 런타임, 서명, 설치·업데이트 및 macOS 바이너리는 포함하지 않습니다. 최종 배포 전에는 라이선스와 서명 검토가 필요합니다.</p>
+<div class="links"><a href="distribution.json">구성·크기·해시</a><a href="isolation.json">강제 종료 결과</a><a href="README.md">라이선스 근거와 재현 방법</a></div>
+</section>
+<section id="repeat"><small>새 폴더에서 다시 확인</small><h2>같은 원본 파일 5개로 재현했습니다</h2>
+<p>빌드 캐시가 없는 폴더에서 두 구성의 RDP 시험 결과를 비교했습니다. 첫 화면 준비, 인증서 확인, 종료 사유와 응답 횟수는 처음과 일치했습니다. 연결과 가상 탭의 연속 실행은 재검사에서 각각 66초로 줄였습니다.</p>
+<p>추가 재현에서도 4K 화면 3,600장을 모두 표시했습니다. 예정 시각에서 한 프레임 이상 늦어진 화면은 679장(18.9%)이었습니다. 첫 측정의 962장(26.7%)과 차이가 있어 지연을 고정값으로 간주하기 어렵습니다.</p><div class="links"><a href="recheck.json">재현 결과</a></div></section>
+<section id="pending"><small>남은 검증</small>
+<h2>정식 기능 편입은 보류합니다</h2>
+<ul>
+<li>일반 RDP 서버에서 하드웨어 인코딩과 4K 표시 간격, NLA 로그인과 잠금·UAC를 검증해야 합니다.</li>
+<li>Windows Pro의 이전 중지 오류 원인은 확정되지 않았습니다. 이번에는 해당 장비에 접속하지 않았습니다.</li>
+<li>Mac 화면 공유의 실제 인증·권한·입력·잠금 복귀, 실제 인터넷 손실과 회선 전송량, Passport SSH·파일 탭과 함께 쓸 때의 동작도 남아 있습니다.</li>
+</ul></section>
+<footer><a href="summary.json">측정 요약</a><a href="recheck.json">새 폴더 재현 결과</a><a href="run.ps1">실행 스크립트</a><a href="../offline-27-36/index.html">이전 보고서</a></footer>
+</main></body></html>

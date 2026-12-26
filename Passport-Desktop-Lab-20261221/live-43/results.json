@@ -1,0 +1,394 @@
+{
+  "round": 43,
+  "localDate": "2026-12-26",
+  "scope": "isolated Windows Home client",
+  "passportChanged": false,
+  "mac": {
+    "server": "macOS Screen Sharing",
+    "monitors": 1,
+    "mode": {
+      "points": [
+        2560,
+        1440
+      ],
+      "hz": 60,
+      "source": [
+        "CoreGraphics",
+        "system_profiler"
+      ]
+    },
+    "preferredTiming": {
+      "pixels": [
+        3840,
+        2160
+      ],
+      "source": "EDID first preferred detailed timing"
+    },
+    "backingPixels": [
+      5120,
+      2880
+    ],
+    "serverInit": [
+      5120,
+      2880
+    ],
+    "accountAccepted": true,
+    "pinnedPeer": true,
+    "authentication": 33,
+    "streamEncryption": 1103,
+    "tile": {
+      "requested": [
+        8,
+        8
+      ],
+      "received": [
+        10,
+        10
+      ]
+    },
+    "snapshots": {
+      "complete": 2,
+      "verifiedRecordsEach": 2874,
+      "localImage": [
+        2560,
+        1440
+      ],
+      "visualConfirmation": true
+    },
+    "inputEventsSent": 0,
+    "screenSaved": false,
+    "liveBaseline": {
+      "durationMs": 18690,
+      "framesIncludingInitial": 61,
+      "changedUpdates": 28,
+      "bitmapUpdates": 41,
+      "rawPixelBytes": 800166656,
+      "recordsVerified": 39208,
+      "userReported": [
+        "flicker",
+        "slow response"
+      ]
+    },
+    "liveBuffered": {
+      "durationMs": 30926,
+      "framesIncludingInitial": 243,
+      "changedUpdates": 106,
+      "bitmapUpdates": 96,
+      "rawPixelBytes": 3216974032,
+      "recordsVerified": 7110,
+      "deltaWireBytes": 132499368,
+      "payloadBytes": 132351220,
+      "zlibRects": 242,
+      "rawRects": 0,
+      "displayInfoMessages": 0,
+      "updates": 242,
+      "requestToPreparedMs": {
+        "median": 14,
+        "p95": 288
+      },
+      "readAndDecodeTotalMs": 24823,
+      "rescaleAndPublishTotalMs": 1528,
+      "userReported": {
+        "flicker": false,
+        "estimatedVisualDelayMs": 500
+      }
+    },
+    "livePipelined": {
+      "durationMs": 41410,
+      "framesIncludingInitial": 564,
+      "changedUpdates": 290,
+      "bitmapUpdates": 262,
+      "rawPixelBytes": 8440205616,
+      "recordsVerified": 24802,
+      "deltaWireBytes": 706108654,
+      "payloadBytes": 705353248,
+      "zlibRects": 563,
+      "rawRects": 0,
+      "displayInfoMessages": 0,
+      "updates": 563,
+      "iterationMs": {
+        "median": 11,
+        "p95": 242
+      },
+      "readAndDecodeTotalMs": 32042,
+      "rescaleAndPublishTotalMs": 3660,
+      "socketReadMs": 23273,
+      "initialHeaderWaitMs": 22641,
+      "afterHeaderMs": {
+        "median": 0,
+        "p95": 93
+      },
+      "userReported": "similar delay"
+    },
+    "measurement": {
+      "definition": "Core Animation commit start on the Mac to return of DrawImage in the Windows double buffer. Durations use monotonic clocks aligned over SSH. No physical scanout, remote input or video capture.",
+      "percentiles": "Nearest rank among drawn markers only. Median uses the average of the two center values for even counts. Null means a marker was not drawn.",
+      "first": {
+        "syncStartMs": 0.852,
+        "syncEndMs": 0.69,
+        "offsetChangeMs": -1.162,
+        "maxCommitMs": 0.37,
+        "liveMs": 34111,
+        "frames": 528,
+        "changed": 472,
+        "rawBytes": 7830819680,
+        "deltaWireBytes": 48574908,
+        "payload": 48501073,
+        "zlibRects": 527,
+        "rawRects": 0,
+        "geometry": 0,
+        "deltaCount": 527,
+        "p50Ms": 48,
+        "p95Ms": 85,
+        "readMs": 28078,
+        "scaleMs": 4239,
+        "socketMs": 26428,
+        "firstHeaderMs": 26456,
+        "bodyP50Ms": 11,
+        "bodyP95Ms": 20,
+        "sentRecords": 533,
+        "verifiedRecords": 4777,
+        "inputs": 0,
+        "groups": {
+          "small": {
+            "sent": 10,
+            "decoded": 3,
+            "drawn": 3,
+            "p95Ms": 420,
+            "maxMs": 420,
+            "toDecode50Ms": 253,
+            "toDecode95Ms": 388,
+            "local50Ms": 38,
+            "local95Ms": 55,
+            "p50Ms": 308
+          },
+          "motion": {
+            "sent": 12,
+            "decoded": 12,
+            "drawn": 12,
+            "p95Ms": 150,
+            "maxMs": 150,
+            "toDecode50Ms": 80,
+            "toDecode95Ms": 113,
+            "local50Ms": 27,
+            "local95Ms": 58,
+            "p50Ms": 111
+          },
+          "rapid": {
+            "sent": 60,
+            "decoded": 60,
+            "drawn": 60,
+            "p95Ms": 163,
+            "maxMs": 179,
+            "toDecode50Ms": 61,
+            "toDecode95Ms": 111,
+            "local50Ms": 31,
+            "local95Ms": 56,
+            "p50Ms": 98
+          }
+        }
+      },
+      "comparison": {
+        "syncStartMs": 1.135,
+        "syncEndMs": 0.817,
+        "offsetChangeMs": -1.213,
+        "maxCommitMs": 0.23,
+        "liveMs": 37218,
+        "frames": 272,
+        "changed": 210,
+        "rawBytes": 3072740432,
+        "deltaWireBytes": 734645342,
+        "payload": 733872998,
+        "zlibRects": 271,
+        "rawRects": 0,
+        "geometry": 0,
+        "deltaCount": 271,
+        "p50Ms": 106,
+        "p95Ms": 834,
+        "readMs": 33098,
+        "scaleMs": 1867,
+        "socketMs": 26609,
+        "firstHeaderMs": 25965,
+        "bodyP50Ms": 50,
+        "bodyP95Ms": 76,
+        "sentRecords": 277,
+        "verifiedRecords": 25450,
+        "inputs": 0,
+        "groups": {
+          "small": {
+            "sent": 10,
+            "decoded": 2,
+            "drawn": 2,
+            "p95Ms": 487,
+            "maxMs": 487,
+            "toDecode50Ms": 62,
+            "toDecode95Ms": 431,
+            "local50Ms": 24,
+            "local95Ms": 56,
+            "missing": {
+              "silent": 0,
+              "elsewhere": 2,
+              "differentOrPartial": 6,
+              "noPaint": 0
+            },
+            "elapsedMs": [
+              85,
+              null,
+              null,
+              null,
+              null,
+              487,
+              null,
+              null,
+              null,
+              null
+            ],
+            "p50Ms": 85,
+            "medianMs": 286
+          },
+          "texture": {
+            "sent": 12,
+            "decoded": 12,
+            "drawn": 12,
+            "p95Ms": 274,
+            "maxMs": 274,
+            "toDecode50Ms": 167,
+            "toDecode95Ms": 241,
+            "local50Ms": 38,
+            "local95Ms": 52,
+            "missing": {
+              "silent": 0,
+              "elsewhere": 0,
+              "differentOrPartial": 0,
+              "noPaint": 0
+            },
+            "elapsedMs": [
+              217,
+              196,
+              274,
+              172,
+              273,
+              219,
+              240,
+              191,
+              200,
+              234,
+              252,
+              202
+            ],
+            "p50Ms": 217,
+            "medianMs": 218
+          },
+          "small2": {
+            "sent": 10,
+            "decoded": 3,
+            "drawn": 3,
+            "p95Ms": 902,
+            "maxMs": 902,
+            "toDecode50Ms": 190,
+            "toDecode95Ms": 841,
+            "local50Ms": 47,
+            "local95Ms": 61,
+            "missing": {
+              "silent": 0,
+              "elsewhere": 1,
+              "differentOrPartial": 6,
+              "noPaint": 0
+            },
+            "elapsedMs": [
+              227,
+              144,
+              null,
+              null,
+              null,
+              null,
+              902,
+              null,
+              null,
+              null
+            ],
+            "p50Ms": 227,
+            "medianMs": 227
+          },
+          "texture2": {
+            "sent": 10,
+            "decoded": 10,
+            "drawn": 10,
+            "p95Ms": 481,
+            "maxMs": 481,
+            "toDecode50Ms": 233,
+            "toDecode95Ms": 455,
+            "local50Ms": 32,
+            "local95Ms": 42,
+            "missing": {
+              "silent": 0,
+              "elsewhere": 0,
+              "differentOrPartial": 0,
+              "noPaint": 0
+            },
+            "elapsedMs": [
+              190,
+              264,
+              206,
+              260,
+              252,
+              367,
+              374,
+              249,
+              481,
+              325
+            ],
+            "p50Ms": 260,
+            "medianMs": 262
+          }
+        }
+      },
+      "combinedComparison": {
+        "still": {
+          "sent": 20,
+          "drawn": 5,
+          "medianMs": 227,
+          "p95Ms": 902,
+          "maxMs": 902
+        },
+        "textured": {
+          "sent": 22,
+          "drawn": 22,
+          "medianMs": 244.5,
+          "p95Ms": 374,
+          "maxMs": 481
+        }
+      }
+    }
+  },
+  "windowsPro": {
+    "selection": "HYBRID",
+    "tls": "Tls13",
+    "certificateMatched": true,
+    "credentialSubmissions": 0,
+    "desktopRequested": false,
+    "graphicsDrivers": {
+      "NVIDIA": "32.0.16.2147",
+      "DisplayLink": "11.5.6380.0"
+    },
+    "previousBugcheck": "0x119",
+    "driversUnchanged": true,
+    "rootCauseConfirmed": false,
+    "postCheck": {
+      "activeRdp": 0,
+      "newSystemFaultsInSelectedEvents": 0
+    }
+  },
+  "offline": {
+    "testsPassed": 12,
+    "markerPairs": 82,
+    "logicalPixelsChecked": 14745600,
+    "offscreenSizes": 3
+  },
+  "cleanup": {
+    "macActiveScreensharing": 0,
+    "macStimulusPidsLeft": 0,
+    "proActiveRdp": 0,
+    "remoteWorkFilesCreated": 0
+  }
+}

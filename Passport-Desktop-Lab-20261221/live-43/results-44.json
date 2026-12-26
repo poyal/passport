@@ -1,0 +1,883 @@
+{
+  "phase": 44,
+  "date": "2026-12-26",
+  "host": "Mac mini",
+  "viewer": "Windows Home",
+  "accountStored": false,
+  "screenFiles": 0,
+  "remoteInputCount": 0,
+  "source": "in-memory AppKit synthetic pattern at 850ms per marker",
+  "latency": "start of Core Animation commit to completion of Windows DrawImage. Missing readings excluded. Median averages the middle pair, p95 uses nearest rank.",
+  "idleDiagnostic": {
+    "syncStartMs": 0.661,
+    "syncEndMs": 0.77,
+    "offsetChangeMs": -1.209,
+    "maxCommitMs": 0.44,
+    "cornerProbes": 58,
+    "targetRequests": 65,
+    "cornerOnly": 58,
+    "liveMs": 37236,
+    "frames": 209,
+    "changed": 62,
+    "rawBytes": 354653520,
+    "deltaWireBytes": 15416380,
+    "payload": 15391341,
+    "zlibRects": 208,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 208,
+    "p50Ms": 134,
+    "p95Ms": 850,
+    "readMs": 29943,
+    "scaleMs": 6805,
+    "socketMs": 19674,
+    "firstHeaderMs": 29763,
+    "bodyP50Ms": 0,
+    "bodyP95Ms": 111,
+    "sentRecords": 272,
+    "verifiedRecords": 3497,
+    "inputs": 0,
+    "groups": {
+      "baseline": {
+        "sent": 10,
+        "decoded": 3,
+        "drawn": 3,
+        "p50Ms": 102,
+        "p95Ms": 889,
+        "maxMs": 889,
+        "toDecode50Ms": 53,
+        "toDecode95Ms": 864,
+        "local50Ms": 49,
+        "local95Ms": 52,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 1,
+          "invalidCode": 6,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          102,
+          null,
+          null,
+          null,
+          94,
+          889,
+          null,
+          null,
+          null,
+          null
+        ],
+        "medianMs": 102
+      },
+      "corner": {
+        "sent": 12,
+        "decoded": 4,
+        "drawn": 3,
+        "p50Ms": 711,
+        "p95Ms": 900,
+        "maxMs": 900,
+        "toDecode50Ms": 680,
+        "toDecode95Ms": 854,
+        "local50Ms": 42,
+        "local95Ms": 53,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentCode": 0,
+          "invalidCode": 7,
+          "noPaint": 1
+        },
+        "elapsedMs": [
+          134,
+          null,
+          null,
+          null,
+          null,
+          900,
+          null,
+          711,
+          null,
+          null,
+          null,
+          null
+        ],
+        "medianMs": 711
+      },
+      "target": {
+        "sent": 10,
+        "decoded": 10,
+        "drawn": 10,
+        "p50Ms": 245,
+        "p95Ms": 340,
+        "maxMs": 340,
+        "toDecode50Ms": 212,
+        "toDecode95Ms": 293,
+        "local50Ms": 36,
+        "local95Ms": 58,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          184,
+          245,
+          340,
+          293,
+          208,
+          298,
+          262,
+          171,
+          270,
+          219
+        ],
+        "medianMs": 253.5
+      },
+      "redraw": {
+        "sent": 10,
+        "decoded": 2,
+        "drawn": 2,
+        "p50Ms": 167,
+        "p95Ms": 350,
+        "maxMs": 350,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentCode": 1,
+          "invalidCode": 6,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          350,
+          167
+        ],
+        "medianMs": 258.5
+      }
+    }
+  },
+  "failedInitialFrame": {
+    "login": true,
+    "encryptedRecords": 1,
+    "failedBeforeStimulus": true,
+    "readTimeoutMs": 4700,
+    "subsequentReadLimitMs": 12000
+  },
+  "reference": {
+    "syncStartMs": 1.135,
+    "syncEndMs": 0.817,
+    "offsetChangeMs": -1.213,
+    "maxCommitMs": 0.23,
+    "liveMs": 37218,
+    "frames": 272,
+    "changed": 210,
+    "rawBytes": 3072740432,
+    "deltaWireBytes": 734645342,
+    "payload": 733872998,
+    "zlibRects": 271,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 271,
+    "p50Ms": 106,
+    "p95Ms": 834,
+    "readMs": 33098,
+    "scaleMs": 1867,
+    "socketMs": 26609,
+    "firstHeaderMs": 25965,
+    "bodyP50Ms": 50,
+    "bodyP95Ms": 76,
+    "sentRecords": 277,
+    "verifiedRecords": 25450,
+    "inputs": 0,
+    "groups": {
+      "small": {
+        "sent": 10,
+        "decoded": 2,
+        "drawn": 2,
+        "p95Ms": 487,
+        "maxMs": 487,
+        "toDecode50Ms": 62,
+        "toDecode95Ms": 431,
+        "local50Ms": 24,
+        "local95Ms": 56,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 2,
+          "differentOrPartial": 6,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          85,
+          null,
+          null,
+          null,
+          null,
+          487,
+          null,
+          null,
+          null,
+          null
+        ],
+        "p50Ms": 85,
+        "medianMs": 286
+      },
+      "texture": {
+        "sent": 12,
+        "decoded": 12,
+        "drawn": 12,
+        "p95Ms": 274,
+        "maxMs": 274,
+        "toDecode50Ms": 167,
+        "toDecode95Ms": 241,
+        "local50Ms": 38,
+        "local95Ms": 52,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentOrPartial": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          217,
+          196,
+          274,
+          172,
+          273,
+          219,
+          240,
+          191,
+          200,
+          234,
+          252,
+          202
+        ],
+        "p50Ms": 217,
+        "medianMs": 218
+      },
+      "small2": {
+        "sent": 10,
+        "decoded": 3,
+        "drawn": 3,
+        "p95Ms": 902,
+        "maxMs": 902,
+        "toDecode50Ms": 190,
+        "toDecode95Ms": 841,
+        "local50Ms": 47,
+        "local95Ms": 61,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentOrPartial": 6,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          227,
+          144,
+          null,
+          null,
+          null,
+          null,
+          902,
+          null,
+          null,
+          null
+        ],
+        "p50Ms": 227,
+        "medianMs": 227
+      },
+      "texture2": {
+        "sent": 10,
+        "decoded": 10,
+        "drawn": 10,
+        "p95Ms": 481,
+        "maxMs": 481,
+        "toDecode50Ms": 233,
+        "toDecode95Ms": 455,
+        "local50Ms": 32,
+        "local95Ms": 42,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentOrPartial": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          190,
+          264,
+          206,
+          260,
+          252,
+          367,
+          374,
+          249,
+          481,
+          325
+        ],
+        "p50Ms": 260,
+        "medianMs": 262
+      }
+    },
+    "summary": {
+      "still": {
+        "sent": 20,
+        "drawn": 5,
+        "medianMs": 227,
+        "p95Ms": 902,
+        "maxMs": 902
+      },
+      "moving": {
+        "sent": 22,
+        "drawn": 22,
+        "medianMs": 244.5,
+        "p95Ms": 374,
+        "maxMs": 481
+      }
+    }
+  },
+  "repair": {
+    "syncStartMs": 0.806,
+    "syncEndMs": 0.777,
+    "offsetChangeMs": -1.197,
+    "maxCommitMs": 0.24,
+    "liveMs": 37268,
+    "frames": 253,
+    "changed": 218,
+    "rawBytes": 3360100288,
+    "deltaWireBytes": 889439164,
+    "payload": 888508187,
+    "zlibRects": 252,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 252,
+    "p50Ms": 109,
+    "p95Ms": 681,
+    "readMs": 34701,
+    "scaleMs": 1948,
+    "socketMs": 26260,
+    "firstHeaderMs": 25515,
+    "bodyP50Ms": 56,
+    "bodyP95Ms": 74,
+    "repairs": 23,
+    "changedRepairs": 15,
+    "repairBytes": 44461041,
+    "sentRecords": 258,
+    "verifiedRecords": 30129,
+    "inputs": 0,
+    "groups": {
+      "small": {
+        "sent": 10,
+        "decoded": 8,
+        "drawn": 8,
+        "p50Ms": 194,
+        "p95Ms": 558,
+        "maxMs": 558,
+        "toDecode50Ms": 169,
+        "toDecode95Ms": 514,
+        "local50Ms": 27,
+        "local95Ms": 44,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 2,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          118,
+          558,
+          215,
+          null,
+          171,
+          167,
+          211,
+          444,
+          194,
+          null
+        ],
+        "medianMs": 202.5
+      },
+      "texture": {
+        "sent": 12,
+        "decoded": 12,
+        "drawn": 12,
+        "p50Ms": 216,
+        "p95Ms": 268,
+        "maxMs": 268,
+        "toDecode50Ms": 187,
+        "toDecode95Ms": 244,
+        "local50Ms": 33,
+        "local95Ms": 44,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          210,
+          201,
+          216,
+          197,
+          231,
+          241,
+          242,
+          268,
+          249,
+          173,
+          229,
+          193
+        ],
+        "medianMs": 222.5
+      },
+      "small2": {
+        "sent": 10,
+        "decoded": 8,
+        "drawn": 8,
+        "p50Ms": 208,
+        "p95Ms": 356,
+        "maxMs": 356,
+        "toDecode50Ms": 176,
+        "toDecode95Ms": 296,
+        "local50Ms": 35,
+        "local95Ms": 60,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentCode": 1,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          null,
+          258,
+          197,
+          356,
+          208,
+          null,
+          226,
+          181,
+          215,
+          178
+        ],
+        "medianMs": 211.5
+      },
+      "texture2": {
+        "sent": 10,
+        "decoded": 10,
+        "drawn": 10,
+        "p50Ms": 231,
+        "p95Ms": 269,
+        "maxMs": 269,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          231,
+          236,
+          246,
+          236,
+          170,
+          269,
+          181,
+          218,
+          243,
+          204
+        ],
+        "medianMs": 233.5
+      }
+    },
+    "summary": {
+      "still": {
+        "sent": 20,
+        "drawn": 16,
+        "medianMs": 209.5,
+        "p95Ms": 558,
+        "maxMs": 558
+      },
+      "moving": {
+        "sent": 22,
+        "drawn": 22,
+        "medianMs": 230,
+        "p95Ms": 268,
+        "maxMs": 269
+      }
+    }
+  },
+  "settle": {
+    "syncStartMs": 0.806,
+    "syncEndMs": 0.767,
+    "offsetChangeMs": -1.208,
+    "maxCommitMs": 0.24,
+    "liveMs": 37222,
+    "frames": 358,
+    "changed": 216,
+    "rawBytes": 3818249136,
+    "deltaWireBytes": 974555866,
+    "payload": 973532162,
+    "zlibRects": 357,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 357,
+    "p50Ms": 100,
+    "p95Ms": 307,
+    "readMs": 33883,
+    "scaleMs": 1934,
+    "socketMs": 18234,
+    "firstHeaderMs": 24401,
+    "bodyP50Ms": 44,
+    "bodyP95Ms": 68,
+    "repairs": 38,
+    "changedRepairs": 20,
+    "repairBytes": 147994637,
+    "quietRequests": 32,
+    "sentRecords": 395,
+    "verifiedRecords": 32800,
+    "inputs": 0,
+    "groups": {
+      "small": {
+        "sent": 10,
+        "decoded": 0,
+        "drawn": 0,
+        "p50Ms": null,
+        "p95Ms": null,
+        "maxMs": null,
+        "toDecode50Ms": null,
+        "toDecode95Ms": null,
+        "local50Ms": null,
+        "local95Ms": null,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 2,
+          "differentCode": 0,
+          "invalidCode": 8,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "medianMs": null
+      },
+      "texture": {
+        "sent": 12,
+        "decoded": 12,
+        "drawn": 12,
+        "p50Ms": 210,
+        "p95Ms": 241,
+        "maxMs": 241,
+        "toDecode50Ms": 179,
+        "toDecode95Ms": 209,
+        "local50Ms": 31,
+        "local95Ms": 47,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          234,
+          176,
+          226,
+          209,
+          200,
+          184,
+          210,
+          229,
+          232,
+          241,
+          187,
+          236
+        ],
+        "medianMs": 218
+      },
+      "small2": {
+        "sent": 10,
+        "decoded": 7,
+        "drawn": 7,
+        "p50Ms": 186,
+        "p95Ms": 240,
+        "maxMs": 240,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentCode": 1,
+          "invalidCode": 1,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          186,
+          184,
+          null,
+          166,
+          200,
+          null,
+          228,
+          null,
+          240,
+          172
+        ],
+        "medianMs": 186
+      },
+      "texture2": {
+        "sent": 10,
+        "decoded": 10,
+        "drawn": 10,
+        "p50Ms": 248,
+        "p95Ms": 383,
+        "maxMs": 383,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          207,
+          292,
+          304,
+          353,
+          383,
+          184,
+          206,
+          205,
+          248,
+          265
+        ],
+        "medianMs": 256.5
+      }
+    },
+    "summary": {
+      "still": {
+        "sent": 20,
+        "drawn": 7,
+        "medianMs": 186,
+        "p95Ms": 240,
+        "maxMs": 240
+      },
+      "moving": {
+        "sent": 22,
+        "drawn": 22,
+        "medianMs": 227.5,
+        "p95Ms": 353,
+        "maxMs": 383
+      }
+    }
+  },
+  "offline": {
+    "tests": 13,
+    "refreshBounds": 33
+  },
+  "wide": {
+    "syncStartMs": 0.671,
+    "syncEndMs": 0.816,
+    "offsetChangeMs": -1.24,
+    "maxCommitMs": 0.29,
+    "liveMs": 37235,
+    "frames": 267,
+    "changed": 222,
+    "rawBytes": 3369056368,
+    "deltaWireBytes": 886965032,
+    "payload": 886036060,
+    "zlibRects": 266,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 266,
+    "p50Ms": 104,
+    "p95Ms": 713,
+    "readMs": 34662,
+    "scaleMs": 1816,
+    "socketMs": 26560,
+    "firstHeaderMs": 25851,
+    "bodyP50Ms": 51,
+    "bodyP95Ms": 74,
+    "repairs": 29,
+    "changedRepairs": 16,
+    "repairBytes": 31180089,
+    "overlayHits": 13,
+    "fullHits": 13,
+    "fixed": 13,
+    "sentRecords": 272,
+    "verifiedRecords": 30063,
+    "inputs": 0,
+    "groups": {
+      "small": {
+        "sent": 10,
+        "decoded": 7,
+        "drawn": 7,
+        "p50Ms": 175,
+        "p95Ms": 424,
+        "maxMs": 424,
+        "toDecode50Ms": 131,
+        "toDecode95Ms": 393,
+        "local50Ms": 40,
+        "local95Ms": 59,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 2,
+          "differentCode": 0,
+          "invalidCode": 1,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          null,
+          180,
+          null,
+          179,
+          170,
+          138,
+          129,
+          175,
+          424,
+          null
+        ],
+        "medianMs": 175
+      },
+      "texture": {
+        "sent": 12,
+        "decoded": 12,
+        "drawn": 12,
+        "p50Ms": 232,
+        "p95Ms": 303,
+        "maxMs": 303,
+        "toDecode50Ms": 192,
+        "toDecode95Ms": 260,
+        "local50Ms": 39,
+        "local95Ms": 58,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          303,
+          183,
+          228,
+          239,
+          182,
+          207,
+          232,
+          269,
+          235,
+          263,
+          238,
+          176
+        ],
+        "medianMs": 233.5
+      },
+      "small2": {
+        "sent": 10,
+        "decoded": 7,
+        "drawn": 7,
+        "p50Ms": 155,
+        "p95Ms": 217,
+        "maxMs": 217,
+        "toDecode50Ms": 126,
+        "toDecode95Ms": 187,
+        "local50Ms": 24,
+        "local95Ms": 38,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 1,
+          "differentCode": 2,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          null,
+          217,
+          null,
+          168,
+          null,
+          155,
+          154,
+          141,
+          163,
+          146
+        ],
+        "medianMs": 155
+      },
+      "texture2": {
+        "sent": 10,
+        "decoded": 10,
+        "drawn": 10,
+        "p50Ms": 257,
+        "p95Ms": 316,
+        "maxMs": 316,
+        "missing": {
+          "silent": 0,
+          "elsewhere": 0,
+          "differentCode": 0,
+          "invalidCode": 0,
+          "noPaint": 0
+        },
+        "elapsedMs": [
+          257,
+          260,
+          174,
+          242,
+          259,
+          292,
+          269,
+          192,
+          316,
+          254
+        ],
+        "medianMs": 258
+      }
+    },
+    "summary": {
+      "still": {
+        "sent": 20,
+        "drawn": 14,
+        "medianMs": 165.5,
+        "p95Ms": 424,
+        "maxMs": 424
+      },
+      "moving": {
+        "sent": 22,
+        "drawn": 22,
+        "medianMs": 240.5,
+        "p95Ms": 303,
+        "maxMs": 316
+      }
+    }
+  },
+  "clean": {
+    "activeScreenSharing": 0,
+    "stimulusPidsRemaining": 0,
+    "remoteFilesCreated": 0
+  },
+  "notes": [
+    "The fixed region trial used a known target and paced requests before publishing. Its latency is not comparable to the adaptive modes.",
+    "When a console line was incomplete, the unreported decoder and UI timings were omitted.",
+    "Rate-limited repairs, quiet follow-ups and wider refreshes are experimental switches. A single synthetic run per method cannot establish reliability."
+  ]
+}

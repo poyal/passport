@@ -1,0 +1,1115 @@
+{
+  "repeatedFromFiveArchives": true,
+  "shortenedSeconds": 66,
+  "bundle": {
+    "files": 18,
+    "bytes": 11633515,
+    "zip": 4159535,
+    "entryMatches": true
+  },
+  "protocol": {
+    "wire": [
+      {
+        "name": "direct",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 24
+      },
+      {
+        "name": "gapThenFilled",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 6
+      },
+      {
+        "name": "silent",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "partial",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "interiorGap",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "wrongPin",
+        "result": 22,
+        "early": 0,
+        "verified": 0,
+        "confirmed": 0
+      },
+      {
+        "name": "noDelay",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "rtt40",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "rtt150",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 12
+      },
+      {
+        "name": "rtt250",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 12
+      },
+      {
+        "name": "orderedRetry",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "stall250",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "stall1500",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "stall4000",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "reset",
+        "result": 25,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 2
+      },
+      {
+        "name": "fresh",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      }
+    ],
+    "gdi": [
+      {
+        "name": "direct",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 24
+      },
+      {
+        "name": "gapThenFilled",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 6
+      },
+      {
+        "name": "silent",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "partial",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "interiorGap",
+        "result": 20,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 0
+      },
+      {
+        "name": "wrongPin",
+        "result": 22,
+        "early": 0,
+        "verified": 0,
+        "confirmed": 0
+      },
+      {
+        "name": "noDelay",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "rtt40",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "rtt150",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 12
+      },
+      {
+        "name": "rtt250",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 12
+      },
+      {
+        "name": "orderedRetry",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 16
+      },
+      {
+        "name": "stall250",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "stall1500",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "stall4000",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      },
+      {
+        "name": "reset",
+        "result": 25,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 2
+      },
+      {
+        "name": "fresh",
+        "result": 0,
+        "early": 0,
+        "verified": 1,
+        "confirmed": 8
+      }
+    ],
+    "gate": {
+      "display": {
+        "header": "FreeRDP 3.35.0",
+        "transport": "mock",
+        "resizeEvents": 101,
+        "firstBurstSent": 1,
+        "confirmed": 2,
+        "timeout": true,
+        "sendFailure": true
+      },
+      "features": [
+        "SupportGraphicsPipeline",
+        "GfxH264",
+        "GfxAVC444",
+        "GfxAVC444v2",
+        "DynamicResolutionUpdate",
+        "AutoReconnectionEnabled",
+        "UseMultimon",
+        "DeviceRedirection",
+        "RedirectClipboard",
+        "RedirectDrives",
+        "SoftwareGdi"
+      ],
+      "VM": {
+        "cases": 65536,
+        "accepted": 1,
+        "deadline": true
+      },
+      "LOOPBACK_TEST": {
+        "cases": 65536,
+        "accepted": 1,
+        "deadline": true
+      }
+    },
+    "iso": {
+      "runs": [
+        {
+          "stopped": {
+            "stopped": true,
+            "peerExited": true,
+            "echoes": 4
+          },
+          "other": 32,
+          "replacement": 6,
+          "otherConnections": 1
+        },
+        {
+          "stopped": {
+            "stopped": true,
+            "peerExited": true,
+            "echoes": 4
+          },
+          "other": 32,
+          "replacement": 6,
+          "otherConnections": 1
+        },
+        {
+          "stopped": {
+            "stopped": true,
+            "peerExited": true,
+            "echoes": 4
+          },
+          "other": 32,
+          "replacement": 6,
+          "otherConnections": 1
+        }
+      ]
+    },
+    "loss": [
+      {
+        "rtt": 40,
+        "loss": 0,
+        "seed": 175,
+        "median": 56.597,
+        "p95": 65.523,
+        "max": 70.594,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 201,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 201,
+        "lost": 0,
+        "resentBytes": 0,
+        "verified": 36
+      },
+      {
+        "rtt": 40,
+        "loss": 0.01,
+        "seed": 175,
+        "median": 56.218,
+        "p95": 126.947,
+        "max": 137.312,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 268,
+        "retries": 2,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 268,
+        "lost": 2,
+        "resentBytes": 4,
+        "verified": 36
+      },
+      {
+        "rtt": 40,
+        "loss": 0.02,
+        "seed": 175,
+        "median": 58.452,
+        "p95": 135.423,
+        "max": 141.189,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 260,
+        "retries": 3,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 260,
+        "lost": 3,
+        "resentBytes": 89,
+        "verified": 36
+      },
+      {
+        "rtt": 40,
+        "loss": 0.05,
+        "seed": 175,
+        "median": 58.365,
+        "p95": 136.718,
+        "max": 141.126,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 275,
+        "retries": 8,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 275,
+        "lost": 8,
+        "resentBytes": 2548,
+        "verified": 36
+      },
+      {
+        "rtt": 150,
+        "loss": 0,
+        "seed": 175,
+        "median": 163.598,
+        "p95": 175.693,
+        "max": 175.905,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 232,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 232,
+        "lost": 0,
+        "resentBytes": 0,
+        "verified": 36
+      },
+      {
+        "rtt": 150,
+        "loss": 0.01,
+        "seed": 175,
+        "median": 162.808,
+        "p95": 175.172,
+        "max": 308.601,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 265,
+        "retries": 1,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 265,
+        "lost": 1,
+        "resentBytes": 54,
+        "verified": 36
+      },
+      {
+        "rtt": 150,
+        "loss": 0.02,
+        "seed": 175,
+        "median": 165.107,
+        "p95": 320.226,
+        "max": 324.065,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 270,
+        "retries": 4,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 270,
+        "lost": 4,
+        "resentBytes": 1298,
+        "verified": 36
+      },
+      {
+        "rtt": 150,
+        "loss": 0.05,
+        "seed": 175,
+        "median": 164.081,
+        "p95": 327.107,
+        "max": 327.591,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 273,
+        "retries": 8,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 273,
+        "lost": 8,
+        "resentBytes": 213,
+        "verified": 36
+      },
+      {
+        "rtt": 250,
+        "loss": 0,
+        "seed": 175,
+        "median": 264.235,
+        "p95": 276.793,
+        "max": 278.569,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 242,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 242,
+        "lost": 0,
+        "resentBytes": 0,
+        "verified": 36
+      },
+      {
+        "rtt": 250,
+        "loss": 0.01,
+        "seed": 175,
+        "median": 266.489,
+        "p95": 516.722,
+        "max": 519.916,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 279,
+        "retries": 2,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 279,
+        "lost": 2,
+        "resentBytes": 64,
+        "verified": 36
+      },
+      {
+        "rtt": 250,
+        "loss": 0.02,
+        "seed": 175,
+        "median": 265.713,
+        "p95": 515.729,
+        "max": 517.099,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 280,
+        "retries": 4,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 280,
+        "lost": 4,
+        "resentBytes": 123,
+        "verified": 36
+      },
+      {
+        "rtt": 250,
+        "loss": 0.05,
+        "seed": 175,
+        "median": 266.661,
+        "p95": 523.398,
+        "max": 526.756,
+        "up": 10931,
+        "down": 2438870,
+        "delayed": 280,
+        "retries": 8,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202,
+        "segments": 280,
+        "lost": 8,
+        "resentBytes": 3756,
+        "verified": 36
+      }
+    ]
+  },
+  "shortRun": {
+    "seconds": 66,
+    "echoes": 67,
+    "exited": 3
+  },
+  "video": [
+    {
+      "kind": "motion",
+      "profile": [
+        [
+          "decode",
+          163.13
+        ],
+        [
+          "direct",
+          51.2
+        ],
+        [
+          "copy",
+          23.16
+        ],
+        [
+          "copy",
+          22.55
+        ],
+        [
+          "direct",
+          43.3
+        ],
+        [
+          "decode",
+          197.43
+        ]
+      ],
+      "tabs": [
+        [
+          "both",
+          false,
+          25.42
+        ],
+        [
+          "visible",
+          false,
+          30
+        ],
+        [
+          "park",
+          false,
+          30
+        ],
+        [
+          "park",
+          false,
+          30
+        ],
+        [
+          "visible",
+          false,
+          30
+        ],
+        [
+          "both",
+          false,
+          25.93
+        ],
+        [
+          "visible",
+          true,
+          30
+        ],
+        [
+          "park",
+          true,
+          28.5
+        ]
+      ]
+    },
+    {
+      "kind": "text",
+      "profile": [
+        [
+          "decode",
+          189.81
+        ],
+        [
+          "direct",
+          45.73
+        ],
+        [
+          "copy",
+          23.56
+        ],
+        [
+          "copy",
+          22.89
+        ],
+        [
+          "direct",
+          45.37
+        ],
+        [
+          "decode",
+          245
+        ]
+      ],
+      "tabs": [
+        [
+          "both",
+          false,
+          25.82
+        ],
+        [
+          "visible",
+          false,
+          30
+        ],
+        [
+          "park",
+          false,
+          30
+        ],
+        [
+          "park",
+          false,
+          30
+        ],
+        [
+          "visible",
+          false,
+          29.99
+        ],
+        [
+          "both",
+          false,
+          25.92
+        ],
+        [
+          "visible",
+          true,
+          30
+        ],
+        [
+          "park",
+          true,
+          28.5
+        ]
+      ]
+    }
+  ],
+  "switches": [
+    {
+      "kind": "motion",
+      "tabs": [
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 63.1,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 250.4,
+            "p95": 440.4,
+            "max": 440.4,
+            "late": 11
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.4,
+            "p95": 49.4,
+            "max": 444.5,
+            "late": 204
+          },
+          "delay": {
+            "n": 459,
+            "median": 25.07,
+            "p95": 41.4,
+            "max": 67.67,
+            "late": 73
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 30,
+          "elapsed": 18000,
+          "first": 42.2,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 8736799,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 61.8,
+            "p95": 121.7,
+            "max": 121.7,
+            "late": 11
+          },
+          "spacing": {
+            "n": 539,
+            "median": 31.6,
+            "p95": 48.1,
+            "max": 125.9,
+            "late": 232
+          },
+          "delay": {
+            "n": 540,
+            "median": 25.73,
+            "p95": 50.53,
+            "max": 122.1,
+            "late": 97
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 30,
+          "elapsed": 18001.4,
+          "first": 35.1,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 8736799,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 56.8,
+            "p95": 120.8,
+            "max": 120.8,
+            "late": 11
+          },
+          "spacing": {
+            "n": 539,
+            "median": 32.1,
+            "p95": 47.9,
+            "max": 120.9,
+            "late": 241
+          },
+          "delay": {
+            "n": 540,
+            "median": 26.53,
+            "p95": 45.9,
+            "max": 121.77,
+            "late": 97
+          }
+        },
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 38.1,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 257.3,
+            "p95": 453.5,
+            "max": 453.5,
+            "late": 11
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.9,
+            "p95": 48,
+            "max": 465.1,
+            "late": 215
+          },
+          "delay": {
+            "n": 459,
+            "median": 25.63,
+            "p95": 38.2,
+            "max": 59.2,
+            "late": 71
+          }
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "tabs": [
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 51.5,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 266,
+            "p95": 467.7,
+            "max": 467.7,
+            "late": 12
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.5,
+            "p95": 48.3,
+            "max": 472.8,
+            "late": 212
+          },
+          "delay": {
+            "n": 459,
+            "median": 24.5,
+            "p95": 43.4,
+            "max": 74.87,
+            "late": 68
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 30,
+          "elapsed": 18000,
+          "first": 41.3,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 5495938,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 57.4,
+            "p95": 84.7,
+            "max": 84.7,
+            "late": 12
+          },
+          "spacing": {
+            "n": 539,
+            "median": 32.7,
+            "p95": 47,
+            "max": 98.2,
+            "late": 248
+          },
+          "delay": {
+            "n": 540,
+            "median": 25.07,
+            "p95": 44.13,
+            "max": 84.2,
+            "late": 82
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 29.98,
+          "elapsed": 18012.3,
+          "first": 38.4,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 5495938,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 60.1,
+            "p95": 79.3,
+            "max": 79.3,
+            "late": 12
+          },
+          "spacing": {
+            "n": 539,
+            "median": 32.1,
+            "p95": 49.2,
+            "max": 107.7,
+            "late": 245
+          },
+          "delay": {
+            "n": 540,
+            "median": 25.7,
+            "p95": 46.2,
+            "max": 93.67,
+            "late": 90
+          }
+        },
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "strict": false,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 37.8,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 255,
+            "p95": 464.4,
+            "max": 464.4,
+            "late": 12
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.2,
+            "p95": 50.1,
+            "max": 476,
+            "late": 203
+          },
+          "delay": {
+            "n": 459,
+            "median": 23.57,
+            "p95": 39.2,
+            "max": 65,
+            "late": 57
+          }
+        }
+      ]
+    }
+  ],
+  "sustained": [
+    {
+      "kind": "motion",
+      "mode": "history",
+      "tabs": 12,
+      "frames": 1800,
+      "strict": true,
+      "visibleFPS": 30,
+      "elapsed": 60000,
+      "first": 36.3,
+      "shown": 1800,
+      "waiting": 0,
+      "cancelled": 0,
+      "replay": 243,
+      "warm": 243,
+      "peak": 8736803,
+      "discarded": 0,
+      "maxQueued": 13,
+      "held": 0,
+      "outdated": 0,
+      "switching": {
+        "n": 41,
+        "median": 59.5,
+        "p95": 116,
+        "max": 120.2,
+        "late": 36
+      },
+      "spacing": {
+        "n": 1799,
+        "median": 32.2,
+        "p95": 48.1,
+        "max": 130,
+        "late": 805
+      },
+      "delay": {
+        "n": 1800,
+        "median": 26.57,
+        "p95": 52.13,
+        "max": 125.37,
+        "late": 352
+      }
+    },
+    {
+      "kind": "text",
+      "mode": "history",
+      "tabs": 12,
+      "frames": 1800,
+      "strict": true,
+      "visibleFPS": 30,
+      "elapsed": 60001.8,
+      "first": 43.5,
+      "shown": 1800,
+      "waiting": 0,
+      "cancelled": 0,
+      "replay": 243,
+      "warm": 243,
+      "peak": 5183708,
+      "discarded": 0,
+      "maxQueued": 13,
+      "held": 0,
+      "outdated": 0,
+      "switching": {
+        "n": 41,
+        "median": 58.4,
+        "p95": 84.7,
+        "max": 91.8,
+        "late": 39
+      },
+      "spacing": {
+        "n": 1799,
+        "median": 31.7,
+        "p95": 50.2,
+        "max": 102.7,
+        "late": 785
+      },
+      "delay": {
+        "n": 1800,
+        "median": 24.83,
+        "p95": 48.87,
+        "max": 94.03,
+        "late": 327
+      }
+    }
+  ]
+}

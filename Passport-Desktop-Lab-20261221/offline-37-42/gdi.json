@@ -1,0 +1,829 @@
+{
+  "cases": [
+    {
+      "name": "direct",
+      "options": {
+        "rounds": 24
+      },
+      "latency": {
+        "median": 0.273,
+        "p95": 0.393,
+        "max": 0.414
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 24,
+      "echoes": 24,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 24,
+      "up": 24,
+      "unicodeDown": 24,
+      "unicodeUp": 24,
+      "moves": 24,
+      "press": 24,
+      "release": 24,
+      "activated": 1,
+      "timings": [
+        0.393,
+        0.309,
+        0.348,
+        0.312,
+        0.414,
+        0.273,
+        0.275,
+        0.267,
+        0.268,
+        0.276,
+        0.282,
+        0.266,
+        0.261,
+        0.268,
+        0.258,
+        0.272,
+        0.335,
+        0.373,
+        0.279,
+        0.267,
+        0.256,
+        0.257,
+        0.274,
+        0.266
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "gapThenFilled",
+      "options": {
+        "mode": 4
+      },
+      "latency": {
+        "median": 0.249,
+        "p95": 0.298,
+        "max": 0.298
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 6,
+      "echoes": 6,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 60,
+      "down": 6,
+      "up": 6,
+      "unicodeDown": 6,
+      "unicodeUp": 6,
+      "moves": 6,
+      "press": 6,
+      "release": 6,
+      "activated": 1,
+      "timings": [
+        0.298,
+        0.235,
+        0.24,
+        0.249,
+        0.268,
+        0.285
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "silent",
+      "options": {
+        "mode": 1
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 0,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": [],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "partial",
+      "options": {
+        "mode": 2
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 1,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": [],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "interiorGap",
+      "options": {
+        "mode": 3
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 58,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": [],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "wrongPin",
+      "options": {
+        "cert": "other"
+      },
+      "latency": null,
+      "result": 22,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 0,
+      "stripes": 0,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 0,
+      "timings": [],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      }
+    },
+    {
+      "name": "noDelay",
+      "options": {
+        "rounds": 16,
+        "link": {}
+      },
+      "latency": {
+        "median": 0.402,
+        "p95": 0.49,
+        "max": 0.49
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        0.49,
+        0.402,
+        0.41,
+        0.393,
+        0.413,
+        0.384,
+        0.467,
+        0.38,
+        0.379,
+        0.482,
+        0.453,
+        0.458,
+        0.335,
+        0.388,
+        0.404,
+        0.332
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 0,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 0
+      }
+    },
+    {
+      "name": "rtt40",
+      "options": {
+        "rounds": 16,
+        "link": {
+          "rtt": 40
+        }
+      },
+      "latency": {
+        "median": 56.119,
+        "p95": 65.908,
+        "max": 65.908
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        61.35,
+        48.468,
+        51.107,
+        42.93,
+        57.749,
+        65.371,
+        44.979,
+        47.388,
+        58.188,
+        58.132,
+        48.395,
+        59.915,
+        65.908,
+        56.119,
+        62.038,
+        49.503
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 110,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "rtt150",
+      "options": {
+        "rounds": 12,
+        "link": {
+          "rtt": 150
+        }
+      },
+      "latency": {
+        "median": 159.366,
+        "p95": 172.484,
+        "max": 172.484
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 12,
+      "echoes": 12,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 12,
+      "up": 12,
+      "unicodeDown": 12,
+      "unicodeUp": 12,
+      "moves": 12,
+      "press": 12,
+      "release": 12,
+      "activated": 1,
+      "timings": [
+        167.092,
+        152.829,
+        165.162,
+        159.366,
+        164.637,
+        157.49,
+        161.954,
+        172.484,
+        153.387,
+        167.758,
+        155.704,
+        158.873
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5987,
+        "down": 2410022,
+        "delayed": 84,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "rtt250",
+      "options": {
+        "rounds": 12,
+        "link": {
+          "rtt": 250
+        }
+      },
+      "latency": {
+        "median": 269.702,
+        "p95": 279.017,
+        "max": 279.017
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 12,
+      "echoes": 12,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 12,
+      "up": 12,
+      "unicodeDown": 12,
+      "unicodeUp": 12,
+      "moves": 12,
+      "press": 12,
+      "release": 12,
+      "activated": 1,
+      "timings": [
+        269.702,
+        279.017,
+        265.779,
+        265.736,
+        264.076,
+        278.92,
+        255.319,
+        265.501,
+        278.509,
+        273.25,
+        278.196,
+        278.91
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5987,
+        "down": 2410022,
+        "delayed": 82,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "orderedRetry",
+      "options": {
+        "rounds": 16,
+        "link": {
+          "rtt": 95,
+          "retryEvery": 7
+        }
+      },
+      "latency": {
+        "median": 201.195,
+        "p95": 307.27,
+        "max": 307.27
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        111.297,
+        209.689,
+        212.779,
+        204.108,
+        208.939,
+        201.195,
+        293.156,
+        206.069,
+        199.552,
+        198.758,
+        192.615,
+        108.223,
+        209.199,
+        307.27,
+        200.962,
+        108.977
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 115,
+        "retries": 16,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall250",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 250
+        }
+      },
+      "latency": {
+        "median": 51.751,
+        "p95": 282.486,
+        "max": 282.486
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        55.818,
+        62.998,
+        282.486,
+        51.751,
+        51.143,
+        48.939,
+        47.66,
+        55.208
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 54,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall1500",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 1500
+        }
+      },
+      "latency": {
+        "median": 59.942,
+        "p95": 1535.782,
+        "max": 1535.782
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        67.203,
+        61.758,
+        1535.782,
+        52.158,
+        70.345,
+        57.901,
+        56.683,
+        59.942
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 53,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall4000",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 4000
+        }
+      },
+      "latency": {
+        "median": 57.217,
+        "p95": 4040.854,
+        "max": 4040.854
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        57.217,
+        57.462,
+        4040.854,
+        55.274,
+        57.992,
+        58.267,
+        50.743,
+        49.083
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 58,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "reset",
+      "options": {
+        "rounds": 10,
+        "link": {
+          "rtt": 50,
+          "cut": true
+        }
+      },
+      "latency": {
+        "median": 53.368,
+        "p95": 57.646,
+        "max": 57.646
+      },
+      "result": 25,
+      "complete": 1,
+      "submitted": 3,
+      "echoes": 2,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 2,
+      "up": 2,
+      "unicodeDown": 2,
+      "unicodeUp": 2,
+      "moves": 2,
+      "press": 2,
+      "release": 2,
+      "activated": 1,
+      "timings": [
+        53.368,
+        57.646
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 3899,
+        "down": 2398002,
+        "delayed": 12,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 1,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "fresh",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 50
+        }
+      },
+      "latency": {
+        "median": 63.488,
+        "p95": 71.702,
+        "max": 71.702
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        66.734,
+        69.303,
+        63.488,
+        58.303,
+        71.702,
+        61.624,
+        62.22,
+        70.395
+      ],
+      "warnings": {
+        "experimentalMF": false,
+        "ntlmUnavailable": false,
+        "peerNtlmUnavailable": true,
+        "configMissing": false,
+        "configWarning": true
+      },
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 55,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Mac 화면 공유 전송 방식 검토 · Passport</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#172e39;font:16px/1.7 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}main{max-width:1050px;margin:auto;padding:28px 22px}nav{display:flex;gap:20px;flex-wrap:wrap;margin:0 0 24px}a{color:#08615b;text-underline-offset:3px}header,section{background:white;border:1px solid #dbe5e6;border-radius:16px;margin:0 0 18px;padding:clamp(18px,4vw,36px)}header{background:#102f3d;color:#f8ffff}header b{color:#72e2ca}h1,h2,h3{line-height:1.38;margin:.3em 0 .6em}h1{font-size:clamp(26px,4vw,38px)}h2{font-size:23px}h3{font-size:18px;margin-top:23px}header p{color:#e4f0f4}p:last-child,ul:last-child{margin-bottom:0}.bar{display:flex;height:24px;overflow:hidden;border-radius:5px;margin-top:16px}.bar i:nth-child(1){background:#078274;flex:17}.bar i:nth-child(2){background:#b2cfce;flex:11}.bar i:nth-child(3){background:#bf5e31;flex:68}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:10px 0 20px;font-size:14px}.summary strong{display:block;font-size:23px}.summary div:nth-child(1){color:#076c60}.summary div:nth-child(3){color:#99451c}.small{font-size:14px;color:#526871}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:590px;text-align:left;line-height:1.52;font-variant-numeric:tabular-nums;font-size:15px}td,th{padding:12px 10px;border-bottom:1px solid #e0e8ec;vertical-align:top}th{background:#eaf3f4}td:first-child{font-weight:650;min-width:130px}ol,ul{padding-left:22px}li{margin:9px 0}code{font-family:ui-monospace,monospace;font-size:.91em;overflow-wrap:anywhere}summary{cursor:pointer;color:#076c60;font-weight:650}details{padding:14px 0;border-top:1px solid #dfebeb}.flag{font-size:13px;letter-spacing:.08em;color:#0b7167;font-weight:700}header .flag{color:#94ded0}
+@media(max-width:700px){main{padding:16px 10px}body{font-size:15px}nav{gap:10px}.summary{grid-template-columns:1fr}.summary strong{display:inline;margin-right:6px}}
+@media print{body,header,header p,header b,header .flag{color:#172e39;background:white}main,section,header{border:none;padding:6px}nav{display:none}tr{break-inside:avoid}.scroll{overflow:visible}}
+</style>
+</head>
+<body><main>
+<nav><a href="repeat.html">4회씩 비교한 실측</a><a href="repeat.json">번호별 자료</a><a href="mac-trace.html">이전 시험</a><a href="README.md">시험 방법</a></nav>
+<header><div class="flag">PASSPORT LAB · 2026. 12. 26. · Windows Home에서 Mac mini로 접속</div>
+<h1>Mac이 화면을 보내는 방식부터 바꿔 볼 이유</h1>
+<p><b>현재 모니터를 함께 보는 조건에서는 Apple 자동 갱신을 먼저 시험합니다.</b> 수신기가 화면을 재요청하는 횟수를 줄일 수 있는지 확인한 뒤, 같은 방식에서 적응형 압축을 비교합니다. 영상 스트리밍은 별도 실험으로 분리합니다. 이 문서는 이전 실험, 공개 소스 검토와 Windows 드라이버 조회 결과를 담았습니다.</p></header>
+<section><div class="flag">01 · 기존 측정값 재분석</div>
+<h2>수정본 96개 중 68개는 번호를 발견할 때 이미 100ms가 지났습니다</h2>
+<div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="summary"><div><strong>17개</strong>100ms 안에 그리기 완료</div><div><strong>11개</strong>100ms 안에 검출했지만 표시 지연</div><div><strong>68개</strong>검출에만 100ms 초과</div></div>
+<p>최근 시험의 수정본 2·3회차를 합산했습니다. 검출 시각을 고정하고 그 이후의 그리기 시간을 0으로 가정해도 100ms 이내는 28/96개입니다. 이동 중에는 32개 중 26개가 검출에만 100ms 넘게 걸렸습니다. 검출 전 시간에는 Mac의 화면 처리, 전송 대기, 네트워크, 수신 처리와 축소가 모두 포함됩니다.</p>
+<div class="scroll"><table><thead><tr><th>같은 비교의 두 조건</th><th>기존 방식</th><th>전체 화면 재확인 추가</th></tr></thead><tbody>
+<tr><td>850ms 내 제때 표시</td><td>93/96</td><td>96/96</td></tr>
+<tr><td>지연 중앙값 / P95</td><td>147 / 330ms</td><td>171.5 / 393ms</td></tr>
+<tr><td>이동 직후 중앙값</td><td>135ms · 6개</td><td>442.5ms · 6개</td></tr>
+<tr><td>전체 화면 요청</td><td>9회</td><td>46회</td></tr>
+<tr><td>관측 구간 수신량</td><td>835.2MiB</td><td>919.6MiB · 10.1% 증가</td></tr>
+</tbody></table></div>
+<p>추가 요청 38회 중 30회는 해당 번호의 그리기가 끝난 뒤에 나갔습니다. 다른 영역에 필요한 요청이었는지는 미확인입니다. 정지 구간 수신량은 56.4% 늘었습니다. 앞선 비교에서는 같은 기존 방식이 85/96으로 달라 단기 관측만으로 무누락을 보장할 수 없습니다.</p>
+<p class="small">근거는 <a href="repeat.json">repeat.json</a>의 두 번째 비교 <code>coverage-recovery</code>입니다. 성공은 다음 번호 제출 전이면서 850ms 미만입니다. 지연은 성공한 번호 기준이며 화면 전체의 픽셀 일치, 실제 입력 지연과 물리적 모니터 표시 시간은 별도입니다.</p></section>
+<section><div class="flag">02 · 수신 코드와 공개 구현 대조</div>
+<h2>현재 방식이 놓칠 수 있는 것</h2>
+<ul>
+<li><a href="LiveCodec.cs">LiveCodec.cs</a>는 RGB565 시험에서 변경 영역을 요청하고 픽셀 인코딩으로 Zlib과 Raw를 처리합니다. <a href="Paired46.cs">Paired46.cs</a>는 입력 스트림이 조용하면 부분 또는 전체 재요청을 추가합니다. 데이터가 잠시 없다는 사실만으로 갱신 누락을 판정하기 어렵습니다.</li>
+<li><code>Delta()</code>는 다음 응답의 영역을 확인하기 전에 <code>repairPending</code>과 <code>bandPending</code>을 해제합니다. <a href="https://www.rfc-editor.org/rfc/rfc6143.html#section-7.5.3">RFC 6143의 화면 요청 규칙</a>은 요청 여러 건에 응답 하나가 가능하며 변화가 없으면 응답이 계속 지연될 수 있다고 설명합니다. 해당 플래그로 요청과 응답을 일대일로 연결하면 재요청의 성과나 비용을 잘못 집계할 여지가 있습니다. 이것이 과거 누락의 원인인지는 미확인입니다.</li>
+<li><code>completeRectangle</code>은 전체 크기의 단일 사각형을 감지합니다. 여러 사각형으로 나뉜 전체 갱신이 오면 같은 방식으로 집계되지 않습니다. 요청 목적별로 화면 구역을 기록하고 실제 수신 사각형의 합집합으로 범위를 확인해야 합니다. 같은 영역을 덮었다는 사실만으로 최신 픽셀까지 보증할 수는 없습니다.</li>
+</ul></section>
+<section><div class="flag">03 · 같은 Mac 화면 공유 서비스를 사용하는 후보</div>
+<h2>전송 정책, 압축, 세션 방식을 분리해 비교합니다</h2>
+<h3>1. 자동 갱신을 켜고 기존 화질을 유지</h3>
+<p><a href="https://github.com/peetinc/noVNC-ARD/blob/main/ard/ard-patch.js#L951-L964">noVNC-ARD의 초기 갱신 처리</a>는 초기 전체 화면을 요청한 뒤 Apple의 <code>AutoFBUpdate</code>를 등록합니다. 이후 <a href="https://github.com/peetinc/noVNC-ARD/blob/main/ard/ard-patch.js#L1771-L1780">개별 증분 요청을 생략</a>하며 <a href="https://github.com/peetinc/noVNC-ARD/blob/main/ard/ard-patch.js#L655-L666">잠금 해제 후 전송이 멎을 때 다시 등록</a>하는 경로도 있습니다. Apple이 외부 개발자에게 지원을 보증한 인터페이스로 볼 수는 없습니다.</p>
+<p>시험에서는 현재 로그인과 암호화, 기존 모니터, RGB565와 Zlib을 우선 유지합니다. 기존의 자동 전체 확인과 부분 확인을 동시에 돌리지 않습니다. 초기 화면 수신 후 실제 변경이 자동으로 오는지, 장시간 정지 뒤 첫 글자가 갱신되는지 확인합니다. 지원하지 않는 경우 검증된 기존 갱신 방식으로 복귀합니다.</p>
+<h3>2. 자동 갱신 위에서 Apple 적응형 압축 비교</h3>
+<p><a href="https://support.apple.com/ko-kr/guide/mac-help/-mh14066/mac">Apple의 표준 화면 공유</a>에는 네트워크 상황에 따른 품질 조절이 있습니다. 공개 구현인 <a href="https://github.com/peetinc/noVNC-ARD">noVNC-ARD</a>는 적응형 품질에 <a href="https://github.com/peetinc/noVNC-ARD/blob/main/ard/decoders/mvs.js">MVS 디코더</a>를 사용합니다. 8×8 타일을 캐시하고 변경분을 압축합니다. 이 Mac에서 실제로 해당 인코딩이 선택되는지, 디코더 부하가 얼마나 되는지부터 기록합니다.</p>
+<p>손실 압축이므로 한글 받침, 터미널 색상, 작은 숫자, 가는 선이 흐려질 수 있습니다. 이동 후 고품질 갱신이 실제로 오는지 별도로 확인하고, 부족한 경우에만 손상 구역을 다시 요청합니다. 원본 픽셀과의 일치는 기존 RGB565 시험으로도 보장되지 않습니다.</p>
+<h3>3. Apple 고성능 영상 전송을 독립적으로 검증</h3>
+<p><a href="https://github.com/si-mods/MyVNC">MyVNC</a>는 Windows 클라이언트가 Mac 기본 화면 공유에 직접 연결하는 ARD 경로와 별도 송신 앱을 쓰는 MDP를 구분합니다. 검토 대상은 ARD입니다. <a href="https://github.com/si-mods/MyVNC/blob/v0.10.12/rfb/hp.go#L24-L64">고성능 연결 코드</a>에 기존 메인 화면 요청, 가상 화면, UDP 미디어 협상과 표준 방식 복귀가 있습니다. <a href="https://pkg.go.dev/github.com/si-mods/MyVNC/rfb#Client.PreferH264">H.264 4:2:0 협상 경로</a>도 있습니다. 구현 사례로 확인했고 이 장비에서 연결되거나 같은 성능을 낸다는 보장은 없습니다.</p>
+<p><a href="https://support.apple.com/ko-kr/guide/mac-help/mchl1883115d/mac">Apple의 공식 고성능 조건</a>은 Apple Silicon과 macOS Sonoma 14 이상인 Mac 간 연결을 설명합니다. 30·60fps, 단일 4K 기준 75Mbps와 낮은 지연, UDP 5900~5902 통신을 명시합니다. 동일 계정으로 로그인하면 실제 화면이 가려질 수 있으며 가상 화면의 최대 크기는 3840×2160입니다. 공개 구현의 메인 화면 요청 옵션도 물리 화면을 계속 볼 수 있다는 보장은 없습니다. 화면 전환과 가상 디스플레이는 사전 동의한 별도 시험에서만 확인합니다.</p>
+<p>브라우저 예제의 중계 서버를 제품에 넣지 않습니다. Passport의 로컬 수신 프로세스가 대상에 직접 연결하고 앱에는 그리기 결과만 넘기는 구조가 맞습니다. 기존 SSH 탭과 연결 방식을 통일해도 UDP 영상이 일반 SSH 포트 포워딩을 자동으로 통과하지는 않습니다. 사용자 허용 없이 포트나 공유 설정을 바꾸지 않고, 암호화된 연결을 유지할 수 없으면 중단합니다.</p>
+</section>
+<section><div class="flag">04 · Windows Home에서 읽은 하드웨어 기능</div>
+<h2>Intel UHD Graphics 630에서 먼저 확인할 영상 형식은 H.264 4:2:0입니다</h2>
+<p>Windows의 현재 출력은 1920×1080입니다. 지금은 Mac의 논리 화면 2560×1440에 해당하는 5120×2880 픽셀을 받아 2560×1440 버퍼로 줄이고 다시 창 크기에 맞춥니다. <a href="Live43.cs">수신 코드</a>와 <a href="live-view.ps1">표시 코드</a>에서 확인했습니다. 송신 해상도를 실제로 2560×1440으로 바꿀 수 있다면 픽셀 수는 75% 줄어듭니다. 전송량이나 지연도 같은 비율로 줄어든다는 뜻은 아닙니다. 실제 모니터의 설정은 그대로 유지합니다.</p>
+<div class="scroll"><table><thead><tr><th>표준 D3D11 프로필과 출력</th><th>1920×1080</th><th>2560×1440</th><th>3840×2160</th><th>5120×2880</th></tr></thead><tbody>
+<tr><td>H.264 VLD NoFGT · NV12</td><td>9</td><td>9</td><td>9</td><td>0</td></tr>
+<tr><td>HEVC Main · NV12</td><td>5</td><td>5</td><td>5</td><td>5</td></tr>
+<tr><td>HEVC Main10 · P010</td><td>5</td><td>5</td><td>5</td><td>5</td></tr>
+<tr><td>HEVC Main 4:4:4 · 8 / 10비트</td><td colspan="4">해당 표준 프로필 두 개가 드라이버 목록에 없음</td></tr>
+</tbody></table></div>
+<p class="small">숫자는 <a href="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11videodevice-checkvideodecoderformat">출력 형식 확인</a> 후 <a href="https://learn.microsoft.com/en-us/windows/desktop/api/d3d11/nf-d3d11-id3d11videodevice-getvideodecoderconfigcount">드라이버가 보고한 디코더 구성 수</a>입니다. 기본 하드웨어 장치에서 35개 프로필을 열거했습니다. 동시 처리 가능한 스트림 수, 프레임률 또는 실제 영상 재생 결과를 의미하지 않습니다.</p>
+<p><a href="https://pkg.go.dev/github.com/si-mods/MyVNC@v0.4.2/rfb/ard/media#Params">공개 미디어 협상 기록</a>에 따르면 HEVC를 함께 제안할 때 4:4:4가 선택된 사례가 있습니다. HEVC 4:2:0 지원 여부만 보고 이 영상을 하드웨어로 처리할 수 있다고 가정하면 안 됩니다. 같은 구현 문서에 따르면 물리 화면을 전송할 때 Mac이 요청한 영상 크기를 무시할 수 있습니다. 따라서 H.264 4:2:0으로 협상해도 2560×1440이 전송된다고 가정하지 않고 수신 영상 크기와 색 형식을 확인합니다. 5120×2880 단일 H.264 프레임에 대한 구성은 0개였습니다. <a href="https://github.com/si-mods/MyVNC/blob/v0.10.12/rfb/hp.go#L116-L141">분할 영상 협상</a>의 지원 여부와 동시 디코딩 성능은 별도 문제입니다.</p>
+</section>
+<section><div class="flag">05 · 적용 범위</div>
+<h2>일반 서버와 별도 송신 앱의 경계</h2>
+<ul>
+<li>일반 VNC는 <a href="https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#enablecontinuousupdates">ContinuousUpdates</a>를 지원한다고 서버가 알렸을 때만 사용합니다. Apple의 자동 갱신과는 다른 확장입니다. 협상이 안 되면 일반 RFB 요청을 유지합니다. <a href="https://www.rfc-editor.org/rfc/rfc6143.html#section-7.8.1">커서의 로컬 표시</a>는 마우스의 체감 지연을 줄일 수 있지만 원격 화면 내용과 입력 처리 시간은 따로 측정해야 합니다.</li>
+<li><a href="https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-in-macos">ScreenCaptureKit</a>으로 캡처해 WebRTC로 보내거나 <a href="https://docs.lizardbyte.dev/projects/sunshine/v2026.213.34323/md_docs_2getting__started.html">Sunshine</a>을 쓰려면 Mac 쪽에서 송신 소프트웨어를 실행해야 합니다. 기존 화면 공유 기능에만 접속한다는 조건에서는 제외합니다. Windows 호스트에는 기존에 켜져 있는 RDP 경로를 별도로 유지합니다.</li>
+<li>기본 noVNC와 확장 프로젝트 noVNC-ARD는 구분해야 합니다. 공개 저장소 표기는 <a href="https://github.com/peetinc/noVNC-ARD#license">noVNC-ARD의 MPL 2.0</a>과 <a href="https://pkg.go.dev/github.com/si-mods/MyVNC/rfb">MyVNC의 GPL 계열</a>입니다. 이번에는 동작과 구조만 검토했습니다. 소스를 실제로 포함할 때는 해당 파일과 의존성의 배포 조건을 별도로 검토합니다.</li>
+</ul></section>
+<section><div class="flag">06 · 다음 실험 제안</div>
+<h2>첫 시험은 자동 갱신 효과만 비교합니다</h2>
+<ol>
+<li>기존 재확인 방식과 Apple 자동 갱신 방식을 같은 화면과 같은 픽셀 형식에서 비교합니다. 전환 과정에 요청이 남지 않게 하고, 구독 해제를 확인하기 어렵다면 새 연결로 분리합니다. 어느 방식에서도 암호화, 화면 공유 대상과 보기 전용 범위를 바꾸지 않습니다.</li>
+<li>기존 850ms 간격 시험을 남기고 불규칙한 짧은 변화, 5~15초 정지 뒤 첫 변경, 화면 곳곳의 작은 글자와 색상, 긴 스크롤을 추가합니다. 시험 번호 위치를 갱신 정책에 사용하지 않습니다. 다음 비교에서는 어느 방식이 먼저 실행되는지 바꿉니다.</li>
+<li>전송 시작, 첫 데이터 도착, 복호화·압축 해제, 화면 버퍼 반영, 그리기 종료를 구분합니다. 현재의 Mac 제출 시각과 Windows 표시 시각 사이에 측정 구간을 더 둡니다. 기한 내 표시율, 100ms 이하 비율, 중앙값, P95, 마지막 화면의 누락과 오차, 초당 수신량, CPU 및 GPU 부하를 함께 봅니다.</li>
+<li>누락이 없고 표시 지연이나 수신량이 줄면 같은 조건에서 MVS를 비교합니다. 영상 모드는 모니터 동시 사용과 세션 전환을 따로 확인합니다. 영상 모드의 텍스트 선명도, 긴 연결, 실제 키보드·마우스 반응은 이번 수치만으로 판단할 수 없습니다.</li>
+</ol>
+<p class="small">검토 중 원격 로그인과 화면 수신을 새로 실행하지 않았습니다. 실험용 수신기 구현이나 Passport 제품 코드는 변경하지 않았습니다.</p></section>
+</main></body></html>

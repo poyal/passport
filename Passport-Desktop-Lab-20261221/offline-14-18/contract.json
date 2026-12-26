@@ -1,0 +1,50 @@
+{
+  "existing": [
+    {
+      "file": "renderer/App.tsx",
+      "line": 604
+    },
+    {
+      "file": "renderer/Hosts.tsx",
+      "line": 142
+    },
+    {
+      "file": "main/files.ts",
+      "line": 396
+    },
+    {
+      "file": "main/index.ts",
+      "line": 1459
+    },
+    {
+      "file": "main/index.ts",
+      "line": 1908
+    },
+    {
+      "file": "main/remote/workspace.ts",
+      "line": 96
+    },
+    {
+      "file": "shared/model.ts",
+      "line": 123
+    },
+    {
+      "file": "shared/advanced.ts",
+      "line": 39
+    }
+  ],
+  "passed": [
+    "existing-schema",
+    "existing-inheritance",
+    "ports-and-groups",
+    "validate-before-secret",
+    "backup-without-secrets",
+    "viewport-ratios-and-outside",
+    "ime-cancel-dedup",
+    "shortcut-pointer-release",
+    "monitor-gap-and-mac-modifier-policy",
+    "fallback-at-full-frame-only"
+  ],
+  "points": 252,
+  "secretReads": 1
+}

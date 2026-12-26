@@ -1,0 +1,78 @@
+{
+  "rows": [
+    {
+      "rows": 2160,
+      "probability": 0,
+      "bytes": 33177616,
+      "segments": 22782,
+      "lost": 0,
+      "maxOrderedHoldMs": 0,
+      "orderedWaitMs": 1331.23,
+      "inputToHostMs": 49.99,
+      "inputToPixelMs": 1367.85
+    },
+    {
+      "rows": 256,
+      "probability": 0,
+      "bytes": 3932176,
+      "segments": 2701,
+      "lost": 0,
+      "maxOrderedHoldMs": 0,
+      "orderedWaitMs": 165.03,
+      "inputToHostMs": 47.44,
+      "inputToPixelMs": 213.38
+    },
+    {
+      "rows": 64,
+      "probability": 0,
+      "bytes": 983056,
+      "segments": 676,
+      "lost": 0,
+      "maxOrderedHoldMs": 0,
+      "orderedWaitMs": 35.75,
+      "inputToHostMs": 50.09,
+      "inputToPixelMs": 100.25
+    },
+    {
+      "rows": 2160,
+      "probability": 0.002,
+      "bytes": 33177616,
+      "segments": 22782,
+      "lost": 53,
+      "maxOrderedHoldMs": 95,
+      "orderedWaitMs": 1413.42,
+      "inputToHostMs": 63.71,
+      "inputToPixelMs": 1448.52
+    },
+    {
+      "rows": 256,
+      "probability": 0.002,
+      "bytes": 3932176,
+      "segments": 2701,
+      "lost": 3,
+      "maxOrderedHoldMs": 95,
+      "orderedWaitMs": 220.67,
+      "inputToHostMs": 50.03,
+      "inputToPixelMs": 266.72
+    },
+    {
+      "rows": 64,
+      "probability": 0.002,
+      "bytes": 983056,
+      "segments": 676,
+      "lost": 1,
+      "maxOrderedHoldMs": 95,
+      "orderedWaitMs": 134.3,
+      "inputToHostMs": 49.8,
+      "inputToPixelMs": 183.41
+    }
+  ],
+  "baseRttMs": 95,
+  "bytesPerSec": 25165824,
+  "nominalSegmentBytes": 1460,
+  "queryCountForFullArea": [
+    1,
+    9,
+    34
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "engine": "159.0.4402.78",
+  "width": 3840,
+  "height": 2160,
+  "seconds": 60,
+  "fps": 30,
+  "workloads": [
+    {
+      "info": {
+        "kind": "motion",
+        "bytes": 4428492,
+        "encodeMs": 2480,
+        "keys": 4
+      },
+      "profile": [],
+      "tabs": [
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 1800,
+          "strict": true,
+          "visibleFPS": 30,
+          "elapsed": 60000,
+          "first": 38.9,
+          "shown": 1800,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 243,
+          "warm": 243,
+          "peak": 8736803,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 41,
+            "median": 66.3,
+            "p95": 130.2,
+            "max": 136.4,
+            "late": 36
+          },
+          "spacing": {
+            "n": 1799,
+            "median": 31.6,
+            "p95": 49.5,
+            "max": 154.2,
+            "late": 747
+          },
+          "delay": {
+            "n": 1800,
+            "median": 27.6,
+            "p95": 61.3,
+            "max": 144,
+            "late": 495
+          }
+        }
+      ]
+    },
+    {
+      "info": {
+        "kind": "text",
+        "bytes": 2051058,
+        "encodeMs": 2015,
+        "keys": 4
+      },
+      "profile": [],
+      "tabs": [
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 1800,
+          "strict": true,
+          "visibleFPS": 30,
+          "elapsed": 60000,
+          "first": 43,
+          "shown": 1800,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 243,
+          "warm": 243,
+          "peak": 5183708,
+          "discarded": 0,
+          "maxQueued": 14,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 41,
+            "median": 63.5,
+            "p95": 93.1,
+            "max": 107.2,
+            "late": 41
+          },
+          "spacing": {
+            "n": 1799,
+            "median": 31.3,
+            "p95": 50.1,
+            "max": 121,
+            "late": 754
+          },
+          "delay": {
+            "n": 1800,
+            "median": 26.4,
+            "p95": 59.4,
+            "max": 117,
+            "late": 467
+          }
+        }
+      ]
+    }
+  ]
+}

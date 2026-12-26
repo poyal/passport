@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-21 KST",
+  "stage": 1,
+  "trial": 9,
+  "result": "partial; actual desktop authentication pending",
+  "method": "LAN only. Mac mini and Windows Pro managed through verified SSH. No tunnels, no host setting or application changes.",
+  "windowsPro": {
+    "rdpEnabled": true,
+    "nlaRequired": true,
+    "activeConsoleMatchesSshUser": true,
+    "activeRdpConnectionsBefore": 0,
+    "previousRdpCertificateStillInStore": true,
+    "uac": {
+      "EnableLUA": 1,
+      "PromptOnSecureDesktop": 1,
+      "ConsentPromptBehaviorAdmin": 5,
+      "ConsentPromptBehaviorUser": 3,
+      "dialogObserved": false
+    }
+  },
+  "windowsHome": {
+    "mstscExeAtDefaultPath": false,
+    "rdpActiveX": {
+      "controlCreated": true,
+      "IMsRdpClientNonScriptable3": true,
+      "IMsRdpClientNonScriptable5": true,
+      "connectCalled": false,
+      "dialogObserved": false,
+      "controlReleased": true
+    }
+  },
+  "macMini": {
+    "os": "27.3",
+    "screenSharingGroupMember": true,
+    "screenLockState": "unknown",
+    "rdpProTcpReachable": true,
+    "rdpViewerFoundInCheckedLocations": false
+  },
+  "screenSharing": {
+    "protocol": "RFB 3.8, Apple security type 33. Requested public key, stopped before any user data. Only the expected key in the client changed in the negative test.",
+    "reference": "SHA-256 of the SPKI public key from Mac loopback via verified SSH. Original fingerprint omitted.",
+    "samples": [
+      {
+        "from": "Mac loopback",
+        "role": "initial PKCS#1-only parser",
+        "credentialsSent": false,
+        "server": "RFB 003.889",
+        "offers": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "version": 256,
+        "kind": 0,
+        "failure": "Failed to read asymmetric key",
+        "closed": true
+      },
+      {
+        "from": "Mac loopback",
+        "role": "SPKI reference",
+        "credentialsSent": false,
+        "server": "RFB 003.889",
+        "offers": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "version": 1,
+        "kind": 0,
+        "algorithm": "rsa",
+        "closed": true
+      },
+      {
+        "from": "Windows Home",
+        "role": "SPKI comparison",
+        "credentialsSent": false,
+        "server": "RFB 003.889",
+        "offers": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "version": 1,
+        "kind": 0,
+        "algorithm": "rsa",
+        "closed": true,
+        "referenceMatch": true
+      },
+      {
+        "from": "Windows Pro",
+        "role": "wire SPKI comparison",
+        "server": "RFB 003.889",
+        "client": "RFB 003.008",
+        "security": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "ms": 455,
+        "authSelected": 33,
+        "credentialsSent": false,
+        "referenceMatch": true
+      }
+    ],
+    "clientChecks": [
+      {
+        "expectedKey": "intentionally incorrect",
+        "credentialsSent": false,
+        "server": "RFB 003.889",
+        "offers": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "version": 1,
+        "kind": 0,
+        "algorithm": "rsa",
+        "verdict": "rejectBeforeCredentials",
+        "closed": true
+      },
+      {
+        "expectedKey": "reference",
+        "credentialsSent": false,
+        "server": "RFB 003.889",
+        "offers": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "version": 1,
+        "kind": 0,
+        "algorithm": "rsa",
+        "verdict": "publicKeyMatched",
+        "closed": true
+      }
+    ],
+    "serverProofOfPossession": "not tested",
+    "fullStreamEncryption": "not tested"
+  },
+  "actualSession": {
+    "credentialsSent": false,
+    "accountLogin": false,
+    "firstFrame": false,
+    "keyboard": false,
+    "pointer": false,
+    "lockedByTest": false,
+    "reconnected": false,
+    "uacPrompt": false,
+    "screenCaptureSaved": false
+  },
+  "cleanup": {
+    "winHomeTrialVnc": 0,
+    "winHomeTrialProcs": 0,
+    "pinFiles": 0,
+    "proTrialVnc": 0,
+    "proTrialClients": 0,
+    "proRdp": 0,
+    "macVisibleTrialSockets": 0,
+    "macTrialClients": 0,
+    "remoteFilesCreated": 0
+  }
+}

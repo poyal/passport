@@ -1,0 +1,489 @@
+{
+  "date": "2026-12-21 KST",
+  "stage": 1,
+  "trial": 8,
+  "scope": "Direct LAN, native servers, pre-login only. No relay, no forwarding. SSH for administration and retrieval of the public RDP certificate only.",
+  "platforms": {
+    "home": "Windows 11 Home x64, Node 26.13.0",
+    "mac": "Mac mini arm64, macOS 27.3, Node 24.21.0",
+    "pro": "Windows 11 Pro 26H2, Microsoft RDP, NLA required"
+  },
+  "rdp": {
+    "target": "pro",
+    "port": 3389,
+    "method": "Standalone Node net/tls. TCP, X.224, RDP negotiation, TLS only. Trusted reference certificate via authenticated SSH. Verify server name, TLS trust, exact SHA-256 fingerprint. No CredSSP account exchange. Mismatch uses an intentionally incorrect expected name.",
+    "timing": "Cumulative milliseconds from connect attempt, not input latency or login time. First exploratory run included. Cancel on TLS completion at baseline, 275 ms after TLS during retest.",
+    "protocols": {
+      "2": "HYBRID",
+      "8": "HYBRID_EX"
+    },
+    "counts": {
+      "rdp": 13,
+      "verified": 9,
+      "failedAsExpected": 4,
+      "rawResetAfterTLS": 9,
+      "fixedCancelled": 4,
+      "fixedNegative": 2,
+      "fixedReleased": 6
+    },
+    "mac": {
+      "exploratory": {
+        "request": 11,
+        "login": false,
+        "tcpMs": 4,
+        "negotiateMs": 53,
+        "selected": 8,
+        "secureMs": 64,
+        "tls": "TLSv1.3",
+        "authorized": true,
+        "pinMatch": true,
+        "error": "read ECONNRESET"
+      },
+      "baseline": [
+        {
+          "request": 3,
+          "mode": "basic",
+          "login": false,
+          "tcpMs": 1,
+          "negotiateMs": 7,
+          "selected": 2,
+          "secureMs": 14,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET"
+        },
+        {
+          "request": 11,
+          "mode": "mismatch",
+          "login": false,
+          "tcpMs": 2,
+          "negotiateMs": 5,
+          "selected": 8,
+          "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+        },
+        {
+          "request": 11,
+          "mode": "extended",
+          "login": false,
+          "tcpMs": 2,
+          "negotiateMs": 5,
+          "selected": 8,
+          "secureMs": 13,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET"
+        }
+      ],
+      "retest": [
+        {
+          "request": 11,
+          "mode": "extended",
+          "login": false,
+          "tcpMs": 2,
+          "negotiateMs": 5,
+          "selected": 8,
+          "secureMs": 12,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET",
+          "state": "cancelledBeforeLogin",
+          "totalMs": 292,
+          "released": true
+        },
+        {
+          "request": 11,
+          "mode": "mismatch",
+          "login": false,
+          "tcpMs": 2,
+          "negotiateMs": 5,
+          "selected": 8,
+          "error": "ERR_TLS_CERT_ALTNAME_INVALID",
+          "state": "serverNameRejected",
+          "totalMs": 14,
+          "released": true
+        },
+        {
+          "request": 3,
+          "mode": "basic",
+          "login": false,
+          "tcpMs": 2,
+          "negotiateMs": 5,
+          "selected": 2,
+          "secureMs": 13,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET",
+          "state": "cancelledBeforeLogin",
+          "totalMs": 294,
+          "released": true
+        }
+      ]
+    },
+    "home": {
+      "baseline": [
+        {
+          "request": 11,
+          "mode": "extended",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 7,
+          "selected": 8,
+          "secureMs": 15,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET"
+        },
+        {
+          "request": 11,
+          "mode": "mismatch",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 6,
+          "selected": 8,
+          "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+        },
+        {
+          "request": 3,
+          "mode": "basic",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 7,
+          "selected": 2,
+          "secureMs": 17,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET"
+        }
+      ],
+      "retest": [
+        {
+          "request": 3,
+          "mode": "basic",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 6,
+          "selected": 2,
+          "secureMs": 15,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET",
+          "state": "cancelledBeforeLogin",
+          "totalMs": 308,
+          "released": true
+        },
+        {
+          "request": 11,
+          "mode": "mismatch",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 7,
+          "selected": 8,
+          "error": "ERR_TLS_CERT_ALTNAME_INVALID",
+          "state": "serverNameRejected",
+          "totalMs": 17,
+          "released": true
+        },
+        {
+          "request": 11,
+          "mode": "extended",
+          "login": false,
+          "tcpMs": 3,
+          "negotiateMs": 7,
+          "selected": 8,
+          "secureMs": 15,
+          "tls": "TLSv1.3",
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "error": "ECONNRESET",
+          "state": "cancelledBeforeLogin",
+          "totalMs": 297,
+          "released": true
+        }
+      ]
+    },
+    "offlineClassificationCases": [
+      {
+        "flags": {},
+        "raw": "ECONNRESET",
+        "expected": "error",
+        "state": "error"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": false,
+          "login": false
+        },
+        "raw": "ECONNRESET",
+        "expected": "error",
+        "state": "error"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "login": true
+        },
+        "raw": "ECONNRESET",
+        "expected": "error",
+        "state": "error"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": false,
+          "cancelled": true,
+          "login": false
+        },
+        "raw": "ECONNRESET",
+        "expected": "error",
+        "state": "error"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "login": false
+        },
+        "raw": "ETIMEDOUT",
+        "expected": "error",
+        "state": "error"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "login": false
+        },
+        "raw": "ERR_TLS_CERT_ALTNAME_INVALID",
+        "expected": "serverNameRejected",
+        "state": "serverNameRejected"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "login": false
+        },
+        "raw": "ECONNRESET",
+        "expected": "cancelledBeforeLogin",
+        "state": "cancelledBeforeLogin"
+      },
+      {
+        "flags": {
+          "authorized": true,
+          "pinMatch": true,
+          "cancelled": true,
+          "login": false
+        },
+        "raw": null,
+        "expected": "cancelledBeforeLogin",
+        "state": "cancelledBeforeLogin"
+      }
+    ]
+  },
+  "vnc": {
+    "target": "mac",
+    "port": 5900,
+    "method": "Standalone PowerShell RFB 3.8. Read advertised security types. Separate trial selected 30 and received initial ARD frame. No credentials sent. No peer identity or full-stream protection verified.",
+    "home": {
+      "offer": {
+        "server": "RFB 003.889",
+        "client": "RFB 003.008",
+        "security": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "ms": 474,
+        "authSelected": false
+      },
+      "selection": {
+        "server": "RFB 003.889",
+        "client": "RFB 003.008",
+        "security": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "ms": 618,
+        "authSelected": 30,
+        "receivedInitialFrame": true,
+        "credentialsSent": false
+      }
+    },
+    "pro": {
+      "offer": {
+        "server": "RFB 003.889",
+        "client": "RFB 003.008",
+        "security": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "ms": 41,
+        "authSelected": false
+      },
+      "selection": {
+        "server": "RFB 003.889",
+        "client": "RFB 003.008",
+        "security": [
+          30,
+          33,
+          36,
+          35
+        ],
+        "ms": 565,
+        "authSelected": 30,
+        "receivedInitialFrame": true,
+        "credentialsSent": false
+      }
+    },
+    "noVNC": {
+      "version": "1.7.0",
+      "method": "Unmodified npm core in Node on Windows Home, stub browser UI, custom direct TCP channel allowing RFB version and type 30 only. Stopped at credentialsrequired. No WebSocket relay or rendering. The guard is test code, not part of noVNC.",
+      "real": [
+        {
+          "mock": false,
+          "tx": [
+            "RFB 003.008",
+            30
+          ],
+          "credentials": false,
+          "display": false,
+          "requested": [
+            "username",
+            "password"
+          ],
+          "socketClosed": true
+        },
+        {
+          "mock": false,
+          "tx": [
+            "RFB 003.008",
+            30
+          ],
+          "credentials": false,
+          "display": false,
+          "requested": [
+            "username",
+            "password"
+          ],
+          "socketClosed": true
+        }
+      ],
+      "simulatedFragmented": [
+        {
+          "mock": true,
+          "tx": [
+            "RFB 003.008",
+            30
+          ],
+          "credentials": false,
+          "display": false,
+          "requested": [
+            "username",
+            "password"
+          ],
+          "socketClosed": true
+        }
+      ],
+      "simulatedRejectedOffers": {
+        "offers": {
+          "none": [
+            1
+          ],
+          "classic": [
+            2
+          ],
+          "mixed": [
+            2,
+            30
+          ]
+        },
+        "cases": [
+          {
+            "which": "none",
+            "mock": true,
+            "tx": [
+              "RFB 003.008"
+            ],
+            "credentials": false,
+            "display": false,
+            "blocked": true,
+            "blockedType": 1,
+            "socketClosed": true
+          },
+          {
+            "which": "classic",
+            "mock": true,
+            "tx": [
+              "RFB 003.008"
+            ],
+            "credentials": false,
+            "display": false,
+            "blocked": true,
+            "blockedType": 2,
+            "socketClosed": true
+          },
+          {
+            "which": "mixed",
+            "mock": true,
+            "tx": [
+              "RFB 003.008"
+            ],
+            "credentials": false,
+            "display": false,
+            "blocked": true,
+            "blockedType": 2,
+            "socketClosed": true
+          }
+        ]
+      }
+    }
+  },
+  "cleanup": {
+    "matchingConnections": {
+      "home": 0,
+      "pro": 0,
+      "macVisible": 0
+    },
+    "matchingClientProcesses": {
+      "home": 0,
+      "pro": 0,
+      "mac": 0
+    },
+    "temporaryHostFiles": 0,
+    "temporaryLibraryRemoved": true,
+    "remoteFilesCreated": 0
+  },
+  "unverified": [
+    "Windows NLA account login, FreeRDP/WinPR on native Windows RDP",
+    "Mac peer identity, full screen stream security, account login",
+    "First frame, control, lock, reconnect, UAC, permissions",
+    "Performance, WAN and application integration"
+  ]
+}

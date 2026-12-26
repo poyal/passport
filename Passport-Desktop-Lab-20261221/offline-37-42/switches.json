@@ -1,0 +1,343 @@
+{
+  "engine": "159.0.4402.78",
+  "width": 3840,
+  "height": 2160,
+  "seconds": 18,
+  "fps": 30,
+  "workloads": [
+    {
+      "info": {
+        "kind": "motion",
+        "bytes": 4427354,
+        "encodeMs": 2506.4,
+        "keys": 4
+      },
+      "profile": [],
+      "tabs": [
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 53.2,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 240.9,
+            "p95": 428.3,
+            "max": 428.3,
+            "late": 10
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32,
+            "p95": 51.1,
+            "max": 447.1,
+            "late": 208
+          },
+          "delay": {
+            "n": 459,
+            "median": 26,
+            "p95": 40.77,
+            "max": 79.07,
+            "late": 78
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 30,
+          "elapsed": 18000,
+          "first": 41.9,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 8736799,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 54.6,
+            "p95": 127.6,
+            "max": 127.6,
+            "late": 11
+          },
+          "spacing": {
+            "n": 539,
+            "median": 31.7,
+            "p95": 49.6,
+            "max": 136.4,
+            "late": 223
+          },
+          "delay": {
+            "n": 540,
+            "median": 26.53,
+            "p95": 51.13,
+            "max": 127.7,
+            "late": 112
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 30,
+          "elapsed": 18000,
+          "first": 37,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 8736799,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 62.2,
+            "p95": 116.7,
+            "max": 116.7,
+            "late": 11
+          },
+          "spacing": {
+            "n": 539,
+            "median": 32.3,
+            "p95": 47.2,
+            "max": 133.3,
+            "late": 237
+          },
+          "delay": {
+            "n": 540,
+            "median": 26.4,
+            "p95": 52.67,
+            "max": 122.2,
+            "late": 102
+          }
+        },
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 40.9,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 236.5,
+            "p95": 437.9,
+            "max": 437.9,
+            "late": 11
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.8,
+            "p95": 47.9,
+            "max": 461.9,
+            "late": 218
+          },
+          "delay": {
+            "n": 459,
+            "median": 26.43,
+            "p95": 38.77,
+            "max": 82.57,
+            "late": 96
+          }
+        }
+      ]
+    },
+    {
+      "info": {
+        "kind": "text",
+        "bytes": 2153460,
+        "encodeMs": 2105.4,
+        "keys": 4
+      },
+      "profile": [],
+      "tabs": [
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 62.2,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 2,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 241.2,
+            "p95": 445.2,
+            "max": 445.2,
+            "late": 11
+          },
+          "spacing": {
+            "n": 458,
+            "median": 31.6,
+            "p95": 53.4,
+            "max": 471.1,
+            "late": 206
+          },
+          "delay": {
+            "n": 459,
+            "median": 25.2,
+            "p95": 43.07,
+            "max": 69.67,
+            "late": 96
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 30,
+          "elapsed": 18002.6,
+          "first": 39.9,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 5495938,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 57.3,
+            "p95": 93.7,
+            "max": 93.7,
+            "late": 12
+          },
+          "spacing": {
+            "n": 539,
+            "median": 31.6,
+            "p95": 50.1,
+            "max": 102.1,
+            "late": 233
+          },
+          "delay": {
+            "n": 540,
+            "median": 25.43,
+            "p95": 55.57,
+            "max": 112.6,
+            "late": 115
+          }
+        },
+        {
+          "mode": "history",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 30,
+          "elapsed": 18000.2,
+          "first": 49,
+          "shown": 540,
+          "waiting": 0,
+          "cancelled": 0,
+          "replay": 69,
+          "warm": 69,
+          "peak": 5495938,
+          "discarded": 0,
+          "maxQueued": 13,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 66.1,
+            "p95": 88.1,
+            "max": 88.1,
+            "late": 12
+          },
+          "spacing": {
+            "n": 539,
+            "median": 31.7,
+            "p95": 49.8,
+            "max": 107.2,
+            "late": 234
+          },
+          "delay": {
+            "n": 540,
+            "median": 26.3,
+            "p95": 54.53,
+            "max": 92.87,
+            "late": 139
+          }
+        },
+        {
+          "mode": "park",
+          "tabs": 12,
+          "frames": 540,
+          "visibleFPS": 25.5,
+          "elapsed": 18000,
+          "first": 43.8,
+          "shown": 459,
+          "waiting": 81,
+          "cancelled": 0,
+          "replay": 0,
+          "warm": 0,
+          "peak": 0,
+          "discarded": 0,
+          "maxQueued": 1,
+          "held": 0,
+          "outdated": 0,
+          "switching": {
+            "n": 12,
+            "median": 248.2,
+            "p95": 438.9,
+            "max": 438.9,
+            "late": 12
+          },
+          "spacing": {
+            "n": 458,
+            "median": 32.2,
+            "p95": 49.3,
+            "max": 449.8,
+            "late": 214
+          },
+          "delay": {
+            "n": 459,
+            "median": 25.43,
+            "p95": 38.43,
+            "max": 48.5,
+            "late": 69
+          }
+        }
+      ]
+    }
+  ]
+}

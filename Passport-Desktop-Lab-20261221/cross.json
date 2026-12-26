@@ -1,0 +1,4475 @@
+{
+  "date": "2026-12-21 – 2026-12-22 KST",
+  "round": 13,
+  "stage": "1 및 2단계 일부",
+  "scope": "Windows Home + Mac mini. 별도 Alpine Linux VM. Windows Pro 제외. Passport 제품 미변경.",
+  "excludedPro": true,
+  "productionChanged": false,
+  "macScreenSharing": {
+    "channel": "Mac mini 화면 공유 5900 직접 연결",
+    "reference": "기존 SSH 호스트 키로 검증한 Mac 내부의 공개키",
+    "type": 33,
+    "spkiBits": 2048,
+    "matchedBeforePrompt": 2,
+    "matchedBeforeSubmission": 2,
+    "submittedByUser": 2,
+    "authResults": [
+      "denied",
+      "denied (1)"
+    ],
+    "macLog": {
+      "sessionKeyDecryptStatus0": 2,
+      "sessionKey16": 2,
+      "managementServiceActive": true,
+      "remoteManagementFlagEnabled": true,
+      "screenSharingGroupMember": true,
+      "managementPermissions": "unconfirmed"
+    },
+    "diagnosis": "로컬 로그인 계정명 및 시험용 자격 증명 포맷 대조. 이 기록만으로 OS 허용 권한·서버 인증 거절 사유를 확정할 수 없음.",
+    "screenRequests": 0,
+    "keysAndClicks": 0,
+    "authenticated": false,
+    "sessionEncryptionVerified": false,
+    "synthetic": [
+      "syntheticAuthRoundTrips=5",
+      "overLimit=blocked",
+      "empty=blocked",
+      "preEncryptionFrame=blocked",
+      "preEncryptionKey=blocked",
+      "wrongMode=blocked",
+      "noMode=blocked",
+      "duplicateMode=blocked",
+      "truncatedRecord=blocked",
+      "encryption=requested",
+      "fullStream=1103",
+      "beforeVerifiedControl=blocked",
+      "encryptedResponse=verified area=8x8 desktop=1024x768",
+      "syntheticRecords=4_in_2_out",
+      "closedBeforeControl=blocked",
+      "noNetwork=true"
+    ],
+    "passwordSaved": false,
+    "accountOnProUsed": false,
+    "syntheticNote": "실제 인증이 거절된 후 1103 전환 신호와 암호화된 제어 응답을 모두 요구하도록 추가했습니다. 강화된 동작은 프로세스 내부 가상 시험에서만 확인했습니다."
+  },
+  "guest": {
+    "tools": "Tart 2.43.0 (서명 및 배포 해시 대조), Alpine Linux 3.23.8 aarch64, 화면 없는 임시 가상 머신",
+    "bridge": true,
+    "forwarding": false,
+    "ingressClients": 2,
+    "ports": [
+      3389,
+      5902
+    ],
+    "server": "xrdp 0.10.6, xorgxrdp 0.10.5, TigerVNC 1.15.0, i3lock 2.15",
+    "preparation": "초기 RDP 실험에서 화면 없음. 가상 게스트 루프백을 켠 뒤 동일한 Xorg 설정으로 정상 표시.",
+    "initialNoFrameAfterTls": [
+      "Windows",
+      "macOS"
+    ],
+    "noHostNetworkChange": true
+  },
+  "rdp": {
+    "client": "FreeRDP 3.35.0, 독립 시험 빌드",
+    "sourceSha256": "67fcd6a45d752fccfecdf098089ada262b448fd3bcede7da9d38219cf3f72313",
+    "tls": "TLS 1.3",
+    "nla": false,
+    "size": [
+      1024,
+      768
+    ],
+    "deniedBeforeSession": {
+      "Windows": 1,
+      "macOS": 1
+    },
+    "shutdown": {
+      "sequence": [
+        "Windows baseline",
+        "macOS baseline",
+        "macOS 160ms",
+        "macOS lock",
+        "macOS unlock",
+        "macOS request",
+        "macOS request",
+        "Windows 160ms",
+        "Windows lock",
+        "Windows unlock",
+        "Windows request",
+        "Windows request"
+      ],
+      "logColumns": [
+        "serverSequence",
+        "tls13",
+        "recvError",
+        "sendError",
+        "sslShutdownError",
+        "errorLines"
+      ],
+      "serverLog": [
+        [6,1,0,1,1,5],
+        [7,1,0,1,1,5],
+        [8,1,0,1,0,2],
+        [9,1,1,0,0,4],
+        [10,1,1,1,0,8],
+        [11,1,1,1,0,8],
+        [12,1,1,1,0,8],
+        [13,1,0,1,0,2],
+        [14,1,1,0,0,4],
+        [15,1,1,1,0,8],
+        [16,1,1,1,0,8],
+        [17,1,1,1,0,8]
+      ],
+      "experimentalClose": {
+        "sourceModifiedInTemp": true,
+        "deadlineMs": 850,
+        "windowsMs": [16,0,0],
+        "macMs": [1,0,1],
+        "replyReason": [3,3,3,3,3,3],
+        "requestsServer": 6,
+        "requestsFollowedByReceiveErrors": 6,
+        "sendErrors": 0,
+        "sslShutdownErrors": 0,
+        "liveSocketsAfter": 0
+      }
+    },
+    "allShortPositive": 18,
+    "verifiedClicksServer": 18,
+    "verifiedKeyMarkerServer": 18,
+    "sessionStarts": 1,
+    "unlocks": 2,
+    "clientCaveat": "정상 종료를 위해 시험용 라이브러리에 종료 요청 전송 함수 하나를 노출했습니다. 3번 응답 후 사용자 로그오프 진단 메시지가 출력되며 동일한 로그인 세션으로 복귀했습니다.",
+    "recovery": {
+      "afterEndurance": true,
+      "method": "가상 머신에서 이번 연결만 처리하는 xrdp 하위 프로세스에 종료 신호 전송",
+      "holdExperimentReachedOriginalDeadline": false,
+      "clientSawDisconnect": true,
+      "remainingBeforeRetry": 0,
+      "manualRetry": true,
+      "firstMs": 44,
+      "confirmedClicks": 1,
+      "confirmedKey": 1,
+      "closeResponse": 3,
+      "closeMs": 1,
+      "sessionStartsAfterRetry": 1
+    }
+  },
+  "vnc": {
+    "client": "독립 Node.js RFB 3.8, VeNCrypt X509Plain, 검증된 TLS 1.3",
+    "size": [
+      1024,
+      768
+    ],
+    "sharedGuest": true,
+    "samples": [
+      {
+        "platform": "Windows",
+        "mode": "vnbadwin",
+        "result": "ERR_TLS_CERT_ALTNAME_INVALID",
+        "frames": 0,
+        "direct": true,
+        "colors": []
+      },
+      {
+        "platform": "Windows",
+        "mode": "vnlockwin",
+        "result": "ok",
+        "frames": 5,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446",
+          "262c35"
+        ]
+      },
+      {
+        "platform": "Windows",
+        "mode": "vnunlockwin",
+        "result": "ok",
+        "frames": 3,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "262c35",
+          "773fa0",
+          "104060"
+        ]
+      },
+      {
+        "platform": "Windows",
+        "mode": "vnwinfirst",
+        "result": "ok",
+        "frames": 4,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446"
+        ]
+      },
+      {
+        "platform": "Windows",
+        "mode": "vnwinreturn",
+        "result": "ok",
+        "frames": 4,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446"
+        ]
+      },
+      {
+        "platform": "macOS",
+        "mode": "vnbadmac",
+        "result": "ERR_TLS_CERT_ALTNAME_INVALID",
+        "frames": 0,
+        "direct": true,
+        "colors": []
+      },
+      {
+        "platform": "macOS",
+        "mode": "vnfirst",
+        "result": "ok",
+        "frames": 4,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446"
+        ]
+      },
+      {
+        "platform": "macOS",
+        "mode": "vnlockmac",
+        "result": "ok",
+        "frames": 5,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446",
+          "262c35"
+        ]
+      },
+      {
+        "platform": "macOS",
+        "mode": "vnmacreturn",
+        "result": "ok",
+        "frames": 4,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "104060",
+          "9a4218",
+          "188446"
+        ]
+      },
+      {
+        "platform": "macOS",
+        "mode": "vnunlockmac",
+        "result": "ok",
+        "frames": 3,
+        "direct": true,
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "colors": [
+          "262c35",
+          "773fa0",
+          "104060"
+        ]
+      }
+    ],
+    "recovery": {
+      "afterEndurance": true,
+      "method": "별도 시험 연결 중에 임시 게스트의 Xvnc를 종료하고 같은 인증서로 다시 시작",
+      "observed": {
+        "mode": "vndropzrle",
+        "port": 5902,
+        "states": [],
+        "sent": [],
+        "result": "disconnected",
+        "frames": 1,
+        "rawRects": 0,
+        "zrleRects": 136,
+        "version": "RFB 003.008",
+        "direct": true,
+        "methods": [
+          19
+        ],
+        "offered": [
+          262
+        ],
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          3840,
+          2160
+        ],
+        "elapsedMs": 14849.7
+      },
+      "socketsBeforeRetry": 0,
+      "reconnected": {
+        "mode": "vnreturnafter",
+        "port": 5902,
+        "states": [
+          "104060",
+          "9a4218",
+          "188446"
+        ],
+        "sent": [],
+        "result": "ok",
+        "frames": 4,
+        "version": "RFB 003.008",
+        "direct": true,
+        "methods": [
+          19
+        ],
+        "offered": [
+          262
+        ],
+        "tls": "TLSv1.3",
+        "verified": true,
+        "auth": true,
+        "size": [
+          1024,
+          768
+        ],
+        "last": "188446"
+      }
+    }
+  },
+  "links": {
+    "appleSharing": "https://support.apple.com/en-euro/guide/mac-help/mh11848/27/mac/27",
+    "appleRemote": "https://support.apple.com/en-euro/guide/mac-help/mh11851/27/mac/27",
+    "ard": "https://github.com/peetinc/noVNC-ARD/blob/main/ard/ard-patch.js",
+    "xrdpMcs": "https://github.com/neutrinolabs/xrdp/blob/v0.10.6/libxrdp/xrdp_mcs.c",
+    "xrdpSec": "https://github.com/neutrinolabs/xrdp/blob/v0.10.6/libxrdp/xrdp_sec.c",
+    "xrdpRdp": "https://github.com/neutrinolabs/xrdp/blob/v0.10.6/libxrdp/xrdp_rdp.c",
+    "freerdp": "https://github.com/FreeRDP/FreeRDP/blob/3.35.0/libfreerdp/core/freerdp.c"
+  },
+  "processTest": [
+    {
+      "platform": "win32",
+      "cases": [
+        "input-before-frame",
+        "window-owner",
+        "blur-releases-input",
+        "close-mid-render",
+        "worker-exit-sibling-live",
+        "replace-without-replay",
+        "drop-partial-frame",
+        "cancel-reconnect",
+        "no-first-frame",
+        "unexpected-message",
+        "ten-cycles"
+      ],
+      "timeoutMs": 806,
+      "peak": 2,
+      "trace": [0,1,2,1,2,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
+      "spawned": 17,
+      "exited": 17,
+      "sockets": 0,
+      "slots": 0
+    },
+    {
+      "platform": "darwin",
+      "cases": [
+        "input-before-frame",
+        "window-owner",
+        "blur-releases-input",
+        "close-mid-render",
+        "worker-exit-sibling-live",
+        "replace-without-replay",
+        "drop-partial-frame",
+        "cancel-reconnect",
+        "no-first-frame",
+        "unexpected-message",
+        "ten-cycles"
+      ],
+      "timeoutMs": 814,
+      "peak": 2,
+      "trace": [0,1,2,1,2,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
+      "spawned": 17,
+      "exited": 17,
+      "sockets": 0,
+      "slots": 0
+    }
+  ],
+  "measurements": [
+    {
+      "platform": "Windows",
+      "mode": "vnwfraw",
+      "result": "timeout",
+      "frames": 16,
+      "rawRects": 562,
+      "zrleRects": 0,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 5143.2,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 5317.1,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 5717.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 5837.8,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 5686.3,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 5295.7,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 4642.8,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 4477.6,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 5952.8,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 5,
+          "ms": 6332.4,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 6,
+          "ms": 5483.7,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 7,
+          "ms": 5696.7,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 8,
+          "ms": 6537.9,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 9,
+          "ms": 4006.9,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 10,
+          "ms": 6865.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 5834,
+      "initialRx": 8294856,
+      "elapsedMs": 95013.6,
+      "cpuMs": 1281,
+      "peakRss": 59715584,
+      "rx": 138346784,
+      "txRequestAndKey": 426,
+      "peakRx10_100_1000": [128976,864756,3685392]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwfzrle",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 757,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 16.2,
+          "rx": 940,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 18,
+          "rx": 948,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 17.4,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 14.4,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 17.3,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 15.2,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 944.3,
+          "rx": 165094,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 106.3,
+          "rx": 158252,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 90.1,
+          "rx": 158066,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 5,
+          "ms": 87,
+          "rx": 158099,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 6,
+          "ms": 86.8,
+          "rx": 158298,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 7,
+          "ms": 90.8,
+          "rx": 158293,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 8,
+          "ms": 343.9,
+          "rx": 158312,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 9,
+          "ms": 105.7,
+          "rx": 158550,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 10,
+          "ms": 130,
+          "rx": 538066,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 11,
+          "ms": 132.8,
+          "rx": 538109,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 12,
+          "ms": 135.2,
+          "rx": 538217,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 13,
+          "ms": 440.2,
+          "rx": 537341,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 14,
+          "ms": 438.7,
+          "rx": 538113,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 15,
+          "ms": 156.9,
+          "rx": 537569,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 16,
+          "ms": 397.8,
+          "rx": 537832,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 17,
+          "ms": 154.8,
+          "rx": 537937,
+          "frames": 1,
+          "pixels": 2073600
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 69.1,
+      "initialRx": 852,
+      "elapsedMs": 4010,
+      "cpuMs": 438,
+      "peakRss": 68739072,
+      "rx": 5582616,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [134575,538217,2624957]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawcache",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 3135,
+      "zrleRects": 0,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 308.7,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 305.3,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 304.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 298.9,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 294.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 296.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 296.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 287.2,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 285.1,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 287,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 286.8,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 286.8,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 288.2,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 300.9,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 296.2,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 295.4,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 295.4,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 293.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 296.9,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 300.4,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 295.9,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 300.4,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 370.3,
+      "initialRx": 33179304,
+      "elapsedMs": 6874.3,
+      "cpuMs": 3422,
+      "peakRss": 87592960,
+      "rx": 755105620,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [3211264,14123008,114562860]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawonce",
+      "result": "ok",
+      "frames": 1,
+      "rawRects": 136,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 22811.3,
+      "initialRx": 33179304,
+      "elapsedMs": 22812.2,
+      "cpuMs": 421,
+      "peakRss": 49750016,
+      "rx": 33179304,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [114688,868352,2916352]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawonceagain",
+      "result": "ok",
+      "frames": 1,
+      "rawRects": 136,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 393.9,
+      "initialRx": 33179304,
+      "elapsedMs": 395,
+      "cpuMs": 250,
+      "peakRss": 49709056,
+      "rx": 33179304,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [2736128,13009920,33179304]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawonceback",
+      "result": "ok",
+      "frames": 1,
+      "rawRects": 136,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 21025,
+      "initialRx": 33179304,
+      "elapsedMs": 21025.9,
+      "cpuMs": 422,
+      "peakRss": 50884608,
+      "rx": 33179304,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [114688,704512,3342336]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawoncego",
+      "result": "ok",
+      "frames": 1,
+      "rawRects": 136,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 386.4,
+      "initialRx": 33179304,
+      "elapsedMs": 387.8,
+      "cpuMs": 220,
+      "peakRss": 50892800,
+      "rx": 33179304,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [2293760,13418496,33179304]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawonceoff",
+      "result": "ok",
+      "frames": 1,
+      "rawRects": 136,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 348.3,
+      "initialRx": 33179304,
+      "elapsedMs": 349.1,
+      "cpuMs": 125,
+      "peakRss": 56483840,
+      "rx": 33179304,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [3391488,14517248,33179304]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkrawoncepace",
+      "result": "timeout",
+      "frames": 0,
+      "rawRects": 59,
+      "zrleRects": 0,
+      "trials": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 95008.5,
+      "cpuMs": 437,
+      "peakRss": 0,
+      "rx": 14696516,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [65536,245760,360448]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkzrle",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 3135,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 38.4,
+          "rx": 3420,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 35.7,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 34.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 31.2,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 31.3,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 29,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 1257.6,
+          "rx": 533875,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 863.8,
+          "rx": 515857,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 923.1,
+          "rx": 514235,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 899,
+          "rx": 515591,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 915.5,
+          "rx": 514319,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 904,
+          "rx": 515654,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 906.8,
+          "rx": 514129,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 872,
+          "rx": 515854,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 2225.7,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 1894,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 2791.4,
+          "rx": 2040304,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 2456.1,
+          "rx": 2040474,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 1983.7,
+          "rx": 2040686,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 2541.4,
+          "rx": 2040544,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 1692.4,
+          "rx": 2040901,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 1916,
+          "rx": 2040627,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 94.9,
+      "initialRx": 3348,
+      "elapsedMs": 25338.1,
+      "cpuMs": 1781,
+      "peakRss": 75964416,
+      "rx": 20488303,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [121026,657182,1800061]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkzrlecache",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 3135,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 34.8,
+          "rx": 3420,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 32.8,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 37.5,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 30.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 33.3,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 31.3,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 149.5,
+          "rx": 533875,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 134,
+          "rx": 515857,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 137.8,
+          "rx": 514235,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 136.1,
+          "rx": 515591,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 140.7,
+          "rx": 514319,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 134.6,
+          "rx": 515654,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 133.9,
+          "rx": 514129,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 138.8,
+          "rx": 515854,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 136.1,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 136.3,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 132.7,
+          "rx": 2040304,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 133.1,
+          "rx": 2040474,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 131.4,
+          "rx": 2040686,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 131.7,
+          "rx": 2040544,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 134.8,
+          "rx": 2040901,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 133.4,
+          "rx": 2040627,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 93.2,
+      "initialRx": 3348,
+      "elapsedMs": 2468.9,
+      "cpuMs": 1375,
+      "peakRss": 66830336,
+      "rx": 20488303,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [258144,1844940,15510188]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwkzrleoff",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 3135,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 29.5,
+          "rx": 3420,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 27.9,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 28.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 25.5,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 30.8,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 28.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 659,
+          "rx": 533875,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 641.6,
+          "rx": 515857,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 639,
+          "rx": 514235,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 631.7,
+          "rx": 515591,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 690.1,
+          "rx": 514319,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 658.8,
+          "rx": 515654,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 643.4,
+          "rx": 514129,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 635,
+          "rx": 515854,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 640,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 646.3,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 649.5,
+          "rx": 2040304,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 648.8,
+          "rx": 2040474,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 646,
+          "rx": 2040686,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 650,
+          "rx": 2040544,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 644.2,
+          "rx": 2040901,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 639.4,
+          "rx": 2040627,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 50.7,
+      "initialRx": 3348,
+      "elapsedMs": 10584.4,
+      "cpuMs": 1406,
+      "peakRss": 67170304,
+      "rx": 20488303,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [286325,1965098,4081528]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwlagzrleshort",
+      "result": "refresh-timeout",
+      "frames": 7,
+      "rawRects": 0,
+      "zrleRects": 230,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 125.6,
+          "rx": 940,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 126.7,
+          "rx": 948,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 5913.5,
+          "rx": 165094,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 5749.8,
+          "rx": 158252,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 5784.7,
+          "rx": 158066,
+          "frames": 1,
+          "pixels": 1996016
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 21621.8,
+      "initialRx": 538012,
+      "elapsedMs": 61814.8,
+      "cpuMs": 219,
+      "peakRss": 54923264,
+      "rx": 1559378,
+      "txRequestAndKey": 166,
+      "peakRx10_100_1000": [17887,17887,50416]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwresizebzrle",
+      "result": "timeout",
+      "frames": 1,
+      "rawRects": 0,
+      "zrleRects": 0,
+      "trials": [],
+      "desktop": [
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "coverage": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 52009.8,
+      "cpuMs": 47,
+      "peakRss": 44236800,
+      "rx": 104,
+      "txRequestAndKey": 10,
+      "peakRx10_100_1000": [81,104,104]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwresizeczrle",
+      "result": "ok",
+      "frames": 16,
+      "rawRects": 0,
+      "zrleRects": 649,
+      "trials": [
+        {
+          "k": 10,
+          "w": 3840,
+          "h": 2160,
+          "ms": 1963.7,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "w": 3840,
+          "h": 2160,
+          "ms": 1414,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "w": 1280,
+          "h": 720,
+          "ms": 596.2,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 13,
+          "w": 1280,
+          "h": 720,
+          "ms": 560.1,
+          "rx": 238324,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 14,
+          "w": 1280,
+          "h": 720,
+          "ms": 556.5,
+          "rx": 238791,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 15,
+          "w": 1280,
+          "h": 720,
+          "ms": 559.2,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 16,
+          "w": 1280,
+          "h": 720,
+          "ms": 564.5,
+          "rx": 238673,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 17,
+          "w": 1280,
+          "h": 720,
+          "ms": 554.3,
+          "rx": 238624,
+          "frames": 1,
+          "pixels": 921600
+        }
+      ],
+      "desktop": [
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          1,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          1,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "coverage": [
+        921600,
+        8294400
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 2083.9,
+      "initialRx": 2040738,
+      "finalSize": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 8893.9,
+      "cpuMs": 375,
+      "peakRss": 68530176,
+      "rx": 7557514,
+      "txRequestAndKey": 336,
+      "peakRx10_100_1000": [119161,681201,2041176]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwresizezrle",
+      "result": "coverage",
+      "frames": 2,
+      "rawRects": 0,
+      "zrleRects": 0,
+      "trials": [],
+      "desktop": [
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "coverage": [],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 63.1,
+      "cpuMs": 15,
+      "peakRss": 44580864,
+      "rx": 140,
+      "txRequestAndKey": 20,
+      "peakRx10_100_1000": [117,140,140]
+    },
+    {
+      "platform": "Windows",
+      "mode": "vnwslowczrle",
+      "result": "ok",
+      "frames": 16,
+      "rawRects": 0,
+      "zrleRects": 649,
+      "trials": [
+        {
+          "k": 10,
+          "w": 3840,
+          "h": 2160,
+          "ms": 4262.1,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "w": 3840,
+          "h": 2160,
+          "ms": 4592.3,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "w": 1280,
+          "h": 720,
+          "ms": 651.2,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 13,
+          "w": 1280,
+          "h": 720,
+          "ms": 606.3,
+          "rx": 238324,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 14,
+          "w": 1280,
+          "h": 720,
+          "ms": 601.6,
+          "rx": 238791,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 15,
+          "w": 1280,
+          "h": 720,
+          "ms": 597.1,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 16,
+          "w": 1280,
+          "h": 720,
+          "ms": 513.8,
+          "rx": 238673,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 17,
+          "w": 1280,
+          "h": 720,
+          "ms": 509.8,
+          "rx": 238624,
+          "frames": 1,
+          "pixels": 921600
+        }
+      ],
+      "desktop": [
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          1,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          1,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "coverage": [
+        921600,
+        8294400
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 7326.1,
+      "initialRx": 2040738,
+      "finalSize": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 20286.6,
+      "cpuMs": 703,
+      "peakRss": 55410688,
+      "rx": 7557514,
+      "txRequestAndKey": 336,
+      "peakRx10_100_1000": [76516,106852,560553]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmfraw",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 757,
+      "zrleRects": 0,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 19.5,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 16.7,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 15.3,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 17.4,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 15.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 15.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 77.6,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 77.2,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 75,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 5,
+          "ms": 96.2,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 6,
+          "ms": 84.6,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 7,
+          "ms": 81.3,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 8,
+          "ms": 82.8,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 9,
+          "ms": 78.9,
+          "rx": 7984488,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 10,
+          "ms": 73.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 11,
+          "ms": 98.4,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 12,
+          "ms": 86.4,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 13,
+          "ms": 86.8,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 14,
+          "ms": 81.6,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 15,
+          "ms": 83.9,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 16,
+          "ms": 85.7,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 17,
+          "ms": 85.7,
+          "rx": 8294788,
+          "frames": 1,
+          "pixels": 2073600
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 29.5,
+      "initialRx": 8294856,
+      "elapsedMs": 1467.8,
+      "cpuMs": 305.9,
+      "peakRss": 89456640,
+      "rx": 188608092,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [8294833,50977096,140046652]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmfzrle",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 757,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 12.6,
+          "rx": 940,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 16.4,
+          "rx": 948,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 17,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 13.6,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 0,
+          "ms": 16.2,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 20.2,
+          "rx": 932,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 97,
+          "rx": 165094,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 95.6,
+          "rx": 158252,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 95.2,
+          "rx": 158066,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 5,
+          "ms": 108.6,
+          "rx": 158099,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 6,
+          "ms": 95.1,
+          "rx": 158298,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 7,
+          "ms": 93.3,
+          "rx": 158293,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 8,
+          "ms": 94.5,
+          "rx": 158312,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 9,
+          "ms": 92.6,
+          "rx": 158550,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 10,
+          "ms": 93.1,
+          "rx": 538066,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 11,
+          "ms": 94.6,
+          "rx": 538109,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 12,
+          "ms": 92.9,
+          "rx": 538217,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 13,
+          "ms": 90.2,
+          "rx": 537341,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 14,
+          "ms": 93.8,
+          "rx": 538113,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 15,
+          "ms": 93.1,
+          "rx": 537569,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 16,
+          "ms": 95,
+          "rx": 537832,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 17,
+          "ms": 91.9,
+          "rx": 537937,
+          "frames": 1,
+          "pixels": 2073600
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 79.3,
+      "initialRx": 538184,
+      "elapsedMs": 1694.1,
+      "cpuMs": 437.9,
+      "peakRss": 81346560,
+      "rx": 6119948,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [219994,740137,4778339]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmkraw",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 3135,
+      "zrleRects": 0,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 53.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 53.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 54.7,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 52.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 55,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 53.2,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 555.2,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 556.8,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 553.7,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 547.3,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 548,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 553.2,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 678.2,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 574.9,
+          "rx": 32033968,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 568.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 565,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 558.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 562.2,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 564.8,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 564.3,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 569.6,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 571.4,
+          "rx": 33179236,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 60.2,
+      "initialRx": 33179304,
+      "elapsedMs": 9476,
+      "cpuMs": 813.1,
+      "peakRss": 111460352,
+      "rx": 755105620,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [16434176,66358517,265433956]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmkzrle",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 3135,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 20.6,
+          "rx": 3420,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 14.3,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 16.4,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 18.5,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 15.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 16.3,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 622.9,
+          "rx": 533875,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 616,
+          "rx": 515857,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 618.5,
+          "rx": 514235,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 618.3,
+          "rx": 515591,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 620.8,
+          "rx": 514319,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 612.7,
+          "rx": 515654,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 614.3,
+          "rx": 514129,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 611.6,
+          "rx": 515854,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 630,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 620.3,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 622.9,
+          "rx": 2040304,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 627.4,
+          "rx": 2040474,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 619.7,
+          "rx": 2040686,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 622.9,
+          "rx": 2040544,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 623.1,
+          "rx": 2040901,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 619.7,
+          "rx": 2040627,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 164.4,
+      "initialRx": 2040702,
+      "elapsedMs": 10188.5,
+      "cpuMs": 1528.6,
+      "peakRss": 108953600,
+      "rx": 22525657,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [198035,1875191,4081528]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmkzrlecache",
+      "result": "ok",
+      "frames": 23,
+      "rawRects": 0,
+      "zrleRects": 3135,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 20.3,
+          "rx": 3420,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 15.8,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 15.9,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 17.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 0,
+          "ms": 16.6,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 1,
+          "ms": 16.1,
+          "rx": 3423,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 2,
+          "ms": 131.3,
+          "rx": 533875,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 3,
+          "ms": 133.7,
+          "rx": 515857,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 4,
+          "ms": 133.7,
+          "rx": 514235,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 5,
+          "ms": 133.6,
+          "rx": 515591,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 6,
+          "ms": 133,
+          "rx": 514319,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 7,
+          "ms": 129.5,
+          "rx": 515654,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 8,
+          "ms": 133.6,
+          "rx": 514129,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 9,
+          "ms": 132.8,
+          "rx": 515854,
+          "frames": 1,
+          "pixels": 8008080
+        },
+        {
+          "k": 10,
+          "ms": 127.9,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "ms": 129.1,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "ms": 130.6,
+          "rx": 2040304,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 13,
+          "ms": 129.9,
+          "rx": 2040474,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 14,
+          "ms": 127.7,
+          "rx": 2040686,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 15,
+          "ms": 127.7,
+          "rx": 2040544,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 16,
+          "ms": 129.6,
+          "rx": 2040901,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 17,
+          "ms": 129.4,
+          "rx": 2040627,
+          "frames": 1,
+          "pixels": 8294400
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 184.5,
+      "initialRx": 2040702,
+      "elapsedMs": 2381.4,
+      "cpuMs": 1602.9,
+      "peakRss": 108969984,
+      "rx": 22525657,
+      "txRequestAndKey": 582,
+      "peakRx10_100_1000": [197738,1814959,16024454]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmlagzrleshort",
+      "result": "ok",
+      "frames": 9,
+      "rawRects": 0,
+      "zrleRects": 294,
+      "trials": [
+        {
+          "k": 0,
+          "ms": 126.9,
+          "rx": 940,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 1,
+          "ms": 129.6,
+          "rx": 948,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 2,
+          "ms": 232.9,
+          "rx": 165094,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 3,
+          "ms": 195,
+          "rx": 158252,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 4,
+          "ms": 199.1,
+          "rx": 158066,
+          "frames": 1,
+          "pixels": 1996016
+        },
+        {
+          "k": 10,
+          "ms": 501,
+          "rx": 538066,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 11,
+          "ms": 398.1,
+          "rx": 538109,
+          "frames": 1,
+          "pixels": 2073600
+        },
+        {
+          "k": 12,
+          "ms": 397.9,
+          "rx": 538217,
+          "frames": 1,
+          "pixels": 2073600
+        }
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        1920,
+        1080
+      ],
+      "firstMs": 1643.6,
+      "initialRx": 538141,
+      "elapsedMs": 3827.6,
+      "cpuMs": 291.7,
+      "peakRss": 71680000,
+      "rx": 2635833,
+      "txRequestAndKey": 218,
+      "peakRx10_100_1000": [219999,355914,1295246]
+    },
+    {
+      "platform": "macOS",
+      "mode": "vnmresizeczrle",
+      "result": "ok",
+      "frames": 16,
+      "rawRects": 0,
+      "zrleRects": 649,
+      "trials": [
+        {
+          "k": 10,
+          "w": 3840,
+          "h": 2160,
+          "ms": 659.7,
+          "rx": 2040762,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 11,
+          "w": 3840,
+          "h": 2160,
+          "ms": 641.9,
+          "rx": 2040608,
+          "frames": 1,
+          "pixels": 8294400
+        },
+        {
+          "k": 12,
+          "w": 1280,
+          "h": 720,
+          "ms": 534.3,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 13,
+          "w": 1280,
+          "h": 720,
+          "ms": 543.9,
+          "rx": 238324,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 14,
+          "w": 1280,
+          "h": 720,
+          "ms": 535.2,
+          "rx": 238791,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 15,
+          "w": 1280,
+          "h": 720,
+          "ms": 545.7,
+          "rx": 238493,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 16,
+          "w": 1280,
+          "h": 720,
+          "ms": 534.9,
+          "rx": 238673,
+          "frames": 1,
+          "pixels": 921600
+        },
+        {
+          "k": 17,
+          "w": 1280,
+          "h": 720,
+          "ms": 542.3,
+          "rx": 238624,
+          "frames": 1,
+          "pixels": 921600
+        }
+      ],
+      "desktop": [
+        [
+          "initial",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          1,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          1280,
+          720
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          1,
+          0,
+          3840,
+          2160
+        ],
+        [
+          "change",
+          0,
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "coverage": [
+        921600,
+        8294400
+      ],
+      "direct": true,
+      "tls": "TLSv1.3",
+      "verified": true,
+      "auth": true,
+      "size": [
+        3840,
+        2160
+      ],
+      "firstMs": 58.9,
+      "initialRx": 3384,
+      "finalSize": [
+        3840,
+        2160
+      ],
+      "elapsedMs": 4636.8,
+      "cpuMs": 326.4,
+      "peakRss": 75890688,
+      "rx": 5520160,
+      "txRequestAndKey": 336,
+      "peakRx10_100_1000": [211586,1814802,4081938]
+    }
+  ],
+  "metrics": {
+    "firstMs": "클라이언트 타이머 시작부터 인증·첫 화면 범위 확인까지의 ms. 초기 화면 내용은 회차마다 다를 수 있습니다.",
+    "ms": "시험 키 전송부터 변경 표시를 포함한 RFB 업데이트의 수신·파싱까지의 ms. 실제 모니터 표시 시간과 다릅니다.",
+    "pixels": "업데이트 사각형의 면적 합계. 중복 영역 포함 가능.",
+    "k": "0~1 단색, 2~9 문서, 10~17 합성 장면. 4×4 블록으로 구성한 합성 데이터이며 실시간 영화 재생과 다름.",
+    "txRequestAndKey": "클라이언트 갱신 요청과 키 이벤트 등의 바이트 수. 연결 협상과 TCP·TLS 오버헤드 제외.",
+    "rx": "클라이언트가 읽은 애플리케이션 데이터 바이트 수. TCP/IP·TLS 오버헤드와 재전송 제외.",
+    "cpuMs": "클라이언트 프로세스의 사용자·커널 CPU 시간 합계",
+    "peakRss": "화면 응답 직후 표본 중 최대 RSS 바이트",
+    "peakRx10_100_1000": "1ms 구간으로 묶은 도착 데이터의 10ms·100ms·1초 이동 구간 최댓값(바이트). 회선 전체 대역폭과 다름.",
+    "method": "Raw는 전달된 내용을 메모리에서 확인했습니다. ZRLE는 압축 데이터를 풀고 첫 타일의 마커를 확인했습니다. 전체 픽셀 렌더링과 시각적 품질 평가는 포함하지 않습니다."
+  },
+  "trialGroups": {
+    "setupErrors": [
+      "vnwresizezrle",
+      "vnwresizebzrle"
+    ],
+    "initialFHD": [
+      "vnwfraw",
+      "vnwfzrle",
+      "vnmfraw",
+      "vnmfzrle"
+    ],
+    "initialUHD": [
+      "vnwkrawonce",
+      "vnwkzrle",
+      "vnmkraw",
+      "vnmkzrle"
+    ],
+    "discardedPacing100Mbps": [
+      "vnwkrawoncepace"
+    ],
+    "tsoGsoOff": [
+      "vnwkrawonceoff",
+      "vnwkzrleoff"
+    ],
+    "tsoOffGsoOn": [
+      "vnwkrawoncego",
+      "vnwkrawonceagain"
+    ],
+    "tsoGsoOnAgain": [
+      "vnwkrawonceback"
+    ],
+    "resize": [
+      "vnwresizeczrle",
+      "vnmresizeczrle"
+    ],
+    "fromCachedScenes": [
+      "vnwkrawcache",
+      "vnwkzrlecache",
+      "vnmkzrlecache"
+    ],
+    "degradedFHD": [
+      "vnwlagzrleshort",
+      "vnmlagzrleshort"
+    ],
+    "degradedCachedResize": [
+      "vnwslowczrle"
+    ]
+  },
+  "network": {
+    "macPosition": "같은 Mac에서 실행 중인 별도 VM으로 브리지 접속",
+    "windowsPosition": "물리 LAN에서 별도 VM으로 브리지 접속, 링크 표기 1Gbps",
+    "baselineTcpSample": {
+      "bytesSent": 13043652,
+      "bytesRetransmitted": 721240,
+      "rttMs": 0.402,
+      "windowSegments": 3
+    },
+    "limitedTcpSample": {
+      "bytesSent": 1492132,
+      "bytesRetransmitted": 268640,
+      "rttMs": 1.439,
+      "windowSegments": 2
+    },
+    "simulatedEgress": {
+      "device": "VM eth0",
+      "delayMs": 95,
+      "variationMs": 5,
+      "lossPercent": 0.2,
+      "FHD": {
+        "sentPackets": 3230,
+        "droppedPackets": 3
+      },
+      "UHD": {
+        "sentPackets": 5227,
+        "droppedPackets": 7
+      }
+    },
+    "tso": "TCP 분할 오프로드. 시험 대상 VM의 소프트웨어 설정만 바꿨습니다.",
+    "gso": "일반 분할 오프로드",
+    "actualWanTested": false
+  },
+  "testLimits": [
+    "Mac 화면 공유 실제 로그인과 전체 암호화 미확인",
+    "네이티브 SSH·파일 탭 통합 제외",
+    "Windows Pro 및 실기기 설정 변경 제외",
+    "실제 Wi-Fi 전환·절전 복귀·외부 인터넷 미시험",
+    "일반 서버의 H.264 하드웨어 가속, 완전한 4K 렌더링 FPS와 시각 품질, 양방향 전체 회선 부하 미확인"
+  ],
+  "endurance": {
+    "samplingSeconds": 15,
+    "rows": [
+      {
+        "label": "Mac mini · RDP 1024 × 768",
+        "durationMs": 7200114,
+        "samples": 480,
+        "latency": {
+          "n": 480,
+          "min": 11,
+          "p50": 24,
+          "p95": 26,
+          "max": 117,
+          "mean": 24.03
+        },
+        "peakBytes": 24526848,
+        "firstRssBytes": 24494080,
+        "finalRssBytes": 24526848,
+        "firstMs": 54,
+        "serverCloseResponse": 3,
+        "closeMs": 1,
+        "frames": 2420,
+        "serverInputCheck": {
+          "sessionStarts": 1,
+          "previousTestKeys": 18,
+          "newKeypresses": 481,
+          "actualKeysCumulative": 499,
+          "cumulativeClicks": 19,
+          "logWhenUserClosed": "Received disconnection request → xrdp_sec_recv failed",
+          "rdpSocketRemaining": 0
+        }
+      },
+      {
+        "label": "Windows Home · VNC 3840 × 2160",
+        "durationMs": 7200609.1,
+        "samples": 480,
+        "latency": {
+          "n": 480,
+          "min": 38.7,
+          "p50": 47.1,
+          "p95": 63.5,
+          "max": 72,
+          "mean": 48.99
+        },
+        "firstRssBytes": 47075328,
+        "finalRssBytes": 53563392,
+        "peakBytes": 54513664,
+        "firstMs": 81.5,
+        "server480Matches": 480,
+        "serverMarkerMismatches": 0,
+        "rx": 1646421,
+        "cpuMs": 8531,
+        "updateMessages": 482,
+        "actualImageChanges": 480,
+        "tls": "TLSv1.3"
+      }
+    ],
+    "macSamples": {
+      "columns": [
+        "keyChangeMs",
+        "sample",
+        "elapsedMs",
+        "peakBytes",
+        "frames"
+      ],
+      "data": [
+        [25,1,15078,24494080,24],
+        [24,2,30055,24510464,29],
+        [14,3,45014,24510464,34],
+        [26,4,60087,24510464,39],
+        [22,5,75064,24510464,44],
+        [21,6,90033,24510464,49],
+        [27,7,105112,24510464,54],
+        [12,8,120074,24510464,59],
+        [21,9,135043,24510464,64],
+        [24,10,150121,24510464,69],
+        [24,11,165106,24510464,74],
+        [22,12,180083,24510464,79],
+        [24,13,195064,24510464,84],
+        [23,14,210043,24510464,89],
+        [20,15,225118,24510464,94],
+        [19,16,240089,24510464,99],
+        [23,17,255070,24510464,104],
+        [21,18,270049,24510464,109],
+        [24,19,285031,24510464,114],
+        [24,20,300111,24510464,119],
+        [15,21,315084,24510464,124],
+        [24,22,330060,24510464,129],
+        [22,23,345045,24510464,134],
+        [24,24,360118,24510464,139],
+        [13,25,375081,24510464,144],
+        [24,26,390059,24510464,149],
+        [25,27,405029,24510464,154],
+        [23,28,420111,24510464,159],
+        [22,29,435091,24510464,164],
+        [22,30,450066,24510464,169],
+        [18,31,465034,24510464,174],
+        [13,32,480109,24510464,179],
+        [11,33,495065,24510464,184],
+        [23,34,510049,24510464,189],
+        [22,35,525025,24510464,194],
+        [117,36,540197,24510464,199],
+        [25,37,555063,24510464,204],
+        [22,38,570040,24510464,209],
+        [23,39,585122,24510464,214],
+        [24,40,600103,24510464,219],
+        [25,41,615078,24510464,224],
+        [23,42,630058,24510464,229],
+        [19,43,645021,24510464,234],
+        [22,44,660100,24510464,239],
+        [24,45,675079,24510464,244],
+        [24,46,690060,24510464,249],
+        [24,47,705039,24510464,254],
+        [26,48,720122,24510464,259],
+        [23,49,735106,24510464,264],
+        [24,50,750089,24510464,269],
+        [24,51,765069,24510464,274],
+        [21,52,780047,24510464,279],
+        [21,53,795026,24510464,284],
+        [24,54,810111,24510464,289],
+        [23,55,825089,24510464,294],
+        [21,56,840066,24510464,299],
+        [24,57,855047,24510464,304],
+        [24,58,870030,24510464,309],
+        [24,59,885114,24510464,314],
+        [26,60,900094,24510464,319],
+        [23,61,915074,24510464,324],
+        [22,62,930053,24510464,329],
+        [24,63,945034,24510464,334],
+        [25,64,960031,24510464,339],
+        [22,65,975038,24510464,344],
+        [24,66,990053,24510464,349],
+        [23,67,1005063,24510464,354],
+        [16,68,1020068,24510464,359],
+        [24,69,1035080,24510464,364],
+        [22,70,1050090,24510464,369],
+        [24,71,1065101,24510464,374],
+        [25,72,1080113,24510464,379],
+        [23,73,1095122,24510464,384],
+        [23,74,1110030,24510464,389],
+        [26,75,1125037,24510464,394],
+        [25,76,1140046,24510464,399],
+        [26,77,1155053,24510464,404],
+        [23,78,1170065,24510464,409],
+        [20,79,1185062,24510464,414],
+        [24,80,1200059,24510464,419],
+        [24,81,1215082,24510464,424],
+        [23,82,1230091,24510464,429],
+        [24,83,1245104,24510464,434],
+        [25,84,1260116,24510464,439],
+        [23,85,1275123,24510464,444],
+        [23,86,1290030,24510464,449],
+        [25,87,1305036,24510464,454],
+        [25,88,1320042,24510464,459],
+        [24,89,1335051,24510464,464],
+        [24,90,1350065,24510464,469],
+        [26,91,1365076,24510464,474],
+        [24,92,1380076,24510464,479],
+        [22,93,1395092,24510464,484],
+        [24,94,1410111,24510464,489],
+        [23,95,1425028,24510464,494],
+        [25,96,1440043,24510464,499],
+        [23,97,1455054,24510464,504],
+        [24,98,1470063,24510464,509],
+        [25,99,1485075,24510464,514],
+        [25,100,1500083,24510464,519],
+        [25,101,1515102,24510464,524],
+        [24,102,1530112,24510464,529],
+        [24,103,1545121,24510464,534],
+        [25,104,1560034,24510464,539],
+        [25,105,1575044,24510464,544],
+        [25,106,1590058,24510464,549],
+        [24,107,1605072,24510464,554],
+        [17,108,1620077,24510464,559],
+        [24,109,1635088,24510464,564],
+        [25,110,1650094,24510464,569],
+        [25,111,1665103,24510464,574],
+        [24,112,1680115,24510464,579],
+        [27,113,1695122,24510464,584],
+        [26,114,1710040,24510464,589],
+        [26,115,1725058,24510464,594],
+        [26,116,1740071,24510464,599],
+        [24,117,1755085,24510464,604],
+        [24,118,1770091,24510464,609],
+        [24,119,1785095,24510464,614],
+        [26,120,1800102,24510464,619],
+        [25,121,1815114,24510464,624],
+        [23,122,1830122,24510464,629],
+        [23,123,1845029,24510464,634],
+        [25,124,1860042,24510464,639],
+        [24,125,1875057,24510464,644],
+        [25,126,1890076,24510464,649],
+        [26,127,1905095,24510464,654],
+        [18,128,1920103,24510464,659],
+        [24,129,1935118,24510464,664],
+        [22,130,1950030,24510464,669],
+        [24,131,1965033,24510464,674],
+        [26,132,1980040,24510464,679],
+        [22,133,1995049,24510464,684],
+        [24,134,2010062,24510464,689],
+        [26,135,2025081,24510464,694],
+        [24,136,2040088,24510464,699],
+        [23,137,2055096,24510464,704],
+        [26,138,2070114,24510464,709],
+        [25,139,2085124,24510464,714],
+        [24,140,2100033,24510464,719],
+        [26,141,2115040,24510464,724],
+        [24,142,2130056,24510464,729],
+        [25,143,2145060,24510464,734],
+        [25,144,2160078,24510464,739],
+        [25,145,2175083,24510464,744],
+        [24,146,2190094,24510464,749],
+        [24,147,2205108,24510464,754],
+        [23,148,2220113,24510464,759],
+        [24,149,2235026,24510464,764],
+        [24,150,2250039,24510464,769],
+        [26,151,2265046,24510464,774],
+        [23,152,2280050,24510464,779],
+        [23,153,2295057,24510464,784],
+        [24,154,2310076,24510464,789],
+        [23,155,2325087,24510464,794],
+        [23,156,2340099,24510464,799],
+        [25,157,2355110,24510464,804],
+        [25,158,2370111,24510464,809],
+        [26,159,2385123,24510464,814],
+        [23,160,2400029,24510464,819],
+        [25,161,2415040,24510464,824],
+        [21,162,2430055,24510464,829],
+        [24,163,2445068,24510464,834],
+        [25,164,2460084,24510464,839],
+        [26,165,2475097,24510464,844],
+        [25,166,2490105,24510464,849],
+        [22,167,2505112,24510464,854],
+        [24,168,2520028,24510464,859],
+        [26,169,2535037,24510464,864],
+        [24,170,2550042,24510464,869],
+        [26,171,2565055,24510464,874],
+        [25,172,2580066,24510464,879],
+        [23,173,2595073,24510464,884],
+        [27,174,2610081,24510464,889],
+        [21,175,2625091,24510464,894],
+        [25,176,2640104,24510464,899],
+        [25,177,2655115,24510464,904],
+        [23,178,2670118,24510464,909],
+        [26,179,2685033,24510464,914],
+        [25,180,2700044,24510464,919],
+        [24,181,2715055,24510464,924],
+        [21,182,2730059,24510464,929],
+        [25,183,2745065,24510464,934],
+        [24,184,2760079,24510464,939],
+        [23,185,2775094,24510464,944],
+        [23,186,2790098,24510464,949],
+        [23,187,2805109,24510464,954],
+        [26,188,2820124,24510464,959],
+        [23,189,2835042,24510464,964],
+        [23,190,2850056,24510464,969],
+        [25,191,2865071,24510464,974],
+        [24,192,2880077,24510464,979],
+        [25,193,2895088,24510464,984],
+        [23,194,2910103,24510464,989],
+        [24,195,2925109,24510464,994],
+        [23,196,2940122,24510464,999],
+        [25,197,2955036,24510464,1004],
+        [24,198,2970046,24510464,1009],
+        [26,199,2985062,24510464,1014],
+        [25,200,3000078,24510464,1019],
+        [25,201,3015093,24510464,1024],
+        [24,202,3030102,24510464,1029],
+        [23,203,3045110,24510464,1034],
+        [24,204,3060123,24510464,1039],
+        [24,205,3075035,24510464,1044],
+        [25,206,3090054,24510464,1049],
+        [25,207,3105066,24510464,1054],
+        [25,208,3120082,24510464,1059],
+        [25,209,3135094,24510464,1064],
+        [23,210,3150109,24510464,1069],
+        [24,211,3165121,24510464,1074],
+        [23,212,3180027,24510464,1079],
+        [24,213,3195031,24510464,1084],
+        [24,214,3210042,24510464,1089],
+        [25,215,3225060,24510464,1094],
+        [24,216,3240067,24510464,1099],
+        [25,217,3255081,24510464,1104],
+        [24,218,3270084,24510464,1109],
+        [27,219,3285097,24510464,1114],
+        [24,220,3300101,24510464,1119],
+        [24,221,3315111,24510464,1124],
+        [23,222,3330122,24510464,1129],
+        [24,223,3345033,24510464,1134],
+        [25,224,3360034,24510464,1139],
+        [25,225,3375046,24510464,1144],
+        [24,226,3390058,24510464,1149],
+        [24,227,3405070,24510464,1154],
+        [25,228,3420082,24510464,1159],
+        [25,229,3435097,24510464,1164],
+        [25,230,3450109,24510464,1169],
+        [25,231,3465121,24510464,1174],
+        [25,232,3480122,24510464,1179],
+        [26,233,3495031,24510464,1184],
+        [24,234,3510033,24510464,1189],
+        [22,235,3525049,24510464,1194],
+        [24,236,3540060,24510464,1199],
+        [24,237,3555078,24510464,1204],
+        [25,238,3570084,24526848,1209],
+        [24,239,3585097,24526848,1214],
+        [25,240,3600107,24526848,1219],
+        [23,241,3615113,24526848,1224],
+        [24,242,3630118,24526848,1229],
+        [25,243,3645125,24526848,1234],
+        [23,244,3660032,24526848,1239],
+        [23,245,3675045,24526848,1244],
+        [25,246,3690060,24526848,1249],
+        [24,247,3705064,24526848,1254],
+        [18,248,3720076,24526848,1259],
+        [23,249,3735088,24526848,1264],
+        [24,250,3750094,24526848,1269],
+        [26,251,3765109,24526848,1274],
+        [22,252,3780024,24526848,1279],
+        [22,253,3795034,24526848,1284],
+        [25,254,3810047,24526848,1289],
+        [25,255,3825051,24526848,1294],
+        [24,256,3840064,24526848,1299],
+        [23,257,3855073,24526848,1304],
+        [23,258,3870091,24526848,1309],
+        [25,259,3885102,24526848,1314],
+        [24,260,3900118,24526848,1319],
+        [25,261,3915035,24526848,1324],
+        [23,262,3930047,24526848,1329],
+        [25,263,3945051,24526848,1334],
+        [25,264,3960071,24526848,1339],
+        [25,265,3975075,24526848,1344],
+        [27,266,3990089,24526848,1349],
+        [24,267,4005087,24526848,1354],
+        [26,268,4020103,24526848,1359],
+        [26,269,4035110,24526848,1364],
+        [25,270,4050026,24526848,1369],
+        [24,271,4065037,24526848,1374],
+        [25,272,4080048,24526848,1379],
+        [22,273,4095054,24526848,1384],
+        [25,274,4110065,24526848,1389],
+        [25,275,4125071,24526848,1394],
+        [25,276,4140080,24526848,1399],
+        [25,277,4155096,24526848,1404],
+        [24,278,4170099,24526848,1409],
+        [24,279,4185109,24526848,1414],
+        [23,280,4200116,24526848,1419],
+        [25,281,4215121,24526848,1424],
+        [26,282,4230030,24526848,1429],
+        [22,283,4245026,24526848,1434],
+        [25,284,4260034,24526848,1439],
+        [24,285,4275045,24526848,1444],
+        [25,286,4290066,24526848,1449],
+        [24,287,4305084,24526848,1454],
+        [25,288,4320087,24526848,1459],
+        [24,289,4335102,24526848,1464],
+        [25,290,4350106,24526848,1469],
+        [22,291,4365113,24526848,1474],
+        [25,292,4380025,24526848,1479],
+        [23,293,4395032,24526848,1484],
+        [25,294,4410054,24526848,1489],
+        [25,295,4425060,24526848,1494],
+        [23,296,4440066,24526848,1499],
+        [24,297,4455075,24526848,1504],
+        [24,298,4470084,24526848,1509],
+        [24,299,4485098,24526848,1514],
+        [22,300,4500100,24526848,1519],
+        [25,301,4515101,24526848,1524],
+        [23,302,4530116,24526848,1529],
+        [24,303,4545025,24526848,1534],
+        [25,304,4560041,24526848,1539],
+        [24,305,4575046,24526848,1544],
+        [24,306,4590058,24526848,1549],
+        [22,307,4605062,24526848,1554],
+        [24,308,4620076,24526848,1559],
+        [24,309,4635093,24526848,1564],
+        [26,310,4650100,24526848,1569],
+        [26,311,4665108,24526848,1574],
+        [24,312,4680119,24526848,1579],
+        [25,313,4695028,24526848,1584],
+        [25,314,4710037,24526848,1589],
+        [23,315,4725049,24526848,1594],
+        [22,316,4740062,24526848,1599],
+        [23,317,4755076,24526848,1604],
+        [23,318,4770080,24526848,1609],
+        [24,319,4785083,24526848,1614],
+        [24,320,4800094,24526848,1619],
+        [25,321,4815105,24526848,1624],
+        [26,322,4830126,24526848,1629],
+        [23,323,4845030,24526848,1634],
+        [24,324,4860044,24526848,1639],
+        [23,325,4875056,24526848,1644],
+        [22,326,4890070,24526848,1649],
+        [23,327,4905073,24526848,1654],
+        [18,328,4920079,24526848,1659],
+        [22,329,4935080,24526848,1664],
+        [23,330,4950093,24526848,1669],
+        [25,331,4965104,24526848,1674],
+        [25,332,4980112,24526848,1679],
+        [23,333,4995119,24526848,1684],
+        [25,334,5010034,24526848,1689],
+        [24,335,5025038,24526848,1694],
+        [24,336,5040053,24526848,1699],
+        [23,337,5055063,24526848,1704],
+        [24,338,5070066,24526848,1709],
+        [23,339,5085087,24526848,1714],
+        [25,340,5100099,24526848,1719],
+        [24,341,5115102,24526848,1724],
+        [24,342,5130115,24526848,1729],
+        [24,343,5145026,24526848,1734],
+        [22,344,5160042,24526848,1739],
+        [23,345,5175051,24526848,1744],
+        [26,346,5190064,24526848,1749],
+        [24,347,5205074,24526848,1754],
+        [25,348,5220075,24526848,1759],
+        [25,349,5235089,24526848,1764],
+        [25,350,5250105,24526848,1769],
+        [25,351,5265117,24526848,1774],
+        [25,352,5280118,24526848,1779],
+        [22,353,5295033,24526848,1784],
+        [23,354,5310050,24526848,1789],
+        [23,355,5325056,24526848,1794],
+        [24,356,5340064,24526848,1799],
+        [25,357,5355064,24526848,1804],
+        [25,358,5370071,24526848,1809],
+        [25,359,5385077,24526848,1814],
+        [24,360,5400095,24526848,1819],
+        [23,361,5415113,24526848,1824],
+        [23,362,5430119,24526848,1829],
+        [24,363,5445125,24526848,1834],
+        [24,364,5460028,24526848,1839],
+        [24,365,5475042,24526848,1844],
+        [24,366,5490056,24526848,1849],
+        [26,367,5505069,24526848,1854],
+        [25,368,5520083,24526848,1859],
+        [24,369,5535081,24526848,1864],
+        [24,370,5550095,24526848,1869],
+        [22,371,5565107,24526848,1874],
+        [24,372,5580119,24526848,1879],
+        [25,373,5595027,24526848,1884],
+        [24,374,5610033,24526848,1889],
+        [24,375,5625052,24526848,1894],
+        [25,376,5640066,24526848,1899],
+        [23,377,5655074,24526848,1904],
+        [23,378,5670081,24526848,1909],
+        [24,379,5685081,24526848,1914],
+        [24,380,5700092,24526848,1919],
+        [23,381,5715100,24526848,1924],
+        [25,382,5730114,24526848,1929],
+        [24,383,5745024,24526848,1934],
+        [24,384,5760039,24526848,1939],
+        [21,385,5775051,24526848,1944],
+        [23,386,5790068,24526848,1949],
+        [23,387,5805081,24526848,1954],
+        [22,388,5820090,24526848,1959],
+        [24,389,5835097,24526848,1964],
+        [25,390,5850109,24526848,1969],
+        [25,391,5865123,24526848,1974],
+        [24,392,5880042,24526848,1979],
+        [25,393,5895053,24526848,1984],
+        [25,394,5910071,24526848,1989],
+        [24,395,5925085,24526848,1994],
+        [25,396,5940090,24526848,1999],
+        [26,397,5955109,24526848,2004],
+        [23,398,5970122,24526848,2009],
+        [24,399,5985032,24526848,2014],
+        [24,400,6000035,24526848,2019],
+        [24,401,6015046,24526848,2024],
+        [23,402,6030055,24526848,2029],
+        [24,403,6045064,24526848,2034],
+        [26,404,6060080,24526848,2039],
+        [23,405,6075087,24526848,2044],
+        [23,406,6090100,24526848,2049],
+        [22,407,6105104,24526848,2054],
+        [25,408,6120119,24526848,2059],
+        [26,409,6135126,24526848,2064],
+        [25,410,6150034,24526848,2069],
+        [24,411,6165041,24526848,2074],
+        [24,412,6180052,24526848,2079],
+        [24,413,6195055,24526848,2084],
+        [24,414,6210066,24526848,2089],
+        [24,415,6225075,24526848,2094],
+        [24,416,6240085,24526848,2099],
+        [24,417,6255094,24526848,2104],
+        [25,418,6270109,24526848,2109],
+        [24,419,6285121,24526848,2114],
+        [24,420,6300031,24526848,2119],
+        [24,421,6315033,24526848,2124],
+        [25,422,6330044,24526848,2129],
+        [24,423,6345053,24526848,2134],
+        [23,424,6360063,24526848,2139],
+        [25,425,6375077,24526848,2144],
+        [24,426,6390085,24526848,2149],
+        [23,427,6405099,24526848,2154],
+        [24,428,6420111,24526848,2159],
+        [24,429,6435114,24526848,2164],
+        [24,430,6450025,24526848,2169],
+        [25,431,6465033,24526848,2174],
+        [22,432,6480039,24526848,2179],
+        [26,433,6495048,24526848,2184],
+        [26,434,6510064,24526848,2189],
+        [24,435,6525076,24526848,2194],
+        [25,436,6540094,24526848,2199],
+        [26,437,6555106,24526848,2204],
+        [23,438,6570111,24526848,2209],
+        [24,439,6585118,24526848,2214],
+        [25,440,6600027,24526848,2219],
+        [25,441,6615046,24526848,2224],
+        [24,442,6630063,24526848,2229],
+        [25,443,6645078,24526848,2234],
+        [25,444,6660093,24526848,2239],
+        [22,445,6675109,24526848,2244],
+        [24,446,6690117,24526848,2249],
+        [24,447,6705121,24526848,2254],
+        [23,448,6720028,24526848,2259],
+        [20,449,6735024,24526848,2264],
+        [25,450,6750036,24526848,2269],
+        [24,451,6765045,24526848,2274],
+        [26,452,6780060,24526848,2279],
+        [24,453,6795064,24526848,2284],
+        [25,454,6810077,24526848,2289],
+        [25,455,6825096,24526848,2294],
+        [25,456,6840105,24526848,2299],
+        [26,457,6855126,24526848,2304],
+        [24,458,6870039,24526848,2309],
+        [25,459,6885050,24526848,2314],
+        [25,460,6900065,24526848,2319],
+        [24,461,6915076,24526848,2324],
+        [25,462,6930089,24526848,2329],
+        [25,463,6945095,24526848,2334],
+        [25,464,6960102,24526848,2339],
+        [22,465,6975100,24526848,2344],
+        [26,466,6990120,24526848,2349],
+        [24,467,7005124,24526848,2354],
+        [24,468,7020032,24526848,2359],
+        [24,469,7035036,24526848,2364],
+        [22,470,7050042,24526848,2369],
+        [25,471,7065042,24526848,2374],
+        [24,472,7080046,24526848,2379],
+        [25,473,7095054,24526848,2384],
+        [22,474,7110062,24526848,2389],
+        [26,475,7125072,24526848,2394],
+        [23,476,7140075,24526848,2399],
+        [24,477,7155081,24526848,2404],
+        [26,478,7170098,24526848,2409],
+        [26,479,7185108,24526848,2414],
+        [23,480,7200114,24526848,2419]
+      ]
+    },
+    "windowsSamples": {
+      "columns": [
+        "keyChangeMs",
+        "sample",
+        "elapsedMs",
+        "rssBytes",
+        "updateCount",
+        "pixels",
+        "rx"
+      ],
+      "data": [
+        [51,1,15230.7,47075328,1,8294400,3420],
+        [38.7,2,30429.5,46931968,1,8294400,3423],
+        [44.9,3,45639.2,46956544,1,8294400,3423],
+        [45.1,4,60228.2,47484928,1,8294400,3423],
+        [54.9,5,75438.8,47104000,1,8294400,3423],
+        [46,6,90621.5,47460352,1,8294400,3423],
+        [42.8,7,105189.4,47636480,1,8294400,3423],
+        [45.2,8,120386.3,47648768,1,8294400,3423],
+        [44.9,9,135598.7,47685632,1,8294400,3423],
+        [43.4,10,150183.4,48377856,1,8294400,3423],
+        [45.8,11,165363.9,49012736,1,8294400,3423],
+        [65.5,12,180570.6,49106944,1,8294400,3423],
+        [43.9,13,195156.9,48926720,1,8294400,3423],
+        [45.3,14,210312.3,48955392,1,8294400,3423],
+        [42.3,15,225525.5,49295360,1,8294400,3423],
+        [42.5,16,240115.2,49291264,1,8294400,3423],
+        [46.1,17,255308.9,49295360,1,8294400,3423],
+        [57.4,18,270516.7,49328128,1,8294400,3423],
+        [43.9,19,285115,49369088,1,8294400,3423],
+        [42.7,20,300332.8,49594368,1,8294400,3423],
+        [45.7,21,315519.4,49807360,1,8294400,3423],
+        [42.5,22,330090.3,49733632,1,8294400,3423],
+        [46.1,23,345231.8,49647616,1,8294400,3423],
+        [42.9,24,360426.3,49582080,1,8294400,3423],
+        [41.2,25,375607.4,49901568,1,8294400,3423],
+        [44.4,26,390191.5,49876992,1,8294400,3423],
+        [48.7,27,405410.4,50122752,1,8294400,3423],
+        [46.4,28,420606.3,50163712,1,8294400,3423],
+        [45.4,29,435204.3,50237440,1,8294400,3423],
+        [66,30,450413.9,50429952,1,8294400,3423],
+        [57.6,31,465621.8,50274304,1,8294400,3423],
+        [47.6,32,480241.5,50171904,1,8294400,3423],
+        [44.6,33,495421.9,50569216,1,8294400,3423],
+        [49,34,510634,50601984,1,8294400,3423],
+        [45.6,35,525238.3,50610176,1,8294400,3423],
+        [49,36,540412,50556928,1,8294400,3423],
+        [48.4,37,555602.7,50368512,1,8294400,3423],
+        [41.3,38,570201,50266112,1,8294400,3423],
+        [41.3,39,585373,50589696,1,8294400,3423],
+        [48.6,40,600549.8,50937856,1,8294400,3423],
+        [44.6,41,615198.1,50913280,1,8294400,3423],
+        [44,42,630385.6,50716672,1,8294400,3423],
+        [47.4,43,645558.1,50532352,1,8294400,3423],
+        [46.5,44,660145.8,50925568,1,8294400,3423],
+        [50.6,45,675374.1,50884608,1,8294400,3423],
+        [70.8,46,690558.9,50823168,1,8294400,3423],
+        [47,47,705190,50634752,1,8294400,3423],
+        [41.5,48,720406.9,50032640,1,8294400,3423],
+        [46.3,49,735584.3,50462720,1,8294400,3423],
+        [44.6,50,750182.2,50536448,1,8294400,3423],
+        [45.5,51,765399.8,50425856,1,8294400,3423],
+        [48.8,52,780538.2,50335744,1,8294400,3423],
+        [62.6,53,795163.5,50884608,1,8294400,3423],
+        [49.9,54,810374.2,50917376,1,8294400,3423],
+        [53.7,55,825549.7,50868224,1,8294400,3423],
+        [52.3,56,840165.1,50618368,1,8294400,3423],
+        [44.3,57,855354.9,50921472,1,8294400,3423],
+        [48,58,870520.7,50925568,1,8294400,3423],
+        [45.5,59,885093.5,50941952,1,8294400,3423],
+        [56,60,900317.4,52723712,1,8294400,3423],
+        [48,61,915484.4,50601984,1,8294400,3423],
+        [48.3,62,930084,51306496,1,8294400,3423],
+        [48.6,63,945272.1,51306496,1,8294400,3423],
+        [56.4,64,960493.2,51277824,1,8294400,3423],
+        [53.6,65,975098.1,51060736,1,8294400,3423],
+        [49.4,66,990297.3,51310592,1,8294400,3423],
+        [53.7,67,1005536.7,51310592,1,8294400,3423],
+        [46.3,68,1020097.7,51286016,1,8294400,3423],
+        [46.1,69,1035297.3,50671616,1,8294400,3423],
+        [47.4,70,1050510.6,50532352,1,8294400,3423],
+        [47.7,71,1065103.8,50966528,1,8294400,3423],
+        [42.5,72,1080335.4,50982912,1,8294400,3423],
+        [53.5,73,1095536.8,50794496,1,8294400,3423],
+        [42.6,74,1110133.9,51040256,1,8294400,3423],
+        [44.5,75,1125298.8,51044352,1,8294400,3423],
+        [43.9,76,1140463.9,51027968,1,8294400,3423],
+        [51.1,77,1155077.5,50814976,1,8294400,3423],
+        [43.9,78,1170307,51109888,1,8294400,3423],
+        [42.6,79,1185491.1,51138560,1,8294400,3423],
+        [47.7,80,1200068.6,51023872,1,8294400,3423],
+        [47.9,81,1215291.9,50798592,1,8294400,3423],
+        [50.6,82,1230515.6,51142656,1,8294400,3423],
+        [49.8,83,1245126.7,51130368,1,8294400,3423],
+        [46.7,84,1260336.5,51007488,1,8294400,3423],
+        [50.6,85,1275545.7,50745344,1,8294400,3423],
+        [46.7,86,1290129.8,51159040,1,8294400,3423],
+        [46.6,87,1305318.7,51130368,1,8294400,3423],
+        [49.1,88,1320540,50888704,1,8294400,3423],
+        [47.5,89,1335169.5,50679808,1,8294400,3423],
+        [49.7,90,1350368.8,51154944,1,8294400,3423],
+        [45.4,91,1365529.2,51064832,1,8294400,3423],
+        [51.4,92,1380118.2,50839552,1,8294400,3423],
+        [44.8,93,1395331.3,51159040,1,8294400,3423],
+        [44.6,94,1410475,51159040,1,8294400,3423],
+        [44.4,95,1425097.3,50995200,1,8294400,3423],
+        [44.5,96,1440304.6,50810880,1,8294400,3423],
+        [66.5,97,1455525.2,51195904,1,8294400,3423],
+        [50.4,98,1470090.6,51154944,1,8294400,3423],
+        [47,99,1485302.4,51011584,1,8294400,3423],
+        [48.5,100,1500501.9,50827264,1,8294400,3423],
+        [46.6,101,1515108.3,51302400,1,8294400,3423],
+        [51.4,102,1530297.8,51310592,1,8294400,3423],
+        [59,103,1545523.8,51052544,1,8294400,3423],
+        [44.3,104,1560154.5,51372032,1,8294400,3423],
+        [46.9,105,1575338,51363840,1,8294400,3423],
+        [55.3,106,1590548.9,51240960,1,8294400,3423],
+        [52.4,107,1605127.4,51048448,1,8294400,3423],
+        [48.1,108,1620342.6,51400704,1,8294400,3423],
+        [49.8,109,1635521.6,51384320,1,8294400,3423],
+        [64.8,110,1650132.1,51195904,1,8294400,3423],
+        [43.8,111,1665341.6,50954240,1,8294400,3423],
+        [44.6,112,1680548.2,51257344,1,8294400,3423],
+        [45.3,113,1695122.9,51290112,1,8294400,3423],
+        [45.4,114,1710300.8,51089408,1,8294400,3423],
+        [57.8,115,1725517.2,51593216,1,8294400,3423],
+        [52.7,116,1740167.8,51957760,1,8294400,3423],
+        [47.9,117,1755346.5,51703808,1,8294400,3423],
+        [44.9,118,1770582.8,51507200,1,8294400,3423],
+        [44.6,119,1785181.9,51986432,1,8294400,3423],
+        [48.6,120,1800359.9,51871744,1,8294400,3423],
+        [47.4,121,1815569.9,52043776,1,8294400,3423],
+        [64.7,122,1830153.7,51470336,1,8294400,3423],
+        [45.4,123,1845341.6,51216384,1,8294400,3423],
+        [42.8,124,1860537.3,50978816,1,8294400,3423],
+        [46.6,125,1875163.8,51576832,1,8294400,3423],
+        [46.2,126,1890351,51613696,1,8294400,3423],
+        [49.1,127,1905579.7,51294208,1,8294400,3423],
+        [48.6,128,1920152.1,51687424,1,8294400,3423],
+        [46.5,129,1935364.6,51634176,1,8294400,3423],
+        [51.6,130,1950546,51376128,1,8294400,3423],
+        [48,131,1965114.8,51699712,1,8294400,3423],
+        [62.1,132,1980344.6,51642368,1,8294400,3423],
+        [44.8,133,1995524.7,51380224,1,8294400,3423],
+        [45.7,134,2010102.9,51699712,1,8294400,3423],
+        [53.7,135,2025295.9,51630080,1,8294400,3423],
+        [47.1,136,2040487.8,51372032,1,8294400,3423],
+        [47.1,137,2055062.4,51744768,1,8294400,3423],
+        [50.5,138,2070302.7,51724288,1,8294400,3423],
+        [55,139,2085506.8,51400704,1,8294400,3423],
+        [52.6,140,2100101.4,51789824,1,8294400,3423],
+        [45,141,2115285.8,51695616,1,8294400,3423],
+        [42.1,142,2130456.5,51437568,1,8294400,3423],
+        [43.3,143,2145629,51798016,1,8294400,3423],
+        [54.5,144,2160214.6,51679232,1,8294400,3423],
+        [44.8,145,2175440.4,51417088,1,8294400,3423],
+        [49.8,146,2190056,51834880,1,8294400,3423],
+        [48.8,147,2205287.7,51712000,1,8294400,3423],
+        [64.4,148,2220511.6,51429376,1,8294400,3423],
+        [46.2,149,2235123.9,51847168,1,8294400,3423],
+        [43.8,150,2250334.2,51765248,1,8294400,3423],
+        [42.8,151,2265546.9,51503104,1,8294400,3423],
+        [46,152,2280147.5,51953664,1,8294400,3423],
+        [72,153,2295370.8,51806208,1,8294400,3423],
+        [44.3,154,2310577.9,51523584,1,8294400,3423],
+        [44.9,155,2325159.9,51978240,1,8294400,3423],
+        [48.8,156,2340370.8,51761152,1,8294400,3423],
+        [42.6,157,2355552.4,51625984,1,8294400,3423],
+        [42.9,158,2370136.4,52113408,1,8294400,3423],
+        [46.9,159,2385362.9,51875840,1,8294400,3423],
+        [48.2,160,2400565.5,51605504,1,8294400,3423],
+        [44.8,161,2415149.8,52113408,1,8294400,3423],
+        [70.9,162,2430374.5,51843072,1,8294400,3423],
+        [46.5,163,2445580.2,51580928,1,8294400,3423],
+        [52.3,164,2460143.5,52101120,1,8294400,3423],
+        [63.5,165,2475361.6,51847168,1,8294400,3423],
+        [48.9,166,2490561.4,51585024,1,8294400,3423],
+        [58.4,167,2505195.4,52109312,1,8294400,3423],
+        [46.5,168,2520391.8,51826688,1,8294400,3423],
+        [43.7,169,2535552.9,52113408,1,8294400,3423],
+        [43.9,170,2550143.1,52088832,1,8294400,3423],
+        [64,171,2565359.5,51830784,1,8294400,3423],
+        [44.9,172,2580536.9,52109312,1,8294400,3423],
+        [47.5,173,2595163.7,52092928,1,8294400,3423],
+        [61,174,2610385.9,51843072,1,8294400,3423],
+        [44.2,175,2625572.3,51580928,1,8294400,3423],
+        [57.2,176,2640178.5,52101120,1,8294400,3423],
+        [65.1,177,2655410.8,51847168,1,8294400,3423],
+        [45.3,178,2670596.9,51589120,1,8294400,3423],
+        [44.6,179,2685161.7,52146176,1,8294400,3423],
+        [44.9,180,2700393.8,51904512,1,8294400,3423],
+        [45.8,181,2715590.4,51634176,1,8294400,3423],
+        [45.1,182,2730180.7,52154368,1,8294400,3423],
+        [53.5,183,2745379.6,51912704,1,8294400,3423],
+        [52.3,184,2760628.3,51638272,1,8294400,3423],
+        [47.1,185,2775230.5,52154368,1,8294400,3423],
+        [62.4,186,2790443.9,51920896,1,8294400,3423],
+        [44,187,2805629.8,51707904,1,8294400,3423],
+        [51.7,188,2820242.8,52154368,1,8294400,3423],
+        [61.8,189,2835439.5,51929088,1,8294400,3423],
+        [46.5,190,2850052.7,51654656,1,8294400,3423],
+        [50.2,191,2865247,52154368,1,8294400,3423],
+        [43.4,192,2880404.9,51892224,1,8294400,3423],
+        [47.8,193,2895605.8,52346880,1,8294400,3423],
+        [53.8,194,2910178.5,52207616,1,8294400,3423],
+        [44.6,195,2925367.7,52092928,1,8294400,3423],
+        [47.1,196,2940602.2,51818496,1,8294400,3423],
+        [66.8,197,2955217.4,52338688,1,8294400,3423],
+        [49.5,198,2970423.7,52056064,1,8294400,3423],
+        [47.7,199,2985589.1,52338688,1,8294400,3423],
+        [44.7,200,3000135.2,52318208,1,8294400,3423],
+        [42.4,201,3015327.3,52064256,1,8294400,3423],
+        [49.4,202,3030510.5,51814400,1,8294400,3423],
+        [47.2,203,3045113.2,52342784,1,8294400,3423],
+        [46.4,204,3060311.9,52092928,1,8294400,3423],
+        [53.9,205,3075512.2,51826688,1,8294400,3423],
+        [44.2,206,3090123,52350976,1,8294400,3423],
+        [48.9,207,3105269.5,52088832,1,8294400,3423],
+        [46.7,208,3120497.6,51834880,1,8294400,3423],
+        [44.3,209,3135108.1,52383744,1,8294400,3423],
+        [48.4,210,3150329,52166656,1,8294400,3423],
+        [47.4,211,3165508.2,51957760,1,8294400,3423],
+        [44,212,3180120.8,52408320,1,8294400,3423],
+        [43.1,213,3195324.5,52178944,1,8294400,3423],
+        [43.8,214,3210492.7,51908608,1,8294400,3423],
+        [47,215,3225091.4,52432896,1,8294400,3423],
+        [48.4,216,3240285.2,52146176,1,8294400,3423],
+        [46,217,3255496.9,52412416,1,8294400,3423],
+        [43.5,218,3270649.8,52387840,1,8294400,3423],
+        [43.5,219,3285272.5,52162560,1,8294400,3423],
+        [49.6,220,3300429.7,52453376,1,8294400,3423],
+        [58.4,221,3315660.5,52424704,1,8294400,3423],
+        [51.1,222,3330243.4,52170752,1,8294400,3423],
+        [45.9,223,3345435,52453376,1,8294400,3423],
+        [48.2,224,3360628.8,52436992,1,8294400,3423],
+        [45.6,225,3375229.4,52178944,1,8294400,3423],
+        [47,226,3390430.7,51920896,1,8294400,3423],
+        [67.8,227,3405636,52441088,1,8294400,3423],
+        [49.9,228,3420247.9,52195328,1,8294400,3423],
+        [47.4,229,3435460.9,51949568,1,8294400,3423],
+        [46.2,230,3450050.6,52486144,1,8294400,3423],
+        [45.3,231,3465239.8,52461568,1,8294400,3423],
+        [48.4,232,3480407.9,52105216,1,8294400,3423],
+        [46.8,233,3495570.7,52633600,1,8294400,3423],
+        [45.8,234,3510185.4,52432896,1,8294400,3423],
+        [53.4,235,3525404.7,52207616,1,8294400,3423],
+        [45.3,236,3540629.9,52731904,1,8294400,3423],
+        [46.8,237,3555212.4,52510720,1,8294400,3423],
+        [45.6,238,3570453.8,52256768,1,8294400,3423],
+        [43.6,239,3585641.1,52785152,1,8294400,3423],
+        [44.3,240,3600239.6,52539392,1,8294400,3423],
+        [46.9,241,3615455.7,52273152,1,8294400,3423],
+        [43.5,242,3630634.2,52793344,1,8294400,3423],
+        [45.1,243,3645260,52568064,1,8294400,3423],
+        [50.8,244,3660505.5,52363264,1,8294400,3423],
+        [50,245,3675137,52826112,1,8294400,3423],
+        [47.6,246,3690345.2,52572160,1,8294400,3423],
+        [45.8,247,3705524.4,52850688,1,8294400,3423],
+        [43.6,248,3720132.1,52854784,1,8294400,3423],
+        [40.8,249,3735330.4,52584448,1,8294400,3423],
+        [44.1,250,3750562.6,52912128,1,8294400,3423],
+        [48.5,251,3765163.2,52883456,1,8294400,3423],
+        [55.4,252,3780345.5,52604928,1,8294400,3423],
+        [43.4,253,3795555.1,53084160,1,8294400,3423],
+        [57.3,254,3810132.3,53100544,1,8294400,3423],
+        [47.5,255,3825301.9,52834304,1,8294400,3423],
+        [46,256,3840511.8,53153792,1,8294400,3423],
+        [45.8,257,3855135.6,53092352,1,8294400,3423],
+        [45.9,258,3870370.5,52834304,1,8294400,3423],
+        [63.3,259,3885626.6,53149696,1,8294400,3423],
+        [56,260,3900234.6,53112832,1,8294400,3423],
+        [58.8,261,3915418.8,52850688,1,8294400,3423],
+        [50.1,262,3930624,53198848,1,8294400,3423],
+        [47.6,263,3945160.4,53157888,1,8294400,3423],
+        [59.5,264,3960363.7,52867072,1,8294400,3423],
+        [44.7,265,3975595.2,53215232,1,8294400,3423],
+        [45.7,266,3990202.7,53121024,1,8294400,3423],
+        [47.8,267,4005406.1,52830208,1,8294400,3423],
+        [55.8,268,4020629.8,53186560,1,8294400,3423],
+        [63.6,269,4035230,53063680,1,8294400,3423],
+        [48.5,270,4050412.6,52801536,1,8294400,3423],
+        [45.4,271,4065645.2,53186560,1,8294400,3423],
+        [46.5,272,4080246,53059584,1,8294400,3423],
+        [53.4,273,4095425.6,52801536,1,8294400,3423],
+        [47.1,274,4110651.2,53186560,1,8294400,3423],
+        [47,275,4125223.6,53059584,1,8294400,3423],
+        [45.6,276,4140436.3,52801536,1,8294400,3423],
+        [48.1,277,4155630.3,53186560,1,8294400,3423],
+        [43.1,278,4170240.5,53125120,1,8294400,3423],
+        [41.8,279,4185459.6,52867072,1,8294400,3423],
+        [56.6,280,4200650.4,53186560,1,8294400,3423],
+        [61.3,281,4215236.1,53129216,1,8294400,3423],
+        [44.5,282,4230425.4,52867072,1,8294400,3423],
+        [50.6,283,4245619.2,53219328,1,8294400,3423],
+        [45.9,284,4260203.7,53096448,1,8294400,3423],
+        [45.2,285,4275422.5,52817920,1,8294400,3423],
+        [44.3,286,4290583.5,53248000,1,8294400,3423],
+        [48.8,287,4305146.7,53161984,1,8294400,3423],
+        [56.9,288,4320359.1,52903936,1,8294400,3423],
+        [43.5,289,4335563.1,53293056,1,8294400,3423],
+        [49.3,290,4350182.2,53194752,1,8294400,3423],
+        [50.4,291,4365387.8,52936704,1,8294400,3423],
+        [44.6,292,4380562.7,53317632,1,8294400,3423],
+        [69.9,293,4395173.4,53198848,1,8294400,3423],
+        [48.5,294,4410384,52908032,1,8294400,3423],
+        [46,295,4425556.4,53293056,1,8294400,3423],
+        [44.1,296,4440176.4,53202944,1,8294400,3423],
+        [50.5,297,4455379.7,52940800,1,8294400,3423],
+        [67.9,298,4470563.8,53321728,1,8294400,3423],
+        [44.5,299,4485188.5,53198848,1,8294400,3423],
+        [55.6,300,4500363.7,52940800,1,8294400,3423],
+        [70.4,301,4515608.6,53325824,1,8294400,3423],
+        [46.4,302,4530194.3,53202944,1,8294400,3423],
+        [48.3,303,4545394,52940800,1,8294400,3423],
+        [42.5,304,4560578.2,53354496,1,8294400,3423],
+        [49.8,305,4575198.9,53174272,1,8294400,3423],
+        [54.9,306,4590386.3,52903936,1,8294400,3423],
+        [46.1,307,4605591.9,53354496,1,8294400,3423],
+        [47.4,308,4620201,53121024,1,8294400,3423],
+        [49.1,309,4635395.9,52875264,1,8294400,3423],
+        [45.2,310,4650587.8,53362688,1,8294400,3423],
+        [45.4,311,4665173.8,53170176,1,8294400,3423],
+        [43.7,312,4680354.6,52899840,1,8294400,3423],
+        [48.8,313,4695535.5,53395456,1,8294400,3423],
+        [49.6,314,4710105.7,53153792,1,8294400,3423],
+        [44.1,315,4725292.7,52879360,1,8294400,3423],
+        [44.1,316,4740481.7,53395456,1,8294400,3423],
+        [48.1,317,4755084.5,53161984,1,8294400,3423],
+        [49,318,4770299.6,52944896,1,8294400,3423],
+        [47.2,319,4785488.2,53411840,1,8294400,3423],
+        [47.2,320,4800071.2,53157888,1,8294400,3423],
+        [61,321,4815244.8,52871168,1,8294400,3423],
+        [62.8,322,4830422.5,53391360,1,8294400,3423],
+        [51.8,323,4845653.4,53145600,1,8294400,3423],
+        [51.2,324,4860294.8,52932608,1,8294400,3423],
+        [50.2,325,4875489.6,53460992,1,8294400,3423],
+        [69.6,326,4890099.3,53202944,1,8294400,3423],
+        [48.4,327,4905269.9,53460992,1,8294400,3423],
+        [44.7,328,4920476,53436416,1,8294400,3423],
+        [65.5,329,4935101.7,53182464,1,8294400,3423],
+        [44,330,4950290.4,53460992,1,8294400,3423],
+        [61.3,331,4965493.4,53444608,1,8294400,3423],
+        [47,332,4980100.7,53186560,1,8294400,3423],
+        [42.7,333,4995285.1,52928512,1,8294400,3423],
+        [47,334,5010480.9,53452800,1,8294400,3423],
+        [45.7,335,5025067,53194752,1,8294400,3423],
+        [42.9,336,5040204.3,52936704,1,8294400,3423],
+        [46.5,337,5055401,53460992,1,8294400,3423],
+        [43.6,338,5070610.7,53202944,1,8294400,3423],
+        [44.6,339,5085202.2,53460992,1,8294400,3423],
+        [50.9,340,5100444.3,53436416,1,8294400,3423],
+        [48.1,341,5115601.7,53178368,1,8294400,3423],
+        [71.2,342,5130208.9,53506048,1,8294400,3423],
+        [42.6,343,5145452.3,53481472,1,8294400,3423],
+        [45.5,344,5160064.4,53223424,1,8294400,3423],
+        [52.1,345,5175289.9,53534720,1,8294400,3423],
+        [54.8,346,5190501.7,53510144,1,8294400,3423],
+        [53.5,347,5205081.4,53252096,1,8294400,3423],
+        [59.9,348,5220269.3,53547008,1,8294400,3423],
+        [54.3,349,5235484.9,53485568,1,8294400,3423],
+        [45.8,350,5250093.1,53231616,1,8294400,3423],
+        [53.2,351,5265288.3,53583872,1,8294400,3423],
+        [45,352,5280497.8,53530624,1,8294400,3423],
+        [46.2,353,5295129.7,53243904,1,8294400,3423],
+        [47.1,354,5310367.3,53596160,1,8294400,3423],
+        [41.9,355,5325556,53538816,1,8294400,3423],
+        [44,356,5340139.5,53252096,1,8294400,3423],
+        [52.4,357,5355344.9,53575680,1,8294400,3423],
+        [44.6,358,5370559.8,53485568,1,8294400,3423],
+        [61.9,359,5385142.5,53227520,1,8294400,3423],
+        [47,360,5400317.9,53583872,1,8294400,3423],
+        [47.4,361,5415542.3,53493760,1,8294400,3423],
+        [40.7,362,5430127.1,53227520,1,8294400,3423],
+        [53.7,363,5445297.5,53641216,1,8294400,3423],
+        [41.7,364,5460457.1,53559296,1,8294400,3423],
+        [57.1,365,5475656,53268480,1,8294400,3423],
+        [47.5,366,5490242.6,53682176,1,8294400,3423],
+        [45.1,367,5505455.4,53485568,1,8294400,3423],
+        [48,368,5520056.2,53202944,1,8294400,3423],
+        [44.4,369,5535234.3,53653504,1,8294400,3423],
+        [45.3,370,5550426.5,53460992,1,8294400,3423],
+        [48.5,371,5565052.2,53202944,1,8294400,3423],
+        [39.9,372,5580241.4,53682176,1,8294400,3423],
+        [61.2,373,5595467,53469184,1,8294400,3423],
+        [50.1,374,5610639.7,53202944,1,8294400,3423],
+        [51.4,375,5625272.4,53673984,1,8294400,3423],
+        [61,376,5640446.4,53514240,1,8294400,3423],
+        [45.6,377,5655651.1,53272576,1,8294400,3423],
+        [49,378,5670274.9,53755904,1,8294400,3423],
+        [55.9,379,5685493.7,53534720,1,8294400,3423],
+        [46.4,380,5700093.9,53284864,1,8294400,3423],
+        [45.2,381,5715298.1,53850112,1,8294400,3423],
+        [55.8,382,5730540.4,53624832,1,8294400,3423],
+        [45.7,383,5745119.9,53325824,1,8294400,3423],
+        [44.7,384,5760325.6,53837824,1,8294400,3423],
+        [44.9,385,5775541.3,53604352,1,8294400,3423],
+        [44.2,386,5790147.6,53391360,1,8294400,3423],
+        [44.3,387,5805328.1,53886976,1,8294400,3423],
+        [61.8,388,5820537.4,53669888,1,8294400,3423],
+        [47.5,389,5835082.1,53379072,1,8294400,3423],
+        [55.8,390,5850277.3,53903360,1,8294400,3423],
+        [48.1,391,5865490.8,53616640,1,8294400,3423],
+        [55.6,392,5880103.6,53907456,1,8294400,3423],
+        [51.4,393,5895322,53878784,1,8294400,3423],
+        [44.8,394,5910558.7,53518336,1,8294400,3423],
+        [48,395,5925126.4,53825536,1,8294400,3423],
+        [52.7,396,5940335.8,53805056,1,8294400,3423],
+        [45,397,5955551.6,53551104,1,8294400,3423],
+        [46.7,398,5970128.1,53866496,1,8294400,3423],
+        [48.7,399,5985353.1,53874688,1,8294400,3423],
+        [49.6,400,6000555.1,53653504,1,8294400,3423],
+        [46,401,6015131.1,53952512,1,8294400,3423],
+        [57.7,402,6030324.3,53932032,1,8294400,3423],
+        [46.8,403,6045561.4,53669888,1,8294400,3423],
+        [58.6,404,6060160.1,54194176,1,8294400,3423],
+        [48.2,405,6075365.4,54513664,1,8294400,3423],
+        [42.1,406,6090541.4,53727232,1,8294400,3423],
+        [51.8,407,6105134.3,53964800,1,8294400,3423],
+        [43.7,408,6120366.7,53903360,1,8294400,3423],
+        [48.2,409,6135586.9,53501952,1,8294400,3423],
+        [54.9,410,6150188.4,53825536,1,8294400,3423],
+        [64.5,411,6165371.7,53784576,1,8294400,3423],
+        [46.5,412,6180568.8,53522432,1,8294400,3423],
+        [58.2,413,6195181.7,53874688,1,8294400,3423],
+        [46.7,414,6210367,53862400,1,8294400,3423],
+        [52,415,6225563.8,53571584,1,8294400,3423],
+        [52,416,6240176,53891072,1,8294400,3423],
+        [50.1,417,6255389.5,53862400,1,8294400,3423],
+        [54.3,418,6270594.8,53600256,1,8294400,3423],
+        [47.7,419,6285196.4,53919744,1,8294400,3423],
+        [61.4,420,6300445.3,53825536,1,8294400,3423],
+        [41.8,421,6315607.9,53534720,1,8294400,3423],
+        [48,422,6330219.5,53891072,1,8294400,3423],
+        [43.9,423,6345395.1,53768192,1,8294400,3423],
+        [48.1,424,6360568,53506048,1,8294400,3423],
+        [44.1,425,6375120.5,53919744,1,8294400,3423],
+        [45,426,6390320.3,53735424,1,8294400,3423],
+        [43.4,427,6405520.2,53469184,1,8294400,3423],
+        [45.5,428,6420133.9,53919744,1,8294400,3423],
+        [44.5,429,6435289.6,53686272,1,8294400,3423],
+        [53.3,430,6450485.1,53440512,1,8294400,3423],
+        [49.7,431,6465059.5,53891072,1,8294400,3423],
+        [45.4,432,6480249.6,53657600,1,8294400,3423],
+        [46.4,433,6495447.3,53391360,1,8294400,3423],
+        [42,434,6510043.4,53886976,1,8294400,3423],
+        [45.5,435,6525271.9,53624832,1,8294400,3423],
+        [49.2,436,6540460.6,53370880,1,8294400,3423],
+        [56.4,437,6555643.2,53891072,1,8294400,3423],
+        [43.8,438,6570221.1,53637120,1,8294400,3423],
+        [50.9,439,6585399.5,53886976,1,8294400,3423],
+        [46.2,440,6600564.2,53870592,1,8294400,3423],
+        [64.4,441,6615197.1,53616640,1,8294400,3423],
+        [51.7,442,6630432.1,53358592,1,8294400,3423],
+        [48.5,443,6645611.4,53919744,1,8294400,3423],
+        [52.7,444,6660202.9,53686272,1,8294400,3423],
+        [47.3,445,6675447,53985280,1,8294400,3423],
+        [44.4,446,6690641.4,53952512,1,8294400,3423],
+        [50.5,447,6705263.9,53665792,1,8294400,3423],
+        [52,448,6720480.6,53985280,1,8294400,3423],
+        [47.4,449,6735071.4,53927936,1,8294400,3423],
+        [64,450,6750331.5,53637120,1,8294400,3423],
+        [44.2,451,6765493.2,53985280,1,8294400,3423],
+        [50.2,452,6780112.3,53891072,1,8294400,3423],
+        [65.5,453,6795310.8,53600256,1,8294400,3423],
+        [44.6,454,6810543.8,53952512,1,8294400,3423],
+        [52.4,455,6825127.5,53833728,1,8294400,3423],
+        [43.2,456,6840300,53571584,1,8294400,3423],
+        [45.5,457,6855517.7,53956608,1,8294400,3423],
+        [43.1,458,6870078.1,53862400,1,8294400,3423],
+        [46.6,459,6885277,53600256,1,8294400,3423],
+        [47.2,460,6900430.7,53956608,1,8294400,3423],
+        [46,461,6915608.5,53833728,1,8294400,3423],
+        [44.3,462,6930207.5,53571584,1,8294400,3423],
+        [41.2,463,6945364.7,53985280,1,8294400,3423],
+        [44,464,6960551.6,53919744,1,8294400,3423],
+        [47.2,465,6975105.3,53592064,1,8294400,3423],
+        [44.1,466,6990281.7,54042624,1,8294400,3423],
+        [45,467,7005448.9,53833728,1,8294400,3423],
+        [43.6,468,7020630.3,53563392,1,8294400,3423],
+        [46.9,469,7035231.8,54042624,1,8294400,3423],
+        [44.4,470,7050437.3,53813248,1,8294400,3423],
+        [44.9,471,7065634,53510144,1,8294400,3423],
+        [50.7,472,7080200.6,54013952,1,8294400,3423],
+        [57.7,473,7095435.4,53751808,1,8294400,3423],
+        [42.3,474,7110636.6,53493760,1,8294400,3423],
+        [45.6,475,7125284.1,54038528,1,8294400,3423],
+        [44.5,476,7140473.2,53817344,1,8294400,3423],
+        [47.3,477,7155084.5,53542912,1,8294400,3423],
+        [44.4,478,7170249.7,54059008,1,8294400,3423],
+        [44.4,479,7185428.5,53833728,1,8294400,3423],
+        [46.5,480,7200609.1,53563392,1,8294400,3423]
+      ]
+    },
+    "description": "두 연결 모두 한 번에 2시간을 채웠고 총 960회가 누락 없이 반영됐습니다. Mac RDP는 마지막 응답 후 종료 사유 3을 1ms에 받았습니다. Windows VNC는 마지막 480회의 색 순서가 서버 기록과 일치했습니다. Windows의 첫 표본과 마지막 표본에서 RSS는 44.9MiB에서 51.1MiB로 늘었습니다. 이 구간만으로 누수 여부를 확정할 수 없습니다. 두 장시간 시험이 끝난 후 별도의 짧은 연결로 RDP 하위 프로세스와 Xvnc 서버를 각각 종료했습니다. 두 클라이언트가 단절을 감지했고 잔류 연결이 없었습니다. 수동으로 다시 연결해 화면과 키·클릭을 확인했습니다. RDP는 기존 세션으로 복귀했고 재시작한 VNC는 새 시험 화면이었습니다."
+  },
+  "cleanup": {
+    "guestStopped": true,
+    "remainingDesktopSockets": 0,
+    "macRemoved": true,
+    "windowsRemoved": true,
+    "text": "측정값을 회수한 뒤 임시 VM과 두 기기의 전용 폴더, 빌드 도구, 가상 계정과 인증서를 정리했습니다. 시험 프로세스와 원격 화면 연결은 남지 않았습니다."
+  }
+}

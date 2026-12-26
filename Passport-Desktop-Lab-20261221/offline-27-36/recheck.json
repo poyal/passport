@@ -1,0 +1,402 @@
+{
+  "version": "3.35.0",
+  "bundle": {
+    "platform": "Windows x64",
+    "build": "Release",
+    "version": "FreeRDP 3.35.0",
+    "bytes": 11633096,
+    "compressed": 4165737,
+    "external": [
+      "advapi32.dll",
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "api-ms-win-crt-time-l1-1-0.dll",
+      "api-ms-win-crt-utility-l1-1-0.dll",
+      "credui.dll",
+      "crypt32.dll",
+      "dbghelp.dll",
+      "kernel32.dll",
+      "ncrypt.dll",
+      "ntdll.dll",
+      "ole32.dll",
+      "rpcrt4.dll",
+      "shell32.dll",
+      "shlwapi.dll",
+      "user32.dll",
+      "vcruntime140.dll",
+      "ws2_32.dll"
+    ],
+    "artifacts": [
+      {
+        "file": "freerdp-client3.dll",
+        "bytes": 310784,
+        "sha256": "4E3C9A20D70631ACA0C45F79639079D3633ACF3BFAD8BCF6FCD4EE57F5D627FD"
+      },
+      {
+        "file": "freerdp3.dll",
+        "bytes": 2068480,
+        "sha256": "8898AD36BF73ED67613A31FA05879738127EC015E4103D517B12E63F9393A919"
+      },
+      {
+        "file": "libcrypto-3-x64.dll",
+        "bytes": 7112192,
+        "sha256": "DA12F180D7F897DBDEAA58B9891CC371E3DEF3C68D1975B8B9188ABE30F8344D"
+      },
+      {
+        "file": "libssl-3-x64.dll",
+        "bytes": 1297408,
+        "sha256": "F729B49516BCAFE27743A2F6CD8BE0AAF072E71884901840D0445610D953D439"
+      },
+      {
+        "file": "viewer.mjs",
+        "bytes": 9340,
+        "sha256": "0D2F1E42CC47230FA8B12D0B3E6C33A63617DC335097202A02D1C49A19525678"
+      },
+      {
+        "file": "winpr3.dll",
+        "bytes": 794112,
+        "sha256": "DB85EE0AC65072E0E0905E6B2613EC329DD28CF6A0632E3A9EF42587D3FB16DF"
+      },
+      {
+        "file": "notices\\AUTHORS",
+        "bytes": 358,
+        "sha256": "16EE0EF356D5107A4BC039F91ABC99A341DC62B9AA8DD47547A2BAED38507509"
+      },
+      {
+        "file": "notices\\FreeRDP.txt",
+        "bytes": 11358,
+        "sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+      },
+      {
+        "file": "notices\\LICENSE.MPL-2.0",
+        "bytes": 16726,
+        "sha256": "FAB3DD6BDAB226F1C08630B1DD917E11FCB4EC5E1E020E2C16F83A0A13863E85"
+      },
+      {
+        "file": "notices\\LICENSE.txt",
+        "bytes": 2163,
+        "sha256": "3CCD2242D7F5B6C5AE831A486F63CCE1F18D8CD11C511F6A7A7251673763B2D1"
+      },
+      {
+        "file": "notices\\OpenSSL.txt",
+        "bytes": 10175,
+        "sha256": "7D5450CB2D142651B8AFA315B5F238EFC805DAD827D91BA367D8516BC9D49E7A"
+      }
+    ],
+    "mediaFoundationCompiled": true,
+    "disabledChannels": 8,
+    "roundTrip": true
+  },
+  "different": [
+    "freerdp-client3.dll",
+    "freerdp3.dll",
+    "winpr3.dll"
+  ],
+  "same": [
+    "network",
+    "controls",
+    "privacy"
+  ],
+  "installed": {
+    "engine": "159.0.4402.78",
+    "results": [
+      {
+        "w": 1920,
+        "h": 1080,
+        "frames": 18,
+        "received": 368,
+        "sent": 19,
+        "rawBytes": 18685952,
+        "pixelComparisons": 78796800,
+        "stats": {
+          "rows": {
+            "samples": 8,
+            "median": 5.3,
+            "p95": 11.9
+          },
+          "blit": {
+            "samples": 8,
+            "median": 2.4,
+            "p95": 3
+          },
+          "dirty": {
+            "samples": 16,
+            "median": 0.2,
+            "p95": 0.3
+          },
+          "repaint": {
+            "samples": 16,
+            "median": 2.8,
+            "p95": 4
+          },
+          "dirtyRepeat": {
+            "samples": 16,
+            "median": 0.1,
+            "p95": 0.2
+          }
+        }
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "frames": 18,
+        "received": 1196,
+        "sent": 19,
+        "rawBytes": 68452352,
+        "pixelComparisons": 315187200,
+        "stats": {
+          "rows": {
+            "samples": 8,
+            "median": 20.5,
+            "p95": 40.3
+          },
+          "blit": {
+            "samples": 8,
+            "median": 10.7,
+            "p95": 12.5
+          },
+          "dirty": {
+            "samples": 16,
+            "median": 0.2,
+            "p95": 0.3
+          },
+          "repaint": {
+            "samples": 16,
+            "median": 9.7,
+            "p95": 11.9
+          },
+          "dirtyRepeat": {
+            "samples": 16,
+            "median": 0.1,
+            "p95": 0.2
+          }
+        }
+      }
+    ],
+    "negatives": {
+      "outside": "bounds",
+      "partial": "partial",
+      "cut": "eof",
+      "clipboard": "forbidden_message",
+      "excess": "rect_count",
+      "overlap": "overlap"
+    },
+    "bundled": true
+  },
+  "screen": {
+    "engine": "159.0.4402.78",
+    "results": [
+      {
+        "w": 1920,
+        "h": 1080,
+        "frames": 18,
+        "received": 368,
+        "sent": 19,
+        "rawBytes": 18685952,
+        "pixelComparisons": 78796800,
+        "stats": {
+          "rows": {
+            "samples": 8,
+            "median": 5.5,
+            "p95": 14.8
+          },
+          "blit": {
+            "samples": 8,
+            "median": 2.5,
+            "p95": 2.7
+          },
+          "dirty": {
+            "samples": 16,
+            "median": 0.2,
+            "p95": 0.5
+          },
+          "repaint": {
+            "samples": 16,
+            "median": 2.8,
+            "p95": 4.4
+          },
+          "dirtyRepeat": {
+            "samples": 16,
+            "median": 0.1,
+            "p95": 0.3
+          }
+        }
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "frames": 18,
+        "received": 1196,
+        "sent": 19,
+        "rawBytes": 68452352,
+        "pixelComparisons": 315187200,
+        "stats": {
+          "rows": {
+            "samples": 8,
+            "median": 20.4,
+            "p95": 26.7
+          },
+          "blit": {
+            "samples": 8,
+            "median": 9,
+            "p95": 10.9
+          },
+          "dirty": {
+            "samples": 16,
+            "median": 0.2,
+            "p95": 0.3
+          },
+          "repaint": {
+            "samples": 16,
+            "median": 9.4,
+            "p95": 11.4
+          },
+          "dirtyRepeat": {
+            "samples": 16,
+            "median": 0.1,
+            "p95": 0.2
+          }
+        }
+      }
+    ],
+    "negatives": {
+      "outside": "bounds",
+      "partial": "partial",
+      "cut": "eof",
+      "clipboard": "forbidden_message",
+      "excess": "rect_count",
+      "overlap": "overlap"
+    },
+    "bundled": false
+  },
+  "parallel": {
+    "engine": "159.0.4402.78",
+    "w": 3840,
+    "h": 2160,
+    "count": 36,
+    "trials": [
+      {
+        "workers": 1,
+        "streams": 2,
+        "total": 72,
+        "ms": 1239,
+        "perStreamFPS": 29.1
+      },
+      {
+        "workers": 2,
+        "streams": 2,
+        "total": 72,
+        "ms": 1243,
+        "perStreamFPS": 29
+      },
+      {
+        "workers": 2,
+        "streams": 2,
+        "total": 72,
+        "ms": 1211,
+        "perStreamFPS": 29.7
+      },
+      {
+        "workers": 1,
+        "streams": 2,
+        "total": 72,
+        "ms": 1377,
+        "perStreamFPS": 26.1
+      }
+    ]
+  },
+  "soak": {
+    "started": "2026-12-25T16:12:49.559Z",
+    "duration": 5,
+    "runs": [
+      {
+        "w": 3840,
+        "h": 2160,
+        "fps": 15,
+        "frames": 75,
+        "side": 15,
+        "bytes": 2491776000,
+        "merged": 3,
+        "switches": 0,
+        "late": 0,
+        "maxTickMs": 29,
+        "activeMs": 5016,
+        "peak": 107589632,
+        "stats": [
+          {
+            "sec": 5,
+            "frames": 75,
+            "rss": 107786240,
+            "heap": 5235168,
+            "external": 101283503,
+            "held": 67737600,
+            "active": 4,
+            "resources": 1
+          }
+        ],
+        "remaining": 0
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "fps": 12,
+        "frames": 60,
+        "side": 15,
+        "bytes": 501120000,
+        "merged": 3,
+        "switches": 0,
+        "late": 0,
+        "maxTickMs": 9,
+        "activeMs": 5001,
+        "peak": 57315328,
+        "stats": [
+          {
+            "sec": 5,
+            "frames": 60,
+            "rss": 57368576,
+            "heap": 5410528,
+            "external": 26633939,
+            "held": 17971200,
+            "active": 4,
+            "resources": 1
+          }
+        ],
+        "remaining": 0
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "fps": 12,
+        "frames": 60,
+        "side": 15,
+        "bytes": 501120000,
+        "merged": 3,
+        "switches": 0,
+        "late": 0,
+        "maxTickMs": 8,
+        "activeMs": 5004,
+        "peak": 57356288,
+        "stats": [
+          {
+            "sec": 5,
+            "frames": 60,
+            "rss": 57495552,
+            "heap": 5384792,
+            "external": 26633939,
+            "held": 17971200,
+            "active": 4,
+            "resources": 1
+          }
+        ],
+        "remaining": 0
+      }
+    ],
+    "exited": 3
+  }
+}

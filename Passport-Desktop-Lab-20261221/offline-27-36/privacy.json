@@ -1,0 +1,13 @@
+{
+  "restartedProcesses": 4,
+  "priorHostBlocked": true,
+  "beforeActivationBlocked": true,
+  "writeFailureDenied": true,
+  "aliasBlocked": true,
+  "rotatedBlocked": true,
+  "independentAllowed": true,
+  "missingOrDamagedFailClosed": true,
+  "pixelsCleared": 6361600,
+  "canaryFound": false,
+  "deniedChannels": 7
+}

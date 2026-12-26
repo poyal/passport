@@ -1,0 +1,4900 @@
+{
+  "size": [
+    3840,
+    2160
+  ],
+  "area": [
+    512,
+    256
+  ],
+  "frames": 60,
+  "scenarios": 108,
+  "improved": 108,
+  "boundedImproved": 108,
+  "original": {
+    "medianMs": 8650.87,
+    "p95Ms": 27736.26,
+    "maxMs": 30858.96,
+    "minMotion": 60,
+    "maxMotion": 60,
+    "bytes": 1343240991
+  },
+  "bounded": {
+    "medianMs": 345.94,
+    "p95Ms": 770.55,
+    "maxMs": 941.61,
+    "minMotion": 3,
+    "maxMotion": 48,
+    "bytes": 282574433
+  },
+  "adapted": {
+    "medianMs": 338.51,
+    "p95Ms": 628.65,
+    "maxMs": 800.33,
+    "minMotion": 5,
+    "maxMotion": 60,
+    "bytes": 60054006
+  },
+  "rows": [
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17023.78,
+        "restoreMs": 17552.88,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1581977,
+        "retries": 0,
+        "maxDeliveryMs": 326.03,
+        "restoreMs": 596.03,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 613084
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 26.97,
+        "restoreMs": 424.51,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 410243
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17022.81,
+        "restoreMs": 17552.73,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1581977,
+        "retries": 0,
+        "maxDeliveryMs": 326.04,
+        "restoreMs": 597.4,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 613084
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 26.89,
+        "restoreMs": 424.72,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 410243
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17023.36,
+        "restoreMs": 17554.77,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1581977,
+        "retries": 0,
+        "maxDeliveryMs": 325.99,
+        "restoreMs": 598.98,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 611884
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 27.12,
+        "restoreMs": 424.48,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 410243
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 17136.37,
+        "restoreMs": 17671.91,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1591527,
+        "retries": 6,
+        "maxDeliveryMs": 330.82,
+        "restoreMs": 617.63,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 613034
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 34.29,
+        "restoreMs": 426.68,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 411925
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 17113.44,
+        "restoreMs": 17647.4,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1587548,
+        "retries": 3,
+        "maxDeliveryMs": 331.95,
+        "restoreMs": 614.93,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 607855
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 939374,
+        "retries": 1,
+        "maxDeliveryMs": 26.89,
+        "restoreMs": 426.5,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 410725
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 17121.76,
+        "restoreMs": 17655.77,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1595127,
+        "retries": 9,
+        "maxDeliveryMs": 327.63,
+        "restoreMs": 618.79,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 613034
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 30.61,
+        "restoreMs": 423.23,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 410243
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 17372.44,
+        "restoreMs": 17920.82,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1614327,
+        "retries": 25,
+        "maxDeliveryMs": 332.34,
+        "restoreMs": 650.42,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 614613
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 957374,
+        "retries": 16,
+        "maxDeliveryMs": 34.51,
+        "restoreMs": 428.83,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 414325
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 17399.6,
+        "restoreMs": 17946.07,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1412681,
+        "retries": 23,
+        "maxDeliveryMs": 333.1,
+        "restoreMs": 426.51,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 608733
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 952133,
+        "retries": 12,
+        "maxDeliveryMs": 36.24,
+        "restoreMs": 428.82,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 417484
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 17422.1,
+        "restoreMs": 17955.92,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1610727,
+        "retries": 22,
+        "maxDeliveryMs": 333.77,
+        "restoreMs": 644.14,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 612788
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 954974,
+        "retries": 14,
+        "maxDeliveryMs": 31.93,
+        "restoreMs": 432.45,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 417925
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 17905.07,
+        "restoreMs": 18466.44,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1448955,
+        "retries": 58,
+        "maxDeliveryMs": 347.56,
+        "restoreMs": 439.6,
+        "windows": {
+          "10": 7285,
+          "100": 63685,
+          "1000": 613432
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 992735,
+        "retries": 46,
+        "maxDeliveryMs": 37.92,
+        "restoreMs": 446.81,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 434725
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 17911.49,
+        "restoreMs": 18476.04,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626187
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1434795,
+        "retries": 45,
+        "maxDeliveryMs": 338.61,
+        "restoreMs": 438.92,
+        "windows": {
+          "10": 7292,
+          "100": 63692,
+          "1000": 613432
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 975047,
+        "retries": 31,
+        "maxDeliveryMs": 35.59,
+        "restoreMs": 434.82,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 423925
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 17960.99,
+        "restoreMs": 18507.2,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626172
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1439696,
+        "retries": 49,
+        "maxDeliveryMs": 343.29,
+        "restoreMs": 435.99,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 613895
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 978824,
+        "retries": 34,
+        "maxDeliveryMs": 37.78,
+        "restoreMs": 428.56,
+        "windows": {
+          "10": 7347,
+          "100": 63646,
+          "1000": 425052
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17069.96,
+        "restoreMs": 17594.18,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1185735,
+        "retries": 0,
+        "maxDeliveryMs": 370.4,
+        "restoreMs": 465.6,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 507727
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 18,
+        "bytes": 421156,
+        "retries": 0,
+        "maxDeliveryMs": 71.86,
+        "restoreMs": 470.92,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 261623
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17065.89,
+        "restoreMs": 17596.97,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1185735,
+        "retries": 0,
+        "maxDeliveryMs": 369.53,
+        "restoreMs": 469.82,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 507430
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 18,
+        "bytes": 420231,
+        "retries": 0,
+        "maxDeliveryMs": 70.83,
+        "restoreMs": 467.44,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 260698
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17068.07,
+        "restoreMs": 17600.31,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1185735,
+        "retries": 0,
+        "maxDeliveryMs": 370.38,
+        "restoreMs": 467.13,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 506362
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 18,
+        "bytes": 421156,
+        "retries": 0,
+        "maxDeliveryMs": 71.23,
+        "restoreMs": 467,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 261623
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 18020.3,
+        "restoreMs": 18557.52,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626172
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1178243,
+        "retries": 6,
+        "maxDeliveryMs": 464.59,
+        "restoreMs": 530.88,
+        "windows": {
+          "10": 7394,
+          "100": 63646,
+          "1000": 505673
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 408428,
+        "retries": 1,
+        "maxDeliveryMs": 159.12,
+        "restoreMs": 467.2,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 259563
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 17766.68,
+        "restoreMs": 18297.6,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1188135,
+        "retries": 2,
+        "maxDeliveryMs": 463.05,
+        "restoreMs": 467.9,
+        "windows": {
+          "10": 7321,
+          "100": 63646,
+          "1000": 507430
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 18,
+        "bytes": 420231,
+        "retries": 0,
+        "maxDeliveryMs": 70.83,
+        "restoreMs": 467.44,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 260698
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 17866.89,
+        "restoreMs": 18397.99,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1182931,
+        "retries": 7,
+        "maxDeliveryMs": 452.28,
+        "restoreMs": 469.65,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 551162
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 410064,
+        "retries": 2,
+        "maxDeliveryMs": 145.24,
+        "restoreMs": 471.21,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 250531
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 19217.7,
+        "restoreMs": 19817.61,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 625704
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1189043,
+        "retries": 15,
+        "maxDeliveryMs": 458.8,
+        "restoreMs": 590.01,
+        "windows": {
+          "10": 7394,
+          "100": 63646,
+          "1000": 506873
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 16,
+        "bytes": 403660,
+        "retries": 6,
+        "maxDeliveryMs": 163.61,
+        "restoreMs": 480.05,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 254889
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 19657.85,
+        "restoreMs": 20216.05,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 625895
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1199688,
+        "retries": 22,
+        "maxDeliveryMs": 417.69,
+        "restoreMs": 551.83,
+        "windows": {
+          "10": 7424,
+          "100": 63646,
+          "1000": 542291
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 16,
+        "bytes": 405008,
+        "retries": 7,
+        "maxDeliveryMs": 159.43,
+        "restoreMs": 477.99,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 267029
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 19761.77,
+        "restoreMs": 20292.87,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 625946
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1185045,
+        "retries": 17,
+        "maxDeliveryMs": 447.26,
+        "restoreMs": 493.21,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 558276
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 16,
+        "bytes": 398580,
+        "retries": 3,
+        "maxDeliveryMs": 154.05,
+        "restoreMs": 468.79,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 239047
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 20887.67,
+        "restoreMs": 21471.7,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 619040
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1247377,
+        "retries": 50,
+        "maxDeliveryMs": 456.72,
+        "restoreMs": 664.37,
+        "windows": {
+          "10": 7394,
+          "100": 63646,
+          "1000": 534114
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 13,
+        "bytes": 374873,
+        "retries": 14,
+        "maxDeliveryMs": 159.95,
+        "restoreMs": 557.74,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 245415
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 20619.71,
+        "restoreMs": 21180.84,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 618227
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1216015,
+        "retries": 36,
+        "maxDeliveryMs": 448.97,
+        "restoreMs": 566.21,
+        "windows": {
+          "10": 7394,
+          "100": 63646,
+          "1000": 520086
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 15,
+        "bytes": 399026,
+        "retries": 15,
+        "maxDeliveryMs": 159.83,
+        "restoreMs": 506.16,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 268460
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 20873.31,
+        "restoreMs": 21480.53,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 625004
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1230675,
+        "retries": 56,
+        "maxDeliveryMs": 449.26,
+        "restoreMs": 643.66,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 530676
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 12,
+        "bytes": 364346,
+        "retries": 15,
+        "maxDeliveryMs": 170.5,
+        "restoreMs": 552.21,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 255757
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17147.46,
+        "restoreMs": 17671.68,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 989188,
+        "retries": 0,
+        "maxDeliveryMs": 448.67,
+        "restoreMs": 546.08,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 417490
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 293312,
+        "retries": 0,
+        "maxDeliveryMs": 148.8,
+        "restoreMs": 545.1,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 222763
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17143.39,
+        "restoreMs": 17674.47,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 988588,
+        "retries": 0,
+        "maxDeliveryMs": 448.25,
+        "restoreMs": 543.93,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 418090
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 293312,
+        "retries": 0,
+        "maxDeliveryMs": 148.94,
+        "restoreMs": 546.4,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 222763
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 17145.57,
+        "restoreMs": 17677.81,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 988588,
+        "retries": 0,
+        "maxDeliveryMs": 448.46,
+        "restoreMs": 545.96,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 419290
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 293312,
+        "retries": 0,
+        "maxDeliveryMs": 147.99,
+        "restoreMs": 546.32,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 222763
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 21725.61,
+        "restoreMs": 22363.17,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626142
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 987066,
+        "retries": 3,
+        "maxDeliveryMs": 693.23,
+        "restoreMs": 941.61,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 400542
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 295712,
+        "retries": 2,
+        "maxDeliveryMs": 148.8,
+        "restoreMs": 628.65,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 225163
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 20549.85,
+        "restoreMs": 21080.77,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626196
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 990988,
+        "retries": 2,
+        "maxDeliveryMs": 448.25,
+        "restoreMs": 794.39,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 418090
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 293312,
+        "retries": 0,
+        "maxDeliveryMs": 148.94,
+        "restoreMs": 546.4,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 222763
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 21591.42,
+        "restoreMs": 22172.48,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 626131
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 791093,
+        "retries": 6,
+        "maxDeliveryMs": 675.18,
+        "restoreMs": 553.36,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 392942
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 294512,
+        "retries": 1,
+        "maxDeliveryMs": 147.99,
+        "restoreMs": 572.44,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 223963
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 26977.38,
+        "restoreMs": 27736.26,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 598065
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 800707,
+        "retries": 9,
+        "maxDeliveryMs": 684.24,
+        "restoreMs": 781.2,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 400794
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 300512,
+        "retries": 6,
+        "maxDeliveryMs": 381.58,
+        "restoreMs": 800.33,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 227563
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 27231.88,
+        "restoreMs": 27950.67,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 561762
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 808812,
+        "retries": 15,
+        "maxDeliveryMs": 650.19,
+        "restoreMs": 664.78,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 404394
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 300512,
+        "retries": 6,
+        "maxDeliveryMs": 148.94,
+        "restoreMs": 667.09,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 229963
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 27291.72,
+        "restoreMs": 27822.82,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 565574
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 808483,
+        "retries": 15,
+        "maxDeliveryMs": 690.59,
+        "restoreMs": 703.67,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 409247
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 294512,
+        "retries": 1,
+        "maxDeliveryMs": 147.99,
+        "restoreMs": 572.44,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 223963
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 29949.45,
+        "restoreMs": 30688.48,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 498046
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 830080,
+        "retries": 36,
+        "maxDeliveryMs": 690.73,
+        "restoreMs": 814.2,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 414567
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 6,
+        "bytes": 288650,
+        "retries": 14,
+        "maxDeliveryMs": 393.65,
+        "restoreMs": 774.76,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 234398
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 29195.71,
+        "restoreMs": 29910.09,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 561087
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 821236,
+        "retries": 25,
+        "maxDeliveryMs": 659.54,
+        "restoreMs": 770.55,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 408685
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 7,
+        "bytes": 297977,
+        "retries": 12,
+        "maxDeliveryMs": 381.12,
+        "restoreMs": 790.76,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 232985
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 5,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 30096.74,
+        "restoreMs": 30858.96,
+        "windows": {
+          "10": 7430,
+          "100": 63692,
+          "1000": 507691
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 3,
+        "bytes": 832812,
+        "retries": 35,
+        "maxDeliveryMs": 674.29,
+        "restoreMs": 787.48,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 413994
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 5,
+        "bytes": 274030,
+        "retries": 12,
+        "maxDeliveryMs": 396.66,
+        "restoreMs": 770.52,
+        "windows": {
+          "10": 7246,
+          "100": 63646,
+          "1000": 220291
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4367.63,
+        "restoreMs": 4520.57,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 18,
+        "bytes": 3744484,
+        "retries": 0,
+        "maxDeliveryMs": 112.41,
+        "restoreMs": 212.01,
+        "windows": {
+          "10": 19858,
+          "100": 188630,
+          "1000": 1721829
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 13.13,
+        "restoreMs": 212.03,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 483924
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4366.62,
+        "restoreMs": 4521.11,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 18,
+        "bytes": 3744484,
+        "retries": 0,
+        "maxDeliveryMs": 112.43,
+        "restoreMs": 211.27,
+        "windows": {
+          "10": 19858,
+          "100": 188630,
+          "1000": 1720454
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 13.1,
+        "restoreMs": 212.19,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 483924
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4367.17,
+        "restoreMs": 4522.27,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 18,
+        "bytes": 3744484,
+        "retries": 0,
+        "maxDeliveryMs": 112.43,
+        "restoreMs": 211.58,
+        "windows": {
+          "10": 19858,
+          "100": 188630,
+          "1000": 1722922
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 13.17,
+        "restoreMs": 211.95,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 483924
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 4438.21,
+        "restoreMs": 4594.87,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876150
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3580218,
+        "retries": 15,
+        "maxDeliveryMs": 121.32,
+        "restoreMs": 211.66,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1720457
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 22.77,
+        "restoreMs": 212.87,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 485341
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 4414.77,
+        "restoreMs": 4569.86,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876150
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 18,
+        "bytes": 3757684,
+        "retries": 11,
+        "maxDeliveryMs": 112.5,
+        "restoreMs": 220.15,
+        "windows": {
+          "10": 19858,
+          "100": 188630,
+          "1000": 1725733
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 939374,
+        "retries": 1,
+        "maxDeliveryMs": 13.1,
+        "restoreMs": 212.69,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 484141
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 4422.66,
+        "restoreMs": 4577.79,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876189
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 18,
+        "bytes": 3786914,
+        "retries": 21,
+        "maxDeliveryMs": 116.9,
+        "restoreMs": 212.4,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1730856
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 20.37,
+        "restoreMs": 211.37,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 483924
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 4541.16,
+        "restoreMs": 4702.32,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876140
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3627080,
+        "retries": 55,
+        "maxDeliveryMs": 117.94,
+        "restoreMs": 221.87,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1722950
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 957374,
+        "retries": 16,
+        "maxDeliveryMs": 21.71,
+        "restoreMs": 215.88,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 491341
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 4555.7,
+        "restoreMs": 4715.46,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1868930
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3614981,
+        "retries": 46,
+        "maxDeliveryMs": 121.53,
+        "restoreMs": 220.63,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1709385
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 952133,
+        "retries": 12,
+        "maxDeliveryMs": 21.83,
+        "restoreMs": 213,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 490900
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 4566.29,
+        "restoreMs": 4721.26,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876130
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3635748,
+        "retries": 58,
+        "maxDeliveryMs": 119.62,
+        "restoreMs": 211.98,
+        "windows": {
+          "10": 19942,
+          "100": 188626,
+          "1000": 1715705
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 954974,
+        "retries": 14,
+        "maxDeliveryMs": 21.69,
+        "restoreMs": 214.8,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 493741
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 4738.46,
+        "restoreMs": 4903.23,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1869539
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3732676,
+        "retries": 146,
+        "maxDeliveryMs": 121.01,
+        "restoreMs": 222.11,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1726509
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 992735,
+        "retries": 46,
+        "maxDeliveryMs": 22.92,
+        "restoreMs": 218.92,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 511741
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 4726.89,
+        "restoreMs": 4892.09,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1872575
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3718277,
+        "retries": 133,
+        "maxDeliveryMs": 122.21,
+        "restoreMs": 216.16,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1721070
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 975047,
+        "retries": 31,
+        "maxDeliveryMs": 22.11,
+        "restoreMs": 214.61,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 498541
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 4749.2,
+        "restoreMs": 4908.62,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1872733
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 17,
+        "bytes": 3733892,
+        "retries": 146,
+        "maxDeliveryMs": 121.71,
+        "restoreMs": 221.39,
+        "windows": {
+          "10": 19880,
+          "100": 188630,
+          "1000": 1705772
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 978824,
+        "retries": 34,
+        "maxDeliveryMs": 23.6,
+        "restoreMs": 213.32,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 502068
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4413.81,
+        "restoreMs": 4564.16,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2168170,
+        "retries": 0,
+        "maxDeliveryMs": 157.23,
+        "restoreMs": 257.74,
+        "windows": {
+          "10": 19808,
+          "100": 188514,
+          "1000": 994527
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 446267,
+        "retries": 0,
+        "maxDeliveryMs": 58.49,
+        "restoreMs": 256.59,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 298717
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4410.82,
+        "restoreMs": 4567.02,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2168170,
+        "retries": 0,
+        "maxDeliveryMs": 158.21,
+        "restoreMs": 258.11,
+        "windows": {
+          "10": 19808,
+          "100": 188514,
+          "1000": 994527
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 445365,
+        "retries": 0,
+        "maxDeliveryMs": 58.1,
+        "restoreMs": 253.67,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 297815
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4412.24,
+        "restoreMs": 4567.8,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2168170,
+        "retries": 0,
+        "maxDeliveryMs": 157.62,
+        "restoreMs": 258.3,
+        "windows": {
+          "10": 19808,
+          "100": 188514,
+          "1000": 994527
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 444511,
+        "retries": 0,
+        "maxDeliveryMs": 59,
+        "restoreMs": 257.51,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 297815
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 6275.93,
+        "restoreMs": 6482.01,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1631249
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 9,
+        "bytes": 1985866,
+        "retries": 6,
+        "maxDeliveryMs": 246.57,
+        "restoreMs": 258.44,
+        "windows": {
+          "10": 19920,
+          "100": 188610,
+          "1000": 998528
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 19,
+        "bytes": 434954,
+        "retries": 1,
+        "maxDeliveryMs": 145.04,
+        "restoreMs": 258.08,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 297690
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 5832.39,
+        "restoreMs": 5995.89,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1794881
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 9,
+        "bytes": 1970283,
+        "retries": 5,
+        "maxDeliveryMs": 232.79,
+        "restoreMs": 298.89,
+        "windows": {
+          "10": 19808,
+          "100": 188626,
+          "1000": 991100
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 445365,
+        "retries": 0,
+        "maxDeliveryMs": 58.1,
+        "restoreMs": 253.67,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 297815
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 6297.57,
+        "restoreMs": 6475.31,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1735496
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 9,
+        "bytes": 1999509,
+        "retries": 11,
+        "maxDeliveryMs": 239.34,
+        "restoreMs": 310.23,
+        "windows": {
+          "10": 19764,
+          "100": 188610,
+          "1000": 1001658
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 19,
+        "bytes": 435349,
+        "retries": 2,
+        "maxDeliveryMs": 138.89,
+        "restoreMs": 261.6,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 288653
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 8400.26,
+        "restoreMs": 8650.87,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1373947
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1809868,
+        "retries": 27,
+        "maxDeliveryMs": 246.94,
+        "restoreMs": 291.52,
+        "windows": {
+          "10": 19721,
+          "100": 188610,
+          "1000": 806801
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 415732,
+        "retries": 7,
+        "maxDeliveryMs": 152.08,
+        "restoreMs": 328.41,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 277111
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 8414.13,
+        "restoreMs": 8646.39,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1339652
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1817408,
+        "retries": 26,
+        "maxDeliveryMs": 251.59,
+        "restoreMs": 262.62,
+        "windows": {
+          "10": 19764,
+          "100": 188610,
+          "1000": 899171
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 413309,
+        "retries": 4,
+        "maxDeliveryMs": 146.24,
+        "restoreMs": 254.69,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 288487
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 8425.3,
+        "restoreMs": 8578.84,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1414931
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1809528,
+        "retries": 29,
+        "maxDeliveryMs": 258.86,
+        "restoreMs": 379.48,
+        "windows": {
+          "10": 19920,
+          "100": 188610,
+          "1000": 806750
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 18,
+        "bytes": 424873,
+        "retries": 4,
+        "maxDeliveryMs": 149.05,
+        "restoreMs": 344.1,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 276977
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 9374.8,
+        "restoreMs": 9609.02,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1238548
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1865360,
+        "retries": 70,
+        "maxDeliveryMs": 247.39,
+        "restoreMs": 364.45,
+        "windows": {
+          "10": 19608,
+          "100": 188630,
+          "1000": 832061
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 14,
+        "bytes": 387677,
+        "retries": 14,
+        "maxDeliveryMs": 148.55,
+        "restoreMs": 338.51,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 271083
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 9159.49,
+        "restoreMs": 9383.51,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1313252
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1848125,
+        "retries": 52,
+        "maxDeliveryMs": 243.53,
+        "restoreMs": 345.94,
+        "windows": {
+          "10": 19685,
+          "100": 188610,
+          "1000": 891488
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 16,
+        "bytes": 410207,
+        "retries": 11,
+        "maxDeliveryMs": 149,
+        "restoreMs": 347.99,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 282053
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 9441.17,
+        "restoreMs": 9678.47,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1237386
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1870123,
+        "retries": 73,
+        "maxDeliveryMs": 250.74,
+        "restoreMs": 431.58,
+        "windows": {
+          "10": 19608,
+          "100": 188630,
+          "1000": 835661
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 14,
+        "bytes": 390666,
+        "retries": 15,
+        "maxDeliveryMs": 157.7,
+        "restoreMs": 332.2,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 283978
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4491.31,
+        "restoreMs": 4641.66,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1381993,
+        "retries": 0,
+        "maxDeliveryMs": 234.97,
+        "restoreMs": 331.39,
+        "windows": {
+          "10": 19685,
+          "100": 188626,
+          "1000": 595349
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 297477,
+        "retries": 0,
+        "maxDeliveryMs": 136.03,
+        "restoreMs": 334.19,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4488.32,
+        "restoreMs": 4644.52,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1381993,
+        "retries": 0,
+        "maxDeliveryMs": 235.77,
+        "restoreMs": 335.5,
+        "windows": {
+          "10": 19685,
+          "100": 188626,
+          "1000": 595349
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 297477,
+        "retries": 0,
+        "maxDeliveryMs": 135.75,
+        "restoreMs": 334.4,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 4489.74,
+        "restoreMs": 4645.3,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1876199
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1381993,
+        "retries": 0,
+        "maxDeliveryMs": 235.98,
+        "restoreMs": 334.6,
+        "windows": {
+          "10": 19685,
+          "100": 188626,
+          "1000": 595349
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 296367,
+        "retries": 0,
+        "maxDeliveryMs": 135.33,
+        "restoreMs": 334.66,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 11303.93,
+        "restoreMs": 11665.01,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1429557
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1192672,
+        "retries": 6,
+        "maxDeliveryMs": 476.73,
+        "restoreMs": 560.83,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 597995
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 299877,
+        "retries": 2,
+        "maxDeliveryMs": 136.03,
+        "restoreMs": 523.39,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 10553.95,
+        "restoreMs": 10872.45,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1580222
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 5,
+        "bytes": 1186316,
+        "retries": 2,
+        "maxDeliveryMs": 478.15,
+        "restoreMs": 334.84,
+        "windows": {
+          "10": 19608,
+          "100": 188626,
+          "1000": 595349
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 297477,
+        "retries": 0,
+        "maxDeliveryMs": 135.75,
+        "restoreMs": 334.4,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 11798.79,
+        "restoreMs": 12131.53,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 1443947
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 995066,
+        "retries": 6,
+        "maxDeliveryMs": 471.84,
+        "restoreMs": 335.69,
+        "windows": {
+          "10": 19524,
+          "100": 188630,
+          "1000": 458731
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 297567,
+        "retries": 1,
+        "maxDeliveryMs": 135.33,
+        "restoreMs": 503.13,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 17622.76,
+        "restoreMs": 18028.37,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 805185
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1003723,
+        "retries": 11,
+        "maxDeliveryMs": 479.44,
+        "restoreMs": 565.96,
+        "windows": {
+          "10": 19920,
+          "100": 188514,
+          "1000": 529904
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 7,
+        "bytes": 293232,
+        "retries": 6,
+        "maxDeliveryMs": 377.94,
+        "restoreMs": 573.44,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 224132
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 17466.86,
+        "restoreMs": 17854.12,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 813595
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1012239,
+        "retries": 18,
+        "maxDeliveryMs": 465.87,
+        "restoreMs": 504.69,
+        "windows": {
+          "10": 19920,
+          "100": 188630,
+          "1000": 538304
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 304122,
+        "retries": 6,
+        "maxDeliveryMs": 377.11,
+        "restoreMs": 577.33,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 235022
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 17492.8,
+        "restoreMs": 17776.78,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 810145
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1009604,
+        "retries": 18,
+        "maxDeliveryMs": 477.72,
+        "restoreMs": 582.46,
+        "windows": {
+          "10": 19685,
+          "100": 188630,
+          "1000": 557269
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 297567,
+        "retries": 1,
+        "maxDeliveryMs": 135.33,
+        "restoreMs": 503.13,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 234377
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 18752.3,
+        "restoreMs": 19141.52,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 779734
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1043583,
+        "retries": 46,
+        "maxDeliveryMs": 479.89,
+        "restoreMs": 599.98,
+        "windows": {
+          "10": 19685,
+          "100": 188514,
+          "1000": 548164
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 6,
+        "bytes": 289762,
+        "retries": 14,
+        "maxDeliveryMs": 385.88,
+        "restoreMs": 573.43,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 238300
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 18536.99,
+        "restoreMs": 18916.01,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 799895
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1024025,
+        "retries": 30,
+        "maxDeliveryMs": 479.91,
+        "restoreMs": 504.32,
+        "windows": {
+          "10": 19920,
+          "100": 188630,
+          "1000": 512844
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 7,
+        "bytes": 298844,
+        "retries": 12,
+        "maxDeliveryMs": 378.57,
+        "restoreMs": 581.45,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 235663
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 15,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 18818.67,
+        "restoreMs": 19210.97,
+        "windows": {
+          "10": 19942,
+          "100": 188630,
+          "1000": 780934
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1033129,
+        "retries": 39,
+        "maxDeliveryMs": 477.43,
+        "restoreMs": 608.72,
+        "windows": {
+          "10": 19430,
+          "100": 188630,
+          "1000": 502794
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 5,
+        "bytes": 275788,
+        "retries": 12,
+        "maxDeliveryMs": 390.2,
+        "restoreMs": 568.52,
+        "windows": {
+          "10": 19246,
+          "100": 188446,
+          "1000": 226442
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 38.19,
+        "restoreMs": 161.48,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 48,
+        "bytes": 9689987,
+        "retries": 0,
+        "maxDeliveryMs": 38.2,
+        "restoreMs": 137.3,
+        "windows": {
+          "10": 63692,
+          "100": 499574,
+          "1000": 4731067
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 8.28,
+        "restoreMs": 137.66,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 519274
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 38.04,
+        "restoreMs": 162.2,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 48,
+        "bytes": 9685175,
+        "retries": 0,
+        "maxDeliveryMs": 38,
+        "restoreMs": 137.83,
+        "windows": {
+          "10": 63692,
+          "100": 501369,
+          "1000": 4748418
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 8.27,
+        "restoreMs": 137.8,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 519274
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 37.94,
+        "restoreMs": 162.46,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 48,
+        "bytes": 9689050,
+        "retries": 0,
+        "maxDeliveryMs": 38.1,
+        "restoreMs": 137.56,
+        "windows": {
+          "10": 63692,
+          "100": 498868,
+          "1000": 4728326
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 938174,
+        "retries": 0,
+        "maxDeliveryMs": 8.29,
+        "restoreMs": 137.56,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 519274
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 56.38,
+        "restoreMs": 163.04,
+        "windows": {
+          "10": 63692,
+          "100": 626112,
+          "1000": 6067578
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 46,
+        "bytes": 9344128,
+        "retries": 39,
+        "maxDeliveryMs": 48.63,
+        "restoreMs": 137.62,
+        "windows": {
+          "10": 63685,
+          "100": 499333,
+          "1000": 4577209
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 18.74,
+        "restoreMs": 138.04,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 521674
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 51.83,
+        "restoreMs": 161.77,
+        "windows": {
+          "10": 63692,
+          "100": 626118,
+          "1000": 6042132
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 47,
+        "bytes": 9528562,
+        "retries": 33,
+        "maxDeliveryMs": 46.85,
+        "restoreMs": 141.74,
+        "windows": {
+          "10": 63692,
+          "100": 500453,
+          "1000": 4680817
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 939374,
+        "retries": 1,
+        "maxDeliveryMs": 8.27,
+        "restoreMs": 142.01,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 519274
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 62.66,
+        "restoreMs": 162.08,
+        "windows": {
+          "10": 63692,
+          "100": 626196,
+          "1000": 6094307
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 46,
+        "bytes": 9338817,
+        "retries": 42,
+        "maxDeliveryMs": 48.91,
+        "restoreMs": 137.65,
+        "windows": {
+          "10": 63692,
+          "100": 498481,
+          "1000": 4566370
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 941774,
+        "retries": 3,
+        "maxDeliveryMs": 16.79,
+        "restoreMs": 137.45,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 519274
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 177.09,
+        "restoreMs": 206.64,
+        "windows": {
+          "10": 63692,
+          "100": 625704,
+          "1000": 5764688
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 44,
+        "bytes": 9060151,
+        "retries": 138,
+        "maxDeliveryMs": 48.88,
+        "restoreMs": 138.61,
+        "windows": {
+          "10": 63692,
+          "100": 497819,
+          "1000": 4423614
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 957374,
+        "retries": 16,
+        "maxDeliveryMs": 17.97,
+        "restoreMs": 145.09,
+        "windows": {
+          "10": 63646,
+          "100": 202846,
+          "1000": 527674
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 216.23,
+        "restoreMs": 241.78,
+        "windows": {
+          "10": 63692,
+          "100": 625895,
+          "1000": 5639497
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 43,
+        "bytes": 8855884,
+        "retries": 128,
+        "maxDeliveryMs": 47.92,
+        "restoreMs": 142.93,
+        "windows": {
+          "10": 63692,
+          "100": 495944,
+          "1000": 4424738
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 952133,
+        "retries": 12,
+        "maxDeliveryMs": 16.8,
+        "restoreMs": 138.16,
+        "windows": {
+          "10": 63646,
+          "100": 202846,
+          "1000": 528433
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 225.79,
+        "restoreMs": 248.61,
+        "windows": {
+          "10": 63692,
+          "100": 625946,
+          "1000": 5678880
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 44,
+        "bytes": 9064011,
+        "retries": 141,
+        "maxDeliveryMs": 46.68,
+        "restoreMs": 138.89,
+        "windows": {
+          "10": 63692,
+          "100": 498196,
+          "1000": 4441049
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 954974,
+        "retries": 14,
+        "maxDeliveryMs": 18.11,
+        "restoreMs": 138.62,
+        "windows": {
+          "10": 63646,
+          "100": 204046,
+          "1000": 530074
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 344.69,
+        "restoreMs": 373.16,
+        "windows": {
+          "10": 63692,
+          "100": 618287,
+          "1000": 5497487
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 41,
+        "bytes": 8705346,
+        "retries": 333,
+        "maxDeliveryMs": 47.63,
+        "restoreMs": 144.66,
+        "windows": {
+          "10": 63692,
+          "100": 491764,
+          "1000": 4316779
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 992735,
+        "retries": 46,
+        "maxDeliveryMs": 17.86,
+        "restoreMs": 142.58,
+        "windows": {
+          "10": 63646,
+          "100": 213646,
+          "1000": 545202
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 323.6,
+        "restoreMs": 349.55,
+        "windows": {
+          "10": 63692,
+          "100": 617027,
+          "1000": 5602852
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 42,
+        "bytes": 8914107,
+        "retries": 345,
+        "maxDeliveryMs": 48.58,
+        "restoreMs": 146.34,
+        "windows": {
+          "10": 63692,
+          "100": 496323,
+          "1000": 4354912
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 975047,
+        "retries": 31,
+        "maxDeliveryMs": 17.63,
+        "restoreMs": 138.1,
+        "windows": {
+          "10": 63646,
+          "100": 206446,
+          "1000": 536074
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 10,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 348.58,
+        "restoreMs": 378.4,
+        "windows": {
+          "10": 63692,
+          "100": 623712,
+          "1000": 5537314
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 42,
+        "bytes": 8951936,
+        "retries": 378,
+        "maxDeliveryMs": 48.98,
+        "restoreMs": 145.09,
+        "windows": {
+          "10": 63685,
+          "100": 498547,
+          "1000": 4379032
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 60,
+        "bytes": 978824,
+        "retries": 34,
+        "maxDeliveryMs": 19.12,
+        "restoreMs": 138.04,
+        "windows": {
+          "10": 63646,
+          "100": 202846,
+          "1000": 540801
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 84.42,
+        "restoreMs": 207.22,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 16,
+        "bytes": 3359050,
+        "retries": 0,
+        "maxDeliveryMs": 83.61,
+        "restoreMs": 182.23,
+        "windows": {
+          "10": 63681,
+          "100": 200096,
+          "1000": 1585284
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 445517,
+        "retries": 0,
+        "maxDeliveryMs": 54.25,
+        "restoreMs": 182.17,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 297651
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 84.08,
+        "restoreMs": 208.1,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 16,
+        "bytes": 3361414,
+        "retries": 0,
+        "maxDeliveryMs": 83.9,
+        "restoreMs": 182.94,
+        "windows": {
+          "10": 63681,
+          "100": 200096,
+          "1000": 1587648
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 445409,
+        "retries": 0,
+        "maxDeliveryMs": 54,
+        "restoreMs": 181.54,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 297651
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 83.9,
+        "restoreMs": 208,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 16,
+        "bytes": 3361414,
+        "retries": 0,
+        "maxDeliveryMs": 84.22,
+        "restoreMs": 182.28,
+        "windows": {
+          "10": 63681,
+          "100": 200096,
+          "1000": 1587648
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 21,
+        "bytes": 455810,
+        "retries": 0,
+        "maxDeliveryMs": 53.9,
+        "restoreMs": 182.28,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 309365
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 2670.36,
+        "restoreMs": 2776.08,
+        "windows": {
+          "10": 63692,
+          "100": 626142,
+          "1000": 3374849
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 12,
+        "bytes": 2579326,
+        "retries": 9,
+        "maxDeliveryMs": 177.25,
+        "restoreMs": 260.37,
+        "windows": {
+          "10": 63685,
+          "100": 199808,
+          "1000": 1392928
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 446970,
+        "retries": 1,
+        "maxDeliveryMs": 142.4,
+        "restoreMs": 183.07,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 310603
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 2409.6,
+        "restoreMs": 2499.18,
+        "windows": {
+          "10": 63692,
+          "100": 626068,
+          "1000": 3765895
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 13,
+        "bytes": 2765063,
+        "retries": 6,
+        "maxDeliveryMs": 164.02,
+        "restoreMs": 182.47,
+        "windows": {
+          "10": 63646,
+          "100": 199928,
+          "1000": 1382264
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 445409,
+        "retries": 0,
+        "maxDeliveryMs": 54,
+        "restoreMs": 181.54,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 297651
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 2884.14,
+        "restoreMs": 2974.97,
+        "windows": {
+          "10": 63692,
+          "100": 626131,
+          "1000": 3269259
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 11,
+        "bytes": 2379683,
+        "retries": 11,
+        "maxDeliveryMs": 168.48,
+        "restoreMs": 182.81,
+        "windows": {
+          "10": 63646,
+          "100": 200096,
+          "1000": 1193041
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 20,
+        "bytes": 446589,
+        "retries": 2,
+        "maxDeliveryMs": 145.37,
+        "restoreMs": 243.26,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 300144
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 5138.46,
+        "restoreMs": 5265.42,
+        "windows": {
+          "10": 63692,
+          "100": 395144,
+          "1000": 1955344
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2216496,
+        "retries": 32,
+        "maxDeliveryMs": 179.92,
+        "restoreMs": 266.64,
+        "windows": {
+          "10": 63646,
+          "100": 201646,
+          "1000": 1017449
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 416266,
+        "retries": 6,
+        "maxDeliveryMs": 147.6,
+        "restoreMs": 260.93,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 277677
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 5041.12,
+        "restoreMs": 5155.55,
+        "windows": {
+          "10": 63692,
+          "100": 403507,
+          "1000": 2006623
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2218461,
+        "retries": 33,
+        "maxDeliveryMs": 174.91,
+        "restoreMs": 273.22,
+        "windows": {
+          "10": 63673,
+          "100": 201646,
+          "1000": 1013937
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 17,
+        "bytes": 412796,
+        "retries": 4,
+        "maxDeliveryMs": 141.48,
+        "restoreMs": 183.01,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 288170
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 5045.99,
+        "restoreMs": 5121.66,
+        "windows": {
+          "10": 63692,
+          "100": 400439,
+          "1000": 2023002
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2195068,
+        "retries": 24,
+        "maxDeliveryMs": 174.56,
+        "restoreMs": 182.78,
+        "windows": {
+          "10": 63681,
+          "100": 199920,
+          "1000": 1185874
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 19,
+        "bytes": 435066,
+        "retries": 4,
+        "maxDeliveryMs": 145.37,
+        "restoreMs": 272.99,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 286221
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 5499.85,
+        "restoreMs": 5610.81,
+        "windows": {
+          "10": 63692,
+          "100": 362392,
+          "1000": 1835162
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2266744,
+        "retries": 86,
+        "maxDeliveryMs": 179.03,
+        "restoreMs": 278.65,
+        "windows": {
+          "10": 63646,
+          "100": 208846,
+          "1000": 1039462
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 14,
+        "bytes": 393842,
+        "retries": 17,
+        "maxDeliveryMs": 151.59,
+        "restoreMs": 276.44,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 277654
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 5447.85,
+        "restoreMs": 5558.39,
+        "windows": {
+          "10": 63692,
+          "100": 363592,
+          "1000": 1860267
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2273228,
+        "retries": 79,
+        "maxDeliveryMs": 179.63,
+        "restoreMs": 272.59,
+        "windows": {
+          "10": 63681,
+          "100": 211246,
+          "1000": 1046546
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 16,
+        "bytes": 407308,
+        "retries": 11,
+        "maxDeliveryMs": 145.6,
+        "restoreMs": 281.67,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 279520
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 95,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 5525.48,
+        "restoreMs": 5638.14,
+        "windows": {
+          "10": 63692,
+          "100": 362392,
+          "1000": 1851176
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 10,
+        "bytes": 2290181,
+        "retries": 100,
+        "maxDeliveryMs": 179.08,
+        "restoreMs": 282.75,
+        "windows": {
+          "10": 63646,
+          "100": 211246,
+          "1000": 1053538
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 14,
+        "bytes": 386112,
+        "retries": 15,
+        "maxDeliveryMs": 149.23,
+        "restoreMs": 269.93,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 287453
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 161.92,
+        "restoreMs": 284.72,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1781360,
+        "retries": 0,
+        "maxDeliveryMs": 160.59,
+        "restoreMs": 260.6,
+        "windows": {
+          "10": 63646,
+          "100": 199430,
+          "1000": 991385
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 298147,
+        "retries": 0,
+        "maxDeliveryMs": 131.47,
+        "restoreMs": 260.27,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 161.58,
+        "restoreMs": 285.6,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1781360,
+        "retries": 0,
+        "maxDeliveryMs": 161.4,
+        "restoreMs": 260.2,
+        "windows": {
+          "10": 63646,
+          "100": 199430,
+          "1000": 991385
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 299159,
+        "retries": 0,
+        "maxDeliveryMs": 131.31,
+        "restoreMs": 260.73,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12217974,
+        "retries": 0,
+        "maxDeliveryMs": 161.4,
+        "restoreMs": 285.5,
+        "windows": {
+          "10": 63692,
+          "100": 599270,
+          "1000": 5938633
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 8,
+        "bytes": 1781360,
+        "retries": 0,
+        "maxDeliveryMs": 161.62,
+        "restoreMs": 260.38,
+        "windows": {
+          "10": 63646,
+          "100": 199430,
+          "1000": 991385
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 298147,
+        "retries": 0,
+        "maxDeliveryMs": 131.43,
+        "restoreMs": 260.55,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12276897,
+        "retries": 50,
+        "maxDeliveryMs": 7707.86,
+        "restoreMs": 7968.58,
+        "windows": {
+          "10": 63692,
+          "100": 626142,
+          "1000": 1993614
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 6,
+        "bytes": 1391293,
+        "retries": 6,
+        "maxDeliveryMs": 406.8,
+        "restoreMs": 350.6,
+        "windows": {
+          "10": 63646,
+          "100": 202846,
+          "1000": 600095
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 300547,
+        "retries": 2,
+        "maxDeliveryMs": 131.47,
+        "restoreMs": 489.34,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12274374,
+        "retries": 47,
+        "maxDeliveryMs": 7137.1,
+        "restoreMs": 7381.68,
+        "windows": {
+          "10": 63692,
+          "100": 626068,
+          "1000": 2185574
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 7,
+        "bytes": 1589361,
+        "retries": 3,
+        "maxDeliveryMs": 406.4,
+        "restoreMs": 387.22,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 793594
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 299159,
+        "retries": 0,
+        "maxDeliveryMs": 131.31,
+        "restoreMs": 260.73,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.005,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12281574,
+        "retries": 53,
+        "maxDeliveryMs": 8386.64,
+        "restoreMs": 8632.47,
+        "windows": {
+          "10": 63692,
+          "100": 626131,
+          "1000": 1979169
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 995692,
+        "retries": 6,
+        "maxDeliveryMs": 401.44,
+        "restoreMs": 261.13,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 403282
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 299393,
+        "retries": 2,
+        "maxDeliveryMs": 131.43,
+        "restoreMs": 509.94,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12445974,
+        "retries": 190,
+        "maxDeliveryMs": 14360.96,
+        "restoreMs": 14642.92,
+        "windows": {
+          "10": 63692,
+          "100": 395144,
+          "1000": 1007986
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1001692,
+        "retries": 11,
+        "maxDeliveryMs": 408.18,
+        "restoreMs": 507.69,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 404340
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 7,
+        "bytes": 292465,
+        "retries": 6,
+        "maxDeliveryMs": 380.29,
+        "restoreMs": 502.19,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 225487
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 14108.62,
+        "restoreMs": 14378.05,
+        "windows": {
+          "10": 63692,
+          "100": 403507,
+          "1000": 1016986
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1010092,
+        "retries": 18,
+        "maxDeliveryMs": 401.36,
+        "restoreMs": 488.23,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 407940
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 306359,
+        "retries": 6,
+        "maxDeliveryMs": 373.64,
+        "restoreMs": 511.68,
+        "windows": {
+          "10": 63646,
+          "100": 200446,
+          "1000": 238369
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.02,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12461574,
+        "retries": 203,
+        "maxDeliveryMs": 14113.49,
+        "restoreMs": 14344.16,
+        "windows": {
+          "10": 63692,
+          "100": 400439,
+          "1000": 1015283
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1007514,
+        "retries": 18,
+        "maxDeliveryMs": 406.16,
+        "restoreMs": 506.69,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 409140
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 8,
+        "bytes": 299393,
+        "retries": 2,
+        "maxDeliveryMs": 131.43,
+        "restoreMs": 509.94,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 237169
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 17,
+      "original": {
+        "updates": 60,
+        "bytes": 12787261,
+        "retries": 475,
+        "maxDeliveryMs": 14877.35,
+        "restoreMs": 15143.31,
+        "windows": {
+          "10": 63692,
+          "100": 362392,
+          "1000": 988062
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1041114,
+        "retries": 46,
+        "maxDeliveryMs": 408.22,
+        "restoreMs": 504.11,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 422269
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 6,
+        "bytes": 291117,
+        "retries": 14,
+        "maxDeliveryMs": 384.09,
+        "restoreMs": 510.61,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 239655
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 893,
+      "original": {
+        "updates": 60,
+        "bytes": 12794437,
+        "retries": 482,
+        "maxDeliveryMs": 14825.35,
+        "restoreMs": 15090.89,
+        "windows": {
+          "10": 63692,
+          "100": 363592,
+          "1000": 998862
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1026626,
+        "retries": 30,
+        "maxDeliveryMs": 408.98,
+        "restoreMs": 486.24,
+        "windows": {
+          "10": 63681,
+          "100": 199993,
+          "1000": 417274
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 7,
+        "bytes": 304001,
+        "retries": 13,
+        "maxDeliveryMs": 374.09,
+        "restoreMs": 507.21,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 239655
+        },
+        "exact": true
+      }
+    },
+    {
+      "rate": 50,
+      "rtt": 250,
+      "loss": 0.05,
+      "seed": 4411,
+      "original": {
+        "updates": 60,
+        "bytes": 12811412,
+        "retries": 496,
+        "maxDeliveryMs": 14902.98,
+        "restoreMs": 15170.64,
+        "windows": {
+          "10": 63692,
+          "100": 362392,
+          "1000": 989262
+        },
+        "exact": true
+      },
+      "bounded": {
+        "updates": 4,
+        "bytes": 1032537,
+        "retries": 39,
+        "maxDeliveryMs": 406.87,
+        "restoreMs": 512.08,
+        "windows": {
+          "10": 63681,
+          "100": 199281,
+          "1000": 417540
+        },
+        "exact": true
+      },
+      "adapted": {
+        "updates": 5,
+        "bytes": 277176,
+        "retries": 14,
+        "maxDeliveryMs": 385.72,
+        "restoreMs": 507.21,
+        "windows": {
+          "10": 63646,
+          "100": 199246,
+          "1000": 227642
+        },
+        "exact": true
+      }
+    }
+  ]
+}

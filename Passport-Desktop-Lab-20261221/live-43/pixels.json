@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-26",
+  "runtime": "Windows Home / .NET 11.0.0 / pwsh 7.7.0",
+  "sourcePixels": [
+    5120,
+    2880
+  ],
+  "targetPixels": [
+    2560,
+    1440
+  ],
+  "network": false,
+  "physicalDisplay": false,
+  "test": "seed 55, same pixels, alternating order, 4 warm-up pairs",
+  "unit": "ms",
+  "benchmark": [
+    {
+      "avx2": true,
+      "rects": 1000,
+      "runs": 25,
+      "results": [
+        {
+          "vector": false,
+          "swap": 14.277,
+          "scale": 36.721,
+          "p50": 51.886,
+          "p95": 65.423
+        },
+        {
+          "vector": true,
+          "swap": 4.512,
+          "scale": 4.553,
+          "p50": 9.197,
+          "p95": 11.134
+        }
+      ]
+    },
+    {
+      "avx2": true,
+      "rects": 1000,
+      "runs": 25,
+      "results": [
+        {
+          "vector": false,
+          "swap": 14.178,
+          "scale": 36.181,
+          "p50": 50.26,
+          "p95": 53.379
+        },
+        {
+          "vector": true,
+          "swap": 4.537,
+          "scale": 4.612,
+          "p50": 9.214,
+          "p95": 11.85
+        }
+      ]
+    },
+    {
+      "avx2": true,
+      "rects": 1000,
+      "runs": 25,
+      "results": [
+        {
+          "vector": false,
+          "swap": 14.463,
+          "scale": 37.77,
+          "p50": 54.103,
+          "p95": 57.902
+        },
+        {
+          "vector": true,
+          "swap": 4.684,
+          "scale": 4.768,
+          "p50": 9.546,
+          "p95": 10.73
+        }
+      ]
+    }
+  ],
+  "fallback": {
+    "avx2": false,
+    "rects": 1000,
+    "runs": 25,
+    "results": [
+      {
+        "vector": false,
+        "swap": 14.438,
+        "scale": 36.724,
+        "p50": 51.365,
+        "p95": 57.317
+      },
+      {
+        "vector": true,
+        "swap": 14.462,
+        "scale": 36.74,
+        "p50": 51.449,
+        "p95": 57.266
+      }
+    ]
+  },
+  "mvsSolid": {
+    "unit": "us",
+    "test": "solid 5K, decode + IPC + BGRA + scale, alternating order, 3 warm-up pairs",
+    "runs": [
+      [
+        {
+          "combined5k": 0,
+          "n": 21,
+          "jsUs": 32670,
+          "decodePipeSwapUs": 72524,
+          "totalUs": 106623,
+          "p95Us": 142587
+        },
+        {
+          "combined5k": 1,
+          "n": 21,
+          "jsUs": 32169,
+          "decodePipeSwapUs": 61447,
+          "totalUs": 65787,
+          "p95Us": 129358
+        }
+      ],
+      [
+        {
+          "combined5k": 0,
+          "n": 21,
+          "jsUs": 32517,
+          "decodePipeSwapUs": 70759,
+          "totalUs": 104372,
+          "p95Us": 118253
+        },
+        {
+          "combined5k": 1,
+          "n": 21,
+          "jsUs": 33080,
+          "decodePipeSwapUs": 62154,
+          "totalUs": 67179,
+          "p95Us": 109078
+        }
+      ],
+      [
+        {
+          "combined5k": 0,
+          "n": 21,
+          "jsUs": 32112,
+          "decodePipeSwapUs": 70144,
+          "totalUs": 106553,
+          "p95Us": 127449
+        },
+        {
+          "combined5k": 1,
+          "n": 21,
+          "jsUs": 32620,
+          "decodePipeSwapUs": 62352,
+          "totalUs": 66564,
+          "p95Us": 130014
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "seconds": 900,
+  "frames": 35066,
+  "side": 8097,
+  "total": 43163,
+  "switches": 87,
+  "merged": 1403,
+  "late": 15,
+  "bytes": 628018099200,
+  "exited": 3,
+  "remaining": 0,
+  "samples": [
+    {
+      "width": 3840,
+      "fps": 14.97,
+      "earlyMiB": 167.2,
+      "lateMiB": 169.2,
+      "deltaMiB": 2,
+      "peakMiB": 232.8,
+      "resources": [
+        1
+      ],
+      "heldMiB": 64.6
+    },
+    {
+      "width": 1920,
+      "fps": 11.99,
+      "earlyMiB": 88.1,
+      "lateMiB": 75.1,
+      "deltaMiB": -13,
+      "peakMiB": 138.2,
+      "resources": [
+        1
+      ],
+      "heldMiB": 17.1
+    },
+    {
+      "width": 1920,
+      "fps": 11.99,
+      "earlyMiB": 72,
+      "lateMiB": 74.7,
+      "deltaMiB": 2.7,
+      "peakMiB": 106.4,
+      "resources": [
+        1
+      ],
+      "heldMiB": 17.1
+    }
+  ]
+}

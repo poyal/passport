@@ -1,0 +1,533 @@
+diff --git a/src/renderer/TerminalDisplay.tsx b/src/renderer/TerminalDisplay.tsx
+--- a/src/renderer/TerminalDisplay.tsx
++++ b/src/renderer/TerminalDisplay.tsx
+@@ -6,14 +6,20 @@ type Props = {
+   appearance: Appearance;
+   change: (value: Partial<Appearance>) => void;
+ };
+-export function TerminalDisplayFields({ appearance, change }: Props) {
++export function TerminalDisplayFields({
++  appearance,
++  change,
++  fontSizePending,
++}: Props & { fontSizePending?: boolean }) {
+   return (
+     <>
+       {" "}
+       <label>
+-        글자 크기 <span>{appearance.fontSize}px</span>
++        글자 크기{" "}
++        <span>{fontSizePending ? "—" : `${appearance.fontSize}px`}</span>
+         <input
+           aria-label="글자 크기"
++          aria-valuetext={fontSizePending ? "측정 대기 중" : undefined}
+           type="range"
+           min="8"
+           max="36"
+diff --git a/src/renderer/remote/Viewer.tsx b/src/renderer/remote/Viewer.tsx
+--- a/src/renderer/remote/Viewer.tsx
++++ b/src/renderer/remote/Viewer.tsx
+@@ -21,7 +21,7 @@ import type { Activity, TransferJob } from "../../shared/model";
+ import { Client } from "./client";
+ import { DiagnosticDialog } from "./DiagnosticDialog";
+ import { Panels } from "./Workspace";
+-import { manualFontSize, type FitMode } from "./fit";
++import { manualFontSize, type FitMode, type FitReport } from "./fit";
+ import { Files } from "./Files";
+ import { Notes, type NoteDraft, type SentNote } from "./Tools";
+ 
+@@ -47,11 +47,22 @@ const pages = [
+   "files",
+   "activity",
+ ];
++function fitHint(mode: FitMode, fallback = false) {
++  if (mode === "manual") return "모든 패널에 같은 글자 크기를 적용합니다.";
++  if (mode === "original")
++    return fallback
++      ? "이 패널은 원본 글자 크기를 받지 못해 전체 맞춤을 사용합니다."
++      : "패널마다 원본 글자 크기를 따릅니다. 화면보다 크면 스크롤하세요. 글자 크기를 바꾸면 수동으로 전환됩니다.";
++  return mode === "both"
++    ? "기본 줄 간격과 자간을 패널 너비에 맞춰 조절합니다. 글자 크기를 바꾸면 수동으로 전환됩니다."
++    : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다.";
++}
++
+ export function Viewer() {
+   const [showAppearance, setShowAppearance] = useState(false);
+   const [diagnose, setDiagnose] = useState(false);
+   const [fitMode, setFitMode] = useState<FitMode>("both");
+-  const [fittedSize, setFittedSize] = useState<number>();
++  const [fitReport, setFitReport] = useState<FitReport>();
+   const [appearance, setAppearance] = useState(() =>
+     appearanceSchema.parse({}),
+   );
+@@ -214,6 +225,7 @@ export function Viewer() {
+   }, []);
+   const tab = state?.tabs.find((t) => t.id === active),
+     selected = tab?.window || windowId;
++  const fitted = fitReport?.tab === active ? fitReport : undefined;
+   useEffect(() => {
+     if (tab)
+       void window.remotePassport
+@@ -542,7 +554,7 @@ export function Viewer() {
+                       <Panels
+                         appearance={appearance}
+                         fitMode={fitMode}
+-                        onFit={showAppearance ? setFittedSize : undefined}
++                        onFit={showAppearance ? setFitReport : undefined}
+                         changeAppearance={changeAppearance}
+                         client={client}
+                         tab={tab}
+@@ -580,7 +592,7 @@ export function Viewer() {
+                                   if (mode === "manual")
+                                     changeAppearance({
+                                       fontSize: manualFontSize(
+-                                        fittedSize ?? appearance.fontSize,
++                                        fitted?.size ?? appearance.fontSize,
+                                       ),
+                                     });
+                                   else setFitMode(mode);
+@@ -589,20 +601,18 @@ export function Viewer() {
+                                 <option value="both">전체 맞춤</option>
+                                 <option value="width">가로 맞춤</option>
+                                 <option value="height">세로 맞춤</option>
++                                <option value="original">원본 글자 크기</option>
+                                 <option value="manual">수동</option>
+                               </select>
+                             </label>
+                             <p className="hint">
+-                              {fitMode === "manual"
+-                                ? "모든 패널에 같은 글자 크기를 적용합니다."
+-                                : fitMode === "both"
+-                                  ? "기본 줄 간격과 자간을 패널 너비에 맞춰 조절합니다. 글자 크기를 바꾸면 수동으로 전환됩니다."
+-                                  : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다."}
++                              {fitHint(fitMode, fitted?.fallback)}
+                             </p>
+                             <TerminalDisplayFields
++                              fontSizePending={fitMode !== "manual" && !fitted}
+                               appearance={
+-                                fitMode !== "manual" && fittedSize !== undefined
+-                                  ? { ...appearance, fontSize: fittedSize }
++                                fitMode !== "manual" && fitted
++                                  ? { ...appearance, fontSize: fitted.size }
+                                   : appearance
+                               }
+                               change={changeAppearance}
+diff --git a/src/renderer/remote/Workspace.tsx b/src/renderer/remote/Workspace.tsx
+--- a/src/renderer/remote/Workspace.tsx
++++ b/src/renderer/remote/Workspace.tsx
+@@ -33,7 +33,11 @@ import {
+   sshPasteMessage,
+ } from "../../shared/paste";
+ import { getTheme } from "../../shared/themes";
+-import type { Appearance, Layout } from "../../shared/model";
++import {
++  appearanceFields,
++  type Appearance,
++  type Layout,
++} from "../../shared/model";
+ import type { RemoteWorkspace } from "../../shared/remote";
+ import { terminalReport } from "../../shared/remote";
+ import type { Client } from "./client";
+@@ -46,6 +50,7 @@ import {
+   manualFontSize,
+   watchAgentAlignment,
+   type FitMode,
++  type FitReport,
+ } from "./fit";
+ import { viewerTerminal, watchHistory } from "./history";
+ import { historyView, marginWheel } from "./history-view";
+@@ -59,7 +64,7 @@ type Props = {
+   busy: boolean;
+   appearance: Appearance;
+   fitMode: FitMode;
+-  onFit?: (size: number) => void;
++  onFit?: (report?: FitReport) => void;
+   changeAppearance: (update: Partial<Appearance>) => void;
+ };
+ export function Panels(props: Props) {
+@@ -344,6 +349,7 @@ function Panel({
+     )
+       term.focus();
+     let fit: (resizing?: boolean) => void = () => {};
++    let originalSize: number | undefined;
+     updateAppearance.current = (settings, mode, report) => {
+       const { theme, cursorBlink, cursorStyle, fontWeight } = settings;
+       term.options = {
+@@ -356,11 +362,15 @@ function Panel({
+       const measure = fitViewer(el, settings, mode);
+       fit = (resizing = false) => {
+         if (!receivedScreen) return;
+-        measure(term, range.hostHeight);
++        measure(term, range.hostHeight, originalSize);
+         range.fit(resizing);
+         hint?.refresh();
+         if (mode !== "manual")
+-          report?.(term.options.fontSize ?? settings.fontSize);
++          report?.({
++            tab: tab.id,
++            size: term.options.fontSize ?? settings.fontSize,
++            fallback: mode === "original" && originalSize === undefined,
++          });
+       };
+       fit();
+     };
+@@ -733,6 +743,7 @@ function Panel({
+       if (disposed || msg.id !== id) return;
+       switch (msg.kind) {
+         case "screen":
++          originalSize = appearanceFields.fontSize.safeParse(msg.fontSize).data;
+           requestedTop = false;
+           if (msg.readlineHints === true && !host && !hint)
+             hint = bindViewerHint(term, el, () =>
+@@ -768,6 +779,11 @@ function Panel({
+           history?.frame(msg);
+           break;
+         case "size":
++          originalSize = appearanceFields.fontSize.safeParse(msg.fontSize).data;
++          if (msg.cols === term.cols && msg.rows === term.rows) {
++            fit();
++            break;
++          }
+           hint?.clear();
+           history?.resize();
+           range.reset();
+@@ -890,11 +906,9 @@ function Panel({
+     host?.id,
+   ]);
+   useEffect(() => {
+-    updateAppearance.current?.(
+-      appearance,
+-      fitMode,
+-      active === id ? onFit : undefined,
+-    );
++    const report = active === id ? onFit : undefined;
++    updateAppearance.current?.(appearance, fitMode, report);
++    return () => report?.();
+   }, [
+     appearance,
+     fitMode,
+diff --git a/src/renderer/remote/diagnostics.ts b/src/renderer/remote/diagnostics.ts
+--- a/src/renderer/remote/diagnostics.ts
++++ b/src/renderer/remote/diagnostics.ts
+@@ -4,6 +4,18 @@ import type {
+ } from "../../shared/remote-diagnostics";
+ import { EventTimeline } from "../../shared/remote-events";
+ 
++// Format the cumulative WebRTC counters only. Diagnostic samples stay in KiB.
++export function trafficLabel(bytes: number) {
++  if (!Number.isFinite(bytes) || bytes < 0) return "—";
++  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
++  let unit = 0;
++  while (unit < units.length - 1 && Math.round(bytes * 10) / 10 >= 1024) {
++    bytes /= 1024;
++    unit++;
++  }
++  return Math.round(bytes * 10) / 10 + " " + units[unit];
++}
++
+ type Counters = Omit<DiagnosticSample, "agoSec">;
+ const bucket = () => Math.floor(Date.now() / 5000);
+ const limit = (n: number) => Math.min(1_000_000, Math.max(0, Math.round(n)));
+diff --git a/src/renderer/remote/fit.ts b/src/renderer/remote/fit.ts
+--- a/src/renderer/remote/fit.ts
++++ b/src/renderer/remote/fit.ts
+@@ -7,7 +7,9 @@ type Box = { width: number; height: number };
+ type Sizes = Map<number, Box>;
+ const measured = new WeakMap<Appearance, Map<string, Sizes>>();
+ 
+-export type FitMode = "both" | "width" | "height" | "manual";
++type AutoFit = "both" | "width" | "height";
++export type FitMode = AutoFit | "original" | "manual";
++export type FitReport = { tab: string; size: number; fallback: boolean };
+ 
+ // Only inspect the live grid, even while the viewer is reading scrollback.
+ // A multi-line editor can leave its cursor well above the status line.
+@@ -75,7 +77,7 @@ export function manualFontSize(current: number, direction: -1 | 0 | 1 = 0) {
+ }
+ 
+ export function fittedFontSize(
+-  mode: Exclude<FitMode, "manual">,
++  mode: AutoFit,
+   available: Box,
+   measure: (size: number) => Box,
+ ) {
+@@ -101,8 +103,10 @@ export function fittedFontSize(
+ export function fitViewer(
+   container: HTMLElement,
+   settings: Appearance,
+-  mode: FitMode,
++  requested: FitMode,
+ ) {
++  // Older hosts do not send a font size. Preserve full fit for those panes.
++  const mode = requested === "original" ? "both" : requested;
+   const { fontSize, letterSpacing, lineHeight } = settings;
+   // In the default full view, spend spare leading on larger glyphs before
+   // leaving a wide strip unused. Keep explicit spacing and zoom modes intact.
+@@ -123,7 +127,15 @@ export function fitViewer(
+   };
+   // xterm rounds each row to device pixels. Cache measured sizes so that
+   // continuous window resizing doesn't remeasure every possible font.
+-  return (term: Terminal, hostHeight?: () => number | undefined) => {
++  return (
++    term: Terminal,
++    hostHeight?: () => number | undefined,
++    originalSize?: number,
++  ) => {
++    if (requested === "original" && originalSize !== undefined) {
++      apply(term, originalSize, lineHeight, letterSpacing);
++      return;
++    }
+     if (mode === "manual") {
+       apply(term, fontSize);
+       return;
+diff --git a/src/renderer/remote/host.ts b/src/renderer/remote/host.ts
+--- a/src/renderer/remote/host.ts
++++ b/src/renderer/remote/host.ts
+@@ -1,5 +1,5 @@
+ import { api } from "../api";
+-import { terminals } from "../terminals";
++import { fitTerminalGrid, terminals } from "../terminals";
+ import type { RemoteMessage } from "../../shared/remote";
+ import { Link } from "./link";
+ import { remoteScreen, serveHistory } from "./screen";
+@@ -43,10 +43,14 @@ export function listenForSessions() {
+       void bridge
+         .request({ kind: "frame", id, stream, frame })
+         .catch(() => streams.get(stream)?.());
+-    if (!entry || !valid()) {
++    if (!entry?.fontReady || !valid()) {
+       post({ kind: "retry" });
+       return;
+     }
++    // A background tab can have been resized since its last visible layout.
++    // Fit before subscribing so the first snapshot already has the real grid.
++    entry.element.classList.add("orbit-watched");
++    fitTerminalGrid(entry);
+     let stopHints: (() => void) | undefined;
+     if (entry.hint)
+       hintControls.set(stream, (msg) => {
+@@ -109,19 +113,28 @@ export function listenForSessions() {
+           source.request(msg);
+       });
+     const buffer = entry.term.buffer.onBufferChange(() => source?.invalidate());
+-    const resize = entry.term.onResize(({ cols, rows }) => {
++    const sendSize = () => {
++      const { cols, rows, options } = entry.term;
++      emit({ kind: "size", cols, rows, fontSize: options.fontSize });
++    };
++    entry.element.addEventListener("passport-font-size", sendSize);
++    const resize = entry.term.onResize(() => {
+       source?.invalidate();
+-      emit({ kind: "size", cols, rows });
++      sendSize();
+     });
+     streams.set(stream, () => {
+       closed = true;
+       subscriptions.delete(emit);
+-      if (!subscriptions.size) outputs.delete(id);
++      if (!subscriptions.size) {
++        outputs.delete(id);
++        entry.element.classList.remove("orbit-watched");
++      }
+       if (!outputs.size) {
+         unsubscribe?.();
+         unsubscribe = undefined;
+       }
+       resize.dispose();
++      entry.element.removeEventListener("passport-font-size", sendSize);
+       buffer.dispose();
+       source?.cancel();
+       stopHints?.();
+@@ -154,6 +167,7 @@ export function listenForSessions() {
+         kind: "screen",
+         cols: entry.term.cols,
+         rows: entry.term.rows,
++        fontSize: entry.term.options.fontSize,
+         unicode: entry.unicodeWidth,
+         backspace: entry.backspace,
+         data,
+diff --git a/src/renderer/remote/link.ts b/src/renderer/remote/link.ts
+--- a/src/renderer/remote/link.ts
++++ b/src/renderer/remote/link.ts
+@@ -1,5 +1,5 @@
+ import { isLanAddress, type RemoteMessage } from "../../shared/remote";
+-import type { Diagnostics } from "./diagnostics";
++import { trafficLabel, type Diagnostics } from "./diagnostics";
+ import type { DisconnectTrigger } from "../../shared/remote-diagnostics";
+ import type { EventCode } from "../../shared/remote-events";
+ import { probeLabel, TransportProbes } from "./transport-probes";
+@@ -163,7 +163,7 @@ export class Link {
+           .join(" · "),
+         [
+           local.candidateType + " ↔ " + remote.candidateType,
+-          Math.ceil((pair.bytesReceived + pair.bytesSent) / 1024) + " KiB",
++          trafficLabel(pair.bytesReceived + pair.bytesSent),
+         ].join(" · "),
+       );
+     }
+diff --git a/src/renderer/styles.css b/src/renderer/styles.css
+--- a/src/renderer/styles.css
++++ b/src/renderer/styles.css
+@@ -444,6 +444,13 @@ small {
+ .view[hidden] {
+   display: none;
+ }
++/* Keep the real split layout measurable without selecting the tab. Only
++   mounted panes being measured or watched by Orbit need a background layout. */
++.view[hidden]:has(.terminal-surface:is(.measuring, .orbit-watched)) {
++  display: block;
++  visibility: hidden;
++  pointer-events: none;
++}
+ .app-status {
+   grid-area: status;
+   height: 24px;
+diff --git a/src/renderer/terminals.ts b/src/renderer/terminals.ts
+--- a/src/renderer/terminals.ts
++++ b/src/renderer/terminals.ts
+@@ -59,6 +59,7 @@ type Entry = {
+   serialize: SerializeAddon;
+   appearance?: Appearance;
+   appearanceKey?: string;
++  fontReady?: boolean;
+   highlights?: ReturnType<typeof highlightTerminal>;
+   backspace: "DEL" | "BS";
+   physicalKey?: string;
+@@ -575,6 +576,18 @@ export function setTerminalTransfer(ids: string[], active: boolean) {
+     new CustomEvent("passport-terminal-transfer", { detail: { ids, active } }),
+   );
+ }
++export function fitTerminalGrid(entry: Entry) {
++  const { element } = entry;
++  if (!element.isConnected || entry.hydrating || entry.transferring) return;
++  const hidden = !!element.closest(".view[hidden]");
++  if (hidden) element.classList.add("measuring");
++  try {
++    if (element.clientWidth > 50 && element.clientHeight > 50) entry.fit.fit();
++  } finally {
++    if (hidden) element.classList.remove("measuring");
++  }
++}
++
+ export function attachTerminal(
+   id: string,
+   container: HTMLElement,
+@@ -618,6 +631,7 @@ export function applyAppearance(id: string, a: Appearance) {
+   e.appearance = a;
+   if (e.appearanceKey === appearanceKey) return;
+   e.appearanceKey = appearanceKey;
++  e.fontReady = false;
+   e.term.options.theme = theme;
+   e.term.options.lineHeight = a.lineHeight;
+   e.term.options.letterSpacing = a.letterSpacing;
+@@ -634,14 +648,15 @@ export function applyAppearance(id: string, a: Appearance) {
+   }
+   const applyFont = (loadedFamily: string) => {
+     if (terminals.get(id) !== e || e.appearanceKey !== appearanceKey) return;
++    const { cols, rows } = e.term;
++    const changed = e.term.options.fontSize !== a.fontSize;
+     e.term.options.fontFamily = terminalFontFamily(loadedFamily);
+     e.term.options.fontSize = a.fontSize;
+-    if (
+-      !e.hydrating &&
+-      e.element.clientWidth > 50 &&
+-      e.element.clientHeight > 50
+-    )
+-      e.fit.fit();
++    e.fontReady = true;
++    fitTerminalGrid(e);
++    // A simultaneous layout change can leave the cell count unchanged.
++    if (changed && cols === e.term.cols && rows === e.term.rows)
++      e.element.dispatchEvent(new Event("passport-font-size"));
+     e.term.refresh(0, e.term.rows - 1);
+   };
+   void loadTerminalFont(family, a.fontWeight === "bold")
+diff --git a/tests/remote-fit.test.ts b/tests/remote-fit.test.ts
+--- a/tests/remote-fit.test.ts
++++ b/tests/remote-fit.test.ts
+@@ -17,6 +17,38 @@ import {
+ import { agentBoundary } from "../src/renderer/agent-history";
+ 
+ describe("Orbit terminal fitting", () => {
++  it("keeps each host pane's original size independent of the fit cache and manual zoom", () => {
++    const settings = appearanceSchema.parse({
++      fontSize: 17,
++      lineHeight: 1.4,
++      letterSpacing: 1,
++    });
++    const pane = { offsetWidth: 400, offsetHeight: 300 } as HTMLElement;
++    const fit = fitViewer(pane, settings, "original");
++    const first = viewerTerminal();
++    const second = viewerTerminal();
++    try {
++      fit(first, undefined, 12);
++      fit(second, undefined, 19);
++      expect(first.options.fontSize).toBe(12);
++      expect(second.options.fontSize).toBe(19);
++      expect(first.options.letterSpacing).toBe(1);
++      expect(first.options.lineHeight).toBe(1.4);
++      first.resize(132, 33);
++      fit(first, undefined, 12);
++      expect(first.options.fontSize).toBe(12);
++      fit(second, undefined, 15);
++      expect(second.options.fontSize).toBe(15);
++      fitViewer(pane, settings, "manual")(first, undefined, 12);
++      expect(first.options.fontSize).toBe(17);
++      expect(second.options.fontSize).toBe(15);
++      expect([first.cols, first.rows]).toEqual([132, 33]);
++    } finally {
++      first.dispose();
++      second.dispose();
++    }
++  });
++
+   it.each([1, 1.25, 1.5, 2])(
+     "fills a wide pane at %sx without clipping the footer or changing the host grid",
+     (dpr) => {
+@@ -53,6 +85,16 @@ describe("Orbit terminal fitting", () => {
+         const auto = fitViewer(pane, settings, "both");
+         auto(term);
+         const first = { ...options };
++        const original = fitViewer(pane, settings, "original");
++        original(term, undefined, 12);
++        expect(options).toEqual({
++          fontSize: 12,
++          lineHeight: 1.2,
++          letterSpacing: 0,
++        });
++        // An older host without a font size must fall back to full fit.
++        original(term);
++        expect(options).toEqual(first);
+         expect(element.offsetWidth).toBeGreaterThan(1140);
+         expect(element.offsetWidth).toBeLessThanOrEqual(1202);
+         expect(element.offsetHeight).toBeLessThanOrEqual(1051);
+diff --git a/tests/remote-frames.test.ts b/tests/remote-frames.test.ts
+--- a/tests/remote-frames.test.ts
++++ b/tests/remote-frames.test.ts
+@@ -11,7 +11,7 @@ import {
+ } from "../src/renderer/remote/frames";
+ import { RemoteInput, needsControl } from "../src/renderer/remote/input";
+ import { remoteScreen } from "../src/renderer/remote/screen";
+-import { Diagnostics } from "../src/renderer/remote/diagnostics";
++import { Diagnostics, trafficLabel } from "../src/renderer/remote/diagnostics";
+ import { diagnosticEvents, EventTimeline } from "../src/shared/remote-events";
+ import {
+   compatibleReport,
+@@ -588,3 +588,17 @@ it("sends a leading key immediately, preserves editing order and drops a revoked
+     vi.useRealTimers();
+   }
+ });
++
++it.each([
++  [0, "0 B"],
++  [1023, "1023 B"],
++  [1024, "1 KiB"],
++  [1536, "1.5 KiB"],
++  [1024 ** 2 - 1, "1 MiB"],
++  [40087 * 1024, "39.1 MiB"],
++  [1024 ** 3, "1 GiB"],
++  [2.5 * 1024 ** 4, "2.5 TiB"],
++  [Number.NaN, "—"],
++] as const)("formats %d cumulative link bytes as %s", (bytes, label) => {
++  expect(trafficLabel(bytes)).toBe(label);
++});

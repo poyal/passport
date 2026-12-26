@@ -1,0 +1,207 @@
+{
+  "fixture": "local-only",
+  "node": "v26.13.0",
+  "browserRun": "2026-12-25T23:57:51.1719397+09:00",
+  "auth": {
+    "fixture": "memory",
+    "baselineEmptyAccepted": true,
+    "baselineFragmentedReadPastBudget": true,
+    "guardedEmptyAccepted": false,
+    "guardedFragmentDeadlineMs": 26000,
+    "malformedOrOversizeFieldsRejected": 10,
+    "metadataCases": 16,
+    "syntheticRecordsIn": 4,
+    "syntheticRecordsOut": 2,
+    "networkConnections": 0,
+    "realCredentials": 0
+  },
+  "display": {
+    "header": "FreeRDP 3.35.0",
+    "transport": "mock",
+    "resizeEvents": 101,
+    "firstBurstSent": 1,
+    "confirmed": 2,
+    "timeout": true,
+    "sendFailure": true
+  },
+  "media": {
+    "engine": "159.0.4402.78",
+    "sizes": [
+      375,
+      768,
+      1366
+    ],
+    "noVNC": {
+      "type33": {
+        "events": [
+          "disconnect"
+        ],
+        "afterVersion": 0,
+        "closed": true
+      },
+      "type30": 30,
+      "complete": 30,
+      "blocked": true,
+      "keys": [
+        1,
+        0
+      ],
+      "events": [
+        "connect",
+        "disconnect"
+      ],
+      "closed": true
+    },
+    "softwareRequested": true,
+    "runs": [
+      {
+        "w": 1280,
+        "h": 720,
+        "codec": "avc1.42001f",
+        "count": 60,
+        "chunks": 60,
+        "bytes": 553016,
+        "encodeMs": 351,
+        "decodeAndReadbackMs": 207,
+        "firstReadbackMs": 6,
+        "ordered": true,
+        "gated": true,
+        "resetKeyIndex": 6,
+        "resumed": true,
+        "errors": [],
+        "scheduledPayloadPeakBytes": {
+          "10": 11714,
+          "100": 33623,
+          "1000": 288387
+        },
+        "scheduledReadbackMs": {
+          "p50": 6.8,
+          "p95": 18.1,
+          "max": 24.9
+        },
+        "over33ms": 0
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "codec": "avc1.420028",
+        "count": 60,
+        "chunks": 60,
+        "bytes": 1327636,
+        "encodeMs": 729,
+        "decodeAndReadbackMs": 439,
+        "firstReadbackMs": 10,
+        "ordered": true,
+        "gated": true,
+        "resetKeyIndex": 6,
+        "resumed": true,
+        "errors": [],
+        "scheduledPayloadPeakBytes": {
+          "10": 26704,
+          "100": 78382,
+          "1000": 679401
+        },
+        "scheduledReadbackMs": {
+          "p50": 10,
+          "p95": 23,
+          "max": 31.7
+        },
+        "over33ms": 0
+      },
+      {
+        "w": 3840,
+        "h": 2160,
+        "codec": "avc1.420033",
+        "count": 90,
+        "chunks": 90,
+        "bytes": 6232465,
+        "encodeMs": 3655,
+        "decodeAndReadbackMs": 2021,
+        "firstReadbackMs": 34,
+        "ordered": true,
+        "gated": true,
+        "resetKeyIndex": 6,
+        "resumed": true,
+        "errors": [],
+        "scheduledPayloadPeakBytes": {
+          "10": 84132,
+          "100": 244928,
+          "1000": 2117834
+        },
+        "scheduledReadbackMs": {
+          "p50": 24.7,
+          "p95": 33.9,
+          "max": 42.9
+        },
+        "over33ms": 5
+      }
+    ]
+  },
+  "adaptive": {
+    "source": "synthetic and repeated aggregate",
+    "ceilingMbps": 15,
+    "replaySample": {
+      "p95": 33.9,
+      "mbps": 16.942672,
+      "depth": 0
+    },
+    "replayTarget": 1080,
+    "scriptedTransitions": [
+      [
+        2,
+        1080
+      ],
+      [
+        10,
+        720
+      ],
+      [
+        25,
+        1080
+      ],
+      [
+        40,
+        2160
+      ]
+    ],
+    "alternatingSamples": 500,
+    "oscillations": 0,
+    "unconfirmedSwitches": 0
+  },
+  "broker": {
+    "refused": 59,
+    "cycles": 2000,
+    "transitions": 100000,
+    "queuedFrames": 1000,
+    "coalesced": 999,
+    "lastSequence": 1001,
+    "capBytes": 201326592,
+    "peakStagingBytes": 199065600,
+    "simulatedWorkerLoss": {
+      "before": 12,
+      "unaffected": 8
+    },
+    "logMax": 128,
+    "remaining": {
+      "bytes": 0,
+      "tabs": 0,
+      "groups": 0
+    }
+  },
+  "distributionSources": [
+    {
+      "name": "FreeRDP 3.35.0",
+      "archiveBytes": 8780376,
+      "sha256": "67FCD6A45D752FCCFECDF098089ADA262B448FD3BCEDE7DA9D38219CF3F72313",
+      "fileCount": 3357,
+      "unpackedBytes": 76831220.0
+    },
+    {
+      "name": "noVNC 1.7.0",
+      "archiveBytes": 155185,
+      "sha256": "32689F18D6ABE96BC6530828A6BD0B9AE33BDA07C083A6575ED255B5A8F2E903",
+      "fileCount": 66,
+      "unpackedBytes": 634905.0
+    }
+  ]
+}

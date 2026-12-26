@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Passport 원격 데스크톱 · 14~18차 독립 시험</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:#f3f6f8;color:#192c3a;font:16px/1.72 'Malgun Gothic','Apple SD Gothic Neo',sans-serif;word-break:keep-all;overflow-wrap:anywhere}main,header>div,nav{max-width:1008px;padding:0 24px;margin:auto}header{padding:34px 0 40px;background:#102c3c;color:#f6fbfd}header p{color:#c6dce6;max-width:740px;margin-bottom:0}small, .meta{font-size:13px;letter-spacing:.04em;color:#556b78}header .meta{color:#8ce4d4;font-weight:700}h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4.8vw,44px);line-height:1.25;margin:20px 0 14px;letter-spacing:-.05em}h2{font-size:24px;line-height:1.4;letter-spacing:-.04em;margin:6px 0 16px}h3{font-size:17px;margin:24px 0 6px}p+p,table+p{margin-top:12px}a{color:#036e74;text-decoration-thickness:1px;text-underline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:8px 24px;padding-top:22px;padding-bottom:6px}nav a{font-weight:bold;font-size:14px;text-decoration:none}section{background:white;margin:20px 0;padding:28px 32px;border-radius:14px;box-shadow:0 1px 3px #1e394011;border:1px solid #dfe6ec}.kicker{color:#007465;letter-spacing:.05em;font-weight:700;font-size:13px}.warn{background:#fff6dc;border-left:4px solid #d79a21;padding:14px 18px;margin:18px 0 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}.tile{border:1px solid #d1e1e4;padding:16px;border-radius:12px;background:#fff}.tile strong{display:block;font-size:28px;color:#0a625e;font-variant-numeric:tabular-nums;line-height:1.4}.tile span{font-size:14px;color:#445863}table{width:100%;border-collapse:collapse;margin:12px 0 18px;font-size:14px;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:10px 12px;vertical-align:top;border-bottom:1px solid #e3eaef}thead{background:#eff4f7;color:#385265}.number td:not(:first-child),.number th:not(:first-child){text-align:right}.wrap{overflow-x:auto}.wrap table{min-width:520px}details{margin-top:18px;border-top:1px solid #dce6ed;padding-top:12px}summary{cursor:pointer;color:#036e74;font-weight:bold}details p{margin-top:12px}ul,ol{padding-left:22px;margin:8px 0}li+li{margin-top:7px}.bar{display:grid;grid-template-columns:125px 1fr 92px;gap:10px;align-items:center;font-size:14px;margin:12px 0}.bar div{background:#edf2f5;border-radius:5px;overflow:hidden}.bar i{background:#567b94;display:block;height:17px}.bar.good i{background:#078777}.bar b{text-align:right;font-variant-numeric:tabular-nums}.sources{margin:16px 0 0;font-size:14px;color:#465968}.sources a{margin-right:12px}code{font-size:.93em;background:#f1f4f7;padding:2px 5px;border-radius:4px}footer{font-size:14px;color:#506977;padding:4px 0 45px}a:focus-visible,summary:focus-visible{outline:3px solid #c79000;outline-offset:3px}@media(max-width:670px){section{padding:20px 16px}.grid{grid-template-columns:1fr;gap:8px}.tile{padding:12px 18px}.tile strong{font-size:24px}main,header>div,nav{padding-left:14px;padding-right:14px}h2{font-size:21px}body{font-size:15px}td,th{padding:8px 6px}.bar{grid-template-columns:82px 1fr 73px;gap:6px;font-size:12px}}@media print{nav{display:none}header,body{background:white;color:#112c3d}header .meta,header p{color:#223c4e}section{break-inside:auto;box-shadow:none}tr,.grid,.bar{break-inside:avoid}}
+</style></head><body>
+<header><div><div class="meta">PASSPORT　 /　 HOST CONNECTIONS　·　2026.12.24</div>
+<h1>원격 데스크톱 직결 시험</h1>
+<p>14~18차　·　Windows 로컬 격리 환경　·　제품 편입 보류</p>
+<p>합성 VNC 화면에서 4K 문서 복원과 다중 연결을 검증했습니다. 실제 Mac 계정 인증과 Windows Pro의 시스템 중지 문제는 남아 있습니다.</p>
+</div></header>
+<nav aria-label="시험 목차"><a href="#account">계정</a><a href="#auth">14 인증</a><a href="#network">15 복구</a><a href="#display">16 화질과 지연</a><a href="#workers">17 동시 연결</a><a href="#app">18 통합 설계</a><a href="#next">다음 검증</a></nav>
+<main>
+<div class="grid">
+<div class="tile"><strong>2.22 → 1.06초</strong><span>4K 합성 문서 무손실 복원</span></div>
+<div class="tile"><strong>2,000회</strong><span>두 조건에서 각각 1,000회 개폐</span></div>
+<div class="tile"><strong>12 → 8 → 12</strong><span>워커 한 개 강제 종료와 대체 연결</span></div>
+</div>
+<section id="account"><div class="kicker">시험 범위와 계정</div><h2>지금 필요한 계정 입력은 없습니다</h2>
+<p>시험 서버는 127.0.0.1에서만 열었습니다. 계정 입력 창을 사용하지 않았고 실제 화면·암호·인증서 파일을 수집하지 않았습니다. 사용자 기기, Windows Pro, Mac mini, 안내 서버에 접속하지 않았습니다. 공개 구현과 문서는 읽기 전용으로 대조했습니다.</p>
+<table><thead><tr><th>다음 실기기 시험</th><th>대상에서 허용한 계정</th></tr></thead><tbody>
+<tr><td>Windows → Mac</td><td>Mac의 로컬 사용자 짧은 이름과 그 Mac 로그인 암호를 사용합니다. 화면 공유 또는 원격 관리의 관찰·제어 허용 여부를 먼저 확인합니다. <a href="https://support.apple.com/guide/remote-desktop/set-access-privileges-apdfab787da/mac">Apple 권한 안내</a></td></tr>
+<tr><td>Mac → Windows Pro</td><td>이전에 Windows 보안 창에서 접속에 성공한 Microsoft 계정과 해당 계정 암호를 사용합니다. SSH 이름이나 Windows Hello PIN으로 계정 종류를 추정하지 않습니다. <a href="https://learn.microsoft.com/windows-server/remote/remote-desktop-services/clients/windows">Microsoft 계정 입력 안내</a></td></tr>
+</tbody></table><p class="warn">이전 실기기 시험에서 Windows Pro가 시스템 중지 오류로 재부팅됐습니다. 자동 접속과 재현은 중단 상태입니다. 암호는 채팅과 보고서에 넣지 않습니다.</p></section>
+<section id="auth"><div class="kicker">14　/　MAC 인증</div><h2>계정 인증 거절과 콘솔 권한 거절을 구분했습니다</h2>
+<p><a href="../cross.html">13차 실기기 기록</a>에서는 두 번 모두 Mac이 세션 키 처리를 완료했고 계정 인증이 거절됐습니다. 이후 단계인 콘솔 권한과 전체 화면 암호화는 실기기에서 확인되지 않았습니다. 현재 기록만으로 잘못된 암호, 계정 정책, 구현 호환성 중 하나를 원인으로 단정하기 어렵습니다.</p>
+<ul><li>기존 C# 시험 도구와 <a href="https://github.com/peetinc/noVNC-ARD/blob/d699293635083c9e0c30c8f9480993865653772a/ard/ard-patch.js#L2125-L2199">noVNC-ARD 비교 코드</a>에서 type 33 계정 필드의 순서, 바이트 길이, UTF-8 및 종료 문자 처리를 대조했습니다. 공개 구현은 긴 입력을 잘라 쓰지만 시험 도구는 허용 길이를 넘기면 중단합니다.</li>
+<li>기존 가상 자격 증명 왕복 5건과 암호화된 모의 제어·화면 응답 시험을 다시 통과했습니다. 가상 정보는 계정 확인 후 폐기합니다.</li>
+<li>추가 13건에서는 인증 거절, 응답 중단, 다른 사용자 콘솔, 관찰만 허용, 제어 거부, 정상 선택과 암호화 전환 실패 등을 구분했습니다. 제어 응답 확인 전 화면 요청은 0건입니다.</li></ul>
+<p class="sources"><a href="fixtures.json">결과</a><a href="auth.ps1">가상 응답 시험</a><a href="../client-checks/DisplayProbe.cs">기존 진단 코드</a></p></section>
+<section id="network"><div class="kicker">15　/　연결과 복구</div><h2>25개 연결 조건과 10개 전송 중단 조건</h2>
+<table><thead><tr><th>시험</th><th>확인한 범위</th></tr></thead><tbody>
+<tr><td>RDP 11건</td><td>직접 만든 로컬 시험 서버에서 <a href="https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/db98be23-733a-4fd2-b086-002cd2ba02e5">X.224 보안 협상</a>과 TLS, 인증서 이름·지문 불일치, NLA 미선택 거부, 응답 중단, 취소·재연결을 확인했습니다. CredSSP 자격 증명을 보내기 전에 종료했습니다.</td></tr>
+<tr><td>VNC 14건</td><td>RFB 3.8·<a href="https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst">VeNCrypt</a>의 가상 서버 인증과 정상 시 화면·키·포인터 왕복, 모의 거절, 첫 화면 미수신, 잘린 화면과 시간 초과를 확인했습니다. 격리 서버의 X509None에는 사용자 로그인이 없습니다.</td></tr>
+</tbody></table>
+<div class="wrap"><table class="number"><thead><tr><th>보류한 방향</th><th>1초</th><th>3초</th><th>5초</th><th>10초</th><th>20초</th></tr></thead><tbody><tr><td>서버 → 화면</td><td>유지</td><td>유지</td><td>유지</td><td>유지</td><td>새 연결</td></tr><tr><td>클라이언트 → 갱신 요청</td><td>유지</td><td>유지</td><td>유지</td><td>유지</td><td>새 연결</td></tr></tbody></table></div>
+<p>장애를 이미 감지했다고 가정해 VNC 애플리케이션 데이터를 보류했습니다. 12초 제한은 이번 시험에서 정한 값입니다. 중단 중 합성 입력은 건당 1개씩 폐기했고 복구 후 새 입력만 한 번 받았습니다. 실제 Wi-Fi 단절과 RDP 세션 복귀는 별도입니다.</p>
+<p class="sources"><a href="connections.json">연결별 결과</a><a href="outage.json">중단 시간별 결과</a><a href="wire.cjs">시험 전송 코드</a></p></section><section id="display"><div class="kicker">16　/　화면 갱신과 입력</div><h2>정지한 4K 문서는 무손실 압축의 효과가 컸습니다</h2>
+<p>전체 갱신이 연속 두 번 500ms를 넘으면 해상도를 낮추고, 움직임이 멎은 후 650ms를 기다려 원본 크기를 요청했습니다. 서버가 크기 변경을 승인한 뒤 실제 전송 크기를 확인했습니다. 변경을 거부하는 경우 기존 크기를 유지했습니다.</p>
+<h3>4K 복원 소요 시간 · 대기와 해상도 협상 포함</h3>
+<div class="bar"><span>Raw</span><div><i style="width:100%"></i></div><b>2,224ms</b></div>
+<div class="bar good"><span>ZRLE</span><div><i style="width:47.63%"></i></div><b>1,060ms</b></div>
+<p>같은 합성 문서 한 장의 <a href="https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.6">ZRLE</a> 전송량은 917,238바이트로, Raw 33,177,616바이트보다 약 97.2% 줄었습니다. 전체 24개 화면에서 비교한 화소가 모두 일치했습니다. 반복이 많은 단순 도형 하나로 측정한 결과여서 사진·영상에서도 같은 압축률을 기대할 수는 없습니다.</p>
+<div class="wrap"><table class="number"><thead><tr><th>합성 작업</th><th>프레임당 바이트</th><th>메모리 반영 시간</th></tr></thead><tbody>
+<tr><td>FHD 전체 변화 · 로컬</td><td>8,294,416</td><td>28.98~36.35ms</td></tr>
+<tr><td>4K 전체 변화 · 로컬</td><td>33,177,616</td><td>112.65~130.51ms</td></tr>
+<tr><td>4K 64줄 스크롤 · CopyRect</td><td>983,072</td><td>6.27~10.57ms</td></tr>
+<tr><td>4K 전체 변화 · 제한 모형</td><td>33,177,616</td><td>1,506.36~1,506.69ms</td></tr>
+<tr><td>720p 전체 변화 · 제한 모형</td><td>3,686,416</td><td>300.28~316.43ms</td></tr>
+</tbody></table></div>
+<p>제한 모형은 초당 24MiB에 맞춘 송신 일정과 기본 95ms 지연, 1MiB 이후 45ms 보류를 사용했습니다. 숨겨진 탭의 갱신 요청 60개를 멈추고 밀린 요청 100개 중 최신 1개를 남기는 정책도 확인했습니다.</p>
+<h3>먼저 전송하는 영역에 따른 키 입력 결과 대기 시간</h3>
+<p>전체 화면을 보내는 동안에도 키는 서버에 먼저 도착했습니다. 이어지는 화면 갱신은 앞선 사각형 수신을 끝낼 때까지 기다려야 했습니다.</p>
+<div class="wrap"><table class="number"><thead><tr><th>전송 줄 수</th><th>보류 없음</th><th>0.2% 보류 모형</th><th>모형에서 키 도착</th><th>4K 전체 요청 수</th></tr></thead><tbody>
+<tr><td>2,160</td><td>1,368ms</td><td>1,449ms</td><td>64ms</td><td>1</td></tr>
+<tr><td>256</td><td>213ms</td><td>267ms</td><td>50ms</td><td>9</td></tr>
+<tr><td>64</td><td>100ms</td><td>183ms</td><td>50ms</td><td>34</td></tr>
+</tbody></table></div>
+<p>입력 중에는 포인터·커서 근처를 먼저 갱신하고 나머지 영역을 이어서 요청하는 방식을 다음 시험 후보로 둡니다. 64줄 결과는 작은 영역의 응답 시간입니다. 한 화면을 완성하려면 요청이 34번 필요합니다. 같은 방식이 RDP에도 적용되는지는 확인되지 않았습니다.</p>
+<details><summary>측정 단위와 한계</summary><p>각 행은 조건별 한 번의 시험입니다. 1,460바이트 단위에서 고정 시드로 0.2%를 선택해 순서대로 받을 수 있는 시각을 한 왕복 시간만큼 늦췄습니다. 운영체제 TCP 패킷을 실제로 폐기하지 않았습니다. 입력 반영은 키를 보낸 시점부터 해당 결과 화소를 받은 시점까지입니다. GPU 표시와 실제 모니터 반응은 제외했습니다.</p><p>4K 제한 모형의 Raw 수신 최대치는 10ms에 671,744바이트, 100ms에 2,949,120바이트, 1초에 25,559,040바이트였습니다. 클라이언트가 읽은 애플리케이션 데이터이며 인터넷 회선 단위의 송신량 제한을 보장하지 않습니다. 화면 시험 프로세스의 최대 RSS는 350.89MiB였습니다. 송수신과 화소 검증이 같은 프로세스에 포함됩니다.</p></details>
+<p class="sources"><a href="pixels.json">프레임별 측정</a><a href="pressure.json">입력 지연 측정</a><a href="pixels.cjs">화소 검증 코드</a></p></section>
+<section id="workers"><div class="kicker">17　/　동시 연결과 장애 격리</div><h2>워커를 공유하면 메모리가 줄고 장애 범위가 커집니다</h2>
+<p>조건마다 연결 1,000개를 열고 닫은 뒤 다시 12개를 열어 5분간 유지했습니다. 256 × 144 합성 화면을 탭당 약 100ms 간격으로 갱신했습니다. 같은 시간에 별도 루프백 SSH 에코와 메모리 SFTP 파일 정보 조회를 반복했습니다.</p>
+<h3>워커 RSS 합계 중앙값 · 조건별 60회 표본</h3>
+<div class="bar"><span>탭당 1개</span><div><i style="width:100%"></i></div><b>653MiB</b></div>
+<div class="bar good"><span>4개 탭 공유</span><div><i style="width:28.98%"></i></div><b>189MiB</b></div>
+<div class="wrap"><table class="number"><thead><tr><th>항목</th><th>12개 프로세스</th><th>3개 프로세스</th></tr></thead><tbody>
+<tr><td>화면 연결 / 확인 프레임</td><td>1,012 / 37,016</td><td>1,012 / 37,021</td></tr>
+<tr><td>첫 화면 P95</td><td>42.75ms</td><td>34.78ms</td></tr>
+<tr><td>SSH 왕복 P95 · 전 → 부하 중</td><td>0.69 → 3.04ms</td><td>1.32 → 2.87ms</td></tr>
+<tr><td>SFTP 왕복 P95 · 전 → 부하 중</td><td>0.67 → 3.03ms</td><td>1.13 → 2.86ms</td></tr>
+<tr><td>워커 RSS · 첫 표본 → 마지막</td><td>634.17 → 673.86MiB</td><td>189.93 → 173.00MiB</td></tr>
+<tr><td>개폐 중 서버 소켓 최대</td><td>21</td><td>12</td></tr>
+<tr><td>정상 종료 워커 / 잔류 화면 소켓</td><td>12 / 0</td><td>3 / 0</td></tr></tbody></table></div>
+<p>첫 준비 실행에서 큰 TLS 메시지의 일부만 도착했을 때 읽기 이벤트가 반복되어 CPU가 높아졌습니다. 이를 중단하고 도착한 조각부터 소비하도록 수정한 뒤 위의 두 시험을 진행했습니다. 두 번째 조건은 소켓 종료를 확인한 후 다음 연결을 시작하도록 변경했습니다. 워커 배치와 소켓 정리 방식이 함께 달라진 점을 감안해야 합니다.</p>
+<p>부하 중 왕복은 각각 2,894회와 2,890회입니다. RSS 합계는 공유 페이지를 중복 계산할 수 있습니다. 5분 표본과 소켓 정리는 장시간 누수 판정에 충분하지 않습니다. 실제 Passport 탭과 대용량 SFTP 파일 전송, 4K 12개 동시 처리는 시험 범위 밖입니다.</p>
+<h3>강제 종료 실험</h3>
+<p>3개 워커 중 하나를 종료하자 해당 워커의 4개 연결이 함께 끊겼습니다. 나머지 8개는 동일한 소켓으로 계속 응답했습니다. 새 워커에 새 연결 4개를 만든 뒤 12개 모두 화면 갱신을 확인했고, 마지막에 워커 4개 모두 종료됐습니다. 실제 사용자 계정 자동 재로그인은 하지 않았습니다.</p>
+<p>제품에서는 연결 종료 확인을 우선 적용하고, 워커 공유는 한 번에 여러 탭이 끊겨도 되는지 검토한 뒤 선택하는 편이 안전합니다. 기존 창 수명 시험 11종도 재실행해 포커스 해제, 새 탭으로의 이전 입력 차단, 디코딩 도중 취소와 프로세스 17개 종료를 확인했습니다.</p>
+<p class="sources"><a href="load-300.json">탭별 워커 측정</a><a href="load-300-group.json">공유 워커 측정</a><a href="isolation.json">강제 종료 기록</a><a href="fixtures.json">수명 검사</a></p></section><section id="app"><div class="kicker">18　/　제품 통합 검토</div><h2>연결 종류와 창 소유권을 인증정보 조회 전에 검사해야 합니다</h2>
+<p>기존 공유 모델과 인증 선택 함수를 디스크 캐시 없이 불러 기존 프로토콜 4종의 저장·복원과 인증 상속을 확인했습니다. 현재 모델은 RDP와 VNC 등록을 거부합니다. 아래 위험은 새 프로토콜을 추가할 때 생길 수 있는 문제입니다.</p>
+<ol>
+<li><code>shared/model.ts:123</code>과 <code>renderer/Hosts.tsx:142</code>에서 지원 프로토콜과 기본 포트를 함께 확장합니다. 3389와 5900을 기본값으로 두고 사용자 지정 포트도 검증합니다. VNC의 계정 요구 여부는 서버의 인증 방식에 따라 결정합니다.</li>
+<li><code>renderer/App.tsx:604</code>는 SSH 이외의 호스트를 파일 화면으로 엽니다. <code>main/files.ts:396</code>은 SFTP 외의 연결을 FTP 계열로 처리합니다. 명시적 허용 목록을 두고 화면 호스트의 진입을 막아야 합니다.</li>
+<li><code>main/index.ts:1459, 1908</code>에서 인증정보를 읽기 전 요청·호스트 프로토콜·창 소유권을 검증합니다. <code>shared/advanced.ts:39</code>의 SSH·파일 인증정보가 화면 계정으로 자동 상속되지 않게 분리합니다.</li>
+<li><code>main/remote/workspace.ts:96</code>의 Orbit 호스트 목록과 원격 요청에서 화면 호스트를 제외합니다. 인증 대상이 바뀌면 이전 승인과 저장된 신뢰를 그대로 사용하지 않습니다.</li>
+</ol>
+<p>기존 모델 2개 조건과 독립 설계 예시 8개 조건을 검사했습니다. 예시에서는 잘못된 요청의 인증정보 조회 0건, 정상 요청 1건을 확인했습니다. 배율 6종에서 좌표 252개와 여백, 화면 바깥, 음수 원점, 한글 조합 취소·중복 방지, 보조키와 포인터 해제, 새 프레임 이전의 입력 차단을 검사했습니다. 가상 이벤트와 수식 확인이므로 운영체제 IME·Retina·실제 다중 모니터·GPU 디코더 전환 검증은 남았습니다.</p>
+<h3>클라이언트 후보</h3>
+<table><thead><tr><th>후보</th><th>선정 근거와 남은 조건</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/FreeRDP/FreeRDP">FreeRDP</a></td><td>RDP 우선 후보입니다. Apache-2.0이며 기존 Mac 독립 시험과 연결할 수 있습니다. 빌드 종속성과 재배포 고지 확인이 필요합니다. <a href="../mac-rdp/session.c">기존 시험 설정</a>은 소프트웨어 GDI를 사용하고 동적 해상도와 H.264를 비활성화합니다. 이 설정으로 하드웨어 가속을 판정할 수 없습니다.</td></tr>
+<tr><td><a href="https://github.com/novnc/noVNC">noVNC</a> · <a href="https://github.com/peetinc/noVNC-ARD">ARD 확장</a></td><td>브라우저 표시와 Apple 방식 비교 후보입니다. 본체는 주로 MPL-2.0입니다. <a href="https://github.com/novnc/noVNC/blob/master/docs/API.md">공개 API</a>에 맞는 전송 계층을 앱 내부에 두고 외부 프록시 없이 직접 TCP에 연결할 수 있는지 확인해야 합니다. Apple 전체 세션의 암호화와 인증 호환성은 미확정입니다.</td></tr>
+<tr><td><a href="https://github.com/LibVNC/libvncserver#licensing">LibVNCClient</a></td><td>네이티브 VNC 후보입니다. 프로젝트가 안내하는 GPL 조건과 Passport의 배포 방식, 링크 방식의 적합성을 별도로 검토하기 전까지 선정은 보류합니다.</td></tr>
+</tbody></table>
+<p class="sources"><a href="contract.json">검사 목록 및 코드 위치</a><a href="contract.cjs">정책 예시</a></p></section>
+<section id="next"><div class="kicker">다음 검증</div><h2>실기기 검증과 제품 편입은 분리합니다</h2>
+<ul><li>Mac에서 현재 활성 서비스와 계정의 관찰·제어 권한을 확인한 뒤 사용자 입회하에 로그인, 전체 세션 암호화 확인과 잠금 복귀를 검사합니다.</li>
+<li>Windows Pro는 <a href="../diagnosis.html">중지 오류의 재발 위험</a>이 남습니다. 작업 저장과 재시험 범위를 확인하기 전에는 재현이나 자동 접속을 진행하지 않습니다.</li>
+<li>일반 RDP 서버와의 실제 NLA 로그인, 하드웨어 가속, 4K 고속 변화, 실제 회선 손실·순간 전송량·Wi-Fi 전환과 절전 복귀는 미검증입니다.</li>
+<li>편입 승인 뒤 양쪽 OS의 Passport 일반 탭에서 등록·인증·키보드·파일 병행·장시간 안정성을 다시 확인합니다. Orbit, 안내 서버, SSH 터널과 자동 중계를 사용하지 않는 직결 원칙을 유지합니다.</li></ul>
+</section>
+<footer><a href="README.md">실행 절차와 재현 범위</a>　·　<a href="../cross.html">13차 보고서</a>　·　<a href="../../passport/PLAN.MD">기존 계획서</a>　·　<a href="#account">계정 안내로 이동</a></footer>
+</main></body></html>

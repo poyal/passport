@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-21 KST",
+  "status": "HOLD. Real RDP testing stopped after a Windows Pro system crash. No RDP reconnect after the failure.",
+  "scope": "Standalone clients over LAN. No change to Passport, no Windows App install, no host service/driver/policy change. SSH for test management and read-only incident triage. Times below are UTC according to each machine. Clocks were not synchronized; use ordering and within-machine intervals.",
+  "windowsTrial": {
+    "stage": 10,
+    "from": "Windows 11 Home",
+    "to": "Windows 11 Pro",
+    "client": "Signed Microsoft RDP ActiveX control in an isolated test window. Credential saving, clipboard, drives and automatic reconnect disabled.",
+    "credentials": "User interactive Windows Security prompts. Preset local login failed. Account source was MicrosoftAccount. Removing the preset and user selecting the account led to two successful logins. One reconnect prompt was cancelled before the successful reconnect.",
+    "failureSample": {
+      "matchedBadPasswordEvents": 6,
+      "subStatus": "0xC000006A",
+      "lockedAtCheck": false
+    },
+    "signals": {
+      "informationWindow": {
+        "rdpSession": true,
+        "tcp": 1,
+        "desktop": true,
+        "winver": true,
+        "uac": false,
+        "lockUI": false
+      },
+      "uac": {
+        "rdpSession": true,
+        "tcp": 1,
+        "desktop": true,
+        "winver": true,
+        "uac": true,
+        "lockUI": false
+      },
+      "afterCancel": {
+        "rdpSession": true,
+        "tcp": 1,
+        "desktop": true,
+        "winver": true,
+        "uac": false,
+        "lockUI": false
+      },
+      "lock": {
+        "rdpSession": true,
+        "tcp": 1,
+        "desktop": true,
+        "winver": false,
+        "uac": false,
+        "lockUI": true
+      },
+      "resumed": {
+        "rdpSession": true,
+        "tcp": 1,
+        "desktop": true,
+        "winver": false,
+        "uac": false,
+        "lockUI": false
+      }
+    },
+    "userObserved": [
+      "Windows info dialog visible after pointer and keyboard input",
+      "UAC No clicked; consent process ended. No elevation performed.",
+      "User indicated lock; LogonUI seen. No dedicated 4800/4801 audit records found in the query.",
+      "Remote Start menu opened via RDP SendRemoteAction after client reconnection"
+    ],
+    "connectionEvents": [
+      {
+        "id": 24,
+        "session": 1,
+        "hostClock": "13:48:00"
+      },
+      {
+        "id": 25,
+        "session": 1,
+        "hostClock": "13:47:00"
+      },
+      {
+        "id": 24,
+        "session": 1,
+        "hostClock": "13:45:19"
+      },
+      {
+        "id": 25,
+        "session": 1,
+        "hostClock": "13:39:32"
+      }
+    ],
+    "hostRdpAfterClose": 0,
+    "clientEvents": [
+      "13:34:39.914 READY 1184x732 OFFLINE",
+      "13:34:39.921 CLOSED",
+      "13:35:16.284 READY 1184x732 LIVE",
+      "13:36:21.110 DISCONNECT 1 EXT 0",
+      "13:36:21.114 CLOSED",
+      "13:37:42.906 CHOOSE_ACCOUNT READY 1184x732 LIVE",
+      "13:38:06.032 CONNECTED",
+      "13:38:06.963 LOGIN_COMPLETE",
+      "13:43:52.823 CLOSED",
+      "13:44:36.555 CHOOSE_ACCOUNT READY 1136x700 LIVE",
+      "13:44:50.520 DISCONNECT 1 EXT 0",
+      "13:44:50.531 CLOSED",
+      "13:45:08.731 CHOOSE_ACCOUNT READY 1136x700 LIVE",
+      "13:45:33.365 CONNECTED",
+      "13:45:34.128 LOGIN_COMPLETE",
+      "13:45:40.104 RDP_START_SENT",
+      "13:46:33.916 CLOSED"
+    ]
+  },
+  "macTrial": {
+    "stage": 11,
+    "from": "macOS 27.3 arm64 Mac mini",
+    "to": "Windows 11 Pro",
+    "client": "Temporary Cocoa window with FreeRDP 3.35.0 and WinPR. GDI, 1152 x 720, no GFX/H.264, NLA only. User-entered credentials sent by FreeRDP only after name, validity and SHA-256 certificate checks. No credential storage or desktop recording.",
+    "build": {
+      "source": "https://pub.freerdp.com/releases/freerdp-3.35.0.tar.xz",
+      "archiveSha256": "67fcd6a45d752fccfecdf098089ada262b448fd3bcede7da9d38219cf3f72313",
+      "clientSha256": "a9e21b11b5eb578a75243bad7268a27a9af9b67dbacf06fa0a487c012627611d"
+    },
+    "prechecks": "Default name check initially rejected CN-only certificate. Matching verified CN, validity and exact certificate pin succeeded. Wrong pin was refused before auth.",
+    "actual": [
+      "WINDOW_READY",
+      "CONNECT",
+      "CN=1",
+      "CERT 1",
+      "AUTH_REQUEST pin=1 nla=1",
+      "POST_CONNECT",
+      "CONNECTED",
+      "SUMMARY connect=1 frames=0 keys=0 clicks=0"
+    ],
+    "result": "Client connection callback observed, no paint completed. No successful desktop login claimed. The host did not retain a matching recent Mac 1149 or session event in the checked window.",
+    "paintCallbacks": 0,
+    "keysSent": 0,
+    "mouseClicksSent": 0
+  },
+  "incident": {
+    "stopCode": "0x00000119",
+    "name": "VIDEO_SCHEDULER_INTERNAL_ERROR",
+    "parameter1": "0xc000",
+    "serverBootClockUTC": "2026-12-21 13:57:24",
+    "system": [
+      {
+        "t": "13:57:32",
+        "id": 1001,
+        "source": "Microsoft-Windows-WER-SystemErrorReporting",
+        "bugcheck": "0x00000119"
+      },
+      {
+        "t": "13:57:26",
+        "id": 41,
+        "source": "Microsoft-Windows-Kernel-Power",
+        "bugcheck": "0x00000119"
+      },
+      {
+        "t": "13:57:33",
+        "id": 6005,
+        "source": "EventLog",
+        "bugcheck": null
+      },
+      {
+        "t": "13:57:33",
+        "id": 6008,
+        "source": "EventLog",
+        "bugcheck": null
+      },
+      {
+        "t": "13:57:24",
+        "id": 12,
+        "source": "Microsoft-Windows-Kernel-General",
+        "bugcheck": null
+      }
+    ],
+    "werCodeConfirmed": true,
+    "recentKernelPower41Count": 1,
+    "displayDevices": [
+      {
+        "model": "NVIDIA GeForce RTX 4070 Ti",
+        "driver": "32.0.16.2147",
+        "driverDate": "2026-11-28"
+      },
+      {
+        "model": "DisplayLink USB Device",
+        "driver": "11.5.6380.0",
+        "driverDate": "2024-12-18"
+      },
+      {
+        "model": "DisplayLink USB Device",
+        "driver": "11.5.6380.0",
+        "driverDate": "2024-12-18"
+      }
+    ],
+    "recentDisplayWarningsInQuery": [],
+    "reportedDriverModules": [],
+    "dump": [
+      {
+        "Name": "122126-8593-01.dmp",
+        "Length": 4648207
+      }
+    ],
+    "dumpPolicy": "Original left on Windows Pro; no contents read or copied.",
+    "cause": "Unresolved. Timing does not identify a faulting module or prove which software caused the failure.",
+    "lastReadOnlyCheck": {
+      "ssh": true,
+      "uptimeSeconds": 178,
+      "newCriticalEventIdsAfterFirst12s": [],
+      "establishedRdpConnections": 0
+    }
+  },
+  "cleanup": {
+    "windowsTrialFolderRemoved": true,
+    "temporaryHostPins": 0,
+    "windowsTestClientsClosed": true,
+    "temporaryOnScreenKeyboardClosed": true,
+    "macTrialFolderRemoved": true,
+    "macTrialProcesses": 0,
+    "macRdpSockets": 0
+  },
+  "remaining": [
+    "Offline dump diagnosis",
+    "Mac client interactive session and first frame",
+    "Windows to Mac full-session encryption and controls",
+    "Product integration deferred"
+  ]
+}

@@ -1,0 +1,717 @@
+{
+  "cases": [
+    {
+      "name": "direct",
+      "options": {
+        "rounds": 24
+      },
+      "latency": {
+        "median": 0.289,
+        "p95": 0.399,
+        "max": 0.405
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 24,
+      "echoes": 24,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 24,
+      "up": 24,
+      "unicodeDown": 24,
+      "unicodeUp": 24,
+      "moves": 24,
+      "press": 24,
+      "release": 24,
+      "activated": 1,
+      "timings": [
+        0.405,
+        0.336,
+        0.399,
+        0.372,
+        0.342,
+        0.274,
+        0.347,
+        0.26,
+        0.259,
+        0.259,
+        0.27,
+        0.259,
+        0.244,
+        0.258,
+        0.297,
+        0.271,
+        0.265,
+        0.276,
+        0.322,
+        0.317,
+        0.342,
+        0.368,
+        0.289,
+        0.296
+      ]
+    },
+    {
+      "name": "gapThenFilled",
+      "options": {
+        "mode": 4
+      },
+      "latency": {
+        "median": 0.275,
+        "p95": 0.318,
+        "max": 0.318
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 6,
+      "echoes": 6,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 60,
+      "down": 6,
+      "up": 6,
+      "unicodeDown": 6,
+      "unicodeUp": 6,
+      "moves": 6,
+      "press": 6,
+      "release": 6,
+      "activated": 1,
+      "timings": [
+        0.318,
+        0.275,
+        0.269,
+        0.282,
+        0.282,
+        0.274
+      ]
+    },
+    {
+      "name": "silent",
+      "options": {
+        "mode": 1
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 0,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": []
+    },
+    {
+      "name": "partial",
+      "options": {
+        "mode": 2
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 1,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": []
+    },
+    {
+      "name": "interiorGap",
+      "options": {
+        "mode": 3
+      },
+      "latency": null,
+      "result": 20,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 1,
+      "stripes": 58,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 1,
+      "timings": []
+    },
+    {
+      "name": "wrongPin",
+      "options": {
+        "cert": "other"
+      },
+      "latency": null,
+      "result": 22,
+      "complete": 0,
+      "submitted": 0,
+      "echoes": 0,
+      "ready": 0,
+      "early": 0,
+      "verified": 0,
+      "stripes": 0,
+      "down": 0,
+      "up": 0,
+      "unicodeDown": 0,
+      "unicodeUp": 0,
+      "moves": 0,
+      "press": 0,
+      "release": 0,
+      "activated": 0,
+      "timings": []
+    },
+    {
+      "name": "noDelay",
+      "options": {
+        "rounds": 16,
+        "link": {}
+      },
+      "latency": {
+        "median": 0.51,
+        "p95": 0.64,
+        "max": 0.64
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        0.533,
+        0.381,
+        0.564,
+        0.479,
+        0.64,
+        0.537,
+        0.428,
+        0.57,
+        0.561,
+        0.562,
+        0.454,
+        0.426,
+        0.51,
+        0.435,
+        0.489,
+        0.51
+      ],
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 0,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 0
+      }
+    },
+    {
+      "name": "rtt40",
+      "options": {
+        "rounds": 16,
+        "link": {
+          "rtt": 40
+        }
+      },
+      "latency": {
+        "median": 54.083,
+        "p95": 60.987,
+        "max": 60.987
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        49.387,
+        60.67,
+        59.758,
+        60.987,
+        53.589,
+        48.874,
+        48.576,
+        51.192,
+        48.438,
+        56.864,
+        60.393,
+        56.719,
+        59.612,
+        57.79,
+        54.083,
+        44.949
+      ],
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 95,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "rtt150",
+      "options": {
+        "rounds": 12,
+        "link": {
+          "rtt": 150
+        }
+      },
+      "latency": {
+        "median": 164.303,
+        "p95": 174.04,
+        "max": 174.04
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 12,
+      "echoes": 12,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 12,
+      "up": 12,
+      "unicodeDown": 12,
+      "unicodeUp": 12,
+      "moves": 12,
+      "press": 12,
+      "release": 12,
+      "activated": 1,
+      "timings": [
+        167.924,
+        163.878,
+        174.04,
+        166.24,
+        168.715,
+        166.224,
+        164.303,
+        164.142,
+        167.483,
+        163.398,
+        160.544,
+        163.412
+      ],
+      "traffic": {
+        "up": 5987,
+        "down": 2410022,
+        "delayed": 87,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "rtt250",
+      "options": {
+        "rounds": 12,
+        "link": {
+          "rtt": 250
+        }
+      },
+      "latency": {
+        "median": 262.729,
+        "p95": 273.403,
+        "max": 273.403
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 12,
+      "echoes": 12,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 12,
+      "up": 12,
+      "unicodeDown": 12,
+      "unicodeUp": 12,
+      "moves": 12,
+      "press": 12,
+      "release": 12,
+      "activated": 1,
+      "timings": [
+        259.582,
+        262.729,
+        272.127,
+        257.83,
+        260.565,
+        267.155,
+        265.206,
+        260.397,
+        273.403,
+        269.602,
+        258.633,
+        264.943
+      ],
+      "traffic": {
+        "up": 5987,
+        "down": 2410022,
+        "delayed": 83,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "orderedRetry",
+      "options": {
+        "rounds": 16,
+        "link": {
+          "rtt": 95,
+          "retryEvery": 7
+        }
+      },
+      "latency": {
+        "median": 200.66,
+        "p95": 306.077,
+        "max": 306.077
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 16,
+      "echoes": 16,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 16,
+      "up": 16,
+      "unicodeDown": 16,
+      "unicodeUp": 16,
+      "moves": 16,
+      "press": 16,
+      "release": 16,
+      "activated": 1,
+      "timings": [
+        110.421,
+        215.217,
+        196.824,
+        204.572,
+        99.462,
+        200.66,
+        296.757,
+        203.51,
+        199.962,
+        199.264,
+        110.623,
+        207.154,
+        207.177,
+        306.077,
+        206.744,
+        200.195
+      ],
+      "traffic": {
+        "up": 6811,
+        "down": 2414830,
+        "delayed": 110,
+        "retries": 15,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall250",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 250
+        }
+      },
+      "latency": {
+        "median": 57.875,
+        "p95": 282.671,
+        "max": 282.671
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        56.604,
+        67.777,
+        282.671,
+        59.749,
+        56.8,
+        57.808,
+        59.089,
+        57.875
+      ],
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 50,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall1500",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 1500
+        }
+      },
+      "latency": {
+        "median": 55.957,
+        "p95": 1540.252,
+        "max": 1540.252
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        53.296,
+        52.169,
+        1540.252,
+        59.049,
+        57.025,
+        60.758,
+        55.957,
+        50.919
+      ],
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 53,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "stall4000",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 40,
+          "stall": 4000
+        }
+      },
+      "latency": {
+        "median": 57.495,
+        "p95": 4035.616,
+        "max": 4035.616
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        66.361,
+        54.844,
+        4035.616,
+        54.444,
+        68.526,
+        56.374,
+        58.284,
+        57.495
+      ],
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 56,
+        "retries": 0,
+        "stalls": 1,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "reset",
+      "options": {
+        "rounds": 10,
+        "link": {
+          "rtt": 50,
+          "cut": true
+        }
+      },
+      "latency": {
+        "median": 57.699,
+        "p95": 66.754,
+        "max": 66.754
+      },
+      "result": 25,
+      "complete": 1,
+      "submitted": 3,
+      "echoes": 2,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 2,
+      "up": 2,
+      "unicodeDown": 2,
+      "unicodeUp": 2,
+      "moves": 2,
+      "press": 2,
+      "release": 2,
+      "activated": 1,
+      "timings": [
+        57.699,
+        66.754
+      ],
+      "traffic": {
+        "up": 3899,
+        "down": 2398002,
+        "delayed": 12,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 1,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    },
+    {
+      "name": "fresh",
+      "options": {
+        "rounds": 8,
+        "link": {
+          "rtt": 50
+        }
+      },
+      "latency": {
+        "median": 65.855,
+        "p95": 75.839,
+        "max": 75.839
+      },
+      "result": 0,
+      "complete": 1,
+      "submitted": 8,
+      "echoes": 8,
+      "ready": 1,
+      "early": 0,
+      "verified": 1,
+      "stripes": 59,
+      "down": 8,
+      "up": 8,
+      "unicodeDown": 8,
+      "unicodeUp": 8,
+      "moves": 8,
+      "press": 8,
+      "release": 8,
+      "activated": 1,
+      "timings": [
+        51.065,
+        67.812,
+        66.654,
+        65.882,
+        65.855,
+        57.954,
+        75.839,
+        57.998
+      ],
+      "traffic": {
+        "up": 5163,
+        "down": 2405214,
+        "delayed": 52,
+        "retries": 0,
+        "stalls": 0,
+        "cut": 0,
+        "connections": 1,
+        "peakHeld": 1202
+      }
+    }
+  ]
+}

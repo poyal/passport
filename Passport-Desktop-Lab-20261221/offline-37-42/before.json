@@ -1,0 +1,26 @@
+{
+  "result": 0,
+  "complete": 1,
+  "submitted": 6,
+  "echoes": 6,
+  "ready": 1,
+  "early": 1,
+  "verified": 1,
+  "stripes": 59,
+  "down": 6,
+  "up": 6,
+  "unicodeDown": 6,
+  "unicodeUp": 6,
+  "moves": 6,
+  "press": 6,
+  "release": 6,
+  "activated": 1,
+  "timings": [
+    0.433,
+    0.314,
+    0.283,
+    0.283,
+    0.264,
+    0.336
+  ]
+}

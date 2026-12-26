@@ -1,0 +1,115 @@
+{
+  "w": 3840,
+  "h": 2160,
+  "count": 90,
+  "tests": [
+    {
+      "mode": "default",
+      "scheduleToRead": {
+        "median": 27.3,
+        "p95": 36.3,
+        "max": 46.8,
+        "over33": 13
+      },
+      "timer": {
+        "median": 2.2,
+        "p95": 10.8,
+        "max": 13.6,
+        "over33": 0
+      },
+      "submitToRead": {
+        "median": 23,
+        "p95": 29,
+        "max": 35.9,
+        "over33": 1
+      },
+      "canvas": {
+        "median": 17.1,
+        "p95": 21.2,
+        "max": 22.8,
+        "over33": 0
+      }
+    },
+    {
+      "mode": "scheduled",
+      "scheduleToRead": {
+        "median": 29.2,
+        "p95": 38.2,
+        "max": 46.9,
+        "over33": 20
+      },
+      "timer": {
+        "median": 6.8,
+        "p95": 12.5,
+        "max": 15.2,
+        "over33": 0
+      },
+      "submitToRead": {
+        "median": 23.3,
+        "p95": 28.8,
+        "max": 35.7,
+        "over33": 1
+      },
+      "canvas": {
+        "median": 16.8,
+        "p95": 20.3,
+        "max": 21.6,
+        "over33": 0
+      }
+    },
+    {
+      "mode": "scheduled",
+      "scheduleToRead": {
+        "median": 27.3,
+        "p95": 32.5,
+        "max": 34.6,
+        "over33": 3
+      },
+      "timer": {
+        "median": 4.7,
+        "p95": 8.7,
+        "max": 9.1,
+        "over33": 0
+      },
+      "submitToRead": {
+        "median": 22.7,
+        "p95": 27.2,
+        "max": 30.6,
+        "over33": 0
+      },
+      "canvas": {
+        "median": 16.5,
+        "p95": 19.9,
+        "max": 20.8,
+        "over33": 0
+      }
+    },
+    {
+      "mode": "default",
+      "scheduleToRead": {
+        "median": 27.1,
+        "p95": 38.6,
+        "max": 44,
+        "over33": 21
+      },
+      "timer": {
+        "median": 2.2,
+        "p95": 14.3,
+        "max": 15.4,
+        "over33": 0
+      },
+      "submitToRead": {
+        "median": 22.9,
+        "p95": 28,
+        "max": 35.7,
+        "over33": 1
+      },
+      "canvas": {
+        "median": 16.9,
+        "p95": 20.5,
+        "max": 25.9,
+        "over33": 0
+      }
+    }
+  ]
+}

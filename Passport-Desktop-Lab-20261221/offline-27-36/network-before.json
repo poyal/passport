@@ -1,0 +1,38 @@
+{
+  "size": [
+    3840,
+    2160
+  ],
+  "area": [
+    512,
+    256
+  ],
+  "frames": 60,
+  "scenarios": 108,
+  "improved": 108,
+  "boundedImproved": 105,
+  "original": {
+    "medianMs": 8650.87,
+    "p95Ms": 27736.26,
+    "maxMs": 30858.96,
+    "minMotion": 60,
+    "maxMotion": 60,
+    "bytes": 1343240991
+  },
+  "bounded": {
+    "medianMs": 439.6,
+    "p95Ms": 857.21,
+    "maxMs": 1195.79,
+    "minMotion": 3,
+    "maxMotion": 48,
+    "bytes": 282574433
+  },
+  "adapted": {
+    "medianMs": 338.51,
+    "p95Ms": 735.32,
+    "maxMs": 1052.73,
+    "minMotion": 5,
+    "maxMotion": 60,
+    "bytes": 60054006
+  }
+}

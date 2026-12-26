@@ -1,0 +1,1528 @@
+{
+ "date": "2026-12-26",
+ "deadlineMs": 850,
+ "clock": "macCommitToWindowsDrawReturn",
+ "sequence": "ABBA",
+ "timingSample": "onTime",
+ "cases": [
+  {
+   "date": "2026-12-26",
+   "sessionOK": true,
+   "metrics": {
+    "liveMs": 169393,
+    "frames": 1558,
+    "changed": 995,
+    "rawBytes": 8254318306,
+    "deltaWireBytes": 1824514028,
+    "payload": 1822564734,
+    "zlibRects": 1557,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 1557,
+    "p50Ms": 81,
+    "p95Ms": 182,
+    "readMs": 159859,
+    "scaleMs": 7693,
+    "socketMs": 21709,
+    "firstHeaderMs": 139715,
+    "bodyP50Ms": 11,
+    "bodyP95Ms": 37,
+    "repairs": 109,
+    "changedRepairs": 176,
+    "repairBytes": 219367053,
+    "overlayHits": 521,
+    "fullHits": 501,
+    "fixed": 101,
+    "notify": 989,
+    "copiedBytes": 3556649940,
+    "copyMs": 488,
+    "confirmations": 0,
+    "rawIDs": 48,
+    "bitmapIDs": 48,
+    "mismatchRaw": 0,
+    "mismatchBitmap": 0,
+    "mixedMarkers": 48,
+    "repeatedMarkers": 756,
+    "sentRecords": 2096,
+    "verifiedRecords": 59409,
+    "inputs": 0
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "arm": "A",
+     "syncStartMs": 0.761,
+     "syncEndMs": 1.064,
+     "offsetChangeMs": -1.366,
+     "maxCommitMs": 0.23,
+     "fullRequests": 4,
+     "regionRequests": 128,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 43,
+     "drawn": 43,
+     "onTime": 43,
+     "msMedian": 142,
+     "p95": 246,
+     "max": 446,
+     "decodeMedian": 124,
+     "drawOnlyMedian": 18,
+     "under100": 12,
+     "late": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       18
+      ],
+      [
+       1,
+       36
+      ],
+      [
+       1,
+       37
+      ]
+     ],
+     "sweeps": 3,
+     "fullReplies": 3,
+     "bytes": 464596291
+    },
+    {
+     "round": 2,
+     "arm": "B",
+     "syncStartMs": 0.703,
+     "syncEndMs": 1.321,
+     "offsetChangeMs": -1.302,
+     "maxCommitMs": 0.24,
+     "fullRequests": 8,
+     "regionRequests": 128,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 45,
+     "drawn": 45,
+     "onTime": 45,
+     "msMedian": 165,
+     "p95": 241,
+     "max": 545,
+     "decodeMedian": 147,
+     "drawOnlyMedian": 18,
+     "under100": 11,
+     "late": [
+      [
+       2,
+       34
+      ],
+      [
+       2,
+       35
+      ],
+      [
+       2,
+       36
+      ]
+     ],
+     "sweeps": 7,
+     "fullReplies": 4,
+     "bytes": 411044010
+    },
+    {
+     "round": 3,
+     "arm": "B",
+     "syncStartMs": 0.683,
+     "syncEndMs": 0.676,
+     "offsetChangeMs": -1.352,
+     "maxCommitMs": 0.24,
+     "fullRequests": 7,
+     "regionRequests": 125,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 46,
+     "drawn": 46,
+     "onTime": 46,
+     "msMedian": 162.5,
+     "p95": 492,
+     "max": 838,
+     "decodeMedian": 144,
+     "drawOnlyMedian": 18.5,
+     "under100": 11,
+     "late": [
+      [
+       3,
+       18
+      ],
+      [
+       3,
+       50
+      ]
+     ],
+     "sweeps": 4,
+     "fullReplies": 6,
+     "bytes": 454031682
+    },
+    {
+     "round": 4,
+     "arm": "A",
+     "syncStartMs": 0.73,
+     "syncEndMs": 0.868,
+     "offsetChangeMs": -1.335,
+     "maxCommitMs": 0.24,
+     "fullRequests": 4,
+     "regionRequests": 128,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 42,
+     "drawn": 42,
+     "onTime": 42,
+     "msMedian": 142.5,
+     "p95": 426,
+     "max": 463,
+     "decodeMedian": 119.5,
+     "drawOnlyMedian": 18,
+     "under100": 10,
+     "late": [
+      [
+       4,
+       1
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       4,
+       3
+      ],
+      [
+       4,
+       4
+      ],
+      [
+       4,
+       23
+      ],
+      [
+       4,
+       56
+      ]
+     ],
+     "sweeps": 3,
+     "fullReplies": 3,
+     "bytes": 460464860
+    }
+   ],
+   "groups": {
+    "A": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 85,
+      "drawn": 85,
+      "onTime": 85,
+      "msMedian": 142,
+      "p95": 264,
+      "max": 463,
+      "decodeMedian": 124,
+      "drawOnlyMedian": 18,
+      "under100": 22,
+      "late": [
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        18
+       ],
+       [
+        1,
+        36
+       ],
+       [
+        1,
+        37
+       ],
+       [
+        4,
+        1
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        4,
+        4
+       ],
+       [
+        4,
+        23
+       ],
+       [
+        4,
+        56
+       ]
+      ],
+      "sweeps": 6,
+      "fullReplies": 6,
+      "bytes": 925061151
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 0,
+      "drawn": 0,
+      "onTime": 0,
+      "msMedian": null,
+      "p95": null,
+      "max": null,
+      "decodeMedian": null,
+      "drawOnlyMedian": null,
+      "under100": 0,
+      "late": [
+       [
+        1,
+        1
+       ],
+       [
+        4,
+        1
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 5107605
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 6,
+      "drawn": 6,
+      "onTime": 6,
+      "msMedian": 129,
+      "p95": 446,
+      "max": 446,
+      "decodeMedian": 110.5,
+      "drawOnlyMedian": 19,
+      "under100": 0,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 6,
+      "bytes": 42413592
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 47,
+      "drawn": 47,
+      "onTime": 47,
+      "msMedian": 103,
+      "p95": 264,
+      "max": 463,
+      "decodeMedian": 84,
+      "drawOnlyMedian": 18,
+      "under100": 22,
+      "late": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        18
+       ],
+       [
+        1,
+        36
+       ],
+       [
+        1,
+        37
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        4,
+        4
+       ],
+       [
+        4,
+        23
+       ],
+       [
+        4,
+        56
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 81090628
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 32,
+      "msMedian": 164,
+      "p95": 205,
+      "max": 208,
+      "decodeMedian": 145,
+      "drawOnlyMedian": 18,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 796449326
+     }
+    },
+    "B": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 91,
+      "drawn": 91,
+      "onTime": 91,
+      "msMedian": 165,
+      "p95": 450,
+      "max": 838,
+      "decodeMedian": 147,
+      "drawOnlyMedian": 18,
+      "under100": 22,
+      "late": [
+       [
+        2,
+        34
+       ],
+       [
+        2,
+        35
+       ],
+       [
+        2,
+        36
+       ],
+       [
+        3,
+        18
+       ],
+       [
+        3,
+        50
+       ]
+      ],
+      "sweeps": 11,
+      "fullReplies": 10,
+      "bytes": 865075692
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 2,
+      "drawn": 2,
+      "onTime": 2,
+      "msMedian": 455.5,
+      "p95": 838,
+      "max": 838,
+      "decodeMedian": 435,
+      "drawOnlyMedian": 20.5,
+      "under100": 1,
+      "late": [],
+      "sweeps": 1,
+      "fullReplies": 1,
+      "bytes": 4661668
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 6,
+      "drawn": 6,
+      "onTime": 6,
+      "msMedian": 366,
+      "p95": 545,
+      "max": 545,
+      "decodeMedian": 346.5,
+      "drawOnlyMedian": 19,
+      "under100": 0,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 6,
+      "bytes": 43569054
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 51,
+      "drawn": 51,
+      "onTime": 51,
+      "msMedian": 199,
+      "p95": 250,
+      "max": 508,
+      "decodeMedian": 180,
+      "drawOnlyMedian": 18,
+      "under100": 20,
+      "late": [
+       [
+        2,
+        34
+       ],
+       [
+        2,
+        35
+       ],
+       [
+        2,
+        36
+       ],
+       [
+        3,
+        18
+       ],
+       [
+        3,
+        50
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 2,
+      "bytes": 72521583
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 32,
+      "msMedian": 161,
+      "p95": 218,
+      "max": 234,
+      "decodeMedian": 140.5,
+      "drawOnlyMedian": 18,
+      "under100": 1,
+      "late": [],
+      "sweeps": 4,
+      "fullReplies": 1,
+      "bytes": 744323387
+     }
+    }
+   },
+   "total": {
+    "sent": 192,
+    "confirmed": 192,
+    "decoded": 176,
+    "drawn": 176,
+    "onTime": 176,
+    "msMedian": 157,
+    "p95": 426,
+    "max": 838,
+    "decodeMedian": 139,
+    "drawOnlyMedian": 18,
+    "under100": 44,
+    "late": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      18
+     ],
+     [
+      1,
+      36
+     ],
+     [
+      1,
+      37
+     ],
+     [
+      2,
+      34
+     ],
+     [
+      2,
+      35
+     ],
+     [
+      2,
+      36
+     ],
+     [
+      3,
+      18
+     ],
+     [
+      3,
+      50
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      4,
+      2
+     ],
+     [
+      4,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      23
+     ],
+     [
+      4,
+      56
+     ]
+    ],
+    "sweeps": 17,
+    "fullReplies": 16,
+    "bytes": 1790136843
+   },
+   "rows": [
+    {"round":1,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":234,"late":638,"responses":7,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2441786,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":1,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":202,"late":642,"responses":8,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":211446,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":1,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":196,"late":637,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":3063247,"decoded":73,"drawn":91,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":202,"late":642,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2744633,"decoded":228,"drawn":246,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":207,"late":638,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3188803,"decoded":220,"drawn":238,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":208,"late":640,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2806704,"decoded":213,"drawn":231,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":205,"late":650,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":2825400,"decoded":217,"drawn":234,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":191,"late":631,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2456345,"decoded":51,"drawn":87,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":208,"late":638,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":23293429,"decoded":140,"drawn":158,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":202,"late":630,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27013067,"decoded":111,"drawn":130,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":200,"late":628,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27024917,"decoded":92,"drawn":110,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":199,"late":620,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24933158,"decoded":155,"drawn":173,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":208,"late":651,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":165,"requestAt":261,"payload":7307726,"decoded":99,"drawn":119,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":208,"late":648,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":20572,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":1,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":206,"late":638,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1808797,"decoded":73,"drawn":103,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":208,"late":653,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1274206,"decoded":227,"drawn":248,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":201,"late":642,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1336129,"decoded":71,"drawn":88,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":206,"late":636,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1234342,"decoded":46,"drawn":64,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":196,"late":635,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1035349,"decoded":49,"drawn":66,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":203,"late":640,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1232613,"decoded":67,"drawn":86,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":202,"late":627,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22806555,"decoded":184,"drawn":202,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":193,"late":623,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24875674,"decoded":124,"drawn":142,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":199,"late":632,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27007452,"decoded":110,"drawn":128,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":198,"late":638,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24764949,"decoded":115,"drawn":134,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":203,"late":641,"responses":9,"covered":1,"whole":1,"exact":7,"sweep":1,"wait":165,"requestAt":238,"payload":7803816,"decoded":427,"drawn":446,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":202,"late":646,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":845582,"decoded":167,"drawn":185,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":205,"late":641,"responses":9,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1141794,"decoded":67,"drawn":84,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":198,"late":634,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":111515,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":1,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":210,"late":649,"responses":6,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":577887,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":1,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":211,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1089141,"decoded":39,"drawn":62,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":204,"late":648,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1058733,"decoded":199,"drawn":217,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":207,"late":651,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1080118,"decoded":34,"drawn":52,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":209,"late":634,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":20644779,"decoded":165,"drawn":184,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":202,"late":630,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27054670,"decoded":156,"drawn":174,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":196,"late":624,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27083901,"decoded":177,"drawn":205,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":203,"late":637,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27083111,"decoded":153,"drawn":172,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":195,"late":632,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":165,"requestAt":271,"payload":7564125,"decoded":115,"drawn":134,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":201,"late":638,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1105028,"decoded":161,"drawn":179,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":200,"late":643,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1727784,"decoded":57,"drawn":75,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":205,"late":651,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1115446,"decoded":59,"drawn":77,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":207,"late":658,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1101010,"decoded":202,"drawn":220,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":203,"late":643,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1101061,"decoded":206,"drawn":224,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":200,"late":645,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1332078,"decoded":90,"drawn":115,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":205,"late":648,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":232193,"decoded":72,"drawn":89,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":202,"late":637,"responses":11,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":24748825,"decoded":163,"drawn":181,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":201,"late":633,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24996241,"decoded":121,"drawn":140,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":199,"late":623,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22513007,"decoded":160,"drawn":179,"withinSlot":1},
+    {"round":1,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":198,"late":622,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24777147,"decoded":190,"drawn":208,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":228,"late":622,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1007294,"decoded":50,"drawn":73,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":201,"late":637,"responses":8,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":2096274,"decoded":55,"drawn":73,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":206,"late":640,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1126134,"decoded":205,"drawn":223,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":204,"late":651,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":971391,"decoded":197,"drawn":215,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":199,"late":643,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1203108,"decoded":180,"drawn":199,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":201,"late":643,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1006386,"decoded":55,"drawn":73,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":208,"late":649,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":973456,"decoded":211,"drawn":229,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":202,"late":642,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":972896,"decoded":210,"drawn":230,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":200,"late":625,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22942892,"decoded":162,"drawn":181,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":201,"late":633,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22488402,"decoded":139,"drawn":157,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":206,"late":626,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":1,"wait":110,"requestAt":214,"payload":22504417,"decoded":110,"drawn":128,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":199,"late":631,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24972580,"decoded":96,"drawn":114,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":204,"late":637,"responses":4,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":110,"requestAt":325,"payload":8083493,"decoded":526,"drawn":545,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":208,"late":653,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1013678,"decoded":32,"drawn":50,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":205,"late":643,"responses":7,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1464675,"decoded":202,"drawn":219,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":203,"late":642,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1329963,"decoded":212,"drawn":241,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":200,"late":638,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1019269,"decoded":68,"drawn":85,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":209,"late":650,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":985890,"decoded":202,"drawn":220,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":208,"late":665,"responses":8,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":2016998,"decoded":55,"drawn":73,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":208,"late":647,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":987940,"decoded":220,"drawn":237,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":200,"late":629,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":20549339,"decoded":189,"drawn":208,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":195,"late":631,"responses":15,"covered":1,"whole":0,"exact":14,"sweep":1,"wait":110,"requestAt":723,"payload":20980990,"decoded":142,"drawn":165,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":200,"late":633,"responses":25,"covered":1,"whole":1,"exact":20,"sweep":0,"wait":0,"requestAt":-1,"payload":14625131,"decoded":213,"drawn":234,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":198,"late":624,"responses":19,"covered":1,"whole":0,"exact":15,"sweep":0,"wait":0,"requestAt":-1,"payload":14321893,"decoded":169,"drawn":187,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":206,"late":639,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":177,"requestAt":240,"payload":6066775,"decoded":432,"drawn":450,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":202,"late":634,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2462260,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":2,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":208,"late":647,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2462260,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":2,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":198,"late":639,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":1006149,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":2,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":195,"late":639,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1082875,"decoded":65,"drawn":91,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":206,"late":637,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1050332,"decoded":206,"drawn":226,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":203,"late":635,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1048510,"decoded":212,"drawn":230,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":206,"late":640,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2147501,"decoded":208,"drawn":227,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":195,"late":622,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22719600,"decoded":147,"drawn":165,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":199,"late":624,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":1,"wait":110,"requestAt":565,"payload":22530379,"decoded":187,"drawn":205,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":207,"late":633,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22553203,"decoded":130,"drawn":148,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":199,"late":622,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27085655,"decoded":150,"drawn":168,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":196,"late":623,"responses":3,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":110,"requestAt":210,"payload":7333248,"decoded":103,"drawn":121,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":202,"late":647,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1119277,"decoded":63,"drawn":81,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":199,"late":641,"responses":7,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1540180,"decoded":206,"drawn":225,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":205,"late":646,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1106855,"decoded":198,"drawn":215,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":197,"late":639,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1115065,"decoded":59,"drawn":77,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":203,"late":642,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1115754,"decoded":78,"drawn":114,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":211,"late":648,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":231360,"decoded":55,"drawn":77,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":201,"late":645,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":836067,"decoded":45,"drawn":65,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":195,"late":621,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22551722,"decoded":133,"drawn":151,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":201,"late":623,"responses":13,"covered":1,"whole":0,"exact":11,"sweep":1,"wait":110,"requestAt":307,"payload":22696031,"decoded":138,"drawn":156,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":201,"late":628,"responses":13,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":24776934,"decoded":122,"drawn":140,"withinSlot":1},
+    {"round":2,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":196,"late":654,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24761529,"decoded":109,"drawn":127,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":231,"late":636,"responses":5,"covered":1,"whole":1,"exact":1,"sweep":1,"wait":288,"requestAt":619,"payload":3654374,"decoded":820,"drawn":838,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":203,"late":651,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1161659,"decoded":200,"drawn":220,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":207,"late":648,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1006754,"decoded":46,"drawn":66,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":208,"late":641,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":971611,"decoded":205,"drawn":230,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":205,"late":641,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":973785,"decoded":210,"drawn":228,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":198,"late":620,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1871510,"decoded":216,"drawn":248,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":205,"late":641,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":973602,"decoded":64,"drawn":102,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":208,"late":638,"responses":9,"covered":1,"whole":0,"exact":8,"sweep":0,"wait":0,"requestAt":-1,"payload":1376544,"decoded":93,"drawn":123,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":204,"late":629,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22707744,"decoded":157,"drawn":175,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":196,"late":622,"responses":13,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":29245622,"decoded":138,"drawn":156,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":200,"late":627,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26991508,"decoded":105,"drawn":123,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":195,"late":621,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27220557,"decoded":101,"drawn":119,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":206,"late":650,"responses":3,"covered":1,"whole":1,"exact":1,"sweep":1,"wait":110,"requestAt":170,"payload":7313173,"decoded":345,"drawn":365,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":201,"late":634,"responses":4,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":1111319,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":3,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":201,"late":633,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":3209675,"decoded":473,"drawn":492,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":207,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1018823,"decoded":70,"drawn":88,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":207,"late":641,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":996649,"decoded":185,"drawn":203,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":207,"late":648,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1222652,"decoded":48,"drawn":66,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":198,"late":637,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1779559,"decoded":193,"drawn":230,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":205,"late":640,"responses":7,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1328708,"decoded":214,"drawn":250,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":203,"late":639,"responses":12,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":21382104,"decoded":192,"drawn":210,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":201,"late":627,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24847695,"decoded":151,"drawn":169,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":193,"late":657,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24782133,"decoded":149,"drawn":169,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":196,"late":621,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27012953,"decoded":164,"drawn":182,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":207,"late":644,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":110,"requestAt":199,"payload":7387574,"decoded":96,"drawn":116,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":202,"late":640,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1088130,"decoded":78,"drawn":96,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":205,"late":640,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1529601,"decoded":86,"drawn":111,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":208,"late":641,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1302680,"decoded":48,"drawn":65,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":200,"late":644,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1091612,"decoded":56,"drawn":74,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":199,"late":637,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1063347,"decoded":204,"drawn":222,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":203,"late":645,"responses":8,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1305545,"decoded":139,"drawn":156,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":205,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1085862,"decoded":56,"drawn":78,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":194,"late":625,"responses":13,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":23625955,"decoded":199,"drawn":218,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":200,"late":624,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24768436,"decoded":88,"drawn":106,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":202,"late":626,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24767325,"decoded":165,"drawn":184,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":203,"late":633,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24823300,"decoded":162,"drawn":181,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":202,"late":634,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":110,"requestAt":175,"payload":7384791,"decoded":348,"drawn":367,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":205,"late":647,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":435054,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":3,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":206,"late":644,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":3535517,"decoded":489,"drawn":508,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":202,"late":648,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1112066,"decoded":67,"drawn":84,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":199,"late":638,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1098480,"decoded":208,"drawn":229,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":205,"late":648,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1098945,"decoded":211,"drawn":228,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":202,"late":632,"responses":7,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1113000,"decoded":55,"drawn":78,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":210,"late":652,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1166391,"decoded":72,"drawn":91,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":201,"late":639,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":18564494,"decoded":81,"drawn":99,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":198,"late":626,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24938443,"decoded":121,"drawn":139,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":198,"late":623,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26988627,"decoded":105,"drawn":125,"withinSlot":1},
+    {"round":3,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":207,"late":636,"responses":23,"covered":1,"whole":0,"exact":21,"sweep":0,"wait":0,"requestAt":-1,"payload":18595794,"decoded":132,"drawn":150,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":232,"late":627,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2665819,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":172,"late":624,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2723469,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":204,"late":631,"responses":5,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2723462,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":206,"late":639,"responses":1,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":544684,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":205,"late":641,"responses":8,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":3055038,"decoded":36,"drawn":53,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":206,"late":642,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2806716,"decoded":246,"drawn":264,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":198,"late":638,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3188499,"decoded":111,"drawn":143,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":173,"late":636,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2456321,"decoded":69,"drawn":88,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":204,"late":632,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":21024328,"decoded":180,"drawn":198,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":208,"late":641,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27004081,"decoded":149,"drawn":167,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":202,"late":630,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22539527,"decoded":184,"drawn":201,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":207,"late":639,"responses":13,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":29455338,"decoded":146,"drawn":166,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":205,"late":645,"responses":2,"covered":1,"whole":1,"exact":1,"sweep":1,"wait":165,"requestAt":225,"payload":5044044,"decoded":420,"drawn":440,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":207,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1020653,"decoded":73,"drawn":91,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":210,"late":647,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":992287,"decoded":208,"drawn":228,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":205,"late":643,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":991425,"decoded":222,"drawn":264,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":200,"late":643,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":1639980,"decoded":47,"drawn":65,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":201,"late":641,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1021817,"decoded":61,"drawn":82,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":207,"late":652,"responses":7,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":321122,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":204,"late":655,"responses":15,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":1340597,"decoded":407,"drawn":426,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":196,"late":656,"responses":15,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":22545867,"decoded":173,"drawn":194,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":206,"late":631,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27125380,"decoded":113,"drawn":131,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":201,"late":625,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":22563829,"decoded":94,"drawn":112,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":197,"late":624,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26928077,"decoded":92,"drawn":113,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":205,"late":637,"responses":3,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":165,"requestAt":267,"payload":7360038,"decoded":105,"drawn":123,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":198,"late":639,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1075676,"decoded":63,"drawn":81,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":201,"late":635,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1047624,"decoded":196,"drawn":215,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":203,"late":650,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1287173,"decoded":46,"drawn":64,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":202,"late":661,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2181358,"decoded":109,"drawn":127,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":207,"late":635,"responses":7,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1575272,"decoded":221,"drawn":239,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":205,"late":638,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1509327,"decoded":84,"drawn":102,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":202,"late":645,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1049122,"decoded":59,"drawn":76,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":203,"late":635,"responses":12,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":25149391,"decoded":143,"drawn":162,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":197,"late":631,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24778951,"decoded":144,"drawn":162,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":204,"late":637,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22597081,"decoded":176,"drawn":194,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":200,"late":626,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27081071,"decoded":114,"drawn":134,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":199,"late":636,"responses":3,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":165,"requestAt":273,"payload":7333843,"decoded":106,"drawn":124,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":204,"late":639,"responses":6,"covered":1,"whole":0,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":1389814,"decoded":417,"drawn":463,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":204,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1117468,"decoded":59,"drawn":80,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":194,"late":633,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1103931,"decoded":199,"drawn":216,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":207,"late":642,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1334222,"decoded":60,"drawn":79,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":203,"late":636,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1334709,"decoded":124,"drawn":142,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":204,"late":645,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1180765,"decoded":221,"drawn":241,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":201,"late":646,"responses":1,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":220141,"decoded":-1,"drawn":-1,"withinSlot":0},
+    {"round":4,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":203,"late":637,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22533293,"decoded":151,"drawn":169,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":195,"late":626,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":20474434,"decoded":139,"drawn":157,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":200,"late":626,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26981652,"decoded":95,"drawn":113,"withinSlot":1},
+    {"round":4,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":198,"late":627,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27046144,"decoded":115,"drawn":135,"withinSlot":1}
+   ],
+   "variant": "shorter-stop-delay",
+   "session": {
+    "source": "macOS",
+    "target": "Windows Home",
+    "points": [
+     2560,
+     1440
+    ],
+    "pixels": [
+     5120,
+     2880
+    ],
+    "format": "RGB565",
+    "securityType": 33,
+    "encryptedStream": 1103,
+    "credentialsSubmitted": 1,
+    "logins": 1,
+    "readOnly": true,
+    "filesOnMac": 0
+   },
+   "checks": {
+    "notShown": 16,
+    "incompleteCoverage": 13,
+    "noExactDespiteCoverage": 3,
+    "lateDraw": 0,
+    "decodeWithoutDraw": 0,
+    "remainingRemotePids": 0,
+    "remainingRemoteConnections": 0,
+    "remainingViewers": 0
+   }
+  },
+  {
+   "date": "2026-12-26",
+   "sessionOK": true,
+   "metrics": {
+    "liveMs": 169255,
+    "frames": 1581,
+    "changed": 1006,
+    "rawBytes": 8969461716,
+    "deltaWireBytes": 1870681628,
+    "payload": 1868685095,
+    "zlibRects": 1580,
+    "rawRects": 0,
+    "geometry": 0,
+    "deltaCount": 1580,
+    "p50Ms": 82,
+    "p95Ms": 188,
+    "readMs": 158428,
+    "scaleMs": 7891,
+    "socketMs": 22306,
+    "firstHeaderMs": 137375,
+    "bodyP50Ms": 11,
+    "bodyP95Ms": 39,
+    "repairs": 112,
+    "changedRepairs": 186,
+    "repairBytes": 294201167,
+    "overlayHits": 574,
+    "fullHits": 567,
+    "fixed": 118,
+    "notify": 991,
+    "copiedBytes": 3585960260,
+    "copyMs": 518,
+    "confirmations": 0,
+    "rawIDs": 48,
+    "bitmapIDs": 48,
+    "mismatchRaw": 0,
+    "mismatchBitmap": 0,
+    "mixedMarkers": 61,
+    "repeatedMarkers": 743,
+    "sentRecords": 2126,
+    "verifiedRecords": 60801,
+    "inputs": 0
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "arm": "A",
+     "syncStartMs": 0.774,
+     "syncEndMs": 0.681,
+     "offsetChangeMs": -1.411,
+     "maxCommitMs": 0.26,
+     "fullRequests": 4,
+     "regionRequests": 128,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 46,
+     "drawn": 46,
+     "onTime": 46,
+     "msMedian": 148.5,
+     "p95": 250,
+     "max": 504,
+     "decodeMedian": 130,
+     "drawOnlyMedian": 18,
+     "under100": 11,
+     "late": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       56
+      ]
+     ],
+     "sweeps": 3,
+     "fullReplies": 3,
+     "bytes": 437817956
+    },
+    {
+     "round": 2,
+     "arm": "B",
+     "syncStartMs": 0.712,
+     "syncEndMs": 0.786,
+     "offsetChangeMs": -1.374,
+     "maxCommitMs": 0.22,
+     "fullRequests": 22,
+     "regionRequests": 120,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 48,
+     "drawn": 48,
+     "onTime": 48,
+     "msMedian": 175,
+     "p95": 453,
+     "max": 457,
+     "decodeMedian": 158,
+     "drawOnlyMedian": 19,
+     "under100": 10,
+     "late": [],
+     "sweeps": 3,
+     "fullReplies": 21,
+     "bytes": 490136549
+    },
+    {
+     "round": 3,
+     "arm": "B",
+     "syncStartMs": 0.709,
+     "syncEndMs": 0.773,
+     "offsetChangeMs": -1.384,
+     "maxCommitMs": 0.29,
+     "fullRequests": 24,
+     "regionRequests": 108,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 48,
+     "drawn": 48,
+     "onTime": 48,
+     "msMedian": 169.5,
+     "p95": 372,
+     "max": 432,
+     "decodeMedian": 149.5,
+     "drawOnlyMedian": 19,
+     "under100": 7,
+     "late": [],
+     "sweeps": 3,
+     "fullReplies": 21,
+     "bytes": 474169211
+    },
+    {
+     "round": 4,
+     "arm": "A",
+     "syncStartMs": 0.803,
+     "syncEndMs": 0.684,
+     "offsetChangeMs": -1.371,
+     "maxCommitMs": 0.45,
+     "fullRequests": 5,
+     "regionRequests": 128,
+     "sent": 48,
+     "confirmed": 48,
+     "decoded": 47,
+     "drawn": 47,
+     "onTime": 47,
+     "msMedian": 133,
+     "p95": 330,
+     "max": 579,
+     "decodeMedian": 114,
+     "drawOnlyMedian": 18,
+     "under100": 15,
+     "late": [
+      [
+       4,
+       18
+      ]
+     ],
+     "sweeps": 3,
+     "fullReplies": 4,
+     "bytes": 437931591
+    }
+   ],
+   "groups": {
+    "A": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 93,
+      "drawn": 93,
+      "onTime": 93,
+      "msMedian": 147,
+      "p95": 330,
+      "max": 579,
+      "decodeMedian": 127,
+      "drawOnlyMedian": 18,
+      "under100": 26,
+      "late": [
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        56
+       ],
+       [
+        4,
+        18
+       ]
+      ],
+      "sweeps": 6,
+      "fullReplies": 7,
+      "bytes": 875749547
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 1,
+      "drawn": 1,
+      "onTime": 1,
+      "msMedian": 74,
+      "p95": 74,
+      "max": 74,
+      "decodeMedian": 50,
+      "drawOnlyMedian": 24,
+      "under100": 1,
+      "late": [
+       [
+        1,
+        1
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 4360261
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 6,
+      "drawn": 6,
+      "onTime": 6,
+      "msMedian": 135,
+      "p95": 504,
+      "max": 504,
+      "decodeMedian": 114,
+      "drawOnlyMedian": 20,
+      "under100": 0,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 6,
+      "bytes": 41548122
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 54,
+      "drawn": 54,
+      "onTime": 54,
+      "msMedian": 110,
+      "p95": 330,
+      "max": 579,
+      "decodeMedian": 79.5,
+      "drawOnlyMedian": 18,
+      "under100": 25,
+      "late": [
+       [
+        1,
+        56
+       ],
+       [
+        4,
+        18
+       ]
+      ],
+      "sweeps": 0,
+      "fullReplies": 1,
+      "bytes": 81364456
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 32,
+      "msMedian": 155.5,
+      "p95": 224,
+      "max": 235,
+      "decodeMedian": 136.5,
+      "drawOnlyMedian": 18.5,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 0,
+      "bytes": 748476708
+     }
+    },
+    "B": {
+     "all": {
+      "sent": 96,
+      "confirmed": 96,
+      "decoded": 96,
+      "drawn": 96,
+      "onTime": 96,
+      "msMedian": 171.5,
+      "p95": 393,
+      "max": 457,
+      "decodeMedian": 153.5,
+      "drawOnlyMedian": 19,
+      "under100": 17,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 42,
+      "bytes": 964305760
+     },
+     "start": {
+      "sent": 2,
+      "confirmed": 2,
+      "decoded": 2,
+      "drawn": 2,
+      "onTime": 2,
+      "msMedian": 70,
+      "p95": 73,
+      "max": 73,
+      "decodeMedian": 47.5,
+      "drawOnlyMedian": 22.5,
+      "under100": 2,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 2,
+      "bytes": 9529831
+     },
+     "transition": {
+      "sent": 6,
+      "confirmed": 6,
+      "decoded": 6,
+      "drawn": 6,
+      "onTime": 6,
+      "msMedian": 442.5,
+      "p95": 457,
+      "max": 457,
+      "decodeMedian": 422,
+      "drawOnlyMedian": 19.5,
+      "under100": 0,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 6,
+      "bytes": 41716372
+     },
+     "still": {
+      "sent": 56,
+      "confirmed": 56,
+      "decoded": 56,
+      "drawn": 56,
+      "onTime": 56,
+      "msMedian": 190.5,
+      "p95": 369,
+      "max": 393,
+      "decodeMedian": 167,
+      "drawOnlyMedian": 18.5,
+      "under100": 15,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 32,
+      "bytes": 147802671
+     },
+     "motion": {
+      "sent": 32,
+      "confirmed": 32,
+      "decoded": 32,
+      "drawn": 32,
+      "onTime": 32,
+      "msMedian": 164,
+      "p95": 208,
+      "max": 211,
+      "decodeMedian": 145.5,
+      "drawOnlyMedian": 19,
+      "under100": 0,
+      "late": [],
+      "sweeps": 0,
+      "fullReplies": 2,
+      "bytes": 765256886
+     }
+    }
+   },
+   "total": {
+    "sent": 192,
+    "confirmed": 192,
+    "decoded": 189,
+    "drawn": 189,
+    "onTime": 189,
+    "msMedian": 165,
+    "p95": 372,
+    "max": 579,
+    "decodeMedian": 147,
+    "drawOnlyMedian": 19,
+    "under100": 43,
+    "late": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      56
+     ],
+     [
+      4,
+      18
+     ]
+    ],
+    "sweeps": 12,
+    "fullReplies": 49,
+    "bytes": 1840055307
+   },
+   "rows": [
+    {"round":1,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":238,"late":637,"responses":21,"covered":1,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":2449129,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":3},
+    {"round":1,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":203,"late":638,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2170526,"decoded":76,"drawn":94,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":208,"late":649,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2813779,"decoded":216,"drawn":234,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":203,"late":651,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2810514,"decoded":214,"drawn":232,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":195,"late":631,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2813228,"decoded":215,"drawn":233,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":204,"late":636,"responses":5,"covered":1,"whole":0,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":3147302,"decoded":397,"drawn":415,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":202,"late":645,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2812488,"decoded":228,"drawn":248,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":6},
+    {"round":1,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":201,"late":636,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":2810837,"decoded":224,"drawn":242,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":198,"late":626,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":23293263,"decoded":204,"drawn":223,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":200,"late":630,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27018951,"decoded":152,"drawn":170,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":201,"late":634,"responses":13,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":25474459,"decoded":150,"drawn":169,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":201,"late":625,"responses":13,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":27188413,"decoded":103,"drawn":122,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":199,"late":626,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":165,"requestAt":257,"payload":8165099,"decoded":96,"drawn":115,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":1,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":205,"late":640,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1021155,"decoded":61,"drawn":78,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":209,"late":650,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1222035,"decoded":59,"drawn":76,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":201,"late":642,"responses":8,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":2017414,"decoded":72,"drawn":118,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":206,"late":643,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1273432,"decoded":207,"drawn":224,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":210,"late":646,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1592989,"decoded":171,"drawn":189,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":207,"late":654,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1225396,"decoded":49,"drawn":81,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":209,"late":655,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":995681,"decoded":201,"drawn":219,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":6},
+    {"round":1,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":201,"late":626,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22763431,"decoded":129,"drawn":148,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":199,"late":619,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24879888,"decoded":112,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":200,"late":625,"responses":13,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":24810781,"decoded":103,"drawn":121,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":195,"late":621,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27002090,"decoded":114,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":212,"late":647,"responses":2,"covered":1,"whole":1,"exact":1,"sweep":1,"wait":165,"requestAt":251,"payload":5084994,"decoded":484,"drawn":504,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":204,"late":638,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1309369,"decoded":40,"drawn":58,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":208,"late":654,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1099299,"decoded":42,"drawn":60,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":206,"late":637,"responses":8,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":2445612,"decoded":55,"drawn":77,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":195,"late":630,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1072333,"decoded":217,"drawn":250,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":206,"late":637,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1542016,"decoded":87,"drawn":110,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":207,"late":651,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1102264,"decoded":56,"drawn":84,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":209,"late":648,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1068066,"decoded":189,"drawn":208,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":201,"late":631,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":20654558,"decoded":206,"drawn":224,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":198,"late":620,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24806264,"decoded":131,"drawn":149,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":199,"late":628,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":22557703,"decoded":142,"drawn":162,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":200,"late":633,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27102557,"decoded":111,"drawn":130,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":205,"late":640,"responses":3,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":165,"requestAt":281,"payload":7328788,"decoded":119,"drawn":141,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":199,"late":632,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1119631,"decoded":42,"drawn":60,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":199,"late":639,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1340373,"decoded":62,"drawn":79,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":172,"late":646,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1723983,"decoded":203,"drawn":222,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":1,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":205,"late":646,"responses":10,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1559957,"decoded":194,"drawn":211,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":1,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":200,"late":645,"responses":3,"covered":1,"whole":0,"exact":2,"sweep":0,"wait":0,"requestAt":-1,"payload":707477,"decoded":82,"drawn":110,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":1,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":201,"late":640,"responses":2,"covered":1,"whole":0,"exact":1,"sweep":0,"wait":0,"requestAt":-1,"payload":234350,"decoded":37,"drawn":55,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":207,"late":648,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":33835,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":201,"late":631,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22508733,"decoded":150,"drawn":168,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":205,"late":636,"responses":22,"covered":1,"whole":0,"exact":21,"sweep":0,"wait":0,"requestAt":-1,"payload":16471103,"decoded":114,"drawn":133,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":201,"late":633,"responses":19,"covered":1,"whole":0,"exact":16,"sweep":0,"wait":0,"requestAt":-1,"payload":14651633,"decoded":216,"drawn":235,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":1,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":204,"late":626,"responses":14,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":18520778,"decoded":159,"drawn":177,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":233,"late":623,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3627925,"decoded":50,"drawn":73,"withinSlot":1,"safety":1,"safetyAt":459,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":205,"late":640,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":786358,"decoded":168,"drawn":186,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":2,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":204,"late":641,"responses":7,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":4491493,"decoded":317,"drawn":336,"withinSlot":1,"safety":1,"safetyAt":124,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":212,"late":651,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3433069,"decoded":162,"drawn":202,"withinSlot":1,"safety":1,"safetyAt":590,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":206,"late":653,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":981325,"decoded":226,"drawn":252,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":2,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":205,"late":642,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3623229,"decoded":57,"drawn":97,"withinSlot":1,"safety":1,"safetyAt":295,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":205,"late":654,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":785481,"decoded":166,"drawn":185,"withinSlot":1,"safety":1,"safetyAt":769,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":206,"late":647,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3592025,"decoded":223,"drawn":240,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":202,"late":635,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":18380875,"decoded":178,"drawn":196,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":1},
+    {"round":2,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":203,"late":623,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27035869,"decoded":152,"drawn":171,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":198,"late":623,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26996518,"decoded":94,"drawn":112,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":196,"late":628,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24937146,"decoded":149,"drawn":169,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":202,"late":637,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":165,"requestAt":221,"payload":5442614,"decoded":431,"drawn":457,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":2,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":206,"late":643,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3599574,"decoded":60,"drawn":77,"withinSlot":1,"safety":1,"safetyAt":671,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":203,"late":636,"responses":9,"covered":1,"whole":0,"exact":8,"sweep":0,"wait":0,"requestAt":-1,"payload":1829891,"decoded":32,"drawn":57,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":202,"late":640,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3882165,"decoded":212,"drawn":230,"withinSlot":1,"safety":1,"safetyAt":315,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":208,"late":640,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1137409,"decoded":212,"drawn":230,"withinSlot":1,"safety":1,"safetyAt":815,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":205,"late":636,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3599636,"decoded":270,"drawn":302,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":209,"late":635,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3633112,"decoded":56,"drawn":74,"withinSlot":1,"safety":1,"safetyAt":453,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":205,"late":643,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":794060,"decoded":184,"drawn":217,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":2,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":196,"late":622,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":20545025,"decoded":127,"drawn":146,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":200,"late":634,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24841588,"decoded":94,"drawn":112,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":200,"late":625,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27046355,"decoded":167,"drawn":185,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":200,"late":624,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26932914,"decoded":94,"drawn":112,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":207,"late":642,"responses":5,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":165,"requestAt":246,"payload":7750852,"decoded":436,"drawn":457,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":2,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":197,"late":641,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1080251,"decoded":52,"drawn":81,"withinSlot":1,"safety":1,"safetyAt":801,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":199,"late":636,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":4553000,"decoded":260,"drawn":296,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":200,"late":629,"responses":7,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3913348,"decoded":67,"drawn":93,"withinSlot":1,"safety":1,"safetyAt":475,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":207,"late":640,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1301833,"decoded":213,"drawn":230,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":206,"late":636,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3669247,"decoded":325,"drawn":348,"withinSlot":1,"safety":1,"safetyAt":131,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":201,"late":637,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3700128,"decoded":72,"drawn":90,"withinSlot":1,"safety":1,"safetyAt":644,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":205,"late":642,"responses":8,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1054749,"decoded":158,"drawn":175,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":2,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":203,"late":626,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22703489,"decoded":154,"drawn":173,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":195,"late":625,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22513852,"decoded":113,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":200,"late":627,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24839054,"decoded":135,"drawn":154,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":200,"late":626,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27074391,"decoded":120,"drawn":139,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":197,"late":636,"responses":5,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":165,"requestAt":231,"payload":7775506,"decoded":434,"drawn":453,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":2,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":203,"late":646,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":900114,"decoded":51,"drawn":88,"withinSlot":1,"safety":1,"safetyAt":695,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":208,"late":642,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3720163,"decoded":179,"drawn":197,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":2,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":202,"late":642,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":4334200,"decoded":230,"drawn":267,"withinSlot":1,"safety":1,"safetyAt":327,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":202,"late":638,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1318833,"decoded":207,"drawn":226,"withinSlot":1,"safety":1,"safetyAt":809,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":201,"late":641,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3715522,"decoded":263,"drawn":281,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":202,"late":640,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3729576,"decoded":55,"drawn":73,"withinSlot":1,"safety":1,"safetyAt":452,"regional":3},
+    {"round":2,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":203,"late":639,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":885087,"decoded":158,"drawn":175,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":2,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":202,"late":634,"responses":9,"covered":1,"whole":1,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":20825119,"decoded":141,"drawn":159,"withinSlot":1,"safety":1,"safetyAt":43,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":200,"late":626,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27268490,"decoded":114,"drawn":132,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":195,"late":627,"responses":11,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":24771602,"decoded":191,"drawn":211,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":2,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":200,"late":638,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24782487,"decoded":100,"drawn":119,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"start","id":1,"a":1,"b":1,"early":233,"late":629,"responses":7,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":5901906,"decoded":45,"drawn":67,"withinSlot":1,"safety":1,"safetyAt":449,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":2,"a":2,"b":2,"early":207,"late":643,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1683138,"decoded":191,"drawn":209,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":3,"a":3,"b":3,"early":200,"late":640,"responses":5,"covered":1,"whole":1,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":3702437,"decoded":374,"drawn":393,"withinSlot":1,"safety":1,"safetyAt":180,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":4,"a":4,"b":4,"early":202,"late":636,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3973149,"decoded":198,"drawn":236,"withinSlot":1,"safety":1,"safetyAt":641,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":5,"a":5,"b":5,"early":207,"late":651,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1016135,"decoded":62,"drawn":108,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":6,"a":6,"b":6,"early":207,"late":637,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3398352,"decoded":350,"drawn":369,"withinSlot":1,"safety":1,"safetyAt":148,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":7,"a":7,"b":7,"early":205,"late":645,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3627436,"decoded":58,"drawn":75,"withinSlot":1,"safety":1,"safetyAt":645,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":8,"a":8,"b":8,"early":204,"late":636,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1681805,"decoded":168,"drawn":185,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"motion","id":9,"a":9,"b":9,"early":202,"late":625,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22721775,"decoded":146,"drawn":164,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":1},
+    {"round":3,"arm":"B","stage":"motion","id":10,"a":10,"b":10,"early":202,"late":628,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24754464,"decoded":146,"drawn":165,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":11,"a":11,"b":11,"early":201,"late":627,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27002140,"decoded":91,"drawn":109,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":12,"a":12,"b":12,"early":200,"late":622,"responses":14,"covered":1,"whole":0,"exact":13,"sweep":0,"wait":0,"requestAt":-1,"payload":27235792,"decoded":99,"drawn":120,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"transition","id":17,"a":17,"b":17,"early":207,"late":650,"responses":2,"covered":1,"whole":1,"exact":1,"sweep":1,"wait":165,"requestAt":226,"payload":5048542,"decoded":413,"drawn":432,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"still","id":18,"a":18,"b":18,"early":203,"late":642,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3631186,"decoded":59,"drawn":101,"withinSlot":1,"safety":1,"safetyAt":674,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":19,"a":19,"b":19,"early":210,"late":652,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1003299,"decoded":148,"drawn":165,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":3,"arm":"B","stage":"still","id":20,"a":20,"b":20,"early":206,"late":650,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3749299,"decoded":192,"drawn":209,"withinSlot":1,"safety":1,"safetyAt":288,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":21,"a":21,"b":21,"early":208,"late":655,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":792973,"decoded":163,"drawn":180,"withinSlot":1,"safety":1,"safetyAt":769,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":22,"a":22,"b":22,"early":204,"late":637,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3603507,"decoded":238,"drawn":278,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":23,"a":23,"b":23,"early":206,"late":641,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3636385,"decoded":62,"drawn":80,"withinSlot":1,"safety":1,"safetyAt":466,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":24,"a":24,"b":24,"early":201,"late":648,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1599122,"decoded":153,"drawn":195,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"motion","id":25,"a":25,"b":25,"early":198,"late":626,"responses":11,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":22562910,"decoded":131,"drawn":150,"withinSlot":1,"safety":1,"safetyAt":78,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":26,"a":26,"b":26,"early":202,"late":636,"responses":25,"covered":1,"whole":0,"exact":24,"sweep":0,"wait":0,"requestAt":-1,"payload":12906802,"decoded":115,"drawn":133,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":27,"a":27,"b":27,"early":201,"late":633,"responses":19,"covered":1,"whole":0,"exact":16,"sweep":0,"wait":0,"requestAt":-1,"payload":16887066,"decoded":186,"drawn":207,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":28,"a":28,"b":28,"early":195,"late":658,"responses":14,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":24923232,"decoded":160,"drawn":179,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"transition","id":33,"a":33,"b":33,"early":198,"late":632,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":165,"requestAt":285,"payload":8367840,"decoded":115,"drawn":134,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":3,"arm":"B","stage":"still","id":34,"a":34,"b":34,"early":198,"late":631,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1092987,"decoded":66,"drawn":109,"withinSlot":1,"safety":1,"safetyAt":806,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":35,"a":35,"b":35,"early":200,"late":636,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3677758,"decoded":230,"drawn":248,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":36,"a":36,"b":36,"early":201,"late":636,"responses":6,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3838069,"decoded":194,"drawn":211,"withinSlot":1,"safety":1,"safetyAt":446,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":37,"a":37,"b":37,"early":201,"late":645,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1067970,"decoded":224,"drawn":244,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":3,"arm":"B","stage":"still","id":38,"a":38,"b":38,"early":202,"late":645,"responses":7,"covered":1,"whole":1,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":3497794,"decoded":69,"drawn":86,"withinSlot":1,"safety":1,"safetyAt":210,"regional":2},
+    {"round":3,"arm":"B","stage":"still","id":39,"a":39,"b":39,"early":203,"late":643,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3678907,"decoded":210,"drawn":237,"withinSlot":1,"safety":1,"safetyAt":660,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":40,"a":40,"b":40,"early":204,"late":637,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1301312,"decoded":34,"drawn":58,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":3,"arm":"B","stage":"motion","id":41,"a":41,"b":41,"early":203,"late":630,"responses":10,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22730446,"decoded":155,"drawn":174,"withinSlot":1,"safety":1,"safetyAt":89,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":42,"a":42,"b":42,"early":196,"late":636,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27043730,"decoded":143,"drawn":161,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":43,"a":43,"b":43,"early":194,"late":625,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22567182,"decoded":147,"drawn":165,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":44,"a":44,"b":44,"early":203,"late":627,"responses":12,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":22562220,"decoded":189,"drawn":208,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"transition","id":49,"a":49,"b":49,"early":200,"late":630,"responses":3,"covered":1,"whole":1,"exact":2,"sweep":1,"wait":165,"requestAt":262,"payload":7331018,"decoded":96,"drawn":116,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"still","id":50,"a":50,"b":50,"early":196,"late":638,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1741715,"decoded":62,"drawn":79,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":3,"arm":"B","stage":"still","id":51,"a":51,"b":51,"early":202,"late":649,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3730453,"decoded":43,"drawn":60,"withinSlot":1,"safety":1,"safetyAt":142,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":52,"a":52,"b":52,"early":198,"late":633,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3562217,"decoded":352,"drawn":372,"withinSlot":1,"safety":1,"safetyAt":115,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":53,"a":53,"b":53,"early":205,"late":636,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3758316,"decoded":208,"drawn":226,"withinSlot":1,"safety":1,"safetyAt":648,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":54,"a":54,"b":54,"early":209,"late":653,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1102336,"decoded":154,"drawn":171,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":3,"arm":"B","stage":"still","id":55,"a":55,"b":55,"early":204,"late":641,"responses":6,"covered":1,"whole":1,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":3726983,"decoded":62,"drawn":109,"withinSlot":1,"safety":1,"safetyAt":289,"regional":3},
+    {"round":3,"arm":"B","stage":"still","id":56,"a":56,"b":56,"early":208,"late":642,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":882753,"decoded":151,"drawn":169,"withinSlot":1,"safety":1,"safetyAt":744,"regional":4},
+    {"round":3,"arm":"B","stage":"motion","id":57,"a":57,"b":57,"early":203,"late":627,"responses":11,"covered":1,"whole":1,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":25346208,"decoded":156,"drawn":175,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":58,"a":58,"b":58,"early":202,"late":626,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24993274,"decoded":154,"drawn":172,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":59,"a":59,"b":59,"early":208,"late":635,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":22494512,"decoded":146,"drawn":170,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":3,"arm":"B","stage":"motion","id":60,"a":60,"b":60,"early":198,"late":629,"responses":12,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":27030359,"decoded":145,"drawn":164,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"start","id":1,"a":1,"b":1,"early":233,"late":624,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1911132,"decoded":50,"drawn":74,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":2,"a":2,"b":2,"early":205,"late":642,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1286635,"decoded":210,"drawn":230,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":3,"a":3,"b":3,"early":205,"late":642,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":982236,"decoded":226,"drawn":249,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":4,"a":4,"b":4,"early":209,"late":651,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1001153,"decoded":58,"drawn":75,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":5,"a":5,"b":5,"early":206,"late":637,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":981143,"decoded":206,"drawn":226,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":6,"a":6,"b":6,"early":203,"late":637,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":981219,"decoded":223,"drawn":258,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":7,"a":7,"b":7,"early":202,"late":642,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1877309,"decoded":209,"drawn":226,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":8,"a":8,"b":8,"early":200,"late":642,"responses":6,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1131337,"decoded":208,"drawn":228,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"motion","id":9,"a":9,"b":9,"early":205,"late":643,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":20671783,"decoded":196,"drawn":214,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":1},
+    {"round":4,"arm":"A","stage":"motion","id":10,"a":10,"b":10,"early":202,"late":633,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24722365,"decoded":182,"drawn":200,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":11,"a":11,"b":11,"early":200,"late":625,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":26990309,"decoded":108,"drawn":126,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":12,"a":12,"b":12,"early":200,"late":625,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27225969,"decoded":105,"drawn":124,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"transition","id":17,"a":17,"b":17,"early":195,"late":636,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":165,"requestAt":266,"payload":8094514,"decoded":103,"drawn":125,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"still","id":18,"a":18,"b":18,"early":210,"late":657,"responses":2,"covered":0,"whole":0,"exact":0,"sweep":0,"wait":0,"requestAt":-1,"payload":335059,"decoded":-1,"drawn":-1,"withinSlot":0,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"still","id":19,"a":19,"b":19,"early":207,"late":631,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":3355914,"decoded":560,"drawn":579,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":1},
+    {"round":4,"arm":"A","stage":"still","id":20,"a":20,"b":20,"early":207,"late":647,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1004570,"decoded":63,"drawn":81,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":21,"a":21,"b":21,"early":203,"late":646,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1206839,"decoded":57,"drawn":74,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":22,"a":22,"b":22,"early":206,"late":651,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1012102,"decoded":60,"drawn":106,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":23,"a":23,"b":23,"early":203,"late":626,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1796626,"decoded":196,"drawn":213,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":6},
+    {"round":4,"arm":"A","stage":"still","id":24,"a":24,"b":24,"early":206,"late":652,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1205938,"decoded":47,"drawn":76,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"motion","id":25,"a":25,"b":25,"early":199,"late":627,"responses":10,"covered":1,"whole":0,"exact":9,"sweep":0,"wait":0,"requestAt":-1,"payload":18297077,"decoded":205,"drawn":223,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":1},
+    {"round":4,"arm":"A","stage":"motion","id":26,"a":26,"b":26,"early":200,"late":626,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24852321,"decoded":105,"drawn":123,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":27,"a":27,"b":27,"early":204,"late":632,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24761266,"decoded":127,"drawn":147,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":28,"a":28,"b":28,"early":195,"late":625,"responses":13,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":29242462,"decoded":150,"drawn":168,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"transition","id":33,"a":33,"b":33,"early":210,"late":647,"responses":4,"covered":1,"whole":1,"exact":3,"sweep":1,"wait":165,"requestAt":230,"payload":5499759,"decoded":417,"drawn":436,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":3},
+    {"round":4,"arm":"A","stage":"still","id":34,"a":34,"b":34,"early":204,"late":630,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":2131588,"decoded":55,"drawn":72,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":35,"a":35,"b":35,"early":205,"late":643,"responses":8,"covered":1,"whole":0,"exact":7,"sweep":0,"wait":0,"requestAt":-1,"payload":1136944,"decoded":45,"drawn":63,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":36,"a":36,"b":36,"early":203,"late":649,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1054353,"decoded":233,"drawn":251,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":37,"a":37,"b":37,"early":204,"late":644,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1081632,"decoded":63,"drawn":81,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":38,"a":38,"b":38,"early":208,"late":649,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1290705,"decoded":44,"drawn":62,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":39,"a":39,"b":39,"early":203,"late":638,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1288876,"decoded":43,"drawn":60,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":40,"a":40,"b":40,"early":197,"late":633,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1072612,"decoded":56,"drawn":73,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"motion","id":41,"a":41,"b":41,"early":202,"late":626,"responses":13,"covered":1,"whole":0,"exact":12,"sweep":0,"wait":0,"requestAt":-1,"payload":20687000,"decoded":143,"drawn":162,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":42,"a":42,"b":42,"early":201,"late":629,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27013585,"decoded":101,"drawn":120,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":43,"a":43,"b":43,"early":201,"late":632,"responses":13,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":24859011,"decoded":154,"drawn":172,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":44,"a":44,"b":44,"early":195,"late":629,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27063988,"decoded":127,"drawn":147,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"transition","id":49,"a":49,"b":49,"early":205,"late":649,"responses":5,"covered":1,"whole":1,"exact":4,"sweep":1,"wait":165,"requestAt":267,"payload":7374968,"decoded":109,"drawn":129,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":4,"arm":"A","stage":"still","id":50,"a":50,"b":50,"early":212,"late":647,"responses":7,"covered":1,"whole":0,"exact":6,"sweep":0,"wait":0,"requestAt":-1,"payload":1740828,"decoded":55,"drawn":80,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":51,"a":51,"b":51,"early":205,"late":645,"responses":8,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1322927,"decoded":305,"drawn":330,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":52,"a":52,"b":52,"early":204,"late":644,"responses":5,"covered":1,"whole":0,"exact":4,"sweep":0,"wait":0,"requestAt":-1,"payload":1150173,"decoded":234,"drawn":272,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":53,"a":53,"b":53,"early":210,"late":650,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1117158,"decoded":63,"drawn":81,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":54,"a":54,"b":54,"early":204,"late":641,"responses":7,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1338463,"decoded":77,"drawn":95,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":4},
+    {"round":4,"arm":"A","stage":"still","id":55,"a":55,"b":55,"early":172,"late":658,"responses":6,"covered":1,"whole":0,"exact":5,"sweep":0,"wait":0,"requestAt":-1,"payload":1115921,"decoded":46,"drawn":64,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":5},
+    {"round":4,"arm":"A","stage":"still","id":56,"a":56,"b":56,"early":202,"late":640,"responses":4,"covered":1,"whole":0,"exact":3,"sweep":0,"wait":0,"requestAt":-1,"payload":1278855,"decoded":196,"drawn":226,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":2},
+    {"round":4,"arm":"A","stage":"motion","id":57,"a":57,"b":57,"early":197,"late":628,"responses":11,"covered":1,"whole":0,"exact":10,"sweep":0,"wait":0,"requestAt":-1,"payload":22515003,"decoded":204,"drawn":222,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":58,"a":58,"b":58,"early":200,"late":628,"responses":12,"covered":1,"whole":0,"exact":11,"sweep":0,"wait":0,"requestAt":-1,"payload":27255892,"decoded":109,"drawn":127,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":59,"a":59,"b":59,"early":195,"late":621,"responses":21,"covered":1,"whole":0,"exact":19,"sweep":0,"wait":0,"requestAt":-1,"payload":20291151,"decoded":154,"drawn":174,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0},
+    {"round":4,"arm":"A","stage":"motion","id":60,"a":60,"b":60,"early":201,"late":624,"responses":23,"covered":1,"whole":0,"exact":21,"sweep":0,"wait":0,"requestAt":-1,"payload":12322921,"decoded":114,"drawn":133,"withinSlot":1,"safety":0,"safetyAt":-1,"regional":0}
+   ],
+   "variant": "coverage-recovery",
+   "session": {
+    "source": "macOS",
+    "target": "Windows Home",
+    "points": [
+     2560,
+     1440
+    ],
+    "pixels": [
+     5120,
+     2880
+    ],
+    "format": "RGB565",
+    "securityType": 33,
+    "encryptedStream": 1103,
+    "credentialsSubmitted": 1,
+    "logins": 1,
+    "readOnly": true,
+    "filesOnMac": 0
+   },
+   "checks": {
+    "notShown": 3,
+    "incompleteCoverage": 2,
+    "noExactDespiteCoverage": 1,
+    "lateDraw": 0,
+    "decodeWithoutDraw": 0,
+    "remainingRemotePids": 0,
+    "remainingRemoteConnections": 0,
+    "remainingViewers": 0
+   },
+   "recovery": {
+    "A": {
+     "static": {
+      "sent": 64,
+      "confirmed": 64,
+      "decoded": 61,
+      "drawn": 61,
+      "onTime": 61,
+      "msMedian": 118,
+      "p95": 415,
+      "max": 579,
+      "decodeMedian": 96,
+      "drawOnlyMedian": 18,
+      "under100": 26,
+      "late": [
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        56
+       ],
+       [
+        4,
+        18
+       ]
+      ],
+      "sweeps": 6,
+      "fullReplies": 7,
+      "bytes": 127272839
+     },
+     "missingArea": 2,
+     "noCode": 1,
+     "allFullRequests": 9,
+     "regional": 256,
+     "extra": 0,
+     "extraMoving": 0,
+     "extraBeforeDecode": 0,
+     "extraDespiteDecoded": 0,
+     "extraInFailures": 0
+    },
+    "B": {
+     "static": {
+      "sent": 64,
+      "confirmed": 64,
+      "decoded": 64,
+      "drawn": 64,
+      "onTime": 64,
+      "msMedian": 190.5,
+      "p95": 432,
+      "max": 457,
+      "decodeMedian": 167,
+      "drawOnlyMedian": 19,
+      "under100": 17,
+      "late": [],
+      "sweeps": 6,
+      "fullReplies": 40,
+      "bytes": 199048874
+     },
+     "missingArea": 0,
+     "noCode": 0,
+     "allFullRequests": 46,
+     "regional": 228,
+     "extra": 38,
+     "extraMoving": 3,
+     "extraBeforeDecode": 8,
+     "extraDespiteDecoded": 30,
+     "extraInFailures": 0,
+     "extraAfterDraw": 30
+    },
+    "trafficDeltaPct": 10.1,
+    "staticTrafficDeltaPct": 56.4,
+    "movingTrafficDeltaPct": 2.2
+   }
+  }
+ ]
+}

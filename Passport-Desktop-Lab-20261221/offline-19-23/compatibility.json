@@ -1,0 +1,30 @@
+{
+  "engine": "159.0.4402.78",
+  "sizes": [
+    375,
+    768,
+    1366
+  ],
+  "noVNC": {
+    "type33": {
+      "events": [
+        "disconnect"
+      ],
+      "afterVersion": 0,
+      "closed": true
+    },
+    "type30": 30,
+    "offered33Then30": 30,
+    "complete": 30,
+    "blocked": true,
+    "keys": [
+      1,
+      0
+    ],
+    "events": [
+      "connect",
+      "disconnect"
+    ],
+    "closed": true
+  }
+}
