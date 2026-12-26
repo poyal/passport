@@ -21,7 +21,7 @@ if(process.argv.includes('--install')){
   await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
   await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
   if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
-  await copyFile('preload.ts','src/preload/desktop-lab.ts');
+  await copyFile(stream?'stream/preload.ts':'preload.ts','src/preload/desktop-lab.ts');
   await add('renderer','App.tsx','import { useDesktopLab } from "./DesktopLab";',[
     ['const bootRef = useRef(boot),','const lab=useDesktopLab(active,setActive);\n  const bootRef = useRef(boot),'],
     ['].includes(active) &&','].includes(active) && !lab.owns(active) &&'],

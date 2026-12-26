@@ -30,6 +30,7 @@ try {
   for(const key of Object.keys(env))if(key.startsWith('PASSPORT_LAB_'))delete env[key];
   if(rfb)env.PASSPORT_LAB_RFB_PORT=String(rfb.port);
   if(stream&&apple)env.PASSPORT_LAB_SOURCE='apple-fixture';
+  if(stream&&process.argv.includes('--ahead'))env.PASSPORT_LAB_AHEAD='1';
   app=await electron.launch({args:[root,'--disable-frame-rate-limit','--disable-gpu-vsync'],env,timeout:25000});
   console.log('appPid='+app.process().pid+' loopbackPort='+server.port);
   const page=await app.firstWindow({timeout:15000});

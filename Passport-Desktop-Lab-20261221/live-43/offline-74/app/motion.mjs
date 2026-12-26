@@ -35,6 +35,8 @@ async function run(hz){
   const load={hz,packets,count:90,start:0,due:[],sent:[]};
   const fixture=await startFixture({wide:true,load});
   env.PASSPORT_LAB_RFB_PORT=String(fixture.port);
+  env.PASSPORT_LAB_TIMING='1';
+  if(process.argv.includes('--ahead'))env.PASSPORT_LAB_AHEAD='1';
   let app;
   const errors=[];
   try{
@@ -53,7 +55,7 @@ async function run(hz){
           const {width:w,height:h}=target;
           const p=target.getContext('2d').getImageData(w-1,h-1,1,1).data;
           const match=w===2560&&h===1440&&p[0]===(id&255)&&p[1]===(id>>8)&&p[2]===91&&p[3]===255;
-          samples.push([id,t,match]);
+          samples.push([id,t,match,Number(target.dataset.posted),Number(target.dataset.received)]);
         }
       });
       o.observe(document.body,{attributes:true,subtree:true,attributeFilter:['data-frame']});
@@ -73,11 +75,12 @@ async function run(hz){
     assert.equal(samples.length,after.delivered);
     assert.equal(samples[0][0],1);assert(samples[0][2]);
     assert.equal(samples.at(-1)[0],load.count+1);
-    const due=[],sent=[];
+    const due=[],sent=[],beforeIpc=[],ipc=[],draw=[];
     let last=1;
-    for(const [id,at,match] of samples.slice(1)){
+    for(const [id,at,match,posted,received] of samples.slice(1)){
       assert(id>last&&match&&load.sent[id]&&load.due[id]);
       last=id;due.push(at-load.due[id]);sent.push(at-load.sent[id]);
+      beforeIpc.push(posted-load.sent[id]);ipc.push(received-posted);draw.push(at-received);
     }
     assert.equal(after.merged,load.count-due.length);
     await page.getByRole('button',{name:'원격 화면 1 닫기'}).click();
@@ -87,6 +90,7 @@ async function run(hz){
     assert.deepEqual(errors,[]);
     return {hz,updates:load.count,commits:due.length,merged:after.merged,
       fromScheduled:summary(due),fromSocketWrite:summary(sent),lastMs:Number(due.at(-1).toFixed(1)),
+      beforeIpc:summary(beforeIpc),ipc:summary(ipc),draw:summary(draw),
       pixelChecks:samples.length,idleMs:1200,extraCommits:after.delivered-before.delivered};
   }finally{
     try{if(app)await app.close();}finally{await fixture.close();}

@@ -13,6 +13,7 @@ Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 // A real attempt is explicitly gated, single-use, read-only and time limited.
 function source(){
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fixture")return {apple:["-Fixture"]};
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-short")return {apple:["-Fixture","-Frames","72"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-preview"){
     const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
     if(process.platform!=="win32"||!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||
@@ -25,11 +26,12 @@ function source(){
 }
 let previewStarted=false;
 export function attachDesktopLab(win:BrowserWindow){
-  if(app.isPackaged||process.env.PASSPORT_E2E_WINDOW_MODE!=="hidden"||
+  const preview=process.env.PASSPORT_LAB_SOURCE==="apple-preview";
+  const expected=preview?"passive":"hidden";
+  if(app.isPackaged||process.env.PASSPORT_E2E_WINDOW_MODE!==expected||
      !process.env.PASSPORT_DATA_DIR||app.getVersion()!=="1.5.8-lab")
     throw Error("Isolated lab required");
   const options=source();
-  const preview=process.env.PASSPORT_LAB_SOURCE==="apple-preview";
   const web=win.webContents;
   let release=()=>{};
   web.on("did-start-navigation",d=>{if(d.isMainFrame&&!d.isSameDocument)release()});
@@ -76,12 +78,13 @@ export function attachDesktopLab(win:BrowserWindow){
         if(patch.rgba.length===size)audit.full++;
         else if(patch.rgba.length)audit.sparse++;
         else audit.empty++;
-        port1.postMessage({type:"pixels",id,...patch});
+        const posted=process.env.PASSPORT_LAB_TIMING==="1"?Date.now():0;
+        port1.postMessage({type:"pixels",id,posted,...patch});
         audit.delivered++;
       },()=>remove(id,true),n=>{
         audit.helpers+=n;
         if(n>0)audit.helpersStarted++;
-      });
+      },()=>remove(id));
       owned.set(id,s);
       workers.set(id,s);
       audit.started++;

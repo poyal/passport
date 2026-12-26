@@ -47,14 +47,15 @@ function shape(w:number,h:number,half:number){
 }
 type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer)=>Promise<void>};
 type Box={x:number,y:number,w:number,h:number};
-type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number};
+type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean};
 type Options={port?:number,apple?:string[]};
 export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
-    fail:()=>void,helperCount:(n:number)=>void){
+    fail:()=>void,helperCount:(n:number)=>void,finished:()=>void){
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot}
   });
-  let busy=false,stopped=false,sequence=0;
+  let busy=false,credit=false,stopped=false,sequence=0;
+  const ahead=process.env.PASSPORT_LAB_AHEAD==="1";
   let geometry:ReturnType<typeof shape>|undefined;
   const release:(()=>void)[]=[];
   const stop=()=>{
@@ -119,19 +120,30 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         ?new Uint8Array(body.buffer):new Uint8Array(body);
       busy=false;
       sequence=next;
-      pixels({sequence,width,height,boxes,rgba,gap});
+      const extra=!credit;
+      credit=false;
+      // Overlap one large IPC copy with the next decode. A prefetch without a
+      // fresh UI credit cannot generate another prefetch. A hidden canvas must
+      // still apply the final in-flight patch to retain the correct base.
+      if(ahead&&!extra&&size>=1048576)grant();
+      pixels({sequence,width,height,boxes,rgba,gap,extra});
     }
   }
-  function next(){
+  function grant(){
     if(!geometry||busy||stopped)return;
     busy=true;
     void send(child.stdin,words(0x80000001)).catch(failed);
+  }
+  function next(){
+    if(!geometry||credit||stopped)return;
+    credit=true;
+    grant();
   }
   void output().catch(failed);
   // Defer the start until caller has associated the worker with its window.
   void Promise.resolve().then(async()=>{
     if(stopped)return;
-    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount);
+    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished);
     else await loopback(options.port!,feed,release,failed);
   }).catch(failed);
   return {child,next,stop};
@@ -139,7 +151,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
 
 // The helper owns the pinned encrypted connection and local credential UI.
 // Only framed binary pixels and codec bodies go through its stdout pipe.
-async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,helperCount:(n:number)=>void){
+async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,
+    helperCount:(n:number)=>void,finished:()=>void){
   check(process.platform==="win32");
   const script=path.resolve(root,"../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1");
   const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
@@ -148,6 +161,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   });
   release.push(()=>{if(helper.exitCode===null)helper.kill()});
   helperCount(1);
+  const ended=new Promise<number|null>(done=>helper.once("exit",done));
   helper.once("close",()=>helperCount(-1));
   helper.once("error",failed);
   helper.stdin.on("error",failed);
@@ -162,6 +176,11 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   await feed.start(w,h,half);
   for(;;){
     const length=(await read(4)).readUInt32LE();
+    if(length===0){
+      check(await ended===0);
+      finished();
+      return;
+    }
     check(length>=4&&length<=limit);
     await feed.update(await read(length));
   }

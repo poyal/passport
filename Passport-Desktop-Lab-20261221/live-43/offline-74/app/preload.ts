@@ -1,0 +1,83 @@
+import {contextBridge,ipcRenderer} from "electron";
+if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
+let port:MessagePort|undefined;
+let receive:((value:unknown)=>void)|undefined;
+const waiting=new Set<string>();
+const latest=new Map<string,number>();
+type Box={x:number,y:number,w:number,h:number};
+type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean};
+const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
+
+// Keep the pixel payload inside this isolated world. Only a small completion
+// notice crosses the context bridge. The page cannot obtain the IPC port.
+function draw(patch:Patch){
+  const received=patch.posted?Date.now():0;
+  const {id,sequence,width,height,rgba,boxes}=patch;
+  if(!valid(id))return;
+  if(!waiting.delete(id)&&!patch.extra)throw Error("Unrequested patch");
+  const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
+  const prev=latest.get(id)??0;
+  if(!canvas||!Number.isSafeInteger(sequence)||sequence<=prev||
+     !Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>5120||height>2880||
+     (prev&&(canvas.width!==width||canvas.height!==height))||
+     !ArrayBuffer.isView(rgba)||!Array.isArray(boxes)||boxes.length>512||
+     (!prev&&(boxes.length!==1||rgba.byteLength!==width*height*4))||
+     boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
+     boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==rgba.byteLength)throw Error("Invalid patch");
+  if(!prev){canvas.width=width;canvas.height=height;}
+  const ctx=canvas.getContext("2d",{alpha:false})!;
+  let off=rgba.byteOffset;
+  for(const {x,y,w,h} of boxes){
+    const block=new Uint8ClampedArray(rgba.buffer as ArrayBuffer,off,4*w*h);
+    ctx.putImageData(new ImageData(block,w,h),x,y);
+    off+=block.byteLength;
+  }
+  latest.set(id,sequence);
+  if(received){
+    canvas.dataset.posted=String(patch.posted);
+    canvas.dataset.received=String(received);
+  }
+  canvas.dataset.frame=String(sequence);
+  receive?.({type:"painted",id});
+}
+ipcRenderer.once("desktop-lab:port",event=>{
+  port=event.ports[0];
+  port.onmessage=event=>{
+    const data=event.data;
+    if(data.type==="pixels"){
+      try{draw(data);}
+      catch{
+        if(!valid(data.id))return;
+        latest.delete(data.id);
+        port?.postMessage("stop:"+data.id);
+        receive?.({type:"failed",id:data.id});
+      }
+      return;
+    }
+    if(data.type==="closed"||data.type==="failed"){
+      latest.delete(data.id);
+      waiting.delete(data.id);
+    }
+    receive?.(data);
+  };
+  port.onmessageerror=()=>{
+    port?.close();port=undefined;
+    waiting.clear();latest.clear();
+    receive?.({type:"disconnected"});
+  };
+  receive?.({type:"ready"});
+});
+contextBridge.exposeInMainWorld("desktopLab",{
+  listen(fn:(value:unknown)=>void){
+    receive=fn;
+    if(port)fn({type:"ready"});
+    return ()=>{if(receive===fn)receive=undefined;};
+  },
+  open(){port?.postMessage("open");},
+  next(id:string){
+    if(!valid(id)||waiting.has(id)||!port)return;
+    waiting.add(id);
+    port.postMessage("next:"+id);
+  },
+  stop(id:string){if(valid(id))port?.postMessage("stop:"+id);}
+});

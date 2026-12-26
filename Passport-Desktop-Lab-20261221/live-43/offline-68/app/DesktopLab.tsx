@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Monitor, X } from "lucide-react";
 
 type Notice = { type:"ready"|"limit"|"disconnected" } |
-  { type:"opened"|"closed"|"failed", id:string } |
-  { type:"pixels", id:string, sequence:number, rgba:Uint8Array,
-    width?:number, height?:number, boxes?:{x:number,y:number,w:number,h:number}[] };
+  { type:"opened"|"closed"|"failed"|"painted", id:string } |
+  { type:"pixels", id:string, sequence:number, rgba:Uint8Array };
 declare global {
   interface Window {
     desktopLab:{
@@ -53,35 +52,26 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
           select(key(id));
           break;
         }
+        case "painted":{
+          if(owned.current.has(event.id)&&pending.current.delete(event.id))
+            schedule.current(event.id);
+          break;
+        }
         case "pixels":{
+          // Legacy 16x8 fixture only. Native streaming pixels never leave preload.
           const {id,sequence,rgba}=event;
           if(!owned.current.has(id)||!pending.current.delete(id))return;
-          const {width=16,height=8,boxes=[{x:0,y:0,w:16,h:8}]}=event;
           const prev=last.current.get(id)??0;
           const canvas=canvases.current.get(id);
-          if(!canvas||!Number.isSafeInteger(sequence)||sequence<=prev||(!event.boxes&&sequence!==prev+1)||
-             width<1||height<1||width>5120||height>2880||
-             (prev!==0&&(canvas.width!==width||canvas.height!==height))||
-             (!prev&&(boxes.length!==1||rgba.byteLength!==width*height*4))||
-             boxes.length>512||boxes.some(({x,y,w,h})=>x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
-             boxes.reduce((n,b)=>n+4*b.w*b.h,0)!==rgba.byteLength){
+          if(!canvas||sequence!==prev+1||rgba.byteLength!==512){
             api.stop(id);
             setError("화면 순서가 어긋나 연결을 닫았습니다.");
             return;
           }
           last.current.set(id,sequence);
-          // Once a patch was requested it becomes the base of the next patch,
-          // even when a tab switch happens while the bytes are in flight.
-          if(!prev){canvas.width=width;canvas.height=height;}
-          const context=canvas.getContext("2d")!;
-          let off=rgba.byteOffset;
-          for(const {x,y,w,h} of boxes){
-            const pixels=new Uint8ClampedArray(rgba.buffer as ArrayBuffer,off,w*h*4);
-            context.putImageData(new ImageData(pixels,w,h),x,y);
-            off+=pixels.byteLength;
-          }
+          canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(rgba),16,8),0,0);
           canvas.dataset.frame=String(sequence);
-          schedule.current(id,!event.boxes);
+          schedule.current(id,true);
           break;
         }
         case "closed":remove(event.id);break;
@@ -112,16 +102,15 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
     };
     // No polling while the remote desktop is idle. The worker holds exactly
     // one credit until an update arrives, including over a tab change.
-    let frame=0,timer=0;
+    let timer=0;
     schedule.current=(id,legacy=false)=>{
       if(id!==session.id||current.current!==key(id)||pending.current.has(id))return;
       if(legacy)timer=window.setTimeout(request,100);
-      else frame=requestAnimationFrame(request);
+      else queueMicrotask(request);
     };
     request();
     return ()=>{
       schedule.current=()=>{};
-      cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
   },[active,sessions]);
@@ -143,7 +132,7 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
     views:sessions.map(({id,label})=><div key={id} className="view" hidden={active!==key(id)}>
       <section style={{padding:24}}>
         <h2>{label}</h2><p>네이티브 디코더 · 보기 전용</p>
-        <canvas width={16} height={8} aria-label={label}
+        <canvas width={16} height={8} aria-label={label} data-lab-canvas={id}
           ref={node=>{if(node)canvases.current.set(id,node);else canvases.current.delete(id);}}
           style={{maxWidth:"100%",maxHeight:"calc(100vh - 220px)",objectFit:"contain"}}/>
       </section>

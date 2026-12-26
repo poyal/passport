@@ -48,6 +48,10 @@
             cursor=8;count=0;
             return true;
         }
+        internal void Complete(){
+            Require(count==0,"partial_tab_message");
+            output.Write(new byte[4]);output.Flush();
+        }
         public void Dispose(){Array.Clear(packet);}
     }
     void StreamToTab(){
@@ -70,7 +74,9 @@
                 Send(request565);
                 pushing=true;
                 ActivateMvs();
-                while(!closing&&MillisLeft>0)Delta(raw,z,scratch);
+                try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
+                catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){}
+                tabFeed.Complete();
             }finally{
                 closing=true;tabFeed=null;
                 Array.Clear(scratch);
@@ -111,5 +117,6 @@
                 Array.Clear(test.pending);
                 System.Threading.Thread.Sleep(27);
             }
+            writer.Complete();
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }
