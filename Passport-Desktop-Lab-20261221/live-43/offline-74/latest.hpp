@@ -1,14 +1,9 @@
 #pragma once
-#include "../offline-64/decoder.hpp"
-#include <chrono>
-#include <mutex>
-#include <condition_variable>
+#include "present.hpp"
 #include <thread>
 
 namespace latest {
 using namespace mvs;
-using Clock=std::chrono::steady_clock;
-using Ms=std::chrono::milliseconds;
 using U32=std::uint32_t;
 struct Input { Rect area; bool raw; Bytes data; };
 struct Output {
@@ -49,15 +44,26 @@ class Latest {
     }
     // Exact comparison avoids hash collisions. Copy only changed cells.
     // Source ownership stays under the mutex only through this step.
-    bool save(Bytes fb,int x,int y){
+    bool different(Bytes fb,int x,int y)const{
+        if(force)return true;
         const int count=std::min(cell,w-x)*4,rows=std::min(cell,h-y);
-        bool copy=force;
         for(int j=0;j<rows;j++){
             const int at=4*((y+j)*w+x);
-            if(!copy)copy=std::memcmp(&shadow[at],&fb[at],count)!=0;
-            if(copy){std::memcpy(&shadow[at],&fb[at],count);stats.snapshotBytes+=count;}
+            if(std::memcmp(&shadow[at],&fb[at],count)!=0)return true;
         }
-        return copy;
+        return false;
+    }
+    void save(Bytes fb,Rect r){
+        stats.snapshotBytes+=4ull*r.w*r.h;
+        if(r.w==w){
+            const int at=4*r.y*w;
+            std::memcpy(shadow.data()+at,fb.data()+at,4*r.w*r.h);
+            return;
+        }
+        for(int j=0;j<r.h;j++){
+            const int at=4*((r.y+j)*w+r.x);
+            std::memcpy(shadow.data()+at,fb.data()+at,4*r.w);
+        }
     }
     void snapshot(Output& out){
         auto fb=decoder.frame();
@@ -66,7 +72,7 @@ class Latest {
         for(int j=0;j<ny;j++){
             int left=-1;
             for(int i=0;i<=nx;i++){
-                const bool changed=i<nx&&(force||dirty[j*nx+i])&&save(fb,i*cell,j*cell);
+                const bool changed=i<nx&&(force||dirty[j*nx+i])&&different(fb,i*cell,j*cell);
                 if(changed){if(left<0)left=i;continue;}
                 if(left<0)continue;
                 const int l=left*cell,t=j*cell;
@@ -82,17 +88,19 @@ class Latest {
             }
         }
         if(all)out.boxes.assign(1,{0,0,w,h});
+        for(auto r:out.boxes)save(fb,r);
         std::fill(dirty.begin(),dirty.end(),byte(0));
         force=false;touched=0;
     }
     void pack(Output& out){
-        out.bytes.clear();
+        const int div=half?2:1;
+        std::size_t size=0,start=0;
+        for(auto r:out.boxes)size+=4*((r.w+div-1)/div)*((r.h+div-1)/div);
+        out.bytes.resize(size);
         for(auto& r:out.boxes){
-            const int div=half?2:1;
             Rect dst{r.x/div,r.y/div,(r.w+div-1)/div,(r.h+div-1)/div};
-            auto start=out.bytes.size();
-            out.bytes.resize(start+dst.w*dst.h*4);
             byte* target=out.bytes.data()+start;
+            start+=dst.w*dst.h*4;
             for(int j=0;j<dst.h;j++){
                 int y=r.y+div*j;
                 const byte* a=&shadow[4*(y*w+r.x)];
@@ -102,11 +110,8 @@ class Latest {
                     target+=r.w*4;continue;
                 }
                 const byte* b=y+1<h?a+w*4:a;
-                for(int i=0;i<dst.w;i++,target+=4){
-                    const int k=i*8,dx=i*2+1<r.w?4:0;
-                    for(int c=0;c<3;c++)target[c]=byte((a[k+c]+a[k+c+dx]+b[k+c]+b[k+c+dx]+2)/4);
-                    target[3]=255;
-                }
+                reduce(a,b,target,r.w);
+                target+=4*dst.w;
             }
             r=dst;
         }
@@ -165,6 +170,7 @@ public:
     // Always finish the previous callback before accepting another patch.
     // CPU scaling, pipe writes and the consumer may overlap the next decode.
     template<class Present> void serve(Present present){
+        PresentationWait wait;
         Output out;
         out.bytes.reserve(std::size_t(half?(w+1)/2:w)*(half?(h+1)/2:h)*4);
         out.boxes.reserve(512);
@@ -173,7 +179,7 @@ public:
                 std::unique_lock lock(mu);
                 waiting=true;
                 while(!closed&&!ready()){
-                    if(want&&seq!=seen)cv.wait_until(lock,due);
+                    if(want&&seq!=seen)wait.until(cv,lock,due);
                     else cv.wait(lock);
                 }
                 waiting=false;

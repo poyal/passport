@@ -64,7 +64,9 @@ async function run(w,h,half,body){
     await write(cut);
     const header=await read(28);
     const [tag,seq,sw,sh,count,size,gap]=Array.from({length:7},(_,i)=>header.readUInt32LE(4*i));
-    assert.deepEqual([tag,seq,sw,sh],[magic,sequence,width,height]);
+    assert.deepEqual([tag,sw,sh],[magic,width,height]);
+    if(typeof sequence==='function')sequence(seq);
+    else assert.equal(seq,sequence);
     assert(seq>last&&count<=512&&size<=canvas.length&&[4,8,16].includes(gap));
     last=seq;
     const table=await read(count*16),data=await read(size);
@@ -170,7 +172,7 @@ const latency=xs=>{
   const pct=p=>Number(sorted[Math.ceil(p*sorted.length)-1].toFixed(2));
   return {n:xs.length,p50Ms:pct(0.5),p95Ms:pct(0.95),maxMs:pct(1)};
 };
-async function measure(path){
+async function fixture(path){
   const data=await readFile(path);
   const w=data.readUInt32LE(),h=data.readUInt32LE(4);
   assert.equal(w,5120);assert.equal(h,2880);
@@ -181,6 +183,10 @@ async function measure(path){
     return update(rect(0,0,w,h,b,1011));
   });
   assert.equal(pos,data.length);
+  return {w,h,packets};
+}
+async function measure(path){
+  const {w,h,packets}=await fixture(path);
   return run(w,h,1,async({write,take,canvas,pix,width,height})=>{
     let seq=0;
     const cycle=async k=>{
@@ -217,6 +223,54 @@ async function measure(path){
       burst:{updates:30,draws:1,bytes:final.size,elapsedMs:ms},fullBytes:canvas.length};
   });
 }
-const report={odd:[await edges(0),await edges(1)],fallback:await fragmented(),rejected:await invalid()};
-if(process.argv[3])report.pipe=await measure(process.argv[3]);
-console.log(JSON.stringify(report));
+async function paced(path,hz){
+  const {w,h,packets}=await fixture(path);
+  const total=90;
+  return run(w,h,1,async({write,take,canvas})=>{
+    const refs=[];
+    for(let i=0;i<3;i++){
+      await write(packets[i]);await take(i+1);
+      refs.push(Buffer.from(canvas));
+    }
+    assert(refs.every((ref,i)=>!ref.equals(refs[(i+1)%3])));
+    const start=performance.now()+75;
+    const t=i=>start+(i-1)*1000/hz;
+    const waits=[],endToEnd=[],fromWrite=[],sent=[0];
+    let last=0,bytes=0,maxJump=0;
+    async function produce(){
+      for(let i=1;i<=total;i++){
+        const wait=t(i)-performance.now();
+        if(wait>0)await delay(Math.ceil(wait));
+        sent.push(performance.now());
+        waits.push(sent[i]-t(i));
+        await write(packets[(i-1)%3]);
+      }
+    }
+    async function consume(){
+      while(last<total){
+        let id;
+        const info=await take(seq=>{id=seq-3;});
+        const shown=performance.now();
+        assert(id>last&&id<=total&&sent[id]);
+        assert(canvas.equals(refs[(id-1)%3]));
+        endToEnd.push(shown-t(id));
+        fromWrite.push(shown-sent[id]);
+        maxJump=Math.max(maxJump,id-last);
+        last=id;
+        bytes+=info.size;
+      }
+    }
+    await Promise.all([produce(),consume()]);
+    assert.equal(last,total);
+    return {hz,total,last,delivered:endToEnd.length,merged:total-endToEnd.length,maxJump,bytes,
+      fromScheduled:latency(endToEnd),fromWrite:latency(fromWrite),writeDrift:latency(waits),
+      finalMs:Number(endToEnd.at(-1).toFixed(2))};
+  });
+}
+if(process.argv[4]==='--paced'){
+  for(const hz of [10,15,30])console.log(JSON.stringify(await paced(process.argv[3],hz)));
+}else{
+  const report={odd:[await edges(0),await edges(1)],fallback:await fragmented(),rejected:await invalid()};
+  if(process.argv[3])report.pipe=await measure(process.argv[3]);
+  console.log(JSON.stringify(report));
+}

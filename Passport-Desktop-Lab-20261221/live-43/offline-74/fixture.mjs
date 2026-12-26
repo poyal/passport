@@ -7,7 +7,9 @@ function send(data){
 }
 const word=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);send(b)};
 word(width);word(width*9/16);
+const motion=process.argv[4]==='--motion';
+let seed=746;
 for(const k of ['repeat','partial','mixed']){
-    const b=make(k,width,width*9/16,746);
+    const b=make(motion?'mixed':k,width,width*9/16,motion?++seed:746);
     word(b.length);send(b);
 }
