@@ -98,15 +98,16 @@ export class Link {
         case "connected":
         case "completed":
           this.record("iceConnected");
+          this.recovery.iceRestored();
           this.tick();
           break;
         case "disconnected":
           this.record("iceDisconnected");
-          if (this.established) this.recovery.lost();
+          if (this.established) this.recovery.iceLost();
           break;
         case "failed":
           this.record("iceFailed");
-          if (this.established) this.recovery.lost("rtcFailures");
+          if (this.established) this.recovery.iceLost("rtcFailures");
           break;
       }
     };

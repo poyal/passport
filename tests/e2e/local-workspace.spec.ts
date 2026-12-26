@@ -525,15 +525,24 @@ console.log('CLI_FIXTURE_FINISHED');
     await page
       .getByRole("button", { name: "새 로컬 터미널", exact: true })
       .click();
+    // A cold bundled Bash may still be starting at Playwright's default 5s.
+    // Follow the shell's 15s startup contract and surface failure immediately.
+    const started = Date.now();
     await expect
-      .poll(() =>
-        page.evaluate(
-          async () =>
-            (await window.passport.call("bootstrap", undefined))
-              .sessionStates[0]?.environment?.status,
-        ),
+      .poll(
+        async () => {
+          const status = await page.evaluate(
+            async () =>
+              (await window.passport.call("bootstrap", undefined))
+                .sessionStates[0]?.environment?.status,
+          );
+          if (status === "failed") throw Error("Shell initialization failed");
+          return status;
+        },
+        { timeout: 15000 },
       )
       .toBe("ready");
+    console.log("Notification fixture shell ready (ms)", Date.now() - started);
     const pane = (
       await page.evaluate(() => window.passport.call("bootstrap", undefined))
     ).sessionStates[0].id;

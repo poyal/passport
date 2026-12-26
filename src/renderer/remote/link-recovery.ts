@@ -13,6 +13,8 @@ export class LinkRecovery {
   private sentAt = 0;
   private nextPing = 0;
   private stopped = false;
+  private iceInterrupted = false;
+  private replyDeadline?: number;
   capable = false;
 
   constructor(
@@ -24,6 +26,28 @@ export class LinkRecovery {
 
   get waiting() {
     return this.since !== undefined;
+  }
+
+  iceLost(reason: DisconnectTrigger = "rtcDisconnects") {
+    if (this.stopped) return;
+    this.iceInterrupted = true;
+    this.lost(reason);
+  }
+
+  iceRestored() {
+    if (!this.iceInterrupted || this.stopped) return;
+    this.iceInterrupted = false;
+    if (
+      !this.capable ||
+      this.since === undefined ||
+      this.replyDeadline !== undefined
+    )
+      return;
+    // A connected ICE pair can precede the retransmission of ordered SCTP
+    // messages. Keep input paused until a current ping has actually returned.
+    const now = performance.now();
+    if (now < this.since + 10000)
+      this.replyDeadline = Math.min(this.since + 15000, now + 9000);
   }
 
   lost(reason: DisconnectTrigger = "rtcDisconnects") {
@@ -51,6 +75,8 @@ export class LinkRecovery {
       this.awaiting = 0;
       if (this.waiting) {
         this.since = undefined;
+        this.iceInterrupted = false;
+        this.replyDeadline = undefined;
         this.attempted = false;
         this.phase("checking");
       }
@@ -65,7 +91,12 @@ export class LinkRecovery {
       this.lost("heartbeatTimeouts");
     if (this.since !== undefined) {
       const elapsed = now - this.since;
-      if (elapsed >= 10000) {
+      if (
+        elapsed >= 10000 &&
+        (!usable ||
+          this.replyDeadline === undefined ||
+          now >= this.replyDeadline)
+      ) {
         this.stop();
         this.expire(this.reason);
         return;
@@ -74,6 +105,8 @@ export class LinkRecovery {
       if (!this.capable && usable) {
         // Older peers still support the workspace probe in Client.
         this.since = undefined;
+        this.iceInterrupted = false;
+        this.replyDeadline = undefined;
         this.phase("checking");
       }
     }
@@ -90,6 +123,8 @@ export class LinkRecovery {
 
   stop() {
     this.stopped = true;
+    this.iceInterrupted = false;
+    this.replyDeadline = undefined;
     this.awaiting = 0;
     this.since = undefined;
   }

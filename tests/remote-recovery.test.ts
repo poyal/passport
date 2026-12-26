@@ -68,6 +68,60 @@ it("does not prolong an outage through flapping or overlapping restarts", () => 
   expect(expire.mock.calls).toEqual([["rtcDisconnects"]]);
 });
 
+it("waits for a current reply after ICE recovers before ordered data", () => {
+  const { link, ping, phase, expire } = fixture();
+  link.tick(true);
+  const old = ping.mock.lastCall![0];
+  link.iceLost();
+  vi.advanceTimersByTime(5600);
+  link.tick(false);
+  link.iceRestored();
+  link.tick(true);
+  vi.advanceTimersByTime(5500);
+  link.tick(true);
+  link.acknowledged(old, true);
+  expect(link.waiting).toBe(true);
+  expect(expire).not.toHaveBeenCalled();
+  link.acknowledged(ping.mock.lastCall![0], true);
+  expect(phase.mock.lastCall).toEqual(["checking"]);
+  expect(link.waiting).toBe(false);
+  link.lost();
+  vi.advanceTimersByTime(10000);
+  link.tick(true);
+  expect(expire).toHaveBeenCalledOnce();
+});
+
+it("limits reply grace to one restored path and an absolute 15 seconds", () => {
+  const { link, expire, restart } = fixture();
+  link.iceLost();
+  vi.advanceTimersByTime(8000);
+  link.tick(false);
+  link.iceRestored();
+  link.tick(true);
+  vi.advanceTimersByTime(6999);
+  link.iceLost();
+  link.iceRestored();
+  link.tick(true);
+  expect(expire).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  link.tick(true);
+  expect(expire).toHaveBeenCalledOnce();
+  expect(restart).toHaveBeenCalledOnce();
+});
+
+it("does not extend a stale, unconfirmed or lost route", () => {
+  for (const state of ["late", "unconfirmed", "lost"]) {
+    const { link, expire } = fixture();
+    if (state === "unconfirmed") link.lost();
+    else link.iceLost();
+    vi.advanceTimersByTime(state === "late" ? 10000 : 8000);
+    link.iceRestored();
+    if (state !== "late") vi.advanceTimersByTime(2000);
+    link.tick(state !== "lost");
+    expect(expire).toHaveBeenCalledOnce();
+  }
+});
+
 it("restarts failed ICE immediately, but never retries after deliberate stop", () => {
   const { link, restart, expire, ping } = fixture();
   link.lost("rtcFailures");
