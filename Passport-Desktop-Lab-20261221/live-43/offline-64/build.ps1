@@ -1,5 +1,6 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam)
 $ErrorActionPreference='Stop'
+if($TileTeam -and !$StreamOnly -and !$CheckOnly){throw 'Tile team requires the stream receiver or differential check'}
 if(![System.Runtime.Intrinsics.X86.Avx2]::IsSupported){throw 'Use x64 AVX2 to compare both trial builds'}
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -22,6 +23,7 @@ try{
         if($target -eq 'tab'){$file='../offline-68/tab'}
         if($StreamOnly){$file="../offline-74/$target"}
         $arch=if($target -eq 'scalar'){'/DMVS_SCALAR'}else{'/arch:AVX2'}
+        if($TileTeam){$arch=@($arch,'/DMVS_TILE_TEAM')}
         & "$tools/bin/Hostx64/x64/cl.exe" /nologo /O2 /EHsc /W4 /std:c++20 $arch /MT /X "/I$tools/include" "/I$kits/Include/$sdk/ucrt" "/I$kits/Include/$sdk/shared" "/I$kits/Include/$sdk/um" "$PSScriptRoot/$file.cpp" "/Fo$target.obj" "/Fe:$target.exe" /link "/LIBPATH:$tools/lib/x64" "/LIBPATH:$kits/Lib/$sdk/ucrt/x64" "/LIBPATH:$kits/Lib/$sdk/um/x64" /INCREMENTAL:NO
         if($LASTEXITCODE){throw 'MSVC failed'}
     }

@@ -1,5 +1,8 @@
 #define MVS_TEST
 #include "decoder.hpp"
+#ifdef MVS_TILE_TEAM
+#include "../offline-74/tiles.hpp"
+#endif
 #include <iostream>
 #include <vector>
 #include <cstdio>
@@ -68,7 +71,12 @@ int main(){
     try{
         for(;;){
             const int w=word(),h=word();if(!w&&!h)break;
+#ifdef MVS_TILE_TEAM
+            TileTeam team;
+            Decoder d(w,h,&team);
+#else
             Decoder d(w,h);
+#endif
             std::vector<byte> small(((w+1)/2)*((h+1)/2)*4);
             for(;;){
                 int n=word();if(n==0)break;

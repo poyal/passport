@@ -21,7 +21,7 @@ function rect(x,y,w,h,encoding,body){
   header.writeUInt32BE(encoding,8);
   return Buffer.concat(encoding?[header,u32(body.length),body]:[header,body]);
 }
-export async function startFixture({wide=false}={}){
+export async function startFixture({wide=false,load=null}={}){
   const w=wide?5120:321,h=wide?2880:181,edge=wide?2:1;
   const sockets=new Set();
   const stats={started:0,ended:0,raw:0,zlib:0,mvs:0,fragmented:0,errors:0};
@@ -72,6 +72,11 @@ export async function startFixture({wide=false}={}){
       const req=Buffer.concat([hex('030000000000'),wh]);
       for(let i=1;!socket.destroyed;i++){
         await expect(req);req[1]=1;
+        if(load&&i>load.count+1){
+          // The last subscription should stay idle, without another request.
+          await once(socket,'close');
+          return;
+        }
         const frames=[];
         if(i===1){
           const screen=Buffer.alloc(w*h*4,Buffer.from([30,57,83,0]));
@@ -79,11 +84,21 @@ export async function startFixture({wide=false}={}){
           stats.zlib++;
         }
         const marker=Buffer.alloc(edge*edge*4,Buffer.from([91,i>>>8&255,i&255,0]));
-        frames.push(rect(0,0,16,8,1011,i===1?base:i%2?restore:refine));
+        if(load&&i>1)frames.push(rect(0,0,w,h,1011,load.packets[(i-2)%3]));
+        else frames.push(rect(0,0,16,8,1011,i===1?base:i%2?restore:refine));
         stats.mvs++;
         if(i%2){frames.push(rect(w-edge,h-edge,edge,edge,0,marker));stats.raw++;}
         else {frames.push(rect(w-edge,h-edge,edge,edge,6,await pack(marker)));stats.zlib++;}
         const packet=Buffer.concat([Buffer.from([0,0,0,frames.length]),...frames]);
+        if(load&&i>1){
+          if(i===2)load.start=Date.now()+300;
+          const due=load.start+(i-2)*1000/load.hz;
+          if(due>Date.now())await delay(Math.ceil(due-Date.now()));
+          load.due[i]=due;
+          load.sent[i]=Date.now();
+          socket.write(packet);
+          continue;
+        }
         if(i===1||i%7===0){
           stats.fragmented++;
           socket.write(packet.subarray(0,3));

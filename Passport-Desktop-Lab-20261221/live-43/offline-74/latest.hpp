@@ -1,5 +1,8 @@
 #pragma once
 #include "present.hpp"
+#ifdef MVS_TILE_TEAM
+#include "tiles.hpp"
+#endif
 #include <thread>
 
 namespace latest {
@@ -23,6 +26,9 @@ class Latest {
     static constexpr int cell=32;
     const int w,h,nx,ny;
     const bool half;
+#ifdef MVS_TILE_TEAM
+    TileTeam team;
+#endif
     Decoder decoder;
     std::vector<byte> dirty,shadow;
     int touched=0;
@@ -119,7 +125,13 @@ class Latest {
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
     Latest(int width,int height,bool reduced):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
-        half(reduced),decoder(w,h),dirty(nx*ny),shadow(4*w*h){}
+        half(reduced),
+#ifdef MVS_TILE_TEAM
+        decoder(w,h,&team),
+#else
+        decoder(w,h),
+#endif
+        dirty(nx*ny),shadow(4*w*h){}
     Latest(const Latest&)=delete;
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.

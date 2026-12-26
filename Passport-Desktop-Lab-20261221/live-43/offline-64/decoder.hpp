@@ -22,6 +22,12 @@ struct Ref{
 };
 using Color=std::array<byte,4>;
 using Entry=std::array<std::int8_t,99>;
+struct TileSink {
+    virtual void push(Kernel&,const Tile&,byte*,int,int,int,bool)=0;
+    virtual void finish()=0;
+protected:
+    ~TileSink()=default;
+};
 class Decoder {
     static constexpr int slots=65000;
     Kernel kernel;
@@ -33,6 +39,11 @@ class Decoder {
     std::uint32_t generation=0;
     std::uint64_t inserted=0;
     bool failed=false;
+    TileSink* team=nullptr;
+    TileSink* active=nullptr;
+    void enqueue(Rect t,const Tile& coefficients,bool repeat=false){
+        active->push(kernel,coefficients,&fb[4*(t.y*width+t.x)],4*width,t.w,t.h,repeat);
+    }
     static Color color(Bits& bits){
         Color c{};
         int y=bits.get(8),b=bits.get(6)*4,r=bits.get(6)*4;
@@ -53,6 +64,7 @@ class Decoder {
     }
     void copy(Rect t,int x,int y){
         if(x<0||y<0||x>=width||y>=height)return;
+        if(active)active->finish();
         int bytes=4*std::min(t.w,width-x);
         for(int j=0;j<t.h&&y+j<height;j++)
             std::memmove(&fb[4*((t.y+j)*width+t.x)],&fb[4*((y+j)*width+x)],bytes);
@@ -129,7 +141,8 @@ class Decoder {
                         if(bits.get()){
                             require(prevRef>=0,"missing DCT reference");
                             ref=refs[prevRef];
-                            pixels=previousDct;
+                            if(active){enqueue(t,prediction,true);write=false;}
+                            else pixels=previousDct;
                         }else{
                             const bool keep=bits.get()!=0;
                             ref.threshold=payload[bits.get()?2:1];
@@ -141,8 +154,8 @@ class Decoder {
                             for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
                             ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
                             prediction=c;
-                            kernel.render(c,pixels);
-                            previousDct=pixels;
+                            if(active){enqueue(t,c);write=false;}
+                            else {kernel.render(c,pixels);previousDct=pixels;}
                         }
                         prevRef=at;break;
                     }
@@ -160,7 +173,7 @@ class Decoder {
         if(!b.get())return 0;
         return b.get()?-1:1;
     }
-    void refine(const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
+    void refine(Rect t,const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
         require(ref.valid!=0,"missing baseline");
         Tile c{};
         c[0]=ref.y[0];
@@ -183,7 +196,7 @@ class Decoder {
         bits.chroma(&c[128],crCount);
         c[64]=std::int8_t(step(bits,ref.cb));
         bits.chroma(&c[64],cbCount);
-        kernel.render(c,px);
+        if(active)enqueue(t,c);else kernel.render(c,px);
         if(threshold==0){
             for(int j=63;j>=1;j--)c[j]=c[j-1];
             c[0]=ref.y[0];
@@ -205,9 +218,9 @@ class Decoder {
                 if(ref.source<0||ref.generation!=refs[ref.source].generation)continue;
                 copy(t,ref.sx,ref.sy);
             }else{
-                if(type==1)refine(ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels);
+                if(type==1)refine(t,ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels);
                 else load(bits.get()?cursor+1:bits.get(16),pixels);
-                put(t,pixels);
+                if(type!=1||!active)put(t,pixels);
             }
             damage.include(t);
         }
@@ -215,7 +228,7 @@ class Decoder {
         return damage;
     }
 public:
-    Decoder(int w,int h):width(w),height(h),stride((w+7)/8){
+    Decoder(int w,int h,TileSink* workers=nullptr):width(w),height(h),stride((w+7)/8),team(workers){
         require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
         fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
         constexpr byte defaults[64]={
@@ -267,9 +280,21 @@ public:
         }else{
             require(area.x>=0&&area.y>=0&&area.w>0&&area.h>0&&
                 area.w<=width-area.x&&area.h<=height-area.y,"rectangle");
-            if(payload[0]==0){full(area,payload);damage=area;}
-            else if(payload[0]==1)damage=partial(area,payload);
-            else require(false,"unknown update");
+#ifdef MVS_TEST
+            active=team; // Also run the small differential vectors through the team.
+#else
+            active=area.w*area.h>=512*512?team:nullptr;
+#endif
+            try{
+                if(payload[0]==0){full(area,payload);damage=area;}
+                else if(payload[0]==1)damage=partial(area,payload);
+                else require(false,"unknown update");
+            }catch(...){
+                if(active)active->finish();
+                throw;
+            }
+            if(active)active->finish();
+            active=nullptr;
         }
         failed=false;
         return damage;
