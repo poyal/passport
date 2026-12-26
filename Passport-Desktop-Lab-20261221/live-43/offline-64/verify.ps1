@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 param([Parameter(Mandatory)][string]$DecoderRoot,[string]$Node='node',
-      [ValidateRange(0,3600)][int]$SoakSeconds=300)
+      [ValidateRange(0,14400)][int]$SoakSeconds=300)
 . "$PSScriptRoot/../offline-63/inputs.ps1"
 $dir=Join-Path $PSScriptRoot ('build-'+[Guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $dir

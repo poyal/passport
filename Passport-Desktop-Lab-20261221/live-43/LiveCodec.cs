@@ -250,6 +250,7 @@
                 row+=rows;
             }
             if(compressed)z.End();
+            if(changed&&(nativePipe!=null||SparseMvs))ImportPixels(x,y,w,h,raw);
             if(RepairWindow)repairStrips.Accept(time.ElapsedMilliseconds,width,height,x,y,w,h,total-startBytes);
             if(Rgb565&&compressed&&zlibRects==1)Note("verifiedBytesPerPixel=2");
             rawBytes+=bytes;

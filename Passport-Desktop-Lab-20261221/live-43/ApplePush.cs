@@ -75,7 +75,7 @@
             int target=cycle;
             if(ComparePipeline&&target>0&&pipelineRoundReady!=target){
                 // Only the reader changes streams, between complete messages.
-                if(decoderPipe.FastActive!=TilesFor(target))decoderPipe.SwitchFast(TilesFor(target));
+                if(nativePipe==null&&decoderPipe.FastActive!=TilesFor(target))decoderPipe.SwitchFast(TilesFor(target));
                 lock(changeReader){
                     if(closing)return false;
                     if(PushArm(target)&&!pipelineSwitched){
@@ -83,7 +83,7 @@
                         pipelineSwitched=true;
                         Note("pipelineChanged=1");
                     }
-                    Require((wire is ReadAhead)==PushArm(target)&&decoderPipe.FastActive==TilesFor(target),"pipeline_mismatch");
+                    Require((wire is ReadAhead)==PushArm(target)&&(nativePipe!=null||decoderPipe.FastActive==TilesFor(target)),"pipeline_mismatch");
                     pipelineRoundReady=target;
                 }
             }

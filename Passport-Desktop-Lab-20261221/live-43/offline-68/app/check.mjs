@@ -1,0 +1,201 @@
+// Run from the disposable app root. Never open a production profile.
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,mkdir,realpath} from 'node:fs/promises';
+import path from 'node:path';
+import {_electron as electron,expect} from '@playwright/test';
+import fixture from './fixture.cjs';
+
+const root=await realpath(process.cwd());
+assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
+const dir=await mkdtemp(path.join(root,'run-'));
+const remote=path.join(dir,'remote');
+await mkdir(remote);
+await writeFile(path.join(remote,'listing-test.txt'),'visible');
+const server=await fixture.sshFixture(remote);
+let app,step='launch';
+const errors=[];
+const start=Date.now();
+const soak=process.argv.includes('--long');
+try {
+  const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:path.join(dir,'isolated'),
+    PASSPORT_DISABLE_UPDATE_CHECK:'1',PASSPORT_E2E_WINDOW_MODE:'hidden'};
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.PASSPORT_DEV_URL;
+  app=await electron.launch({args:[root,'--disable-frame-rate-limit','--disable-gpu-vsync'],env,timeout:25000});
+  console.log('appPid='+app.process().pid+' loopbackPort='+server.port);
+  const page=await app.firstWindow({timeout:15000});
+  page.setDefaultTimeout(8000);
+  page.on('pageerror',error=>errors.push(error.message.slice(0,120)));
+  const action=name=>page.getByRole('button',{name,exact:true});
+  const click=async name=>{step=name;await action(name).click()};
+  const label=name=>page.getByLabel(name,{exact:true});
+  const audit=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
+    hidden:globalThis.__passportE2EWindowAudit}));
+  const count=async n=>{
+    await expect(page.locator('[data-lab-count]')).toHaveAttribute('data-lab-count',String(n));
+    await expect.poll(async()=>(await audit()).alive).toBe(n);
+  };
+  await click('호스트');
+  await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});
+  assert.equal(await page.evaluate(()=>typeof window.require),'undefined');
+  await click('새 호스트');
+  await label('이름').fill('격리 시험');
+  await label('서버 주소').fill('127.0.0.1');
+  await label('포트').fill(String(server.port));
+  await label('사용자 이름').fill('tester');
+  await click('호스트 저장');
+  await click('SSH 연결');
+  const login=page.getByRole('dialog');
+  await login.getByLabel('비밀번호',{exact:true}).fill('test-only-password');
+  await login.getByRole('button',{name:'연결',exact:true}).click();
+  step='ssh';
+  await expect.poll(()=>server.shells.length).toBe(1);
+  const terminal=page.locator('.terminal-pane').first();
+  const pane=await terminal.getAttribute('data-pane-id');
+  assert(pane);
+  const ssh=page.locator('.workspace-tab:not([data-lab-id]) > .workspace-select').first();
+  await click('파일');
+  const left=label('왼쪽 경로');
+  await expect(left).not.toHaveValue('');
+  await left.fill(remote);
+  await left.press('Enter');
+  const file=page.getByRole('region',{name:'왼쪽 파일 패널'}).locator('tr').filter({hasText:'listing-test.txt'});
+  await expect(file).toBeVisible();
+  step='sftp';
+  const sftp=await page.evaluate(async()=>{
+    const boot=await window.passport.call('bootstrap',undefined);
+    return window.passport.call('files.connect',{hostId:boot.document.hosts[0].id,
+      secret:{type:'password',password:'test-only-password',privateKey:'',passphrase:''}});
+  });
+  assert.equal(sftp.protocol,'sftp');
+  const list=async()=>assert(await page.evaluate(async endpoint=>{
+    const result=await window.passport.call('files.list',{id:endpoint.id,path:endpoint.initialPath});
+    return result.entries.some(entry=>entry.name==='listing-test.txt');
+  },sftp));
+  await list();
+  const canvases=page.locator('canvas[aria-label^="원격 화면"]');
+  const sample=async index=>{
+    const canvas=canvases.nth(index);
+    await expect(canvas).toBeVisible();
+    await expect.poll(async()=>Number(await canvas.getAttribute('data-frame'))).toBeGreaterThan(1);
+    const [seq,r,g,b,a]=await canvas.evaluate(node=>[Number(node.dataset.frame),
+      ...node.getContext('2d').getImageData(0,0,1,1).data]);
+    assert.deepEqual([r,g,b,a],seq%2?[148,148,148,255]:[151,147,148,255]);
+  };
+  for(let i=0;i<4;i++){
+    await click('시험 화면 열기');
+    await count(i+1);
+    await sample(i);
+  }
+  await expect(action('시험 화면 열기')).toBeDisabled();
+  await page.evaluate(()=>window.desktopLab.open());
+  await expect.poll(async()=>(await audit()).rejected).toBe(1);
+  await count(4);
+  step='window ownership';
+  const otherReady=app.waitForEvent('window',{timeout:10000});
+  const otherId=await page.evaluate(()=>window.passport.call('window.create',undefined));
+  const other=await otherReady;
+  const ownerId=await page.locator('[data-lab-id]').first().getAttribute('data-lab-id');
+  const openOther=other.getByRole('button',{name:'시험 화면 열기'});
+  await openOther.click({timeout:10000});
+  await expect(other.locator('[data-lab-count]')).toHaveAttribute('data-lab-count','1');
+  await other.evaluate(id=>window.desktopLab.stop(id),ownerId);
+  await expect.poll(async()=>(await audit()).rejected).toBe(2);
+  assert.equal((await audit()).alive,5);
+  await app.evaluate(({BrowserWindow},id)=>BrowserWindow.fromId(id).close(),otherId);
+  await count(4);
+  let switches=0;
+  const holdStart=Date.now();
+  let minuteChecks=0;
+  if(soak){
+    // Each round leaves a different native decoder visible for the hold.
+    // Check the identities and live endpoints, not only the sidebar count.
+    const ids=await page.locator('[data-lab-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labId));
+    for(let k=0;k<75;k++){
+      const j=k%4;
+      await click('원격 화면 '+(j+1));
+      await sample(j);
+      const frame=async()=>Number(await canvases.nth(j).getAttribute('data-frame'));
+      const seq=await frame();
+      await new Promise(done=>setTimeout(done,60000));
+      assert((await frame())>seq+10);
+      await sample(j);
+      await click('파일');
+      await expect(file).toBeVisible();
+      await list();
+      await ssh.click();
+      await expect(page.locator('.view:not([hidden]) .pill').first()).toHaveText('1 / 1 연결');
+      assert.equal(await terminal.getAttribute('data-pane-id'),pane);
+      await terminal.locator('textarea').focus();
+      const text='LAB68_MINUTE_'+k+'_OK';
+      await page.keyboard.type(text);
+      await expect.poll(()=>server.input.join('').includes(text)).toBe(true);
+      assert.equal(server.shells.length,1);
+      await count(4);
+      assert.deepEqual(await page.locator('[data-lab-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labId)),ids);
+      switches+=3;
+      minuteChecks++;
+      if(minuteChecks%5===0)console.log('checkMinutes='+minuteChecks+' frames='+(await audit()).delivered);
+    }
+  }
+  const holdMs=Date.now()-holdStart;
+  for(let i=0;i<12;i++){
+    const j=i%4;
+    await click('원격 화면 '+(j+1));
+    await sample(j);
+    await click('파일');
+    await expect(file).toBeVisible();
+    await list();
+    await ssh.click();
+    assert.equal(await terminal.getAttribute('data-pane-id'),pane);
+    await expect(page.locator('.view:not([hidden]) .pill').first()).toHaveText('1 / 1 연결');
+    await count(4);
+    switches+=3;
+  }
+  await terminal.locator('textarea').focus();
+  await page.keyboard.type('LAB68_ECHO');
+  await expect.poll(()=>server.input.join('').includes('LAB68_ECHO')).toBe(true);
+  assert.equal(server.shells.length,1);
+  step='isolated failure';
+  await app.evaluate(()=>[...globalThis.desktopLabWorkers.values()][1].child.kill());
+  await count(3);
+  await expect(action('원격 화면 2')).toHaveCount(0);
+  await click('원격 화면 3');
+  await sample(1);
+  await click('원격 화면 3 닫기');
+  await count(2);
+  await sample(1);
+  await click('시험 화면 열기');
+  await count(3);
+  await sample(2);
+  const boot=await page.evaluate(()=>window.passport.call('bootstrap',undefined));
+  assert.equal(boot.document.workspaces.length,1);
+  assert.equal(boot.sessionStates.length,1);
+  await list();
+  step='reload';
+  await page.reload();
+  await expect(action('시험 화면 열기')).toBeEnabled();
+  await count(0);
+  assert.equal(await page.evaluate(async id=>(await window.passport.call('files.connections',undefined))
+    .some(endpoint=>endpoint.id===id),sftp.id),false);
+  await click('시험 화면 열기');
+  await count(1);
+  await sample(0);
+  await click('원격 화면 1 닫기');
+  await count(0);
+  const state=await audit();
+  assert.equal(state.hidden.shown,0);
+  assert.equal(state.hidden.focused,0);
+  assert.equal(state.ended,7);
+  assert.equal(state.started,7);
+  assert.equal(state.peak,5);
+  assert.deepEqual(errors,[]);
+  console.log('tabsReport='+JSON.stringify({...state,switches,sshSessions:server.shells.length,
+    fileRevisits:12+minuteChecks,sftpListings:14+minuteChecks,crossWindowRejected:1,crash:1,reload:1,
+    minuteChecks,holdMs,elapsedMs:Date.now()-start}));
+} catch(error){
+  console.error('step='+step,errors,error.message.slice(0,450));
+  process.exitCode=1;
+} finally{
+  try {if(app)await app.close();} finally {await server.close();}
+}

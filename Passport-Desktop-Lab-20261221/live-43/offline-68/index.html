@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Passport Lab · 원격 화면 처리와 탭 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18312e;background:#f5f7f4;font:16px/1.7 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+main{max-width:1100px;margin:auto;padding:30px 5% 80px}h1,h2,h3,p{margin:.45em 0}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.05em;line-height:1.3}h2{font-size:24px}h3{font-size:18px}
+header,section{margin:20px 0;padding:28px;background:white;border-radius:18px;border:1px solid #dbe7e2}header{background:#143a37;color:white}
+header p{color:#cee2db}header small{letter-spacing:.11em;color:#87e8c7;font-weight:bold}a{color:#086a61;text-underline-offset:3px}nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:22px 0 10px}.metrics b{display:block;font:700 29px/1.2 system-ui;color:#95eed1}.metrics div{border-left:2px solid #608885;padding-left:14px;font-size:14px}
+small,.note{font-size:14px;color:#506b64}.scroll{overflow:auto;margin:14px 0}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}th,td{padding:10px;text-align:right;border-bottom:1px solid #dfebe5}th:first-child,td:first-child{text-align:left}th{background:#edf3f1}td strong{color:#06685f}
+button{font:inherit;background:white;border:1px solid #a7bfb7;border-radius:18px;padding:5px 15px;cursor:pointer}button[aria-pressed=true]{background:#11665a;color:white}
+.bar{display:grid;grid-template-columns:minmax(105px,27%) 1fr 78px;gap:8px;align-items:center;font-size:14px}.track{height:14px;background:#ecf1ee;border-radius:4px}.fill{height:100%;background:#188675;border-radius:4px}.b1{background:#517aaa}.b2{background:#964f87}.b3{background:#a45920}.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.pair{margin:20px 0 6px}.warn{color:#8d410d;background:#fff5e9;padding:12px 16px;border-radius:8px}details{margin:15px 0 0}summary{cursor:pointer;font-weight:bold}li{margin:.5em 0}
+@media(max-width:560px){main{padding:12px}section,header{padding:17px}.bar{grid-template-columns:110px 1fr 62px;line-height:1.3;margin:8px 0;font-size:12px}}@media print{body{background:#fff}section{break-inside:avoid}nav,button{display:none}}
+</style>
+</head>
+<body><main>
+<nav><a href="../README.md">실험 이력</a><a href="README.md">재현 방법</a><a href="#motion">지연</a><a href="#engine">엔진</a><a href="#tabs">탭과 안정성</a></nav>
+<header>
+<small>PASSPORT LAB &nbsp; / &nbsp; 68–73 &nbsp; / &nbsp; 2026.12.26–27</small>
+<h1>네이티브 원격 화면 검증</h1>
+<p>Mac mini 화면 공유 → Windows Home · 보기 전용 · 복사 개선 후 자동 전송 2회 합계</p>
+<div class="metrics"><div><b>96 / 96</b>표시한 번호</div><div><b>96 / 96</b>850ms 이내</div><div><b>405 ms</b>이동 지속 중앙값</div><div><b>491 ms</b>이동 지속 P95</div></div>
+</header>
+<section id="motion">
+<h2>자동 전송으로 96개 모두 기한 안에 표시했습니다</h2>
+<p>빠른 복사와 자동 전송을 함께 썼을 때 정지 중 중앙값은 89ms, 이동 중에는 405ms였습니다. 같은 연결에서 처리 후 요청은 이동 중 193.5ms였지만 화면 변화 51개가 표시되지 않았습니다.</p>
+<p class="warn">첫 연결의 자동 전송은 192개 중 187개가 기한 내에 표시됐습니다. 지속 이동 중앙값은 677.5ms였습니다. 두 연결의 전송량과 부하가 달라 지연 차이 전부를 복사 개선으로 설명하기는 어렵습니다.</p>
+<div role="group" aria-label="지연 기준"><button data-mode="0" aria-pressed="true">중앙값</button> <button data-mode="1" aria-pressed="false">P95</button></div>
+<h3 class="pair">정지 중</h3><div class="bar" data-pair="92.5,124"><span>기본 수신</span><div class="track"><div class="fill b0"></div></div><b>92.5 ms</b></div><div class="bar" data-pair="94,150"><span>선읽기</span><div class="track"><div class="fill b1"></div></div><b>94 ms</b></div><div class="bar" data-pair="199,894"><span>복사 개선 · 처리 후 요청</span><div class="track"><div class="fill b2"></div></div><b>199 ms</b></div><div class="bar" data-pair="89,118"><span>복사 개선 · 자동 전송</span><div class="track"><div class="fill b3"></div></div><b>89 ms</b></div><h3 class="pair">이동 시작</h3><div class="bar" data-pair="131.5,147"><span>기본 수신</span><div class="track"><div class="fill b0"></div></div><b>131.5 ms</b></div><div class="bar" data-pair="136,150"><span>선읽기</span><div class="track"><div class="fill b1"></div></div><b>136 ms</b></div><div class="bar" data-pair="154.5,195"><span>복사 개선 · 처리 후 요청</span><div class="track"><div class="fill b2"></div></div><b>154.5 ms</b></div><div class="bar" data-pair="127.5,143"><span>복사 개선 · 자동 전송</span><div class="track"><div class="fill b3"></div></div><b>127.5 ms</b></div><h3 class="pair">이동 지속</h3><div class="bar" data-pair="671.5,908"><span>기본 수신</span><div class="track"><div class="fill b0"></div></div><b>671.5 ms</b></div><div class="bar" data-pair="683,882"><span>선읽기</span><div class="track"><div class="fill b1"></div></div><b>683 ms</b></div><div class="bar" data-pair="193.5,292"><span>복사 개선 · 처리 후 요청</span><div class="track"><div class="fill b2"></div></div><b>193.5 ms</b></div><div class="bar" data-pair="405,491"><span>복사 개선 · 자동 전송</span><div class="track"><div class="fill b3"></div></div><b>405 ms</b></div><h3 class="pair">멈춘 직후</h3><div class="bar" data-pair="676,759"><span>기본 수신</span><div class="track"><div class="fill b0"></div></div><b>676 ms</b></div><div class="bar" data-pair="678,828"><span>선읽기</span><div class="track"><div class="fill b1"></div></div><b>678 ms</b></div><div class="bar" data-pair="107,107"><span>복사 개선 · 처리 후 요청</span><div class="track"><div class="fill b2"></div></div><b>107 ms</b></div><div class="bar" data-pair="447,581"><span>복사 개선 · 자동 전송</span><div class="track"><div class="fill b3"></div></div><b>447 ms</b></div>
+<p class="note">각 조건은 48개씩 2회입니다. 처리 후 요청은 정지 중 11/56개, 멈춘 직후 1/6개만 보였습니다. 그래프는 실제 표시된 표본으로 계산합니다. P95는 표본의 95%가 그 시간 안에 표시됐다는 뜻입니다.</p>
+<div class="scroll"><table><thead><tr><th>방식</th><th>표시 / 96</th><th>기한 내</th><th>지속 이동 기한 내</th><th>문자 변화</th><th>본문 MiB</th></tr></thead><tbody>
+<tr><td>기본 수신</td><td>96</td><td>94</td><td>22 / 24</td><td>0 / 96</td><td>154.3</td></tr><tr><td>선읽기</td><td>96</td><td>93</td><td>21 / 24</td><td>0 / 96</td><td>160.3</td></tr><tr><td>복사 개선 · 처리 후 요청</td><td>45</td><td>44</td><td>24 / 24</td><td>0 / 45</td><td>43.4</td></tr><tr><td>복사 개선 · 자동 전송</td><td>96</td><td>96</td><td>24 / 24</td><td>0 / 96</td><td>165.3</td></tr>
+</tbody></table></div>
+<p>기본 수신과 선읽기는 첫 연결의 결과입니다. 복사 개선 두 조건은 두 번째 로그인에서 선읽기를 고정하고 측정했습니다. 같은 연결에서는 처리 후 요청을 먼저, 자동 전송을 나중에 실행했습니다. 순서 효과가 남아 있습니다.</p>
+<details><summary>측정 기준과 한계</summary><p>Mac 시험 창의 표시 요청부터 Windows 그리기 호출 반환까지 측정했습니다. 원본 5120×2880을 한 모니터의 2560×1440으로 표시했습니다. 키보드·마우스 입력 지연과 패널 발광 시간은 측정하지 않았습니다. 이동 지속 구간의 첫 연결 48건은 지연 합의 86%, 두 번째 자동 전송의 각 회차는 약 81%가 이전 화면의 MVS 처리 구간이었습니다. 실제 원격 입력과 화면 저장은 없었습니다. 이때 별도의 장시간 합성 시험도 진행했습니다.</p></details>
+<p class="note"><a href="observations.json">첫 연결 관측치</a> · <a href="results.json">첫 연결 집계</a> · <a href="paced-results.json">두 번째 집계</a> · <a href="../offline-62/index.html">JS 실기 기준</a></p>
+</section>
+<section id="engine"><h2>합성 프레임 처리 시간</h2>
+<p>Windows에서 공유 메모리의 변경 행을 묶어 복사했습니다. 5K 원본은 20번 모두 빨라졌습니다. 두 방식이 만든 픽셀을 매번 전부 대조했습니다.</p>
+<div class="scroll"><table><thead><tr><th>원본과 전달 방식</th><th>기존 ms</th><th>개선 ms</th><th>더 빨랐던 횟수</th></tr></thead><tbody>
+<tr><td>1280 × 720 · 원본</td><td>7.6</td><td><strong>6</strong></td><td>24 / 24</td></tr><tr><td>1280 × 720 · 절반 축소</td><td>2.7</td><td><strong>2.2</strong></td><td>23 / 24</td></tr><tr><td>5120 × 2880 · 원본</td><td>258.8</td><td><strong>96.1</strong></td><td>20 / 20</td></tr><tr><td>5120 × 2880 · 절반 축소</td><td>95.5</td><td><strong>87.1</strong></td><td>17 / 20</td></tr>
+</tbody></table></div>
+<p>Mac ARM64에서 같은 5K 합성 자료를 절반으로 줄여 돌려받는 시간은 기본 빌드 28.9ms, NEON 22.9ms였습니다. 두 빌드 모두 751개 기준 화면과 60개 내부 상태를 통과했습니다. 이 수치에는 네트워크와 실제 화면 표시가 포함되지 않습니다.</p>
+<p>Raw 64개, Zlib 64개, MVS 136개가 섞인 합성 검사에서 원본과 축소 영역이 일치했습니다. 첫 실기에서는 MVS만 수신했습니다.</p>
+<p class="note"><a href="copy.json">복사 실험 자료</a> · <a href="platforms.json">운영체제별 결과</a></p></section>
+<section id="tabs"><h2>두 창에서 탭과 연결 수 확인</h2>
+<p>Windows와 Mac의 숨김 Passport 1.5.8 시험 빌드에서 네이티브 합성 화면을 최대 5개까지 열었습니다. 두 OS에서 각각 36번 탭을 바꾸고 SFTP 목록을 14번 읽었습니다. 다른 창의 탭 종료 요청은 거부했고 오류가 난 디코더만 정리했습니다.</p>
+<ul>
+<li>Windows 네이티브 엔진은 2시간 동안 216,000프레임과 일반 픽셀 1,800회 갱신을 처리했습니다. 종료 시 핸들 변화는 0개였습니다.</li>
+<li>Windows 앱은 75분 동안 한 SSH 세션을 유지하며 탭 261회 전환, 파일 목록 89회 조회를 확인했습니다. 종료 후 남은 디코더는 0개였습니다.</li>
+</ul>
+<p class="warn">실제 Mac 화면은 독립 뷰어에서 확인했습니다. 앱 검사는 합성 화면과 로컬 SSH·SFTP로 수행했습니다. 장시간 실제 인터넷 연결 및 Windows Pro RDP는 검증 범위에 포함되지 않습니다.</p>
+<p class="note"><a href="soak.json">2시간 디코더</a> · <a href="long-tabs.json">75분 탭</a> · <a href="README.md">검사 절차와 남은 과제</a></p>
+</section></main>
+<script>
+const bars=[...document.querySelectorAll('.bar')],buttons=[...document.querySelectorAll('[data-mode]')];
+const max=Math.ceil(Math.max(...bars.flatMap(b=>b.dataset.pair.split(',').map(Number)))/100)*100;
+function show(k){
+  for(const b of bars){
+    const value=Number(b.dataset.pair.split(',')[k]);
+    b.querySelector('.fill').style.width=(100*value/max)+'%';
+    b.querySelector('b').textContent=Number.isFinite(value)?value+' ms':'–';
+  }
+  for(const b of buttons)b.setAttribute('aria-pressed',Number(b.dataset.mode)===k?'true':'false');
+}
+for(const b of buttons)b.addEventListener('click',()=>show(Number(b.dataset.mode)));
+show(0);
+</script>
+</body></html>

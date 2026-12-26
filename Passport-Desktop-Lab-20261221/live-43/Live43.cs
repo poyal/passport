@@ -46,6 +46,7 @@
         var scratch=new byte[262144];
         using var z=new ZReader(Data);
         try{
+            if(NativeWorker!=null||SparseMvs)SeedViewer(raw);
             if(Rgb565){
                 Send(request565);
                 Note("requestedPixelFormat=RGB565");
@@ -63,7 +64,7 @@
             }
         }catch(Exception e)when((closing||MillisLeft==0) &&
           (e is IOException||e is ObjectDisposedException||e is InvalidDataException d&&d.Message=="deadline")){}
-        finally{Array.Clear(scratch);decoderPipe?.Dispose();}
+        finally{Array.Clear(scratch);decoderPipe?.Dispose();nativePipe?.Dispose();}
     }
     void AttachReader(){
         Require(MvsTrial&&PushCompare&&wire is NetworkStream,"read_ahead_mode");

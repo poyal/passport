@@ -1,4 +1,3 @@
-    static bool Sparse;
     static object Compare(string kind,int w,int h,int runs,byte[][] frames,MvsPipe stock,MvsPipe prior,MvsPipe sparse){
         var reference=new byte[w*h*4];
         var outputs=new[]{new byte[reference.Length],new byte[reference.Length]};
@@ -31,12 +30,12 @@
     }
     public static string Run(string node,string worker,string root,string[] fixtures){
         DecoderHost=node;DecoderScript=worker;DecoderRoot=root;FastPixels=Avx2.IsSupported;
-        FastMvs=false;Sparse=false;
+        FastMvs=false;
         using var stock=new MvsPipe();
         FastMvs=true;
         using var prior=new MvsPipe();
-        FastMvs=false;Sparse=true;
-        using var sparse=new MvsPipe();
+        FastMvs=false;
+        using var sparse=new MvsPipe(true);
         var data=fixtures.Select(Convert.FromBase64String).ToArray();
         Require(data.Length==12,"fixture_count");
         return JsonSerializer.Serialize(new{

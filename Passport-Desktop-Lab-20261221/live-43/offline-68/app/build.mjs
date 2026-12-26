@@ -1,0 +1,48 @@
+// Run only inside a fresh, disposable checkout of the tracked app sources.
+import {readFile,writeFile,copyFile,access} from 'node:fs/promises';
+import {build} from 'esbuild';
+import {build as viteBuild} from 'vite';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+const root=process.cwd();
+assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
+await access('bin/'+(process.platform==='win32'?'tab.exe':'tab'));
+async function add(target,file,source,edits){
+  const path='src/'+target+'/'+file;
+  let code=await readFile(path,'utf8');
+  for(const [a,b] of edits){
+    assert.equal(code.split(a).length,2,'Unexpected upstream change at '+a);
+    code=code.replace(a,b);
+  }
+  await writeFile(path,source+'\n'+code);
+}
+if(process.argv.includes('--install')){
+  await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
+  await copyFile('main.ts','src/main/desktop-lab.ts');
+  await copyFile('preload.ts','src/preload/desktop-lab.ts');
+  await add('renderer','App.tsx','import { useDesktopLab } from "./DesktopLab";',[
+    ['const bootRef = useRef(boot),','const lab=useDesktopLab(active,setActive);\n  const bootRef = useRef(boot),'],
+    ['].includes(active) &&','].includes(active) && !lab.owns(active) &&'],
+    ['</WorkspaceSidebar>','{lab.tabs}</WorkspaceSidebar>'],
+    ['<main className="app-main">','<main className="app-main">{lab.views}'],
+    ['<span>Passport {boot.appVersion}</span>','{lab.status}<span>Passport {boot.appVersion}</span>']
+  ]);
+  await add('main','index.ts','import { attachDesktopLab } from "./desktop-lab";',[
+    ['windows.set(win.id, win);','windows.set(win.id, win);\n  attachDesktopLab(win);']
+  ]);
+  await add('preload','index.ts','import "./desktop-lab";',[]);
+  const pkg=JSON.parse(await readFile('package.json','utf8'));
+  pkg.name='passport-desktop-lab';
+  pkg.version='1.5.8-lab';
+  await writeFile('package.json',JSON.stringify(pkg));
+}
+for(const target of ['main','preload']){
+  await build({
+    entryPoints:['src/'+target+'/index.ts'],outfile:'dist/'+target+'/index.cjs',
+    bundle:true,platform:'node',format:'cjs',define:{PASSPORT_UPDATE_PUBLIC_KEY:'""'},
+    external:['electron','better-sqlite3','ssh2','basic-ftp','font-list','node-pty']
+  });
+}
+await viteBuild({configFile:resolve('vite.config.ts'),logLevel:'error',cacheDir:resolve('vite-cache')});
+await build({entryPoints:['tests/fixtures/ssh-server.ts'],outfile:'fixture.cjs',platform:'node',format:'cjs',bundle:true,packages:'external'});
+console.log('isolatedBuild=ok');

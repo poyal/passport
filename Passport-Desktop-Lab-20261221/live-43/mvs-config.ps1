@@ -1,5 +1,11 @@
 # Pinned, throw-away dependency directory supplied by the operator.
 # https://github.com/peetinc/noVNC-ARD/tree/d699293635083c9e0c30c8f9480993865653772a/ard/decoders
+if($NativeWorker){
+    $worker=Get-Item -LiteralPath $NativeWorker -Force
+    if($worker.LinkType -or $worker.Name -cne 'worker.exe' -or !$worker.FullName.StartsWith($PSScriptRoot+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Use a local lab build'}
+    [DisplayProbe]::NativeWorker=$worker.FullName
+    [DisplayProbe]::MvsTrial=$true
+}else{
 $DecoderRoot=(Get-Item -LiteralPath $DecoderRoot -Force).FullName
 $DecoderNode=(Get-Item -LiteralPath $DecoderNode -Force).FullName
 $expected=@{
@@ -22,6 +28,7 @@ foreach($item in $expected.GetEnumerator()){
 [DisplayProbe]::DecoderHost=$DecoderNode
 [DisplayProbe]::DecoderRoot=$DecoderRoot
 [DisplayProbe]::DecoderScript=Join-Path $PSScriptRoot 'mvs-worker.mjs'
+}
 $bitmap=[Drawing.Bitmap]::new(320,24)
 $graphics=[Drawing.Graphics]::FromImage($bitmap)
 $font=[Drawing.Font]::new('Malgun Gothic',14,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)

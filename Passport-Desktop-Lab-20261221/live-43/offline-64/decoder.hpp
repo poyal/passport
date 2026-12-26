@@ -236,6 +236,23 @@ public:
             kernel.chroma[i]=i/8<5&&i%8<5?corner[i/8][i%8]:99;
         }
     }
+    // Raw and inflated Zlib pixels share the framebuffer with MVS motion
+    // copies. They do not advance the MVS tile cache or the DCT predictors.
+    Rect importBGRA(Rect r,Bytes pixels){
+        require(!failed,"session invalid");
+        failed=true;
+        require(r.x>=0&&r.y>=0&&r.w>0&&r.h>0&&r.w<=width-r.x&&r.h<=height-r.y&&
+            pixels.size()==std::size_t(r.w)*r.h*4,"pixel input");
+        for(int y=0;y<r.h;y++){
+            auto* out=&fb[4*((r.y+y)*width+r.x)];
+            const auto* in=&pixels[4*y*r.w];
+            for(int x=0;x<r.w;x++,out+=4,in+=4){
+                out[0]=in[2];out[1]=in[1];out[2]=in[0];out[3]=255;
+            }
+        }
+        failed=false;
+        return r;
+    }
     Rect decode(Rect area,Bytes payload){
         // A failed update may have mutated predictor state. Never publish it
         // and never continue this stream after a decoding error.

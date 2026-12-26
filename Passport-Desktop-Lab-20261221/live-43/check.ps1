@@ -391,7 +391,9 @@ $src="using System.Collections.Generic;"+[Environment]::NewLine+$src+$peer+$suit
     }
 }
 '@
-if($src -match 'TcpClient|ConnectAsync|CredUI|DllImport'){throw 'Unexpected entry'}
+# Only the anonymous section duplication in the shared viewer source is allowed.
+$safeProbe=$src -replace '\[DllImport\("kernel32\.dll",SetLastError=true\)\]\s*static extern bool DuplicateHandle\(', ''
+if($safeProbe -match 'TcpClient|ConnectAsync|CredUI|DllImport'){throw 'Unexpected entry'}
 if($Formats){$src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/compare-formats.cs" -Raw))}
 if($PixelCosts){$src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/check-pixels.cs" -Raw))}
 if($Stages){

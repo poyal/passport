@@ -54,6 +54,22 @@ async function run(){
         const x=header.readUInt16BE(),y=header.readUInt16BE(2);
         const w=header.readUInt16BE(4),h=header.readUInt16BE(6);
         const n=header.readUInt32BE(8);
+        if(process.argv[3]==='sparse63' && n>=0x80000000){
+            need(w>0&&h>0&&x+w<=W&&y+h<=H&&n-0x80000000===4*w*h);
+            decoder._ensureScreenState(screen);
+            const row=Buffer.alloc(4*w);
+            for(let j=y;j<y+h;j++){
+                input(row);
+                for(let i=0;i<row.length;i+=4){
+                    const blue=row[i];
+                    row[i]=row[i+2];row[i+2]=blue;row[i+3]=255;
+                }
+                decoder._fb.set(row,4*(j*W+x));
+            }
+            row.fill(0);
+            output(Buffer.from('RGBA'));
+            continue;
+        }
         need(n>0&&n<=limit&&x+w<=W&&y+h<=H);
         const body=Buffer.allocUnsafe(n);
         input(body);

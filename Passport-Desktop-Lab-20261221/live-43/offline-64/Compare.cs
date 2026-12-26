@@ -1,4 +1,3 @@
-    static bool Sparse;
     static void Scale(byte[] raw,byte[] small,int w,int h,int x,int y,int cw,int ch){
         Require(w%2==0&&h%2==0&&x%2==0&&y%2==0&&cw%2==0&&ch%2==0,"even fixture");
         for(int j=y;j<y+ch;j+=2){
@@ -17,6 +16,8 @@
         var failures=0;
         long n=0,peak=0;
         var watch=Stopwatch.StartNew();
+        var patch=new byte[4*w*h];
+        long syncs=0,nextReport=60000;
         long growth;int handles;int cacheChecks=0;
         using(good){
             var expected=Enumerable.Range(0,4).Select(_=>new byte[w*h]).ToArray();
@@ -47,13 +48,28 @@
                     Require(other.ExitCode==2,"invalid child status");failures++;
                 }
                 if(index==3)cacheChecks++;
+                if(seconds>=3600&&n%120==119){
+                    patch.AsSpan(0,8).Fill((byte)syncs);
+                    patch.AsSpan(w*4,8).Fill((byte)syncs);
+                    good.Apply(0,0,2,2,patch,pixels,w);
+                    Require(pixels[0]==(byte)syncs&&pixels[3]==255,"mixed input");
+                    syncs++;
+                }
                 n++;
+                if(seconds>=3600){
+                    if(watch.ElapsedMilliseconds>=nextReport){
+                        Console.Error.WriteLine($"elapsedMs={watch.ElapsedMilliseconds} frames={n} imports={syncs} peak={peak}");
+                        nextReport+=60000;
+                    }
+                    long pause=n*1000/30-watch.ElapsedMilliseconds;
+                    if(pause>0)Thread.Sleep((int)pause);
+                }
             }while(watch.Elapsed.TotalSeconds<seconds||n<256);
             var last=good.Usage();growth=last.memory-initial.memory;handles=last.handles-initial.handles;
             Require(growth<32*1024*1024&&handles<=2,"resource growth");
         }
         Require(good.ExitCode==0&&failures==3,"isolation");
-        return new{elapsedMs=watch.ElapsedMilliseconds,frames=n,cacheChecks,peakBytes=peak,growthBytes=growth,handleDelta=handles,isolatedFailures=failures};
+        return new{elapsedMs=watch.ElapsedMilliseconds,frames=n,cacheChecks,peakBytes=peak,growthBytes=growth,handleDelta=handles,isolatedFailures=failures,syncs};
     }
     static object Group(string exe,string kind,int w,int h,int runs,byte[][] packets,MvsPipe stock,MvsPipe js){
         using var direct=new Bridge(exe,w,h,false);
@@ -107,10 +123,9 @@
         DecoderHost=node;DecoderScript=worker;DecoderRoot=root;
         var packets=input.Select(Convert.FromBase64String).ToArray();
         if(seconds>0)return JsonSerializer.Serialize(Soak(exe,packets,seconds));
-        FastMvs=false;Sparse=false;FastPixels=Avx2.IsSupported;
+        FastMvs=false;FastPixels=Avx2.IsSupported;
         using var stock=new MvsPipe();
-        Sparse=true;
-        using var js=new MvsPipe();
+        using var js=new MvsPipe(true);
         return JsonSerializer.Serialize(new{avx2=FastPixels,groups=new[]{
             Group(exe,"mixed",1280,720,24,packets[..4],stock,js),
             Group(exe,"partials",1280,720,24,packets[4..8],stock,js),

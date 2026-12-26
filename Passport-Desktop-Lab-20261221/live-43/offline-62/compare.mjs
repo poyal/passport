@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parse,summarize,median,pct95,phase,idAt,steps,sum} from '../offline-61/replay.mjs';
-const modes=['base','fast','both','reader'];
+const variants=native=>native==='paced'?['nativePull1','nativePull2','nativePush3','nativePush4']:
+    native?['native1','native2','nativeReader3','nativeReader4']:['base','fast','both','reader'];
 function extra(line,keys){
     const entries=line.split(/\s+/).map(x=>x.split('='));
     const result={};
@@ -15,7 +16,8 @@ function extra(line,keys){
     }
     return result;
 }
-function collect(input){
+export function collect(input,native=false){
+    const modes=variants(native);
     const lines=input.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
     for(const prefix of ['pin=match ','login=accepted','fullStream=1103','mvsPixels=confirmed','viewer=closed','result=ok']){
         assert(lines.some(x=>x.startsWith(prefix)),'incomplete session '+prefix);
@@ -32,18 +34,24 @@ function collect(input){
     assert(lines.some(l=>l.startsWith('readAheadPeak=')&&l.includes('cleared=True')));
     const clocks=lines.filter(l=>l.startsWith('syncStartMs='));
     assert.equal(clocks.length,4);
+    if(native){
+        const start=only('nativePid=','nativePid'),end=only('nativeClosed=','nativeClosed status');
+        assert(start.nativePid>0&&end.nativeClosed===start.nativePid&&end.status===0);
+        if(native==='paced')Object.assign(session,only('nativeBulk=','nativeBulk'));
+    }
     const rounds=modes.map((mode,i)=>{
         const n=i+1;
         return {mode,...extra(clocks[i],'syncStartMs syncEndMs offsetChangeMs maxCommitMs'),
             ...only('pushRound='+n+' ','pushRound active fallback pushUpdates outgoing keepalives pullRequests'),
-            ...only('pipelineRound='+n+' ','pipelineRound fastTiles buffered'),
+            ...only('pipelineRound='+n+' ','pipelineRound fastTiles buffered'+(native?' native':'')),
             ...only('codecRound='+n+' ','codecRound mvsFull mvsPartial mvsBytes zlib raw decodeUs pipeAndDecodeMs'),
             ...only('roundEnd='+n+' ','roundEnd sourceOK shown fullRequests regionRequests')};
     });
     const rows=lines.filter(s=>s.startsWith('id=')).map((line,i)=>{
         const stage=parse(line);
         assert.equal(line.split(' ').filter(x=>x.startsWith('stageVariant=')).length,1);
-        assert(line.endsWith(' stageVariant='+modes[Math.floor(i/48)]),'wrong variant');
+        const label=modes[Math.floor(i/48)];
+        assert(line.endsWith(' stageVariant='+(native?label.slice(0,-1):label)),'wrong variant');
         const basic=extra(line,'a b payload withinSlot glyph responses');
         const ink=basic.glyph?extra(line,'koreanDiff asciiDiff lostInk lumaError'):{};
         const timing=stage.header===null?{}:extra(line,'unpacked bufferedAt bufferedUs tagUs');
@@ -73,22 +81,27 @@ function stats(rows){
         previousMvsMaxCases:valid.filter(r=>steps.every(k=>r.preMvsUs>=r['pre'+k+'Us'])&&r.preMvsUs>0).length,
         preTotalsUs:totals,bodyTotalsUs:s.totalsUs.body};
 }
-function analyze({session,rounds,rows}){
+export function analyze({session,rounds,rows},native=false){
+    const modes=variants(native);
     assert.equal(rows.length,192);
     assert.equal(rounds.length,4);
     assert(session.frames>0&&session.presented>0&&session.readAheadPeak>0&&session.readAheadPeak<=131072);
-    assert.equal(session.zlibRects+session.rawRects,0);
+    if(!native)assert.equal(session.zlibRects+session.rawRects,0);
     assert.equal(session.inputs,0);
+    if(native==='paced')assert.equal(session.nativeBulk,1);
     assert(session.verifiedRecords>0);
     const output={};
     const select=(ar,p)=>ar.filter(r=>phase(r.id)===p);
     for(const [i,round] of rounds.entries()){
         assert.equal(round.mode,modes[i]);
         for(const k of ['pushRound','pipelineRound','codecRound','roundEnd'])assert.equal(round[k],i+1);
-        assert(round.active===1&&round.fallback===0&&round.pullRequests===0);
-        assert.equal(round.fastTiles,Number(i===1||i===2));
-        assert.equal(round.buffered,Number(i>=2));
-        assert.equal(round.zlib+round.raw+round.fullRequests+round.regionRequests,0);
+        const pull=native==='paced'&&i<2;
+        assert(round.active===Number(!pull)&&round.fallback===0);
+        assert(pull?round.pullRequests>0:round.pullRequests===0);
+        if(native)assert.equal(round.native,1);
+        assert.equal(round.fastTiles,Number(!native&&(i===1||i===2)));
+        assert.equal(round.buffered,Number(native==='paced'||i>=2));
+        assert.equal((native?0:round.zlib+round.raw)+round.fullRequests+round.regionRequests,0);
         assert(round.mvsFull>0&&round.mvsBytes>0&&round.pipeAndDecodeMs>0);
         assert(Math.max(round.syncStartMs,round.syncEndMs)<40&&Math.abs(round.offsetChangeMs)<20);
         const set=rows.slice(48*i,48*(i+1));

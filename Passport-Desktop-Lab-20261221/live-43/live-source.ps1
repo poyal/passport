@@ -23,6 +23,9 @@ function Add-LiveSource([string]$source) {
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/MvsPace.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/MvsLive.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/PixelRows.cs")
+    $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-68/NativeLive.cs")
+    $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-64/Bridge.cs")
+    $source="using System.IO.MemoryMappedFiles;"+[Environment]::NewLine+$source
     $source="using System.Runtime.Intrinsics;using Avx2=System.Runtime.Intrinsics.X86.Avx2;using Sse2=System.Runtime.Intrinsics.X86.Sse2;"+[Environment]::NewLine+$source
     $source.Insert($source.IndexOf('    public void Dispose()'),$live+[Environment]::NewLine)
 }

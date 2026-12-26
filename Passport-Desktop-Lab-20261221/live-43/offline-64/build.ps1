@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly)
 $ErrorActionPreference='Stop'
 if(![System.Runtime.Intrinsics.X86.Avx2]::IsSupported){throw 'Use x64 AVX2 to compare both trial builds'}
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -15,8 +15,10 @@ try{
     $env:TMP=$dest.FullName
     $targets=@('check','scalar')
     if(!$CheckOnly){$targets+='worker'}
+    if($TabOnly){$targets=@('tab')}
     foreach($target in $targets){
         $file=if($target -eq 'worker'){'worker'}else{'check'}
+        if($target -eq 'tab'){$file='../offline-68/tab'}
         $arch=if($target -eq 'scalar'){'/DMVS_SCALAR'}else{'/arch:AVX2'}
         & "$tools/bin/Hostx64/x64/cl.exe" /nologo /O2 /EHsc /W4 /std:c++20 $arch /MT /X "/I$tools/include" "/I$kits/Include/$sdk/ucrt" "/I$kits/Include/$sdk/shared" "/I$kits/Include/$sdk/um" "$PSScriptRoot/$file.cpp" "/Fo$target.obj" "/Fe:$target.exe" /link "/LIBPATH:$tools/lib/x64" "/LIBPATH:$kits/Lib/$sdk/ucrt/x64" "/LIBPATH:$kits/Lib/$sdk/um/x64" /INCREMENTAL:NO
         if($LASTEXITCODE){throw 'MSVC failed'}

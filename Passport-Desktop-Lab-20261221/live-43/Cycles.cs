@@ -64,7 +64,9 @@
             string path=PushCompare?MarkerPath(decode,start):"";
             if(MvsTrial)path+=GlyphResult(paint);
             if(stages!=null)path+=$" stageRound={Round} stageArm={(PushArm(Round)?"B":"A")}"+ReportStages(start,decode,paint);
-            if(FourWay)path+=$" stageVariant={PipelineLabel(Round)}";
+            if(nativePipe!=null&&PaceTrial)path+=PushArm(Round)?" stageVariant=nativePush":" stageVariant=nativePull";
+            else if(nativePipe!=null)path+=PushArm(Round)?" stageVariant=nativeReader":" stageVariant=native";
+            else if(FourWay)path+=$" stageVariant={PipelineLabel(Round)}";
             Note($"id={id} a={macEarly[id]} b={macLate[id]} early={earlyDelay[id]} late={lateDelay[id]} responses={span.Length} covered={((mask&changed)==changed?1:0)} whole={span.Count(x=>x.full)} exact={span.Count(x=>x.code==id)} sweep={checks.Length} wait={checks.FirstOrDefault().wait} requestAt={Elapsed(checks.FirstOrDefault().at,start)} payload={bytes} decoded={Elapsed(decode,start)} drawn={ms} withinSlot={(timely?1:0)} safety={extra.Length} safetyAt={Elapsed(extra.FirstOrDefault(),start)} regional={regional}{path}");
         }
         if(PushCompare)ReportPushMetrics();

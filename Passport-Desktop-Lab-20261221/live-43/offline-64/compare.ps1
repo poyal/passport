@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][string]$DecoderRoot,[Parameter(Mandatory)][string]$Worker,
-      [string]$Node='node',[ValidateRange(0,3600)][int]$SoakSeconds=0)
+      [string]$Node='node',[ValidateRange(0,14400)][int]$SoakSeconds=0)
 . "$PSScriptRoot/../offline-63/inputs.ps1"
 . "$PSScriptRoot/../offline-63/pipe-source.ps1"
 $ErrorActionPreference='Stop'

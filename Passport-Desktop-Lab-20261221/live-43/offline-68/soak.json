@@ -1,0 +1,10 @@
+{
+  "elapsedMs": 7200017,
+  "frames": 216000,
+  "cacheChecks": 54000,
+  "peakBytes": 11927552,
+  "growthBytes": 0,
+  "handleDelta": 0,
+  "isolatedFailures": 3,
+  "syncs": 1800
+}

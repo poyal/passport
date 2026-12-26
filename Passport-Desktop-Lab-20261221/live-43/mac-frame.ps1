@@ -1,8 +1,11 @@
 # One local, interactive, pinned login. No stored password, screenshot file, clipboard or remote input.
-param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$FourWay,[switch]$MeasureQueue,[switch]$MeasureStages,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$FourWay,[switch]$MeasureQueue,[switch]$MeasureStages,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$NativeWorker,[switch]$BulkCopy,[switch]$SparseMvs,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+if($SparseMvs -and (!$MvsPaced -or $NativeWorker -or $FastMvs -or !$FastPixels)){throw 'Sparse comparison requires paced MVS and fast pixel conversion only'}
+if($BulkCopy -and !$NativeWorker){throw 'Bulk transfer requires the native engine'}
+if($NativeWorker -and (($ComparePipeline.IsPresent -eq $MvsPaced.IsPresent) -or !$ReadAhead -or !$FastPixels -or !$MeasureQueue -or $FourWay -or $FastMvs -or $DecoderRoot -or $DecoderNode)){throw 'Native trial requires one pipeline or paced comparison without JS options'}
 if($FourWay -and (!$ComparePipeline -or (!$DecoderCheck -and !$MeasureStages))){throw 'Four-way comparison requires -ComparePipeline and stage measurements'}
 if($MeasureStages -and ($Scope -ne 'Live' -or !$MeasureQueue -or $DecoderCheck)){throw 'Use -MeasureStages with -Scope Live -MeasureQueue during a push comparison'}
-if($ComparePipeline -and (!$MatchedPush -or !$ReadAhead -or !$FastMvs -or !$MeasureQueue -or $RepairBands -or $SoakSeconds)){throw 'Pipeline comparison needs matched push, reader, fast MVS and queue observation alone'}
+if($ComparePipeline -and (!$MatchedPush -or !$ReadAhead -or (!$FastMvs -and !$NativeWorker) -or !$MeasureQueue -or $RepairBands -or $SoakSeconds)){throw 'Pipeline comparison needs matched push, reader, selected decoder and queue observation alone'}
 if($RepairBands -and !$MatchedPush){throw 'Strip recovery is limited to the Zlib phase of -MatchedPush'}
 if($SoakSeconds -and (!$DecoderCheck -or !$ReadAhead -or !$FastMvs -or $SoakSeconds -lt 5)){throw 'Use soak with offline decoder check, read-ahead and fast MVS'}
 if(($FastMvs -or $ReadAhead) -and !$MvsCompare){throw 'Decoder and reader experiments require -MvsCompare'}
@@ -95,6 +98,8 @@ if($MeasureStages){[DisplayProbe]::MeasureStages=$true}
 if($Scope -eq 'Live'){[DisplayProbe]::FastPixels=$FastPixels.IsPresent}
 if($MvsCompare){
     . "$PSScriptRoot/mvs-config.ps1"
+    [DisplayProbe]::BulkCopy=$BulkCopy.IsPresent
+    [DisplayProbe]::SparseMvs=$SparseMvs.IsPresent
     [DisplayProbe]::FastMvs=$FastMvs.IsPresent
     [DisplayProbe]::BufferedReader=$ReadAhead.IsPresent
     [DisplayProbe]::RepairBands=$RepairBands.IsPresent
@@ -105,7 +110,8 @@ if($MvsCompare){
     [DisplayProbe]::MeasureQueue=$MeasureQueue.IsPresent
     if($MatchedPush){Write-Host "matchedPush=1 avx2=$([System.Runtime.Intrinsics.X86.Avx2]::IsSupported)"}
     if($DecoderCheck){
-        if($SoakSeconds){[DisplayProbe]::CheckLongMvs($SoakSeconds)}else{[DisplayProbe]::CheckDecoder()}
+        if($NativeWorker -or $SparseMvs){[DisplayProbe]::CheckNative()}
+        elseif($SoakSeconds){[DisplayProbe]::CheckLongMvs($SoakSeconds)}else{[DisplayProbe]::CheckDecoder()}
         return
     }
 }

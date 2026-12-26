@@ -1,4 +1,5 @@
     public static bool MvsTrial;
+    public static bool SparseMvs;
     public static bool FastMvs,BufferedReader;
     public static bool ComparePipeline;
     public static bool FourWay;
@@ -26,16 +27,25 @@
         readonly Stream input,output;
         readonly System.Threading.Timer watch;
         readonly byte[] reply=new byte[16],request=new byte[12];
-        public MvsPipe(){
+        readonly bool sparse;
+        public MvsPipe(bool sparse=false){
+            this.sparse=sparse;
+            Require(!sparse||(!FastMvs&&!ComparePipeline),"sparse mode");
             var info=new ProcessStartInfo(DecoderHost){UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,WorkingDirectory=DecoderRoot};
             info.Environment.Clear();
             info.Environment["SystemRoot"]=Environment.GetEnvironmentVariable("SystemRoot");
             info.Environment["NODE_DISABLE_COMPILE_CACHE"]="1";
-            if(FastMvs)info.ArgumentList.Add("--allow-fs-read="+Path.Combine(Path.GetDirectoryName(DecoderScript),"offline-58","mvs-fast.mjs"));
+            string adapter=Path.Combine(Path.GetDirectoryName(DecoderScript),"offline-63");
+            if(sparse)info.ArgumentList.Add("--allow-fs-read="+adapter);
+            if(FastMvs||sparse)info.ArgumentList.Add("--allow-fs-read="+Path.Combine(Path.GetDirectoryName(DecoderScript),"offline-58","mvs-fast.mjs"));
             foreach(var arg in new[]{"--permission","--allow-fs-read="+DecoderRoot,"--no-addons",
                 "--disable-proto=throw","--disallow-code-generation-from-strings",DecoderScript,
-                Path.Combine(DecoderRoot,"ard","decoders","mvs.js")})info.ArgumentList.Add(arg);
+                sparse?Path.Combine(adapter,"adapter.mjs"):Path.Combine(DecoderRoot,"ard","decoders","mvs.js")})info.ArgumentList.Add(arg);
+            if(sparse){
+                info.ArgumentList.Add("sparse63");
+                info.ArgumentList.Add(Path.Combine(DecoderRoot,"ard","decoders","mvs.js"));
+            }
             if(FastMvs)info.ArgumentList.Add(ComparePipeline?"switch-tiles":"fast-tiles");
             worker=Process.Start(info);
             input=worker.StandardInput.BaseStream;output=worker.StandardOutput.BaseStream;
@@ -48,6 +58,19 @@
             }catch{Dispose();throw;}
         }
         public bool FastActive {get;private set;}
+        public void Import(int x,int y,int w,int h,byte[] raw,int stride){
+            Require(sparse&&x>=0&&y>=0&&w>0&&h>0&&x+w<=stride&&stride<=5120&&
+                h+y<=2880&&4*(y+h)*stride<=raw.Length,"sparse rows");
+            Put16(request,0,x);Put16(request,2,y);Put16(request,4,w);Put16(request,6,h);
+            BinaryPrimitives.WriteUInt32BigEndian(request.AsSpan(8),0x80000000u|(uint)(4*w*h));
+            watch.Change(6000,-1);
+            try{
+                input.Write(request);
+                for(int j=y;j<y+h;j++)input.Write(raw,4*(j*stride+x),4*w);
+                input.Flush();output.ReadExactly(reply,0,4);
+                Require(U32(reply)==0x52474241,"sparse sync");
+            }finally{watch.Change(-1,-1);}
+        }
         public void SwitchFast(bool fast=true){
             Require(ComparePipeline,"pipeline_mode");
             watch.Change(5000,-1);
@@ -239,7 +262,7 @@
     }
     void ActivateMvs(){
         Require((pushing||PullMode||ComparePipeline)&&!pushFallback&&enabled&&Rgb565&&!mvsArmed,"mvs_state");
-        decoderPipe=new MvsPipe();
+        if(nativePipe==null&&decoderPipe==null)decoderPipe=new MvsPipe();
         Send(preferMvs);
         var q=Incremental();q[1]=0;Send(q);
         if(PullMode)pull.Start(time.ElapsedMilliseconds);
@@ -248,7 +271,7 @@
         Note("mvsOffered=1011");
     }
     void ReadMvs(int x,int y,int w,int h,byte[] raw,List<(int X,int Y,int W,int H)> dirty,ref long total,ref int area,bool lastRect){
-        Require(mvsArmed&&decoderPipe!=null,"mvs_unrequested");
+        Require(mvsArmed&&(decoderPipe!=null||nativePipe!=null),"mvs_unrequested");
         int length=U32(Data(4));
         Require(length>=1&&length<=32*1024*1024&&(total+=length)<=raw.Length+1024*1024,"mvs_length");
         var body=new byte[length];
@@ -265,7 +288,7 @@
             if(lastRect&&MeasureQueue)ObserveNextMessage();
             stages?.Move(Step.Mvs,ClockMs());
             long start=Stopwatch.GetTimestamp();
-            var r=decoderPipe.Apply(x,y,w,h,body,raw,width);
+            var r=nativePipe==null?decoderPipe.Apply(x,y,w,h,body,raw,width):DecodeNative(x,y,w,h,body,raw);
             bridgeTicks+=Stopwatch.GetTimestamp()-start;
             stages?.Move(Step.Work,ClockMs());
             decoderUs+=r.us;mvsBytes+=length;
@@ -308,6 +331,6 @@
         rawStart=rawRects;zlibStart=zlibRects;
     }
     void NoteMvsStats(){
-        if(ComparePipeline)Note($"pipelineRound={Round} fastTiles={(decoderPipe.FastActive?1:0)} buffered={(wire is ReadAhead?1:0)}");
+        if(ComparePipeline||nativePipe!=null)Note($"pipelineRound={Round} fastTiles={(decoderPipe?.FastActive==true?1:0)} buffered={(wire is ReadAhead?1:0)} native={(nativePipe!=null?1:0)}");
         Note($"codecRound={Round} mvsFull={mvsFull-fullStart} mvsPartial={mvsPart-partStart} quant={mvsQuant-quantStart} mvsBytes={mvsBytes-byteStart} zlib={zlibRects-zlibStart} raw={rawRects-rawStart} decodeUs={decoderUs-decoderStart} pipeAndDecodeMs={(bridgeTicks-bridgeStart)*1000/Stopwatch.Frequency}");
     }

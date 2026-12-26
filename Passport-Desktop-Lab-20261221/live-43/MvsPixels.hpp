@@ -6,6 +6,8 @@
 #include <bit>
 #if defined(__AVX2__) && !defined(MVS_SCALAR)
 #include <immintrin.h>
+#elif defined(__aarch64__) && !defined(MVS_SCALAR)
+#include <arm_neon.h>
 #endif
 namespace mvs {
 using byte = std::uint8_t;
@@ -47,6 +49,24 @@ template<int shift> static void transform(const int *in,int *out) {
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(out+8*(7-i)),rounded<shift>(sub(e,o)));
     }
 }
+#elif defined(__aarch64__) && !defined(MVS_SCALAR)
+template<int shift> static void transform(const int *in,int *out) {
+    // Use wrapping 32-bit arithmetic and the same signed rounding as x86.
+    for(int col=0;col<8;col+=4){
+        int32x4_t x[8];
+        for(int k=0;k<8;k++)x[k]=vld1q_s32(in+col+8*k);
+        for(int i=0;i<4;i++){
+            const auto& m=basis[i];
+            auto e=vdupq_n_s32(1<<(shift-1)),o=vdupq_n_s32(0);
+            for(int k=0;k<8;k+=2){
+                e=vmlaq_n_s32(e,x[k],m[k]);
+                o=vmlaq_n_s32(o,x[k+1],m[k+1]);
+            }
+            vst1q_s32(out+col+8*i,vshrq_n_s32(vaddq_s32(e,o),shift));
+            vst1q_s32(out+col+8*(7-i),vshrq_n_s32(vsubq_s32(e,o),shift));
+        }
+    }
+}
 #else
 template<int shift> static void transform(const int *in,int *out) {
     for(int col=0;col<8;++col)for(int row=0;row<4;++row){
@@ -66,6 +86,10 @@ int plane(const std::int16_t *c,const byte *quant,byte *samples) {
     __m256i nz=_mm256_setzero_si256();
     for(int k : {1,17,33,48})nz=_mm256_or_si256(nz,_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c+k)));
     if(_mm256_testz_si256(nz,nz))return limit((int(c[0])*quant[0]+4)>>3);
+#elif defined(__aarch64__) && !defined(MVS_SCALAR)
+    int16x8_t nz=vld1q_s16(c+1);
+    for(int k=8;k<64;k+=8)nz=vorrq_s16(nz,vld1q_s16(c+k));
+    if(!vmaxvq_u16(vreinterpretq_u16_s16(nz)))return limit((int(c[0])*quant[0]+4)>>3);
 #else
     if(std::all_of(c+1,c+64,[](auto v){return v==0;}))return limit((int(c[0])*quant[0]+4)>>3);
 #endif

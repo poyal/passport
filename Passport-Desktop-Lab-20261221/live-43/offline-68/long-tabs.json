@@ -1,0 +1,24 @@
+{
+  "started": 7,
+  "ended": 7,
+  "rejected": 2,
+  "delivered": 45112,
+  "peak": 5,
+  "alive": 0,
+  "hidden": {
+    "mode": "hidden",
+    "created": 2,
+    "shown": 0,
+    "focused": 0
+  },
+  "switches": 261,
+  "sshSessions": 1,
+  "fileRevisits": 87,
+  "sftpListings": 89,
+  "crossWindowRejected": 1,
+  "crash": 1,
+  "reload": 1,
+  "minuteChecks": 75,
+  "holdMs": 4520255,
+  "elapsedMs": 4527951
+}

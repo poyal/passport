@@ -1,0 +1,129 @@
+{
+  "appBase": "a99052ece500ffe20831b8b622967d3c623b0115",
+  "mixed": {
+    "sessions": 2,
+    "raw": 64,
+    "zlib": 64,
+    "mvsFull": 132,
+    "mvsPartial": 4,
+    "invalid": 2
+  },
+  "macArm64": {
+    "scalar": {
+      "1280": {
+        "coreUs": 1533.5,
+        "publishUs": 79,
+        "roundTripUs": 1629.5,
+        "verified": 24,
+        "reduced": false
+      },
+      "5120": {
+        "coreUs": 23902.5,
+        "publishUs": 4864.5,
+        "roundTripUs": 28902.5,
+        "verified": 12,
+        "reduced": true
+      },
+      "vectors": {
+        "frames": 751,
+        "states": 60,
+        "cacheWrites": 70656,
+        "invalid": 12
+      }
+    },
+    "neon": {
+      "1280": {
+        "coreUs": 1158,
+        "publishUs": 77.5,
+        "roundTripUs": 1245.5,
+        "verified": 24,
+        "reduced": false
+      },
+      "5120": {
+        "coreUs": 18000.5,
+        "publishUs": 4885.5,
+        "roundTripUs": 22938.5,
+        "verified": 12,
+        "reduced": true
+      },
+      "vectors": {
+        "frames": 751,
+        "states": 60,
+        "cacheWrites": 70656,
+        "invalid": 12
+      }
+    }
+  },
+  "tabs": {
+    "windows": {
+      "electron": "44.13.2",
+      "started": 7,
+      "ended": 7,
+      "rejected": 2,
+      "delivered": 36,
+      "peak": 5,
+      "alive": 0,
+      "hidden": {
+        "mode": "hidden",
+        "created": 2,
+        "shown": 0,
+        "focused": 0
+      },
+      "switches": 36,
+      "sshSessions": 1,
+      "fileRevisits": 12,
+      "sftpListings": 14,
+      "crossWindowRejected": 1,
+      "crash": 1,
+      "reload": 1,
+      "elapsedMs": 6955
+    },
+    "macExisting": {
+      "electron": "44.10.0",
+      "started": 7,
+      "ended": 7,
+      "rejected": 2,
+      "delivered": 37,
+      "peak": 5,
+      "alive": 0,
+      "hidden": {
+        "mode": "hidden",
+        "created": 2,
+        "shown": 0,
+        "focused": 0
+      },
+      "switches": 36,
+      "sshSessions": 1,
+      "fileRevisits": 12,
+      "sftpListings": 14,
+      "crossWindowRejected": 1,
+      "crash": 1,
+      "reload": 1,
+      "elapsedMs": 5921
+    },
+    "macLocked": {
+      "electron": "44.13.2",
+      "packages": 533,
+      "started": 7,
+      "ended": 7,
+      "rejected": 2,
+      "delivered": 37,
+      "peak": 5,
+      "alive": 0,
+      "hidden": {
+        "mode": "hidden",
+        "created": 2,
+        "shown": 0,
+        "focused": 0
+      },
+      "switches": 36,
+      "sshSessions": 1,
+      "fileRevisits": 12,
+      "sftpListings": 14,
+      "crossWindowRejected": 1,
+      "crash": 1,
+      "reload": 1,
+      "elapsedMs": 6718
+    }
+  }
+}
