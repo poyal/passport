@@ -57,6 +57,7 @@ function summarize(rows){
         totalsUs:totals,uiTotalUs:sum(shown.map(r=>r.uiUs))};
 }
 function report(lines){
+    assert(!lines.some(s=>/\bstageVariant=/.test(s)),'use offline-62 for a four-way comparison');
     const rows=lines.filter(s=>/(?:^|\s)stage(?:Round|Status)=/.test(s)).map(parse);
     // A complete AABB run is required. Never pool incomplete rounds or skip lost markers.
     assert.equal(rows.length,192,'expected one complete 4 x 48 run');
@@ -139,14 +140,17 @@ function verify(f){
     assert.equal(liveFormat.A.sustained.totalsUs.pre.Read,24*39000);
     return {historical:history(),synthetic,checks:{intervals:f.intervals,stressEdges:f.stressEdges,frames:f.frames,sent:f.sent,trialRows:f.reported.length}};
 }
-const input=readFileSync(0,'utf8').replace(/^\uFEFF/,'');
-if(process.argv[2]==='--stdin'){
-    console.log(JSON.stringify(report(input.split(/\r?\n/)),null,2));
-}else{
-    assert(['--check','--result'].includes(process.argv[2]));
-    const f=JSON.parse(input),results=verify(f);
-    if(process.argv[2]==='--check'){
-        assert.deepEqual(results,read('results.json'));
-        console.log(JSON.stringify({ok:true,...results.checks,injectedUs:f.injectedUs}));
-    }else console.log(JSON.stringify(results,null,2));
+export {parse,summarize,median,pct95,phase,idAt,steps,sum};
+if(import.meta.main){
+    const input=readFileSync(0,'utf8').replace(/^\uFEFF/,'');
+    if(process.argv[2]==='--stdin'){
+        console.log(JSON.stringify(report(input.split(/\r?\n/)),null,2));
+    }else{
+        assert(['--check','--result'].includes(process.argv[2]));
+        const f=JSON.parse(input),results=verify(f);
+        if(process.argv[2]==='--check'){
+            assert.deepEqual(results,read('results.json'));
+            console.log(JSON.stringify({ok:true,...results.checks,injectedUs:f.injectedUs}));
+        }else console.log(JSON.stringify(results,null,2));
+    }
 }

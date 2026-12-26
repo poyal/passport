@@ -72,15 +72,20 @@
     }
     bool AwaitPushData(){
         while(!closing&&MillisLeft>0){
-            if(ComparePipeline&&PushArm(cycle)&&!pipelineSwitched){
+            int target=cycle;
+            if(ComparePipeline&&target>0&&pipelineRoundReady!=target){
                 // Only the reader changes streams, between complete messages.
-                decoderPipe.SwitchFast();
+                if(decoderPipe.FastActive!=TilesFor(target))decoderPipe.SwitchFast(TilesFor(target));
                 lock(changeReader){
                     if(closing)return false;
-                    AttachReader();
-                    pipelineSwitched=true;
+                    if(PushArm(target)&&!pipelineSwitched){
+                        AttachReader();
+                        pipelineSwitched=true;
+                        Note("pipelineChanged=1");
+                    }
+                    Require((wire is ReadAhead)==PushArm(target)&&decoderPipe.FastActive==TilesFor(target),"pipeline_mismatch");
+                    pipelineRoundReady=target;
                 }
-                Note("pipelineChanged=1");
             }
             if(PushArm(cycle)&&!pushing&&!pushFallback)StartPush();
             if(MvsTrial&&PushArm(cycle)&&!mvsArmed)ActivateMvs();

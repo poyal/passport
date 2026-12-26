@@ -1,6 +1,10 @@
     public static bool MvsTrial;
     public static bool FastMvs,BufferedReader;
     public static bool ComparePipeline;
+    public static bool FourWay;
+    volatile int pipelineRoundReady;
+    static bool TilesFor(int round)=>FourWay?round==2||round==3:PushArm(round);
+    static string PipelineLabel(int round)=>PushArm(round)?(TilesFor(round)?"both":"reader"):(TilesFor(round)?"fast":"base");
     volatile bool pipelineSwitched;
     readonly object changeReader=new object();
     public static string DecoderHost,DecoderScript,DecoderRoot;
@@ -43,12 +47,15 @@
                 Note("decoderPid="+worker.Id);
             }catch{Dispose();throw;}
         }
-        public void SwitchFast(){
+        public bool FastActive {get;private set;}
+        public void SwitchFast(bool fast=true){
             Require(ComparePipeline,"pipeline_mode");
             watch.Change(5000,-1);
             try{
-                input.Write(new byte[12]);input.Flush();output.ReadExactly(reply,0,4);
-                Require(U32(reply)==0x4d565332,"pipeline_ack");
+                var command=new byte[12];command[0]=fast?(byte)0:(byte)1;
+                input.Write(command);input.Flush();output.ReadExactly(reply,0,4);
+                Require(U32(reply)==(fast?0x4d565332:0x4d565330),"pipeline_ack");
+                FastActive=fast;
             }finally{watch.Change(-1,-1);}
         }
         public void Dispose(){
@@ -95,8 +102,19 @@
             worker.SwitchFast();
             worker.Apply(0,0,16,8,Hex("010e1340a9436bb398"),raw,16);
             Require(raw[2]==151&&raw[1]==147&&raw[34]==148,"pipeline_delta");
+            if(FourWay)worker.SwitchFast(false);
             worker.Apply(0,0,16,8,Hex("010e13405286d76730"),raw,16);
             Require(raw[2]==148&&raw[1]==148,"pipeline_restore");
+            if(FourWay){
+                Require(!worker.FastActive&&string.Join(",",Enumerable.Range(1,4).Select(PipelineLabel))=="base,fast,both,reader","pipeline_order");
+                worker.SwitchFast();
+                worker.Apply(0,0,16,8,Hex("010e1340a9436bb398"),raw,16);
+                Require(raw[2]==151&&raw[1]==147&&raw[34]==148,"pipeline_reentry");
+                worker.SwitchFast(false);
+                worker.Apply(0,0,16,8,Hex("010e13405286d76730"),raw,16);
+                Require(raw[2]==148&&raw[1]==148,"pipeline_second_restore");
+                Note("fourWayReferences=verified");
+            }
             Note("pipelineReferences=verified");
         }
         if(PaceTrial){
@@ -290,6 +308,6 @@
         rawStart=rawRects;zlibStart=zlibRects;
     }
     void NoteMvsStats(){
-        if(ComparePipeline)Note($"pipelineRound={Round} fastTiles={(pipelineSwitched?1:0)} buffered={(wire is ReadAhead?1:0)}");
+        if(ComparePipeline)Note($"pipelineRound={Round} fastTiles={(decoderPipe.FastActive?1:0)} buffered={(wire is ReadAhead?1:0)}");
         Note($"codecRound={Round} mvsFull={mvsFull-fullStart} mvsPartial={mvsPart-partStart} quant={mvsQuant-quantStart} mvsBytes={mvsBytes-byteStart} zlib={zlibRects-zlibStart} raw={rawRects-rawStart} decodeUs={decoderUs-decoderStart} pipeAndDecodeMs={(bridgeTicks-bridgeStart)*1000/Stopwatch.Frequency}");
     }

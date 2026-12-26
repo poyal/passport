@@ -26,7 +26,7 @@ function output(buf){
 async function run(){
     need(process.permission && ['net','fs.write','child','worker','addons','ffi'].every(p=>!process.permission.has(p)));
     const {default:Decoder}=await import(pathToFileURL(process.argv[2]).href);
-    let switching=process.argv[3]==='switch-tiles';
+    const switching=process.argv[3]==='switch-tiles';
     const Core=(switching||process.argv[3]==='fast-tiles')?(await import('./offline-58/mvs-fast.mjs')).optimized(Decoder):Decoder;
     let decoder=switching?new Decoder():new Core();
     let warning=false,region=null;
@@ -39,10 +39,16 @@ async function run(){
     output(Buffer.from('MVS1'));
     while(input(header,true)){
         // Private pipe sentinel; a wire rectangle always has a positive length.
-        if(switching&&header.every(v=>v===0)){
-            decoder=Object.assign(new Core(),decoder);
-            switching=false;
-            output(Buffer.from('MVS2'));
+        if(switching&&header[0]<=1&&header.subarray(1).every(v=>v===0)){
+            const fast=header[0]===0;
+            const next=fast?new Core():new Decoder();
+            // Only transfer the original decoder state. Drop optimization-only
+            // scratch and tile reuse hints when returning to the base decoder.
+            for(const key of Object.keys(decoder)){
+                if(!['lastDct','lastSeq','repeat'].includes(key))next[key]=decoder[key];
+            }
+            decoder=next;
+            output(Buffer.from(fast?'MVS2':'MVS0'));
             continue;
         }
         const x=header.readUInt16BE(),y=header.readUInt16BE(2);

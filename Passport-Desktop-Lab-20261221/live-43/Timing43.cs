@@ -72,7 +72,7 @@
         for(int round=1;round<=Repeats&&!closing&&MillisLeft>0;round++){
             BeginCycle(round);
             if(PushCompare&&(MvsTrial||PushArm(round))){
-                bool Ready()=>ComparePipeline?mvsArmed&&pushing&&(!PushArm(round)||pipelineSwitched):
+                bool Ready()=>ComparePipeline?mvsArmed&&pushing&&pipelineRoundReady==round:
                     PaceTrial?mvsArmed&&(!PushArm(round)||pushing):
                     MvsTrial?pushing&&(!PushArm(round)||mvsArmed):pushing||pushFallback;
                 long until=time.ElapsedMilliseconds+6500;
