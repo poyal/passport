@@ -39,7 +39,8 @@ const sides = createPath(),
   alternate = [],
   timers = new Set();
 const stages = process.argv.includes("--stages");
-const files = process.argv.includes("--recovery-files");
+const extendedFiles = process.argv.includes("--recovery-files-10");
+const files = extendedFiles || process.argv.includes("--recovery-files");
 const controls = process.argv.includes("--recovery-controls");
 const recovery = process.argv.includes("--recovery") || files || controls;
 let blockedSide;
@@ -404,11 +405,29 @@ async function main() {
         async (name) => {
           const count = sides.reduce((n, s) => n + s.dropped, 0);
           condition(100);
-          await wait(5500);
-          condition(0);
+          const started = Date.now();
+          if (extendedFiles)
+            await expect(status).toContainText("입력 일시 중지", {
+              timeout: 9000,
+            });
+          const duration = extendedFiles ? 10000 : 5500;
+          await wait(Math.max(0, duration - (Date.now() - started)));
+          const restored = Date.now();
+          const lag = extendedFiles && process.argv.includes("--restore-lag");
+          condition(0, lag ? 180 : 0);
+          if (lag) {
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              condition(0);
+            }, 2000);
+            timers.add(timer);
+          }
           assert(sides.reduce((n, s) => n + s.dropped, 0) > count);
-          await expect(status).toContainText("직결 ·", { timeout: 12000 });
+          await expect(view.locator(".orbit-status.connected")).toHaveCount(1, {
+            timeout: extendedFiles ? 35000 : 12000,
+          });
           assert.equal(await sid(), before, name);
+          console.log("Same session", name, Date.now() - restored, "ms");
         },
       );
       assert.equal(await sid(), before);

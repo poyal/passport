@@ -106,12 +106,33 @@ it("does not restart a recovered ICE path while waiting for data", () => {
   expect(phase.mock.lastCall).toEqual(["checking"]);
 });
 
+it("keeps the old ICE pair when a late disconnect races a ten-second transfer outage", () => {
+  const { link, ping, restart, expire } = fixture();
+  link.tick(true);
+  vi.advanceTimersByTime(4000);
+  link.tick(true);
+  vi.advanceTimersByTime(3400);
+  link.iceLost();
+  vi.advanceTimersByTime(2600);
+  link.tick(false);
+  vi.advanceTimersByTime(250);
+  link.iceRestored();
+  link.tick(false); // ICE connected before the peer connection event.
+  vi.advanceTimersByTime(2300);
+  link.tick(true);
+  link.acknowledged(ping.mock.lastCall![0], true);
+  expect(link.waiting).toBe(false);
+  expect(restart).not.toHaveBeenCalled();
+  expect(expire).not.toHaveBeenCalled();
+});
+
 it("keeps a ten-second outage and expires an uninterrupted black hole", () => {
   const { link, restart, ping, expire } = fixture();
   link.iceLost();
   for (let n = 1; n <= 10; n++) {
     vi.advanceTimersByTime(1000);
     link.tick(false);
+    expect(restart).toHaveBeenCalledTimes(n < 8 ? 0 : 1);
   }
   expect(restart).toHaveBeenCalledOnce();
   expect(expire).not.toHaveBeenCalled();

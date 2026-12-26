@@ -109,9 +109,15 @@ export class LinkRecovery {
         this.expire(this.reason);
         return;
       }
-      // A restart immediately after ICE became usable can interrupt the
-      // retransmission we need to confirm that the old channel survived.
-      if (elapsed >= 5000 && (!usable || this.replyDeadline === undefined))
+      // The heartbeat can time out several seconds before ICE disconnects.
+      // Starting a new generation just as the old pair comes back can stall
+      // ordered file data. Leave four seconds for a genuine route change.
+      // ICE can also recover one event before the peer reports connected.
+      const restartDelay = this.iceInterrupted ? 8000 : 5000;
+      if (
+        elapsed >= restartDelay &&
+        (this.iceInterrupted || this.replyDeadline === undefined)
+      )
         this.tryRestart();
       if (!this.capable && usable) {
         // Older peers still support the workspace probe in Client.
