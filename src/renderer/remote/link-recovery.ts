@@ -2,7 +2,8 @@ import type { DisconnectTrigger } from "../../shared/remote-diagnostics";
 
 export type RecoveryPhase = "waiting" | "restart" | "checking";
 
-// One clock per established connection. ICE changes cannot prolong an outage.
+// One clock per established connection. A restored route gets one bounded
+// wait for ordered data. Repeated transitions cannot move that deadline.
 // Only the viewer creates offers, even when both peers lose the route.
 export class LinkRecovery {
   private since?: number;
@@ -46,8 +47,8 @@ export class LinkRecovery {
     // A connected ICE pair can precede the retransmission of ordered SCTP
     // messages. Keep input paused until a current ping has actually returned.
     const now = performance.now();
-    if (now < this.since + 10000)
-      this.replyDeadline = Math.min(this.since + 15000, now + 9000);
+    if (now < this.since + 12000)
+      this.replyDeadline = Math.min(this.since + 30000, now + 28000);
   }
 
   lost(reason: DisconnectTrigger = "rtcDisconnects") {
@@ -91,8 +92,15 @@ export class LinkRecovery {
       this.lost("heartbeatTimeouts");
     if (this.since !== undefined) {
       const elapsed = now - this.since;
+      // Allow two timer ticks for ICE to report a ten-second outage ending.
+      // Heartbeat-only failures and legacy peers keep the original timeout.
+      const pathTimeout =
+        this.capable &&
+        (this.iceInterrupted || this.replyDeadline !== undefined)
+          ? 12000
+          : 10000;
       if (
-        elapsed >= 10000 &&
+        elapsed >= pathTimeout &&
         (!usable ||
           this.replyDeadline === undefined ||
           now >= this.replyDeadline)
@@ -101,7 +109,10 @@ export class LinkRecovery {
         this.expire(this.reason);
         return;
       }
-      if (elapsed >= 5000) this.tryRestart();
+      // A restart immediately after ICE became usable can interrupt the
+      // retransmission we need to confirm that the old channel survived.
+      if (elapsed >= 5000 && (!usable || this.replyDeadline === undefined))
+        this.tryRestart();
       if (!this.capable && usable) {
         // Older peers still support the workspace probe in Client.
         this.since = undefined;

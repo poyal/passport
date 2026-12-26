@@ -91,14 +91,49 @@ it("waits for a current reply after ICE recovers before ordered data", () => {
   expect(expire).toHaveBeenCalledOnce();
 });
 
-it("limits reply grace to one restored path and an absolute 15 seconds", () => {
+it("does not restart a recovered ICE path while waiting for data", () => {
+  const { link, restart, ping, phase, expire } = fixture();
+  link.iceLost();
+  vi.advanceTimersByTime(4800);
+  link.iceRestored();
+  link.tick(true);
+  vi.advanceTimersByTime(20600);
+  link.tick(true);
+  expect(restart).not.toHaveBeenCalled();
+  expect(expire).not.toHaveBeenCalled();
+  expect(link.waiting).toBe(true);
+  link.acknowledged(ping.mock.lastCall![0], true);
+  expect(phase.mock.lastCall).toEqual(["checking"]);
+});
+
+it("keeps a ten-second outage and expires an uninterrupted black hole", () => {
+  const { link, restart, ping, expire } = fixture();
+  link.iceLost();
+  for (let n = 1; n <= 10; n++) {
+    vi.advanceTimersByTime(1000);
+    link.tick(false);
+  }
+  expect(restart).toHaveBeenCalledOnce();
+  expect(expire).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(650);
+  link.iceRestored();
+  link.tick(true);
+  link.acknowledged(ping.mock.lastCall![0], true);
+  expect(link.waiting).toBe(false);
+  link.iceLost();
+  vi.advanceTimersByTime(12000);
+  link.tick(false);
+  expect(expire).toHaveBeenCalledOnce();
+});
+
+it("limits reply grace to one restored path and an absolute 30 seconds", () => {
   const { link, expire, restart } = fixture();
   link.iceLost();
   vi.advanceTimersByTime(8000);
   link.tick(false);
   link.iceRestored();
   link.tick(true);
-  vi.advanceTimersByTime(6999);
+  vi.advanceTimersByTime(21999);
   link.iceLost();
   link.iceRestored();
   link.tick(true);
@@ -114,9 +149,10 @@ it("does not extend a stale, unconfirmed or lost route", () => {
     const { link, expire } = fixture();
     if (state === "unconfirmed") link.lost();
     else link.iceLost();
-    vi.advanceTimersByTime(state === "late" ? 10000 : 8000);
+    vi.advanceTimersByTime(state === "late" ? 12000 : 8000);
     link.iceRestored();
-    if (state !== "late") vi.advanceTimersByTime(2000);
+    if (state !== "late")
+      vi.advanceTimersByTime(state === "unconfirmed" ? 2000 : 4000);
     link.tick(state !== "lost");
     expect(expire).toHaveBeenCalledOnce();
   }
