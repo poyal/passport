@@ -141,6 +141,12 @@
         }else Send(Incremental());
     }
     void Delta(byte[] raw,ZReader z,byte[] scratch){
+        if(stages==null){ReadUpdate(raw,z,scratch);return;}
+        stages.Move(Step.Work,ClockMs());
+        try{ReadUpdate(raw,z,scratch);}
+        finally{stages.Move(Step.Gap,ClockMs());}
+    }
+    void ReadUpdate(byte[] raw,ZReader z,byte[] scratch){
         remainingRecords=512+(width*height*4+8191)/8192;
         long start=Stopwatch.GetTimestamp();
         TrialWait();
@@ -150,8 +156,9 @@
         if(PushCompare){
             if(!AwaitPushData())return;
             tag=ReadPushTag();
-            if(HandlePushControl(tag))return;
             firstPixelHeader=ClockMs();
+            stages?.Move(Step.Work,firstPixelHeader);
+            if(HandlePushControl(tag))return;
         }else{
             tag=Data(1)[0];
             for(int bell=0;tag==2&&bell<8;bell++)tag=Data(1)[0];
@@ -272,7 +279,9 @@
             if(Measuring&&covers)overlayHits++;
             if(Measuring&&coversFull)wholeOverlayHits++;
         }
+        stages?.Move(Step.Lock,ClockMs());
         lock(imageLock){
+            stages?.Move(Step.Image,ClockMs());
             if(dirty.Count>0){
                 foreach(var r in dirty)Scale(raw,r.X,r.Y,r.W,r.H);
                 int old=activeMark;
@@ -292,6 +301,7 @@
                 else byArm[fullOnIdle?1:0]+=total;
                 trace.Add((stamp,chartMask,activeMark,completeRectangle));
             }
+            stages?.Move(Step.Work,ClockMs());
         }
         if(Adaptive&&dirty.Count>0)ReadyToPaint();
         readTicks+=got-start;

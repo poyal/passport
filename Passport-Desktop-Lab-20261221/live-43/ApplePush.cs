@@ -88,7 +88,9 @@
             if(wire is ReadAhead rb){if(rb.DataAvailable)return true;}
             else if(!(wire is NetworkStream socket)||socket.DataAvailable)return true;
             if(PullMode)SchedulePull();else {CheckPush(false);if(RepairBands)PollStrip();}
+            stages?.Move(Step.Await,ClockMs());
             System.Threading.Thread.Sleep(2);
+            stages?.Move(Step.Work,ClockMs());
         }
         return false;
     }

@@ -1,5 +1,6 @@
 # One local, interactive, pinned login. No stored password, screenshot file, clipboard or remote input.
-param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$MeasureQueue,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$MeasureQueue,[switch]$MeasureStages,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+if($MeasureStages -and ($Scope -ne 'Live' -or !$MeasureQueue -or $DecoderCheck)){throw 'Use -MeasureStages with -Scope Live -MeasureQueue during a push comparison'}
 if($ComparePipeline -and (!$MatchedPush -or !$ReadAhead -or !$FastMvs -or !$MeasureQueue -or $RepairBands -or $SoakSeconds)){throw 'Pipeline comparison needs matched push, reader, fast MVS and queue observation alone'}
 if($RepairBands -and !$MatchedPush){throw 'Strip recovery is limited to the Zlib phase of -MatchedPush'}
 if($SoakSeconds -and (!$DecoderCheck -or !$ReadAhead -or !$FastMvs -or $SoakSeconds -lt 5)){throw 'Use soak with offline decoder check, read-ahead and fast MVS'}
@@ -89,6 +90,7 @@ if($ConsolePrompt){
 }
 Add-Type -TypeDefinition $src -CompilerOptions '/optimize+'
 if($CompileOnly){return}
+if($MeasureStages){[DisplayProbe]::MeasureStages=$true}
 if($Scope -eq 'Live'){[DisplayProbe]::FastPixels=$FastPixels.IsPresent}
 if($MvsCompare){
     . "$PSScriptRoot/mvs-config.ps1"

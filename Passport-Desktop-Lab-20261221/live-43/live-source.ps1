@@ -3,7 +3,7 @@ function Add-LiveSource([string]$source) {
         'elapsed<26000'='elapsed<(liveActive?duration:26000)'
         'return 26000-(int)elapsed;'='return (liveActive?duration:26000)-(int)elapsed;'
         'wire.ReadTimeout=Math.Min(left,4700);'='wire.ReadTimeout=liveActive?Math.Max(1,left):Math.Min(left,enabled?12000:4700);'
-        'int got=wire.Read(data,i,n-i);'='long started=Stopwatch.GetTimestamp();int got=wire.Read(data,i,n-i);if(liveActive){wireBytes+=got;waitTicks+=Stopwatch.GetTimestamp()-started;}'
+        'int got=wire.Read(data,i,n-i);'='int got=ReadLiveBytes(data,i,n-i);'
     }
     foreach($key in $replacements.Keys) {
         if(!$source.Contains($key)){throw "Unexpected source section $key"}
@@ -16,6 +16,7 @@ function Add-LiveSource([string]$source) {
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/Cycles.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/ApplePush.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/QueueProbe.cs")
+    $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-61/ReceiverStages.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-58/ReadAhead.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-58/StripRefresh.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-58/MvsSoak.cs")

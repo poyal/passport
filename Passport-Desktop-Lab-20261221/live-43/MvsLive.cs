@@ -245,9 +245,11 @@
                 Require(area<=2*width*height,"mvs_area");
             }
             if(lastRect&&MeasureQueue)ObserveNextMessage();
+            stages?.Move(Step.Mvs,ClockMs());
             long start=Stopwatch.GetTimestamp();
             var r=decoderPipe.Apply(x,y,w,h,body,raw,width);
             bridgeTicks+=Stopwatch.GetTimestamp()-start;
+            stages?.Move(Step.Work,ClockMs());
             decoderUs+=r.us;mvsBytes+=length;
             if(body[0]==2)mvsQuant++;
             else if(body[0]==0)mvsFull++;

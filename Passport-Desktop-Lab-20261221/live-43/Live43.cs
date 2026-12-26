@@ -68,7 +68,7 @@
     void AttachReader(){
         Require(MvsTrial&&PushCompare&&wire is NetworkStream,"read_ahead_mode");
         wire.ReadTimeout=duration;
-        wire=new ReadAhead(wire,128*1024);
+        wire=new ReadAhead(wire,128*1024,stages!=null);
     }
     void StreamLive(){
         Require(WholeDisplay&&width==5120&&height==2880&&ShowLive!=null,"live_display");

@@ -1,4 +1,4 @@
-param([switch]$Formats,[switch]$PixelCosts)
+param([switch]$Formats,[switch]$PixelCosts,[switch]$Stages)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../offline-27-36").Path
 $script=Get-Content -Raw "$root/desktop.ps1"
@@ -394,7 +394,14 @@ $src="using System.Collections.Generic;"+[Environment]::NewLine+$src+$peer+$suit
 if($src -match 'TcpClient|ConnectAsync|CredUI|DllImport'){throw 'Unexpected entry'}
 if($Formats){$src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/compare-formats.cs" -Raw))}
 if($PixelCosts){$src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/check-pixels.cs" -Raw))}
+if($Stages){
+    # The fixture already silences Note. Capture only generated chart lines in memory.
+    $src=$src -replace 'static void Note\(string line\)\s*\{\s*\}', 'static void Note(string line){if(line.StartsWith("id="))trialRows.Add(line);}'
+    if(!$src.Contains('trialRows.Add(line)')){throw 'Unexpected test reporter'}
+    $src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/offline-61/StageTests.cs" -Raw))
+}
 Add-Type -TypeDefinition $src -CompilerOptions '/optimize+'
+if($Stages){[DisplayProbe]::CheckStages();return}
 if($PixelCosts){[DisplayProbe]::CheckPixels();return}
 if($Formats){[DisplayProbe]::CompareFormats();return}
 [DisplayProbe]::Verify()

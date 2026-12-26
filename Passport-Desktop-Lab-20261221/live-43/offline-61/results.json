@@ -1,0 +1,104 @@
+{
+  "historical": {
+    "source": "59 / pipeline.json",
+    "sustained": {
+      "count": 48,
+      "headerMedianMs": 740.5,
+      "drawnMedianMs": 855,
+      "drawnP95Ms": 1047,
+      "shareBeforeHeaderPct": 86.2,
+      "firstAtOrAfter850ms": {
+        "header": 8,
+        "unpacked": 14,
+        "decoded": 0,
+        "drawn": 4,
+        "onTime": 22
+      },
+      "queueObservations": 48,
+      "bufferedMedianUs": 2282.5,
+      "tagMedianUs": 94.5,
+      "stageCoverage": 0
+    },
+    "A": {
+      "count": 24,
+      "headerMedianMs": 725,
+      "drawnMedianMs": 844.5,
+      "drawnP95Ms": 1121,
+      "shareBeforeHeaderPct": 85.8,
+      "firstAtOrAfter850ms": {
+        "header": 4,
+        "unpacked": 3,
+        "decoded": 0,
+        "drawn": 3,
+        "onTime": 14
+      },
+      "queueObservations": 24,
+      "bufferedMedianUs": 1934,
+      "tagMedianUs": 102,
+      "stageCoverage": 0
+    },
+    "B": {
+      "count": 24,
+      "headerMedianMs": 776,
+      "drawnMedianMs": 890,
+      "drawnP95Ms": 1020,
+      "shareBeforeHeaderPct": 86.6,
+      "firstAtOrAfter850ms": {
+        "header": 4,
+        "unpacked": 11,
+        "decoded": 0,
+        "drawn": 1,
+        "onTime": 8
+      },
+      "queueObservations": 24,
+      "bufferedMedianUs": 2398,
+      "tagMedianUs": 86,
+      "stageCoverage": 0
+    }
+  },
+  "synthetic": [
+    {
+      "dominant": "Mvs",
+      "dominantUs": 680000,
+      "preUs": 737000,
+      "bodyUs": 105000,
+      "uiUs": 13000,
+      "totalUs": 855000,
+      "queuedOverlapUs": 695000
+    },
+    {
+      "dominant": "Await",
+      "dominantUs": 735000,
+      "preUs": 737000,
+      "bodyUs": 105000,
+      "uiUs": 13000,
+      "totalUs": 855000,
+      "queuedOverlapUs": null
+    },
+    {
+      "dominant": "Read",
+      "dominantUs": 735000,
+      "preUs": 737000,
+      "bodyUs": 105000,
+      "uiUs": 13000,
+      "totalUs": 855000,
+      "queuedOverlapUs": null
+    },
+    {
+      "dominant": "Lock",
+      "dominantUs": 735000,
+      "preUs": 737000,
+      "bodyUs": 105000,
+      "uiUs": 13000,
+      "totalUs": 855000,
+      "queuedOverlapUs": null
+    }
+  ],
+  "checks": {
+    "intervals": 10000,
+    "stressEdges": 157601,
+    "frames": 2,
+    "sent": 0,
+    "trialRows": 192
+  }
+}

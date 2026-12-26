@@ -3,6 +3,13 @@
     public sealed class ReadAhead : Stream {
         readonly Stream source;
         readonly byte[] ring;
+        // Optional metadata for the lab. A later write to the same 256-byte
+        // block can only shorten the measured lower bound on its queue time.
+        readonly long[] published;
+        public double HeadPublishedMs {
+            get{lock(gate)return published==null||used==0||closed?0:
+                published[head/256]*(1000.0/System.Diagnostics.Stopwatch.Frequency);}
+        }
         readonly object gate=new object();
         readonly System.Threading.Thread pump;
         int head,used,timeout=15000;
@@ -13,9 +20,10 @@
         public bool DataAvailable {get { lock(gate)return used!=0||done||closed; }}
         public bool Stopped=>!pump.IsAlive;
         public bool Cleared {get{lock(gate)return closed&&Stopped&&ring.AsSpan().IndexOfAnyExcept((byte)0)<0;}}
-        public ReadAhead(Stream src,int capacity=512*1024) {
+        public ReadAhead(Stream src,int capacity=512*1024,bool measure=false) {
             if(!src.CanRead||capacity<256||capacity>4*1024*1024)throw new ArgumentException("read-ahead capacity");
             source=src;ring=new byte[capacity];
+            if(measure)published=new long[(capacity+255)/256];
             pump=new System.Threading.Thread(Drain){IsBackground=true,Name="Passport Lab bounded reader"};
             pump.Start();
         }
@@ -34,6 +42,8 @@
                     if(got==0)return;
                     lock(gate){
                         if(closed)return;
+                        if(published!=null)Array.Fill(published,System.Diagnostics.Stopwatch.GetTimestamp(),
+                            tail/256,(tail+got-1)/256-tail/256+1);
                         used+=got;Peak=Math.Max(Peak,used);
                         System.Threading.Monitor.PulseAll(gate);
                     }
