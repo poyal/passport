@@ -16,11 +16,16 @@ let app,step='launch';
 const errors=[];
 const start=Date.now();
 const soak=process.argv.includes('--long');
+const profile=process.argv.includes('--memory');
+const rapid=profile&&process.argv.includes('--rapid');
+const omitEcho=rapid&&process.argv.includes('--omit-echo');
+assert(!profile||!soak);
 const stream=process.argv.includes('--stream');
 const apple=process.argv.includes('--apple-fixture');
 const wide=process.argv.includes('--wide');
 const rfb=stream&&!apple?await (await import('./stream/rfb.mjs')).startFixture({wide}):null;
 let samples=0;
+async function runSuite(){
 try {
   const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:path.join(dir,'isolated'),
     PASSPORT_DISABLE_UPDATE_CHECK:'1',PASSPORT_E2E_WINDOW_MODE:'hidden'};
@@ -104,6 +109,13 @@ try {
       samples++;
     }
   };
+  if(process.argv.includes('--compare-memory')){
+    assert(stream&&rfb&&!wide&&!apple&&!profile&&!soak);
+    const {compare}=await import('./stream/memory.mjs');
+    await compare({app,page,click,sample,count,file,list,ssh,terminal,pane,server,audit,errors,
+      screens:process.argv.includes('--screens')});
+    return;
+  }
   for(let i=0;i<4;i++){
     await click('시험 화면 열기');
     await count(i+1);
@@ -130,17 +142,53 @@ try {
   const holdStart=Date.now();
   let minuteChecks=0;
   const memoryKiB=[];
-  if(soak){
+  const snapshots=[];
+  let inspector;
+  async function snapshot(stage){
+    if(!profile)return;
+    inspector??=await page.context().newCDPSession(page);
+    // Isolated synthetic renderer only. Collect totals, never a heap dump.
+    await inspector.send('HeapProfiler.collectGarbage');
+    const heap=await inspector.send('Runtime.getHeapUsage');
+    const dom=await inspector.send('Memory.getDOMCounters');
+    const usage=await app.evaluate(({app})=>{
+      const {heapUsed,external,arrayBuffers}=process.memoryUsage();
+      const byType={};
+      for(const {type,memory} of app.getAppMetrics()){
+        const entry=byType[type]??={workingKiB:0,privateKiB:0};
+        entry.workingKiB+=memory.workingSetSize;
+        entry.privateKiB+=memory.privateBytes??0;
+      }
+      return {heapUsed,external,arrayBuffers,byType};
+    });
+    const attached=await page.evaluate(()=>{
+      function count(root){
+        if(!root)return 0;
+        const walker=document.createTreeWalker(root,NodeFilter.SHOW_ALL);
+        let n=1;
+        while(walker.nextNode())n++;
+        return n;
+      }
+      return {all:count(document),terminal:count(document.querySelector('.terminal-pane')),
+        screen:count(document.querySelector('[data-lab-canvas]')?.closest('.view'))};
+    });
+    snapshots.push({stage,elapsedMs:Date.now()-holdStart,heap,dom,usage,attached});
+  }
+  if(soak||profile){
     // Each round leaves a different native decoder visible for the hold.
     // Check the identities and live endpoints, not only the sidebar count.
     const ids=await page.locator('[data-lab-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labId));
+    if(profile){
+      await ssh.click();
+      await snapshot('start');
+    }
     for(let k=0;k<75;k++){
       const j=k%4;
       await click('원격 화면 '+(j+1));
       await sample(j);
       const frame=async()=>Number(await canvases.nth(j).getAttribute('data-frame'));
       const seq=await frame();
-      await new Promise(done=>setTimeout(done,60000));
+      await new Promise(done=>setTimeout(done,rapid?1400:profile?6000:60000));
       assert((await frame())>seq+10);
       await sample(j);
       await click('파일');
@@ -151,8 +199,10 @@ try {
       assert.equal(await terminal.getAttribute('data-pane-id'),pane);
       await terminal.locator('textarea').focus();
       const text='LAB68_MINUTE_'+k+'_OK';
-      await page.keyboard.type(text);
-      await expect.poll(()=>server.input.join('').includes(text)).toBe(true);
+      if(!omitEcho){
+        await page.keyboard.type(text);
+        await expect.poll(()=>server.input.join('').includes(text)).toBe(true);
+      }
       assert.equal(server.shells.length,1);
       await count(4);
       assert.deepEqual(await page.locator('[data-lab-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labId)),ids);
@@ -162,7 +212,12 @@ try {
         const bytes=await app.evaluate(({app})=>app.getAppMetrics().reduce((total,proc)=>total+proc.memory.workingSetSize,0));
         memoryKiB.push(bytes);
       }
-      if(minuteChecks%5===0)console.log('checkMinutes='+minuteChecks+' frames='+(await audit()).delivered);
+      if(profile&&minuteChecks%15===0)await snapshot('round-'+minuteChecks);
+      if(minuteChecks%5===0)console.log((profile?'rounds=':'checkMinutes=')+minuteChecks+' frames='+(await audit()).delivered);
+    }
+    if(profile){
+      await page.waitForTimeout(60000);
+      await snapshot('hidden-60s');
     }
   }
   const holdMs=Date.now()-holdStart;
@@ -200,9 +255,25 @@ try {
   assert.equal(boot.sessionStates.length,1);
   await list();
   step='reload';
+  if(rapid){
+    for(const j of [5,4,1])await click('원격 화면 '+j+' 닫기');
+    await count(0);
+    await ssh.click();
+    await page.waitForTimeout(3000);
+    await snapshot('closed-before-reload');
+    await click('시험 화면 열기');
+    await count(1);
+    await sample(0);
+  }
   await page.reload();
   await expect(action('시험 화면 열기')).toBeEnabled();
   await count(0);
+  if(profile){
+    await page.waitForTimeout(10000);
+    await snapshot('released');
+    await inspector.detach();
+    console.log('memoryReport='+JSON.stringify(snapshots));
+  }
   assert.equal(await page.evaluate(async id=>(await window.passport.call('files.connections',undefined))
     .some(endpoint=>endpoint.id===id),sftp.id),false);
   await click('시험 화면 열기');
@@ -214,15 +285,15 @@ try {
   const state=await audit();
   assert.equal(state.hidden.shown,0);
   assert.equal(state.hidden.focused,0);
-  assert.equal(state.ended,7);
-  assert.equal(state.started,7);
+  assert.equal(state.ended,rapid?8:7);
+  assert.equal(state.started,rapid?8:7);
   assert.equal(state.peak,5);
   if(stream){
     assert.equal(state.helpersStarted,apple?7:0);
     assert(state.full>=6&&state.sparse>0&&state.merged>0);
     assert(state.bytes<state.fullBytes);
     if(rfb){
-      await expect.poll(()=>rfb.stats.ended).toBe(7);
+      await expect.poll(()=>rfb.stats.ended).toBe(rapid?8:7);
       assert.equal(rfb.stats.errors,0);
       assert(rfb.stats.mvs&&rfb.stats.raw&&rfb.stats.zlib&&rfb.stats.fragmented);
     }
@@ -230,10 +301,13 @@ try {
   assert.deepEqual(errors,[]);
   console.log('tabsReport='+JSON.stringify({...state,switches,sshSessions:server.shells.length,
     fileRevisits:12+minuteChecks,sftpListings:14+minuteChecks,crossWindowRejected:1,crash:1,reload:1,
-    minuteChecks,holdMs,elapsedMs:Date.now()-start,...(stream?{samples,apple,wide,rfb:rfb?.stats,memoryKiB}:{})}));
+    minuteChecks:profile?0:minuteChecks,profileRounds:profile?minuteChecks:0,holdMs,elapsedMs:Date.now()-start,
+    ...(stream?{samples,apple,wide,rfb:rfb?.stats,memoryKiB}:{})}));
 } catch(error){
   console.error('step='+step,errors,error.message.slice(0,450));
   process.exitCode=1;
 } finally{
   try {if(app)await app.close();} finally {await rfb?.close();await server.close();}
 }
+}
+await runSuite();

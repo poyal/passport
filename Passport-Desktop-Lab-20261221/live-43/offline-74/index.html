@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>Passport Lab · 5K 화면 수신과 탭 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#193535;font:16px/1.72 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1050px;margin:auto;padding:28px 4% 72px}a{color:#096d63;text-underline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px}header,section{margin:20px 0;background:#fff;padding:clamp(18px,4vw,34px);border:1px solid #dbe5e4;border-radius:18px}
+header{color:white;background:#103d3b}header p{color:#d5edeb}header small{color:#8fecdb;letter-spacing:.07em;font-weight:bold}h1,h2,p,h3{margin:.45em 0}h1,h2{line-height:1.35;letter-spacing:-.04em}h1{font-size:clamp(26px,4vw,42px)}h2{font-size:24px}h3{font-size:18px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px;margin-top:24px}.metrics div{border-left:2px solid #59988e;padding-left:14px;font-size:14px}.metrics strong{display:block;font:700 27px/1.5 system-ui;color:#9cefd7}
+.detail{color:#4c6764;font-size:14px}.attention{padding:14px 18px;background:#fff6e4;color:#754416;border-radius:12px;margin-top:18px}summary{font-weight:bold;color:#08695f;cursor:pointer;margin:16px 0}
+.table{overflow:auto;margin:15px 0}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}td,th{text-align:right;padding:10px 13px;border-bottom:1px solid #e2eae9}td:first-child,th:first-child{text-align:left}th{background:#edf4f1}
+.chart{position:relative;margin-top:18px}.chart input{position:absolute;opacity:0}.chart label{cursor:pointer;display:inline-block;padding:6px 15px;border-radius:20px;background:#e9f2f0;font-weight:bold;font-size:15px;margin-right:4px}.chart input:focus-visible+label{outline:3px solid #d27a26}.chart input:checked+label{background:#096d63;color:white}
+.panel{display:none}#r10:checked~.r10,#r15:checked~.r15,#r30:checked~.r30{display:block}.label{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:20px 0 7px}.track{height:13px;border-radius:8px;background:#e4eeeb;overflow:hidden}.track div{background:#148879;height:100%}li{margin:6px 0}
+@media print{.panel{display:block}.chart label,nav{display:none}section{break-inside:avoid}header{background:white;color:#193535}header p,header small,.metrics strong{color:#193535}}
+</style>
+</head>
+<body><main>
+<nav><a href="../offline-68/index.html">이전 실기 결과</a><a href="README.md">재현 절차</a><a href="performance.json">단기 수치</a><a href="stability.json">장시간 수치</a></nav>
+<header><small>PASSPORT LAB · 74–78차 · 2026.12.27</small>
+<h1>5K 화면 수신과 탭 검증</h1>
+<p>이전 화면을 참조해야 하는 갱신은 순서대로 처리합니다. 독립 블록은 동시에 계산하고 탭에는 바뀐 영역만 전달합니다.</p>
+<div class="metrics"><div><span>기준 화면 일치 · 두 연산 방식 각각</span><strong>751 / 751</strong></div><div><span>최종 수신기 안정성</span><strong>216,000회</strong></div><div><span>두 OS의 최종 앱 시험</span><strong>각 75분</strong></div></div></header>
+<section><h2>Passport 탭에서 화면이 얼마나 빨리 바뀌었나</h2>
+<p>복잡한 5120×2880 합성 화면 90개를 2560×1440으로 표시했습니다. 입력 빈도를 선택하면 막대가 실제 표시 비율을 보여 줍니다. 중앙값과 P95는 각 화면의 생성 예정 시각부터 캔버스 갱신까지 걸린 시간입니다.</p>
+<div class="chart" role="group" aria-label="초당 화면 갱신 횟수">
+<input type="radio" name="rate" id="r10" checked><label for="r10">10회/초</label><input type="radio" name="rate" id="r15" ><label for="r15">15회/초</label><input type="radio" name="rate" id="r30" ><label for="r30">30회/초</label>
+<div class="panel r10"><h3>초당 10회</h3><div class="label"><b>Windows Home 수신 · 단독 재확인</b><span>중앙값 <strong>112ms</strong> · P95 133ms</span></div><div class="track"><div style="width:100.0%"></div></div><p class="detail">90개 중 90개 표시 · 중간 표시 0개 병합 · 최종 갱신 108ms</p><div class="label"><b>Mac mini 수신 · 로컬 시험</b><span>중앙값 <strong>37ms</strong> · P95 42ms</span></div><div class="track"><div style="width:100.0%"></div></div><p class="detail">90개 중 90개 표시 · 중간 표시 0개 병합 · 최종 갱신 37ms</p></div>
+<div class="panel r15"><h3>초당 15회</h3><div class="label"><b>Windows Home 수신 · 단독 재확인</b><span>중앙값 <strong>140.3ms</strong> · P95 172.3ms</span></div><div class="track"><div style="width:70.0%"></div></div><p class="detail">90개 중 63개 표시 · 중간 표시 27개 병합 · 최종 갱신 145.7ms</p><div class="label"><b>Mac mini 수신 · 로컬 시험</b><span>중앙값 <strong>30.3ms</strong> · P95 35.3ms</span></div><div class="track"><div style="width:100.0%"></div></div><p class="detail">90개 중 90개 표시 · 중간 표시 0개 병합 · 최종 갱신 27.7ms</p></div>
+<div class="panel r30"><h3>초당 30회</h3><div class="label"><b>Windows Home 수신 · 단독 재확인</b><span>중앙값 <strong>241ms</strong> · P95 290.3ms</span></div><div class="track"><div style="width:27.8%"></div></div><p class="detail">90개 중 25개 표시 · 중간 표시 65개 병합 · 최종 갱신 290.3ms</p><div class="label"><b>Mac mini 수신 · 로컬 시험</b><span>중앙값 <strong>27.3ms</strong> · P95 38ms</span></div><div class="track"><div style="width:98.9%"></div></div><p class="detail">90개 중 89개 표시 · 중간 표시 1개 병합 · 최종 갱신 24.3ms</p></div>
+</div>
+<p class="detail">각 기기에서 로컬 시험 서버와 숨김 앱을 함께 실행했습니다. 두 기기의 부하 조건은 달랐습니다. 최종 화면이 일치해도 중간에 잠깐 나타난 변화까지 모두 보였다고 할 수 없습니다.</p>
+<p class="attention"><b>제품 편입 보류</b> · 기존 Mac mini → Windows 실기의 이동 지속 중앙값은 405ms, P95는 491ms였습니다. 이번 합성 시험에서는 실제 Mac의 화면 준비, 인증과 네트워크 전송, 모니터 주사 지연을 측정하지 않았습니다.</p>
+</section>
+<section><h2>큰 변화가 밀리던 구간</h2>
+<p>같은 합성 입력을 Windows의 수신 프로세스에 직접 넣어 75차와 76차를 비교했습니다. 76차는 독립 블록의 픽셀 계산을 최대 4개 스레드에 나눕니다. 중간 화면을 합쳐도 마지막 픽셀은 순차 처리와 일치했습니다.</p>
+<div class="table"><table><thead><tr><th>화면 입력</th><th>버전</th><th>중앙값 ms</th><th>P95 ms</th><th>표시 수</th><th>마지막 ms</th></tr></thead><tbody><tr><td>10회/초</td><td>75차</td><td>113.1</td><td>128.9</td><td>90 / 90</td><td>113.3</td></tr>
+<tr><td>10회/초</td><td>76차</td><td>64.6</td><td>76.1</td><td>90 / 90</td><td>53.3</td></tr>
+<tr><td>15회/초</td><td>75차</td><td>802.2</td><td>1,436.1</td><td>47 / 90</td><td>1,486.6</td></tr>
+<tr><td>15회/초</td><td>76차</td><td>60.7</td><td>81</td><td>90 / 90</td><td>61.7</td></tr>
+<tr><td>30회/초</td><td>75차</td><td>2,241.1</td><td>4,193.9</td><td>46 / 90</td><td>4,337.4</td></tr>
+<tr><td>30회/초</td><td>76차</td><td>87.4</td><td>114.3</td><td>46 / 90</td><td>88.1</td></tr></tbody></table></div>
+<p class="detail">표시 수는 출력 바이트를 재조립한 횟수입니다. 이 표에는 앱 내부 전달과 그리기 비용이 포함되지 않습니다. 75차와 76차는 각각 한 번씩 실행했습니다.</p>
+<details><summary>다음 한 장을 미리 처리하는 옵션</summary>
+<p>Windows의 숨김 탭에서 실행 순서를 바꿔 4회씩 측정했습니다. 각 열은 실행별 중앙값과 P95를 각각 다시 중앙값으로 요약했습니다. 다른 시험이 겹친 구간도 포함했습니다.</p>
+<div class="table"><table><thead><tr><th>조건</th><th>초당 입력</th><th>중앙값 ms</th><th>P95 ms</th><th>표시 수 합계</th></tr></thead><tbody><tr><td>기본</td><td>10회</td><td>135</td><td>170.5</td><td>346 / 360</td></tr>
+<tr><td>기본</td><td>15회</td><td>157.9</td><td>202.7</td><td>214 / 360</td></tr>
+<tr><td>기본</td><td>30회</td><td>479.2</td><td>754.7</td><td>98 / 360</td></tr>
+<tr><td>한 장 선처리</td><td>10회</td><td>128</td><td>152.5</td><td>360 / 360</td></tr>
+<tr><td>한 장 선처리</td><td>15회</td><td>181</td><td>219.5</td><td>294 / 360</td></tr>
+<tr><td>한 장 선처리</td><td>30회</td><td>450.9</td><td>730.7</td><td>150 / 360</td></tr></tbody></table></div>
+<p>선처리는 표시 수를 늘렸지만 초당 15회에서 지연도 늘었고 과부하에서는 결과 차이가 컸습니다. 실기 비교 전까지 기본 설정은 한 번에 한 장만 요청합니다.</p></details>
+</section>
+<section><h2>오류 격리와 장시간 안정성</h2>
+<p>Windows 수신기에서는 1280×720 합성 입력을 초당 30회로 2시간 처리했습니다. 표시 스레드를 의도적으로 지연시키고, 매 120회 중 12회는 탭을 가려 둔 상황을 재현했습니다.</p>
+<div class="table"><table><thead><tr><th>후보</th><th>입력 수</th><th>픽셀 전달</th><th>동일 화면</th><th>중간 병합</th><th>전용 메모리 증감</th><th>핸들 증감</th></tr></thead><tbody><tr><td>74차</td><td>216,000</td><td>159,967</td><td>30,642</td><td>25,391</td><td>-32 KiB</td><td>0</td></tr>
+<tr><td>75차</td><td>216,000</td><td>160,038</td><td>30,650</td><td>25,312</td><td>-28 KiB</td><td>0</td></tr>
+<tr><td>76차</td><td>216,000</td><td>160,081</td><td>30,657</td><td>25,262</td><td>-32 KiB</td><td>0</td></tr></tbody></table></div>
+<p>기존 빠른 복사 경로도 2시간 유지했습니다. 54,000회 캐시 대조와 1,800회 부분 입력을 확인했고 손상된 세션 3개를 따로 종료했습니다.</p>
+<h3>실험용 Passport의 최종 75분 시험</h3>
+<div class="table"><table><thead><tr><th>기기</th><th>시도 / 종료</th><th>탭 전환</th><th>화면 대조</th><th>SFTP 조회</th><th>남은 수신기</th></tr></thead><tbody><tr><td>Windows Home</td><td>7 / 7</td><td>261</td><td>170</td><td>89</td><td>0</td></tr>
+<tr><td>Mac mini</td><td>7 / 7</td><td>261</td><td>170</td><td>89</td><td>0</td></tr></tbody></table></div>
+<p>앱의 장시간 입력은 321×181 합성 화면입니다. SSH 세션 한 개와 화면 탭 네 개를 유지하면서 1분마다 화면, 파일 목록과 터미널 입력을 대조했습니다. 별도 창의 조작 요청을 거부했고, 한 수신기를 강제 종료한 뒤 남은 탭과 새로고침 시 정리를 확인했습니다.</p>
+<ul><li>원본·절반 크기, 홀수 가장자리, 숨김 중 241개 갱신, 분산된 셀 600개를 확인했습니다.</li><li>비정상 입력 16건과 블록 계산 중 끝부분이 손상된 24건을 불완전한 화면을 표시하기 전에 거부했습니다.</li><li>Windows의 Mac 수신 어댑터는 인증 뒤의 처리 경로를 합성 입력으로 검사했습니다. 로그인 암호와 실제 화면은 사용하지 않았습니다.</li></ul>
+<details><summary>Windows 메모리 증가와 대조군</summary>
+<p>최종 앱의 5분과 75분 표본을 비교하면 작업 집합 합계는 Windows에서 23.6MiB, Mac에서 10.9MiB 늘었습니다. 별도로 Windows에서 같은 간격으로 450초씩 한 번 대조했습니다. 아래 표는 앱의 전용 메모리이며 작업 집합과 다른 지표입니다.</p>
+<div class="table"><table><thead><tr><th>조건</th><th>15~75회 증가</th><th>75회 시점</th><th>종료 60초 후</th></tr></thead><tbody><tr><td>SSH·파일</td><td>13.1 MiB</td><td>292.6 MiB</td><td>264.8 MiB</td></tr>
+<tr><td>SSH·파일·화면 4개</td><td>13.5 MiB</td><td>308.9 MiB</td><td>280.2 MiB</td></tr></tbody></table></div>
+<p>두 조건의 증가량 차이는 376KiB였습니다. 화면 탭을 모두 닫은 뒤에도 두 실행의 절대 사용량에는 약 15.5MiB 차이가 남았습니다. 장기적인 메모리 누수 여부를 단정하기에는 자료가 부족합니다.</p></details></section>
+<section><h2>다음 실기에서 확인할 항목</h2>
+<p>기존 100ms 자동 MVS 전송을 유지하고 Mac mini에서 Windows로 연결합니다. 같은 움직임과 정지 구간에서 마지막 화면 일치, 누락, 기한 내 표시, 중앙값과 P95를 기존 독립 뷰어와 대조합니다. 실제 로그인에는 사용자의 로컬 입력이 필요합니다.</p>
+<p class="detail">실험 코드는 별도 로컬 연구 브랜치에 보관합니다. 운영 앱과 설치본은 변경하지 않았습니다. Windows Pro의 RDP 접속은 이전 중지 오류로 보류 중입니다.</p></section>
+</main></body></html>

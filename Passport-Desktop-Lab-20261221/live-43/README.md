@@ -1,5 +1,9 @@
 # 43차 · Windows Home에서 실제 호스트 연결 확인
 
+**최신 진행 상황** · [74~78차 병렬 수신과 Passport 실험용 탭](offline-74/index.html) · [실행 방법과 실기 재개 조건](offline-74/README.md)
+
+74~78차는 합성 화면만 사용했습니다. Windows와 Mac에서 수신기를 별도로 구동하고, 실제 Passport 소스의 격리 복사본에서 화면·SSH·SFTP를 함께 검사했습니다. 실제 계정으로 로그인한 Mac 화면의 지연 기준은 여전히 [앞선 실기 결과](offline-68/index.html)입니다.
+
 Passport에 포함하지 않은 Windows 실험 도구입니다. 별도 서버를 설치하거나 원격 설정을 변경하지 않습니다. [보고서](index.html)와 [요약 수치](results.json)를 참조하세요.
 
 ## Mac 화면 공유
