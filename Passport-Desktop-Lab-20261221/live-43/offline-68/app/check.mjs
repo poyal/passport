@@ -16,11 +16,20 @@ let app,step='launch';
 const errors=[];
 const start=Date.now();
 const soak=process.argv.includes('--long');
+const stream=process.argv.includes('--stream');
+const apple=process.argv.includes('--apple-fixture');
+const wide=process.argv.includes('--wide');
+const rfb=stream&&!apple?await (await import('./stream/rfb.mjs')).startFixture({wide}):null;
+let samples=0;
 try {
   const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:path.join(dir,'isolated'),
     PASSPORT_DISABLE_UPDATE_CHECK:'1',PASSPORT_E2E_WINDOW_MODE:'hidden'};
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.PASSPORT_DEV_URL;
+  // Offline tests can never inherit a live target or credentials.
+  for(const key of Object.keys(env))if(key.startsWith('PASSPORT_LAB_'))delete env[key];
+  if(rfb)env.PASSPORT_LAB_RFB_PORT=String(rfb.port);
+  if(stream&&apple)env.PASSPORT_LAB_SOURCE='apple-fixture';
   app=await electron.launch({args:[root,'--disable-frame-rate-limit','--disable-gpu-vsync'],env,timeout:25000});
   console.log('appPid='+app.process().pid+' loopbackPort='+server.port);
   const page=await app.firstWindow({timeout:15000});
@@ -77,10 +86,22 @@ try {
   const sample=async index=>{
     const canvas=canvases.nth(index);
     await expect(canvas).toBeVisible();
-    await expect.poll(async()=>Number(await canvas.getAttribute('data-frame'))).toBeGreaterThan(1);
-    const [seq,r,g,b,a]=await canvas.evaluate(node=>[Number(node.dataset.frame),
-      ...node.getContext('2d').getImageData(0,0,1,1).data]);
-    assert.deepEqual([r,g,b,a],seq%2?[148,148,148,255]:[151,147,148,255]);
+    const before=Number(await canvas.getAttribute('data-frame'));
+    await expect.poll(async()=>Number(await canvas.getAttribute('data-frame')),{timeout:8000})
+      .toBeGreaterThan(stream?Math.max(before,1):1);
+    const [seq,width,height,first,last,middle]=await canvas.evaluate(node=>{
+      const pixel=(x,y)=>[...node.getContext('2d').getImageData(x,y,1,1).data];
+      return [Number(node.dataset.frame),node.width,node.height,pixel(0,0),
+        pixel(node.width-1,node.height-1),pixel(node.width>>1,node.height>>1)];
+    });
+    assert.deepEqual(first,seq%2?[148,148,148,255]:[151,147,148,255]);
+    if(stream){
+      assert.deepEqual([width,height],wide?[2560,1440]:[321,181]);
+      assert.deepEqual(last,apple?[255,Math.round((seq>>5&63)*255/63),Math.round((seq&31)*255/31),255]:
+        [seq&255,seq>>>8&255,91,255]);
+      assert.deepEqual(middle,[83,57,30,255]);
+      samples++;
+    }
   };
   for(let i=0;i<4;i++){
     await click('시험 화면 열기');
@@ -107,6 +128,7 @@ try {
   let switches=0;
   const holdStart=Date.now();
   let minuteChecks=0;
+  const memoryKiB=[];
   if(soak){
     // Each round leaves a different native decoder visible for the hold.
     // Check the identities and live endpoints, not only the sidebar count.
@@ -135,6 +157,10 @@ try {
       assert.deepEqual(await page.locator('[data-lab-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labId)),ids);
       switches+=3;
       minuteChecks++;
+      if(stream&&minuteChecks%5===0){
+        const bytes=await app.evaluate(({app})=>app.getAppMetrics().reduce((total,proc)=>total+proc.memory.workingSetSize,0));
+        memoryKiB.push(bytes);
+      }
       if(minuteChecks%5===0)console.log('checkMinutes='+minuteChecks+' frames='+(await audit()).delivered);
     }
   }
@@ -183,19 +209,30 @@ try {
   await sample(0);
   await click('원격 화면 1 닫기');
   await count(0);
+  if(stream)await expect.poll(async()=>(await audit()).helpers).toBe(0);
   const state=await audit();
   assert.equal(state.hidden.shown,0);
   assert.equal(state.hidden.focused,0);
   assert.equal(state.ended,7);
   assert.equal(state.started,7);
   assert.equal(state.peak,5);
+  if(stream){
+    assert.equal(state.helpersStarted,apple?7:0);
+    assert(state.full>=6&&state.sparse>0&&state.merged>0);
+    assert(state.bytes<state.fullBytes);
+    if(rfb){
+      await expect.poll(()=>rfb.stats.ended).toBe(7);
+      assert.equal(rfb.stats.errors,0);
+      assert(rfb.stats.mvs&&rfb.stats.raw&&rfb.stats.zlib&&rfb.stats.fragmented);
+    }
+  }
   assert.deepEqual(errors,[]);
   console.log('tabsReport='+JSON.stringify({...state,switches,sshSessions:server.shells.length,
     fileRevisits:12+minuteChecks,sftpListings:14+minuteChecks,crossWindowRejected:1,crash:1,reload:1,
-    minuteChecks,holdMs,elapsedMs:Date.now()-start}));
+    minuteChecks,holdMs,elapsedMs:Date.now()-start,...(stream?{samples,apple,wide,rfb:rfb?.stats,memoryKiB}:{})}));
 } catch(error){
   console.error('step='+step,errors,error.message.slice(0,450));
   process.exitCode=1;
 } finally{
-  try {if(app)await app.close();} finally {await server.close();}
+  try {if(app)await app.close();} finally {await rfb?.close();await server.close();}
 }

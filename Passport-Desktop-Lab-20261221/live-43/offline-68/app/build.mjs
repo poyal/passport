@@ -6,7 +6,8 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const root=process.cwd();
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
-await access('bin/'+(process.platform==='win32'?'tab.exe':'tab'));
+const stream=process.argv.includes('--stream');
+await access('bin/'+(stream?'receiver':'tab')+(process.platform==='win32'?'.exe':''));
 async function add(target,file,source,edits){
   const path='src/'+target+'/'+file;
   let code=await readFile(path,'utf8');
@@ -18,7 +19,8 @@ async function add(target,file,source,edits){
 }
 if(process.argv.includes('--install')){
   await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
-  await copyFile('main.ts','src/main/desktop-lab.ts');
+  await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
+  if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
   await copyFile('preload.ts','src/preload/desktop-lab.ts');
   await add('renderer','App.tsx','import { useDesktopLab } from "./DesktopLab";',[
     ['const bootRef = useRef(boot),','const lab=useDesktopLab(active,setActive);\n  const bootRef = useRef(boot),'],

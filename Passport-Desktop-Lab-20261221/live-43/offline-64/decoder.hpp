@@ -301,6 +301,8 @@ public:
         }
         return box;
     }
+    // The owner must finish copying before decoding another rectangle.
+    Bytes frame() const {require(!failed,"session invalid");return fb;}
 #ifdef MVS_TEST
     Bytes pixels()const{return fb;}
     const auto& descriptors()const{return refs;}

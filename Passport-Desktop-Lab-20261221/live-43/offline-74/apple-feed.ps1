@@ -1,0 +1,26 @@
+# Binary stdout only. A fixture never reaches the login routine.
+[CmdletBinding(DefaultParameterSetName='Fixture')]
+param(
+  [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
+  [Parameter(ParameterSetName='Fixture')][ValidateRange(1,4096)][int]$Frames=2048,
+  [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
+  [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$VerifiedSha256,
+  [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}$')][string]$Account
+)
+$ErrorActionPreference='Stop'
+if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe required'}
+& "$PSScriptRoot/../mac-frame.ps1" -Scope Live -CompileOnly
+[Console]::SetOut([IO.TextWriter]::Null)
+[DisplayProbe]::TabOutput=$true
+[DisplayProbe]::WholeDisplay=$true
+[DisplayProbe]::PushCompare=$true
+[DisplayProbe]::MvsTrial=$true
+[DisplayProbe]::MatchedPush=$true
+[DisplayProbe]::Rgb565=$true
+[DisplayProbe]::FastPixels=$true
+if($PSCmdlet.ParameterSetName -eq 'Fixture'){
+    if(!$Fixture){throw 'Fixture required'}
+    [DisplayProbe]::TabFixture($Frames)
+    return
+}
+if(![DisplayProbe]::Run($Address.ToString(),$VerifiedSha256,$Account,$true)){exit 2}

@@ -250,6 +250,9 @@
                 row+=rows;
             }
             if(compressed)z.End();
+            // The tab worker owns MVS reference pixels. Its copy can differ
+            // from a previous Raw tile even when our local Raw cache matches.
+            tabFeed?.Raw(x,y,w,h,raw);
             if(changed&&(nativePipe!=null||SparseMvs))ImportPixels(x,y,w,h,raw);
             if(RepairWindow)repairStrips.Accept(time.ElapsedMilliseconds,width,height,x,y,w,h,total-startBytes);
             if(Rgb565&&compressed&&zlibRects==1)Note("verifiedBytesPerPixel=2");
@@ -257,6 +260,13 @@
             if(changed)dirty.Add((x,y,w,h));
         }
         Remaining();
+        if(tabFeed!=null){
+            if(tabFeed.Commit()){
+                controlsInRow=0;
+                pushLastPixel=time.ElapsedMilliseconds;
+            }
+            return;
+        }
         if(MeasureQueue)ObserveNextMessage();
         long got=Stopwatch.GetTimestamp();
         payloadBytes+=total;

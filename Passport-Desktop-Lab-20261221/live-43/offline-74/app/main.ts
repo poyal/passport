@@ -1,0 +1,108 @@
+import {app,BrowserWindow,MessageChannelMain} from "electron";
+import {randomUUID} from "node:crypto";
+import {isIP} from "node:net";
+import {receive} from "./receive";
+
+type Session=ReturnType<typeof receive>;
+const workers=new Map<string,Session>();
+const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersStarted:0,
+  merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0};
+Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
+
+// The renderer can open only the endpoint selected at isolated app launch.
+// A real attempt is explicitly gated, single-use, read-only and time limited.
+function source(){
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-fixture")return {apple:["-Fixture"]};
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-preview"){
+    const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
+    if(process.platform!=="win32"||!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||
+        !user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))throw Error("Missing verified target");
+    return {apple:["-Address",ip,"-VerifiedSha256",pin,"-Account",user]};
+  }
+  const port=Number(process.env.PASSPORT_LAB_RFB_PORT);
+  if(!Number.isInteger(port)||port<1024||port>65535)throw Error("Missing loopback fixture");
+  return {port};
+}
+let previewStarted=false;
+export function attachDesktopLab(win:BrowserWindow){
+  if(app.isPackaged||process.env.PASSPORT_E2E_WINDOW_MODE!=="hidden"||
+     !process.env.PASSPORT_DATA_DIR||app.getVersion()!=="1.5.8-lab")
+    throw Error("Isolated lab required");
+  const options=source();
+  const preview=process.env.PASSPORT_LAB_SOURCE==="apple-preview";
+  const web=win.webContents;
+  let release=()=>{};
+  web.on("did-start-navigation",d=>{if(d.isMainFrame&&!d.isSameDocument)release()});
+  web.once("destroyed",()=>release());
+  web.on("render-process-gone",()=>release());
+  web.on("did-finish-load",()=>{
+    release();
+    if(web.getURL()!=="passport://app/index.html")return;
+    const {port1,port2}=new MessageChannelMain();
+    const owned=new Map<string,Session>();
+    let live=true;
+    function remove(id:string,failed=false){
+      const s=owned.get(id);
+      if(!s)return;
+      owned.delete(id);
+      s.stop();
+      if(live)port1.postMessage({type:failed?"failed":"closed",id});
+    }
+    release=()=>{
+      if(!live)return;
+      live=false;
+      for(const id of owned.keys())remove(id);
+      port1.close();
+    };
+    port1.on("close",release);
+    function open(){
+      if(owned.size>=4||workers.size>=8||previewStarted){
+        audit.rejected++;
+        port1.postMessage({type:"limit"});
+        return;
+      }
+      if(preview)previewStarted=true;
+      const id=randomUUID();
+      let last=0;
+      const s=receive(app.getAppPath(),options,()=>{
+        if(owned.has(id))port1.postMessage({type:"opened",id});
+      },patch=>{
+        if(!owned.has(id))return;
+        const size=patch.width*patch.height*4;
+        audit.merged+=patch.sequence-last-1;
+        last=patch.sequence;
+        audit.bytes+=patch.rgba.byteLength;
+        audit.fullBytes+=size;
+        if(patch.rgba.length===size)audit.full++;
+        else if(patch.rgba.length)audit.sparse++;
+        else audit.empty++;
+        port1.postMessage({type:"pixels",id,...patch});
+        audit.delivered++;
+      },()=>remove(id,true),n=>{
+        audit.helpers+=n;
+        if(n>0)audit.helpersStarted++;
+      });
+      owned.set(id,s);
+      workers.set(id,s);
+      audit.started++;
+      audit.peak=Math.max(audit.peak,workers.size);
+      s.child.once("close",()=>{
+        workers.delete(id);
+        audit.ended++;
+        remove(id,true);
+      });
+    }
+    port1.on("message",({data})=>{
+      if(!live)return;
+      if(data==="open")return open();
+      if(typeof data!=="string"||!/^(next|stop):[a-f0-9-]{36}$/.test(data)){audit.rejected++;return;}
+      const [cmd,id]=data.split(":");
+      const s=owned.get(id);
+      if(!s){audit.rejected++;return;}
+      if(cmd==="stop")return remove(id);
+      s.next();
+    });
+    port1.start();
+    web.postMessage("desktop-lab:port",null,[port2]);
+  });
+}

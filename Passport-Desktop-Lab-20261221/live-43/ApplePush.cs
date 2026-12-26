@@ -58,6 +58,11 @@
     }
     void CheckPush(bool tickle){
         if(!pushing||closing||MillisLeft==0)return;
+        if(tabFeed!=null){
+            // A real desktop can stay still longer than the synthetic chart.
+            if(tickle&&time.ElapsedMilliseconds-pushLastEnable>=1800)EnablePush();
+            return;
+        }
         switch(PushAction(time.ElapsedMilliseconds,pushLastPixel,pushLastEnable,tickle)){
             case 1:EnablePush();break;
             case 2:

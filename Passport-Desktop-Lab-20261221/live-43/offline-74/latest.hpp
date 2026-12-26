@@ -1,0 +1,200 @@
+#pragma once
+#include "../offline-64/decoder.hpp"
+#include <chrono>
+#include <mutex>
+#include <condition_variable>
+#include <thread>
+
+namespace latest {
+using namespace mvs;
+using Clock=std::chrono::steady_clock;
+using Ms=std::chrono::milliseconds;
+using U32=std::uint32_t;
+struct Input { Rect area; bool raw; Bytes data; };
+struct Output {
+    U32 serial=0, gap=0;
+    std::vector<Rect> boxes;
+    // Packed RGBA rectangles in boxes order. No row padding or stale pixels.
+    std::vector<byte> bytes;
+};
+struct Counters {
+    std::uint64_t frames=0,rectangles=0,draws=0,unchanged=0,merged=0,bytes=0,snapshotBytes=0;
+    std::uint64_t concurrent=0,fast=0,medium=0,large=0;
+};
+
+// One producer owns the codec. One consumer owns the presentation shadow.
+// No queue of bitmaps. A display credit permits at most one outstanding patch.
+class Latest {
+    static constexpr int cell=32;
+    const int w,h,nx,ny;
+    const bool half;
+    Decoder decoder;
+    std::vector<byte> dirty,shadow;
+    int touched=0;
+    std::mutex mu;
+    std::condition_variable cv;
+    bool want=false,closed=false,rendering=false,waiting=false,force=false;
+    U32 seq=0,seen=0;
+    Counters stats{};
+    Clock::time_point last{},due{};
+    int gap=0;
+    void mark(Rect r){
+        if(!r.w||!r.h)return;
+        for(int y=r.y/cell;y<=(r.y+r.h-1)/cell;y++){
+            for(int x=r.x/cell;x<=(r.x+r.w-1)/cell;x++){
+                auto& flag=dirty[y*nx+x];
+                if(!flag){flag=1;touched++;}
+            }
+        }
+    }
+    // Exact comparison avoids hash collisions. Copy only changed cells.
+    // Source ownership stays under the mutex only through this step.
+    bool save(Bytes fb,int x,int y){
+        const int count=std::min(cell,w-x)*4,rows=std::min(cell,h-y);
+        bool copy=force;
+        for(int j=0;j<rows;j++){
+            const int at=4*((y+j)*w+x);
+            if(!copy)copy=std::memcmp(&shadow[at],&fb[at],count)!=0;
+            if(copy){std::memcpy(&shadow[at],&fb[at],count);stats.snapshotBytes+=count;}
+        }
+        return copy;
+    }
+    void snapshot(Output& out){
+        auto fb=decoder.frame();
+        out.boxes.clear();
+        bool all=false;
+        for(int j=0;j<ny;j++){
+            int left=-1;
+            for(int i=0;i<=nx;i++){
+                const bool changed=i<nx&&(force||dirty[j*nx+i])&&save(fb,i*cell,j*cell);
+                if(changed){if(left<0)left=i;continue;}
+                if(left<0)continue;
+                const int l=left*cell,t=j*cell;
+                Rect r{l,t,std::min(w,i*cell)-l,std::min(h-t,cell)};
+                if(!all){
+                    auto& boxes=out.boxes;
+                    if(!boxes.empty()&&boxes.back().x==r.x&&boxes.back().w==r.w&&
+                       boxes.back().y+boxes.back().h==r.y)boxes.back().h+=r.h;
+                    else if(boxes.size()<512)boxes.push_back(r);
+                    else all=true;
+                }
+                left=-1;
+            }
+        }
+        if(all)out.boxes.assign(1,{0,0,w,h});
+        std::fill(dirty.begin(),dirty.end(),byte(0));
+        force=false;touched=0;
+    }
+    void pack(Output& out){
+        out.bytes.clear();
+        for(auto& r:out.boxes){
+            const int div=half?2:1;
+            Rect dst{r.x/div,r.y/div,(r.w+div-1)/div,(r.h+div-1)/div};
+            auto start=out.bytes.size();
+            out.bytes.resize(start+dst.w*dst.h*4);
+            byte* target=out.bytes.data()+start;
+            for(int j=0;j<dst.h;j++){
+                int y=r.y+div*j;
+                const byte* a=&shadow[4*(y*w+r.x)];
+                if(!half){
+                    std::memcpy(target,a,r.w*4);
+                    for(int i=3;i<r.w*4;i+=4)target[i]=255;
+                    target+=r.w*4;continue;
+                }
+                const byte* b=y+1<h?a+w*4:a;
+                for(int i=0;i<dst.w;i++,target+=4){
+                    const int k=i*8,dx=i*2+1<r.w?4:0;
+                    for(int c=0;c<3;c++)target[c]=byte((a[k+c]+a[k+c+dx]+b[k+c]+b[k+c+dx]+2)/4);
+                    target[3]=255;
+                }
+            }
+            r=dst;
+        }
+    }
+    bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
+public:
+    Latest(int width,int height,bool reduced):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+        half(reduced),decoder(w,h),dirty(nx*ny),shadow(4*w*h){}
+    Latest(const Latest&)=delete;
+    // Called only with *complete* RFB messages. A malformed last rectangle
+    // poisons the stream, even if preceding rectangles were already decoded.
+    void submit(std::span<const Input> update){
+        std::unique_lock lock(mu);
+        cv.wait(lock,[&]{return closed||!waiting||!ready();});
+        require(!closed,"closed");
+        try{
+            require(!update.empty()&&update.size()<=512&&seq<0xffffffffu,"update count");
+            std::uint64_t area=0;
+            if(rendering)stats.concurrent++;
+            for(const auto& u:update){
+                auto r=u.area;
+                require(r.x>=0&&r.y>=0&&r.w>=0&&r.h>=0&&r.w<=w-r.x&&r.h<=h-r.y,"bounds");
+                area+=std::uint64_t(r.w)*r.h;
+                require(area<=2ull*w*h,"frame area");
+                mark(u.raw?decoder.importBGRA(r,u.data):decoder.decode(r,u.data));
+            }
+            stats.rectangles+=update.size();
+            // The deadline is anchored to the last take. A stream of new
+            // changes cannot postpone it. Small edits wake a resting screen.
+            if(seq==seen){
+                gap=interval(touched,nx*ny);
+                due=last+Ms(gap);
+            }
+            ++seq;++stats.frames;
+        }catch(...){closed=true;cv.notify_all();throw;}
+        cv.notify_all();
+    }
+    static int interval(int changed,int total){
+        return changed*100<=total*2?4:(changed*4<total?8:16);
+    }
+    void request(){
+        std::lock_guard lock(mu);
+        require(!closed&&!want,"unexpected display credit");
+        want=true;
+        cv.notify_all();
+    }
+    // No presentation work or credit required for inactive tabs. The codec
+    // keeps receiving the full stream and retains the union of changed cells.
+    void cancel(){
+        std::lock_guard lock(mu);want=false;cv.notify_all();
+    }
+    void stop(){
+        std::lock_guard lock(mu);closed=true;cv.notify_all();
+    }
+    Counters counters(){std::lock_guard lock(mu);return stats;}
+    // Always finish the previous callback before accepting another patch.
+    // CPU scaling, pipe writes and the consumer may overlap the next decode.
+    template<class Present> void serve(Present present){
+        Output out;
+        out.bytes.reserve(std::size_t(half?(w+1)/2:w)*(half?(h+1)/2:h)*4);
+        out.boxes.reserve(512);
+        for(;;){
+            {
+                std::unique_lock lock(mu);
+                waiting=true;
+                while(!closed&&!ready()){
+                    if(want&&seq!=seen)cv.wait_until(lock,due);
+                    else cv.wait(lock);
+                }
+                waiting=false;
+                if(closed)return;
+                if(!seen)force=true;
+                snapshot(out);
+                stats.merged+=seq-seen-1;
+                out.serial=seen=seq;out.gap=U32(gap);
+                last=Clock::now();want=false;rendering=true;
+                if(gap==4)stats.fast++;else if(gap==8)stats.medium++;else stats.large++;
+                cv.notify_all();
+            }
+            pack(out);
+            present(out);
+            {
+                std::lock_guard lock(mu);
+                rendering=false;
+                if(out.bytes.empty())stats.unchanged++;else stats.draws++;
+                stats.bytes+=out.bytes.size();
+            }
+        }
+    }
+};
+} // namespace latest

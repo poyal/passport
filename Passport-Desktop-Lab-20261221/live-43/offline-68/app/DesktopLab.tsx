@@ -3,7 +3,8 @@ import { Monitor, X } from "lucide-react";
 
 type Notice = { type:"ready"|"limit"|"disconnected" } |
   { type:"opened"|"closed"|"failed", id:string } |
-  { type:"pixels", id:string, sequence:number, rgba:Uint8Array };
+  { type:"pixels", id:string, sequence:number, rgba:Uint8Array,
+    width?:number, height?:number, boxes?:{x:number,y:number,w:number,h:number}[] };
 declare global {
   interface Window {
     desktopLab:{
@@ -27,6 +28,7 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
   const owned=useRef(new Map<string,Session>());
   const canvases=useRef(new Map<string,HTMLCanvasElement>());
   const pending=useRef(new Set<string>());
+  const schedule=useRef<(id:string,legacy?:boolean)=>void>(()=>{});
   const last=useRef(new Map<string,number>());
   useEffect(()=>{
     const api=window.desktopLab;
@@ -54,16 +56,32 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
         case "pixels":{
           const {id,sequence,rgba}=event;
           if(!owned.current.has(id)||!pending.current.delete(id))return;
-          if(rgba.length!==512||sequence!==(last.current.get(id)??0)+1){
+          const {width=16,height=8,boxes=[{x:0,y:0,w:16,h:8}]}=event;
+          const prev=last.current.get(id)??0;
+          const canvas=canvases.current.get(id);
+          if(!canvas||!Number.isSafeInteger(sequence)||sequence<=prev||(!event.boxes&&sequence!==prev+1)||
+             width<1||height<1||width>5120||height>2880||
+             (prev!==0&&(canvas.width!==width||canvas.height!==height))||
+             (!prev&&(boxes.length!==1||rgba.byteLength!==width*height*4))||
+             boxes.length>512||boxes.some(({x,y,w,h})=>x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
+             boxes.reduce((n,b)=>n+4*b.w*b.h,0)!==rgba.byteLength){
             api.stop(id);
             setError("화면 순서가 어긋나 연결을 닫았습니다.");
             return;
           }
           last.current.set(id,sequence);
-          const canvas=canvases.current.get(id);
-          if(!canvas||key(id)!==current.current)return;
-          canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(rgba),16,8),0,0);
+          // Once a patch was requested it becomes the base of the next patch,
+          // even when a tab switch happens while the bytes are in flight.
+          if(!prev){canvas.width=width;canvas.height=height;}
+          const context=canvas.getContext("2d")!;
+          let off=rgba.byteOffset;
+          for(const {x,y,w,h} of boxes){
+            const pixels=new Uint8ClampedArray(rgba.buffer as ArrayBuffer,off,w*h*4);
+            context.putImageData(new ImageData(pixels,w,h),x,y);
+            off+=pixels.byteLength;
+          }
           canvas.dataset.frame=String(sequence);
+          schedule.current(id,!event.boxes);
           break;
         }
         case "closed":remove(event.id);break;
@@ -92,9 +110,20 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
         window.desktopLab.next(id);
       }
     };
+    // No polling while the remote desktop is idle. The worker holds exactly
+    // one credit until an update arrives, including over a tab change.
+    let frame=0,timer=0;
+    schedule.current=(id,legacy=false)=>{
+      if(id!==session.id||current.current!==key(id)||pending.current.has(id))return;
+      if(legacy)timer=window.setTimeout(request,100);
+      else frame=requestAnimationFrame(request);
+    };
     request();
-    const interval=setInterval(request,100);
-    return ()=>clearInterval(interval);
+    return ()=>{
+      schedule.current=()=>{};
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   },[active,sessions]);
   return {
     owns:(id:string)=>sessions.some(s=>key(s.id)===id),
@@ -113,10 +142,10 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
     </>,
     views:sessions.map(({id,label})=><div key={id} className="view" hidden={active!==key(id)}>
       <section style={{padding:24}}>
-        <h2>{label}</h2><p>네이티브 디코더 · 합성 화면 · 보기 전용</p>
+        <h2>{label}</h2><p>네이티브 디코더 · 보기 전용</p>
         <canvas width={16} height={8} aria-label={label}
           ref={node=>{if(node)canvases.current.set(id,node);else canvases.current.delete(id);}}
-          style={{width:"min(640px, 90%)", imageRendering:"pixelated"}}/>
+          style={{maxWidth:"100%",maxHeight:"calc(100vh - 220px)",objectFit:"contain"}}/>
       </section>
     </div>),
     status:<span data-lab-count={sessions.length}>원격 화면 {sessions.length} {error}</span>

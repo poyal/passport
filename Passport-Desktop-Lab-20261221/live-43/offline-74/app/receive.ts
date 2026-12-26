@@ -1,0 +1,240 @@
+import {spawn, type ChildProcessWithoutNullStreams} from "node:child_process";
+import type {Readable, Writable} from "node:stream";
+import {createConnection} from "node:net";
+import {createInflate, constants} from "node:zlib";
+import path from "node:path";
+
+const magic=0x34375250;
+function check(test:unknown):asserts test {
+  if(!test)throw Error("Unexpected desktop stream");
+}
+function words(...fields:number[]){
+  const b=Buffer.alloc(fields.length*4);
+  fields.forEach((value,i)=>b.writeUInt32LE(value,4*i));
+  return b;
+}
+// One reader with at most one pending read. The stream pauses when downstream
+// writes block. No concatenation of an ever-growing sequence of chunks.
+function reader(source:Readable){
+  const it=source[Symbol.asyncIterator]();
+  let chunk=Buffer.alloc(0) as Buffer;
+  return async(size:number)=>{
+    check(Number.isInteger(size)&&size>=0&&size<=62*1024**2);
+    if(chunk.length>=size){
+      const part=chunk.subarray(0,size);
+      chunk=chunk.subarray(size);
+      return part;
+    }
+    const b=Buffer.allocUnsafeSlow(size);
+    let n=chunk.copy(b);
+    while(n<size){
+      const next=await it.next();
+      check(!next.done&&Buffer.isBuffer(next.value));
+      chunk=next.value;
+      const used=chunk.copy(b,n);
+      n+=used;
+      chunk=chunk.subarray(used);
+    }
+    return b;
+  };
+}
+function send(dest:Writable,b:Buffer){
+  return new Promise<void>((resolve,reject)=>dest.write(b,(e)=>e?reject(e):resolve()));
+}
+function shape(w:number,h:number,half:number){
+  check(w>0&&h>0&&w<=5120&&h<=2880&&(half===0||half===1));
+  return {width:Math.ceil(w/(1+half)),height:Math.ceil(h/(1+half)),limit:w*h*4+1048576+512*24+4};
+}
+type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer)=>Promise<void>};
+type Box={x:number,y:number,w:number,h:number};
+type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number};
+type Options={port?:number,apple?:string[]};
+export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
+    fail:()=>void,helperCount:(n:number)=>void){
+  const child=spawn(path.join(root,"bin","receiver"),[],{
+    windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot}
+  });
+  let busy=false,stopped=false,sequence=0;
+  let geometry:ReturnType<typeof shape>|undefined;
+  const release:(()=>void)[]=[];
+  const stop=()=>{
+    if(stopped)return;
+    stopped=true;
+    for(const fn of release)fn();
+    child.stdin.end();
+    child.stdout.resume();
+    const t=setTimeout(()=>{if(child.exitCode===null)child.kill()},1500);
+    t.unref();
+    child.once("close",()=>clearTimeout(t));
+  };
+  function failed(){
+    if(stopped)return;
+    stop();
+    fail();
+  }
+  child.once("error",failed);
+  child.once("exit",failed);
+  child.stdin.on("error",failed);
+  child.stdout.on("error",failed);
+  child.stderr.resume();
+  const feed:Feed={
+    async start(w,h,half){
+      check(!geometry&&!stopped);
+      geometry=shape(w,h,half);
+      await send(child.stdin,words(magic,w,h,half));
+      if(!stopped)opened();
+    },
+    async update(b){
+      check(!stopped&&geometry&&b.length>=4&&b.length<=geometry.limit);
+      const count=b.readUInt32LE();
+      check(count>=1&&count<=512);
+      // A credit must never interleave with a rectangle header or body.
+      await send(child.stdin,b);
+    }
+  };
+  async function output(){
+    const read=reader(child.stdout);
+    for(;;){
+      const hdr=await read(28);
+      if(stopped)return;
+      check(geometry&&busy&&hdr.readUInt32LE()===magic);
+      const next=hdr.readUInt32LE(4),width=hdr.readUInt32LE(8),height=hdr.readUInt32LE(12);
+      const count=hdr.readUInt32LE(16),size=hdr.readUInt32LE(20),gap=hdr.readUInt32LE(24);
+      check(width===geometry.width&&height===geometry.height&&next>sequence);
+      check(count<=512&&size<=width*height*4&&[4,8,16].includes(gap));
+      const rect=await read(count*16);
+      const boxes:Box[]=[];
+      let bytes=0;
+      for(let i=0;i<count*16;i+=16){
+        const x=rect.readUInt32LE(i),y=rect.readUInt32LE(i+4),w=rect.readUInt32LE(i+8),h=rect.readUInt32LE(i+12);
+        check(w&&h&&x+w<=width&&y+h<=height);
+        boxes.push({x,y,w,h});
+        bytes+=w*h*4;
+      }
+      check(bytes===size&&(sequence||count===1&&size===width*height*4));
+      const body=await read(size);
+      if(stopped)return;
+      // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
+      const rgba=body.byteOffset===0&&body.buffer.byteLength===size
+        ?new Uint8Array(body.buffer):new Uint8Array(body);
+      busy=false;
+      sequence=next;
+      pixels({sequence,width,height,boxes,rgba,gap});
+    }
+  }
+  function next(){
+    if(!geometry||busy||stopped)return;
+    busy=true;
+    void send(child.stdin,words(0x80000001)).catch(failed);
+  }
+  void output().catch(failed);
+  // Defer the start until caller has associated the worker with its window.
+  void Promise.resolve().then(async()=>{
+    if(stopped)return;
+    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount);
+    else await loopback(options.port!,feed,release,failed);
+  }).catch(failed);
+  return {child,next,stop};
+}
+
+// The helper owns the pinned encrypted connection and local credential UI.
+// Only framed binary pixels and codec bodies go through its stdout pipe.
+async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,helperCount:(n:number)=>void){
+  check(process.platform==="win32");
+  const script=path.resolve(root,"../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1");
+  const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
+  const helper:ChildProcessWithoutNullStreams=spawn(pwsh,["-NoProfile","-NonInteractive","-File",script,...args],{
+    windowsHide:true,stdio:"pipe",cwd:root,env:{...process.env,POWERSHELL_TELEMETRY_OPTOUT:"1"}
+  });
+  release.push(()=>{if(helper.exitCode===null)helper.kill()});
+  helperCount(1);
+  helper.once("close",()=>helperCount(-1));
+  helper.once("error",failed);
+  helper.stdin.on("error",failed);
+  helper.stdin.end();
+  helper.stdout.on("error",failed);
+  helper.stderr.resume();
+  const read=reader(helper.stdout);
+  const head=await read(16);
+  check(head.readUInt32LE()===magic);
+  const w=head.readUInt32LE(4),h=head.readUInt32LE(8),half=head.readUInt32LE(12);
+  const {limit}=shape(w,h,half);
+  await feed.start(w,h,half);
+  for(;;){
+    const length=(await read(4)).readUInt32LE();
+    check(length>=4&&length<=limit);
+    await feed.update(await read(length));
+  }
+}
+
+// This endpoint is solely for a disposable RFB 3.8 fixture on 127.0.0.1.
+// It cannot be pointed at a LAN server and never sends input or clipboard data.
+async function loopback(port:number,feed:Feed,release:(()=>void)[],failed:()=>void){
+  check(Number.isInteger(port)&&port>=1024&&port<=65535);
+  const sock=createConnection({host:"127.0.0.1",port});
+  const inflate=createInflate();
+  release.push(()=>{sock.destroy();inflate.destroy()});
+  sock.on("error",failed);
+  sock.setNoDelay(true);
+  sock.setTimeout(12000,failed);
+  const read=reader(sock);
+  const write=(hex:string)=>send(sock,Buffer.from(hex,"hex"));
+  const version=Buffer.from("RFB 003.008\n");
+  check((await read(12)).equals(version));
+  await send(sock,version);
+  check((await read(2)).equals(Buffer.from([1,1])));
+  await write("01");
+  check((await read(4)).readUInt32BE()===0);
+  await write("01");
+  const init=await read(24);
+  const width=init.readUInt16BE(),height=init.readUInt16BE(2),size=init.readUInt32BE(20);
+  check(size===11&&(await read(size)).toString()==="PassportLab");
+  const half=width>=3840?1:0,{limit}=shape(width,height,half);
+  const request=Buffer.alloc(10);
+  request[0]=3;request.writeUInt16BE(width,6);request.writeUInt16BE(height,8);
+  await write("000000002018000100ff00ff00ff100800000000");
+  await write("02000003000003f30000000600000000");
+  await send(sock,request);
+  request[1]=1;
+  await feed.start(width,height,half);
+  sock.setTimeout(0);
+  let dest:Buffer|undefined,used=0;
+  let rejectCurrent:((e:Error)=>void)|undefined;
+  inflate.on("error",e=>{rejectCurrent?.(e);failed()});
+  inflate.on("data",(buf:Buffer)=>{
+    if(!dest||used+buf.length>dest.length){inflate.destroy(Error("zlib size"));return;}
+    used+=buf.copy(dest,used);
+  });
+  for(;;){
+    const header=await read(4);
+    const count=header.readUInt16BE(2);
+    check(header[0]===0&&count>0&&count<=512);
+    const chunks:Buffer[]=[words(count)];
+    let total=4,area=0;
+    for(let i=0;i<count;i++){
+      const rect=await read(12);
+      const x=rect.readUInt16BE(),y=rect.readUInt16BE(2),w=rect.readUInt16BE(4),h=rect.readUInt16BE(6);
+      const enc=rect.readUInt32BE(8);
+      check(x+w<=width&&y+h<=height&&(enc===0||enc===6||enc===1011));
+      check((w&&h||enc===1011)&&(area+=w*h)<=2*width*height);
+      const n=enc===0?w*h*4:(await read(4)).readUInt32BE();
+      check(n>0&&n<=(enc===1011?32*1024**2:Math.ceil(w*h*4*1.01)+65536));
+      const len=enc===1011?n:w*h*4;
+      check((total+=24+len)<=limit);
+      let block=await read(n);
+      if(enc===6){
+        used=0;dest=Buffer.allocUnsafeSlow(len);
+        await new Promise<void>((ok,no)=>{
+          rejectCurrent=no;
+          inflate.write(block);
+          inflate.flush(constants.Z_SYNC_FLUSH,()=>{rejectCurrent=undefined;ok()});
+        });
+        check(used===len);
+        block=dest;dest=undefined;
+      }
+      chunks.push(words(x,y,w,h,enc===1011?1011:0,len),block);
+    }
+    await feed.update(Buffer.concat(chunks,total));
+    await send(sock,request);
+  }
+}

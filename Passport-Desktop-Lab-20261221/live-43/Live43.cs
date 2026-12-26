@@ -72,6 +72,7 @@
         wire=new ReadAhead(wire,128*1024,stages!=null);
     }
     void StreamLive(){
+        if(TabOutput){StreamToTab();return;}
         Require(WholeDisplay&&width==5120&&height==2880&&ShowLive!=null,"live_display");
         ReadSecureArea(true,null,false,Geometry);
         ReadSecureArea(false,(w,h,raw)=>{

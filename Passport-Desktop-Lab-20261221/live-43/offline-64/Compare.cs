@@ -69,7 +69,7 @@
             Require(growth<32*1024*1024&&handles<=2,"resource growth");
         }
         Require(good.ExitCode==0&&failures==3,"isolation");
-        return new{elapsedMs=watch.ElapsedMilliseconds,frames=n,cacheChecks,peakBytes=peak,growthBytes=growth,handleDelta=handles,isolatedFailures=failures,syncs};
+        return new{elapsedMs=watch.ElapsedMilliseconds,frames=n,cacheChecks,peakBytes=peak,growthBytes=growth,handleDelta=handles,isolatedFailures=failures,syncs,bulk=BulkCopy};
     }
     static object Group(string exe,string kind,int w,int h,int runs,byte[][] packets,MvsPipe stock,MvsPipe js){
         using var direct=new Bridge(exe,w,h,false);

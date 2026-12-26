@@ -262,7 +262,7 @@
     }
     void ActivateMvs(){
         Require((pushing||PullMode||ComparePipeline)&&!pushFallback&&enabled&&Rgb565&&!mvsArmed,"mvs_state");
-        if(nativePipe==null&&decoderPipe==null)decoderPipe=new MvsPipe();
+        if(tabFeed==null&&nativePipe==null&&decoderPipe==null)decoderPipe=new MvsPipe();
         Send(preferMvs);
         var q=Incremental();q[1]=0;Send(q);
         if(PullMode)pull.Start(time.ElapsedMilliseconds);
@@ -271,7 +271,7 @@
         Note("mvsOffered=1011");
     }
     void ReadMvs(int x,int y,int w,int h,byte[] raw,List<(int X,int Y,int W,int H)> dirty,ref long total,ref int area,bool lastRect){
-        Require(mvsArmed&&(decoderPipe!=null||nativePipe!=null),"mvs_unrequested");
+        Require(mvsArmed&&(tabFeed!=null||decoderPipe!=null||nativePipe!=null),"mvs_unrequested");
         int length=U32(Data(4));
         Require(length>=1&&length<=32*1024*1024&&(total+=length)<=raw.Length+1024*1024,"mvs_length");
         var body=new byte[length];
@@ -285,6 +285,7 @@
                 area+=w*h;
                 Require(area<=2*width*height,"mvs_area");
             }
+            if(tabFeed!=null){tabFeed.Mvs(x,y,w,h,body);return;}
             if(lastRect&&MeasureQueue)ObserveNextMessage();
             stages?.Move(Step.Mvs,ClockMs());
             long start=Stopwatch.GetTimestamp();
