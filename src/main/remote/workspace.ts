@@ -27,12 +27,14 @@ import type {
 } from "../../shared/remote";
 import type { ShareSnapshot, ShareTransferState } from "../../shared/share";
 import { errorMessage } from "../../shared/errors";
+import { requestCause } from "../../shared/remote-events";
 import type { ShellId } from "../../shared/terminal-config";
 import { sshPasteMessage } from "../../shared/paste";
 import { remoteHint } from "../../shared/remote";
 import { savePasteImage } from "../terminal-clipboard";
 import { ImagePastes } from "./images";
 import { Exchange, safeName } from "./exchange";
+import { DeviceUsageMonitor } from "./device-usage";
 import path from "node:path";
 export type Environment = {
   windows: Map<number, BrowserWindow>;
@@ -70,6 +72,7 @@ export function describe(env: Environment): RemoteWorkspace {
           children: [redact(node.children[0]), redact(node.children[1])],
         };
   return {
+    deviceUsage: true,
     progressiveHistory: true,
     imagePaste: true,
     layoutActions: true,
@@ -149,6 +152,7 @@ const historyRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel"), run: z.uuid() }),
 ]);
 export class Access {
+  readonly usage = new DeviceUsageMonitor();
   readonly owners = new Map<string, WorkspaceSession>();
   readonly images = new ImagePastes();
   reclaim(id: string) {
@@ -160,6 +164,7 @@ export class Access {
   }
 }
 export class WorkspaceSession {
+  private stopUsage?: () => void;
   private readonly sentNotes: string[] = [];
   private watches = new Map<string, Watch>();
   private unread = new Set<string>();
@@ -330,6 +335,8 @@ export class WorkspaceSession {
   }
   close() {
     this.alive = false;
+    this.stopUsage?.();
+    this.stopUsage = undefined;
     this.exchange.close();
     for (const id of this.watches.keys()) this.unwatch(id);
     for (const id of this.endpoints.keys()) this.env.filesClosed(id);
@@ -360,8 +367,20 @@ export class WorkspaceSession {
             : { hostMs: Math.round(performance.now() - start) }),
         });
     } catch (e) {
-      if (this.alive)
-        this.send({ kind: "reply", seq: msg.seq, error: errorMessage(e) });
+      if (this.alive) {
+        const cause =
+          e instanceof z.ZodError
+            ? "validation"
+            : e instanceof Error
+              ? requestCause.safeParse((e as NodeJS.ErrnoException).code).data
+              : undefined;
+        this.send({
+          kind: "reply",
+          seq: msg.seq,
+          error: errorMessage(e),
+          ...(cause && { cause }),
+        });
+      }
     } finally {
       this.pending--;
     }
@@ -573,6 +592,16 @@ export class WorkspaceSession {
     const invoke = env.invoke;
     const first = () => this.win(env.windows.keys().next().value!);
     switch (op) {
+      case "device-usage":
+        if (z.boolean().parse(i)) {
+          this.stopUsage ??= this.access.usage.subscribe((value) =>
+            this.send({ kind: "device-usage", value }),
+          );
+        } else {
+          this.stopUsage?.();
+          this.stopUsage = undefined;
+        }
+        return;
       case "probe":
         // A round trip through the workspace request handler. This does
         // not replace a watch, acquire control or touch a terminal.

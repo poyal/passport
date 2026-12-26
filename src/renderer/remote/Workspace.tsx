@@ -33,7 +33,11 @@ import {
   sshPasteMessage,
 } from "../../shared/paste";
 import { getTheme } from "../../shared/themes";
-import type { Appearance, Layout } from "../../shared/model";
+import {
+  appearanceFields,
+  type Appearance,
+  type Layout,
+} from "../../shared/model";
 import type { RemoteWorkspace } from "../../shared/remote";
 import { terminalReport } from "../../shared/remote";
 import type { Client } from "./client";
@@ -46,6 +50,7 @@ import {
   manualFontSize,
   watchAgentAlignment,
   type FitMode,
+  type FitReport,
 } from "./fit";
 import { viewerTerminal, watchHistory } from "./history";
 import { historyView, marginWheel } from "./history-view";
@@ -59,7 +64,7 @@ type Props = {
   busy: boolean;
   appearance: Appearance;
   fitMode: FitMode;
-  onFit?: (size: number) => void;
+  onFit?: (report?: FitReport) => void;
   changeAppearance: (update: Partial<Appearance>) => void;
 };
 export function Panels(props: Props) {
@@ -344,6 +349,7 @@ function Panel({
     )
       term.focus();
     let fit: (resizing?: boolean) => void = () => {};
+    let originalSize: number | undefined;
     updateAppearance.current = (settings, mode, report) => {
       const { theme, cursorBlink, cursorStyle, fontWeight } = settings;
       term.options = {
@@ -356,11 +362,15 @@ function Panel({
       const measure = fitViewer(el, settings, mode);
       fit = (resizing = false) => {
         if (!receivedScreen) return;
-        measure(term, range.hostHeight);
+        measure(term, range.hostHeight, originalSize);
         range.fit(resizing);
         hint?.refresh();
         if (mode !== "manual")
-          report?.(term.options.fontSize ?? settings.fontSize);
+          report?.({
+            tab: tab.id,
+            size: term.options.fontSize ?? settings.fontSize,
+            fallback: mode === "original" && originalSize === undefined,
+          });
       };
       fit();
     };
@@ -435,7 +445,10 @@ function Panel({
       }, 2 * pasteImageLimit);
     let queue = newQueue();
     const current = (token: string) =>
-      !disposed && lease === token && client.listeners.has(stream);
+      !disposed &&
+      !client.recovering &&
+      lease === token &&
+      client.listeners.has(stream);
     let hint: ReturnType<typeof bindViewerHint> | undefined;
     const sendInput = (
       data: string,
@@ -466,7 +479,16 @@ function Panel({
     const burst = new RemoteInput((data, binary) => {
       sendInput(data, binary, burst.startedAt);
     });
+    const pauseInput = () => {
+      burst.cancel();
+      queue.close();
+      queue = newQueue();
+      setUploading(false);
+      hint?.clear();
+    };
+    client.inputPauses.add(pauseInput);
     const input = (data: string, binary = false) => {
+      if (client.recovering) return;
       if (!data || !lease || disposed || (!binary && terminalReport(data)))
         return;
       hint?.clear();
@@ -476,6 +498,7 @@ function Panel({
     function paste(e: ClipboardEvent) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (client.recovering) return;
       if (!lease) return warn();
       if (!e.clipboardData) return;
       const token = lease;
@@ -484,9 +507,10 @@ function Panel({
       );
       const text = file ? "" : e.clipboardData.getData("text/plain");
       if (!file && !text) return;
+      const beforePaste = queue;
       const enqueue = async () => {
         if (composing) await commitMacComposition(term, true);
-        if (!current(token)) return;
+        if (!current(token) || beforePaste !== queue) return;
         burst.flush();
         const target = { ...args, lease: token };
         const bracketedPaste = term.modes.bracketedPasteMode;
@@ -733,6 +757,7 @@ function Panel({
       if (disposed || msg.id !== id) return;
       switch (msg.kind) {
         case "screen":
+          originalSize = appearanceFields.fontSize.safeParse(msg.fontSize).data;
           requestedTop = false;
           if (msg.readlineHints === true && !host && !hint)
             hint = bindViewerHint(term, el, () =>
@@ -768,6 +793,11 @@ function Panel({
           history?.frame(msg);
           break;
         case "size":
+          originalSize = appearanceFields.fontSize.safeParse(msg.fontSize).data;
+          if (msg.cols === term.cols && msg.rows === term.rows) {
+            fit();
+            break;
+          }
           hint?.clear();
           history?.resize();
           range.reset();
@@ -821,6 +851,7 @@ function Panel({
       // clears its listeners before React unmounts and must never replay.
       if (client.listeners.has(stream)) burst.flush();
       else burst.cancel();
+      client.inputPauses.delete(pauseInput);
       queue.close();
       clearTimeout(retry);
       if (frame !== undefined) cancelAnimationFrame(frame);
@@ -890,11 +921,9 @@ function Panel({
     host?.id,
   ]);
   useEffect(() => {
-    updateAppearance.current?.(
-      appearance,
-      fitMode,
-      active === id ? onFit : undefined,
-    );
+    const report = active === id ? onFit : undefined;
+    updateAppearance.current?.(appearance, fitMode, report);
+    return () => report?.();
   }, [
     appearance,
     fitMode,

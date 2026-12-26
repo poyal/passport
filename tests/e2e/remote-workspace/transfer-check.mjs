@@ -22,20 +22,23 @@ export async function interrupt(page) {
       throw Error("Expected a live WebRTC link");
     Object.defineProperty(pc, "connectionState", { value: "disconnected" });
     pc.dispatchEvent(new Event("connectionstatechange"));
-    if (pc.signalingState !== "closed") throw Error("Link remained open");
+    if (pc.signalingState === "closed")
+      throw Error("Transient loss closed the link");
   });
-  await expect(page.locator(".remote-empty h3")).toBeVisible();
+  await expect(page.locator(".remote-empty h3")).toBeVisible({
+    timeout: 17000,
+  });
 }
 export async function reconnect(page) {
   await expect(page.locator(".remote-body")).toBeVisible({ timeout: 20000 });
 }
-export async function largeFile(host, viewer, page) {
+export async function largeFile(host, viewer, page, pauseTransfer) {
   const folder = await host("filesDir");
   const receiver = await viewer.commands.filesDir();
   const name = "큰 파일 테스트.bin";
   const input = path.join(viewer.station.dir, name),
     output = path.join(receiver, name);
-  const data = randomBytes(64 * 1024 * 1024 + 1539);
+  const data = randomBytes((pauseTransfer ? 8 : 64) * 1024 * 1024 + 1539);
   const checksum = digest(data);
   await fs.writeFile(input, data);
   await viewer.station.app.evaluate(
@@ -87,6 +90,21 @@ export async function largeFile(host, viewer, page) {
   await enter();
   await send.click();
   await expect.poll(() => partial("host")).toBe(true);
+  if (pauseTransfer) {
+    await pauseTransfer("upload");
+    await check("host");
+    await page.getByText(name, { exact: true }).click();
+    await receive.click();
+    await expect.poll(() => partial("viewer")).toBe(true);
+    await pauseTransfer("download");
+    await check("viewer");
+    await check("host");
+    console.log(
+      "PASS exact SHA256 for both interrupted transfers",
+      data.length,
+    );
+    return;
+  }
   await button(page, "전송 취소").click();
   await clear("host");
   await expect(send).toBeEnabled();

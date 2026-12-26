@@ -143,9 +143,25 @@ async function layout(p) {
 }
 async function linkHeading(view, compact) {
   const status = view.locator(".orbit-status");
-  await expect(status).toHaveAttribute("data-tooltip", /직결.*↔.*KiB/);
-  const full = await status.getAttribute("data-tooltip");
-  await expect(status).toHaveAttribute("aria-label", full);
+  await expect(status).toHaveAttribute(
+    "data-tooltip",
+    /직결.*↔.*\d (?:[KMGTP]i)?B\b/,
+  );
+  const usage = status.locator(".orbit-device-usage");
+  await expect(usage).toHaveText(/^CPU \d{1,3}% · 메모리 \d{1,3}%$/, {
+    timeout: 10000,
+  });
+  if (compact) await expect(usage).toBeHidden();
+  else await expect(usage).toBeVisible();
+  await expect(status).toHaveAttribute(
+    "data-tooltip",
+    /원격 기기 CPU .*메모리/,
+  );
+  expect(
+    await status.evaluate(
+      (el) => el.getAttribute("aria-label") === el.dataset.tooltip,
+    ),
+  ).toBe(true);
   await expect
     .poll(() =>
       status.evaluate((el) => ({
@@ -216,6 +232,57 @@ async function fitModes(user, view, original, hostGrid, dragSample) {
   assert.deepEqual(await hostGrid(), original);
   console.log(
     "PASS auto fit on both axes, width, height and manual zoom without resizing the host",
+  );
+}
+async function backgroundTabFonts(view, host) {
+  const tabs = (page) => page.locator(".workspace-sidebar .workspace-select");
+  const pane = view.locator(".remote-pane.controlled");
+  await expect(pane).toHaveCount(1);
+  const id = await pane.getAttribute("data-pane");
+  const source = host.locator(`.terminal-pane[data-pane-id="${id}"]`);
+  const grid = () =>
+    source
+      .locator(".xterm-rows")
+      .evaluate((el) => [
+        el.childElementCount,
+        el.offsetWidth,
+        el.offsetHeight,
+      ]);
+  const rows = view.locator(".remote-screen .xterm-rows");
+  await expect(tabs(host).first()).toHaveAttribute("aria-current", "page");
+  await expect(source).toBeHidden();
+  const before = await grid();
+  assert(before[1] > 0 && before[2] > 0);
+  const fitted = await rows.evaluate((el) => getComputedStyle(el).fontSize);
+  await tabs(host).last().click();
+  await expect(source).toBeVisible();
+  assert.deepEqual(await grid(), before);
+  await expect(rows).toHaveCSS("font-size", fitted);
+
+  await button(view, "외형").click();
+  const mode = view.getByRole("combobox", { name: "화면 맞춤" });
+  await mode.selectOption("original");
+  const input = source.locator(".xterm-helper-textarea");
+  await input.press("ControlOrMeta+Minus");
+  await input.press("ControlOrMeta+Minus");
+  await expect(source.locator(".xterm-rows")).toHaveCSS("font-size", "12px");
+  for (const [index, size] of [
+    [1, 12],
+    [0, 14],
+    [1, 12],
+  ]) {
+    await tabs(view).nth(index).click();
+    await expect(rows).toHaveCSS("font-size", size + "px");
+    await expect(view.getByRole("slider", { name: "글자 크기" })).toHaveValue(
+      String(size),
+    );
+  }
+  await tabs(host).first().click();
+  await expect(rows).toHaveCSS("font-size", "12px");
+  await mode.selectOption("both");
+  await button(view, "도구 패널 닫기").click();
+  console.log(
+    "PASS background grid, live host zoom and independent Orbit tab fonts",
   );
 }
 async function expandedHistory(user, view, hostPage, key) {
@@ -737,6 +804,28 @@ async function paneStartup(host, user, id) {
       });
       await button(p, "검색 닫기").click();
     }
+    await button(view, "외형").click();
+    await view
+      .getByRole("combobox", { name: "화면 맞춤" })
+      .selectOption("original");
+    const changed = sessions.at(-1);
+    const input = page.locator(
+      `[data-pane-id="${changed.id}"] .xterm-helper-textarea`,
+    );
+    await input.press("ControlOrMeta+Minus");
+    const slider = view.getByRole("slider", { name: "글자 크기" });
+    for (const s of [changed, ...sessions]) {
+      const size = s === changed ? 13 : 14;
+      await pane(s).locator(".xterm-helper-textarea").focus();
+      await expect(pane(s).locator(".xterm-rows")).toHaveCSS(
+        "font-size",
+        size + "px",
+      );
+      await expect(slider).toHaveValue(String(size));
+    }
+    await input.press("ControlOrMeta+0");
+    await expect(slider).toHaveValue("14");
+    console.log("PASS independent original font sizes across", count, "panes");
     await user.commands.closeView();
     await expect.poll(() => host.commands.live()).toBe(0);
   }
@@ -883,6 +972,21 @@ async function main() {
       await expect(rows).toContainText(initial.identity);
     };
     await linkHeading(view, true);
+    await button(view, "입력 및 네트워크 진단").click();
+    const toggle = view.getByRole("checkbox", {
+      name: "원격 기기 CPU·메모리 표시",
+    });
+    await expect(toggle).toBeChecked();
+    await expect(view.locator(".orbit-usage-option span")).toContainText("CPU");
+    await toggle.uncheck();
+    await expect(view.locator(".orbit-device-usage")).toHaveCount(0);
+    await expect(view.locator(".orbit-status")).not.toHaveAttribute(
+      "data-tooltip",
+      /CPU/,
+    );
+    await toggle.check();
+    await view.keyboard.press("Escape");
+    await linkHeading(view, true);
     await history();
     await resize(user, view, 2120, 1360);
     await linkHeading(view, false);
@@ -973,10 +1077,11 @@ async function main() {
   await expect(toolbox).toBeVisible();
   const fitMode = toolbox.getByRole("combobox", { name: "화면 맞춤" });
   await expect(fitMode).toHaveValue("both");
-  await toolbox.getByLabel("글자 크기").press("End");
+  const fontSlider = toolbox.getByRole("slider", { name: "글자 크기" });
+  await fontSlider.press("End");
   await expect(fitMode).toHaveValue("manual");
-  await toolbox.getByLabel("글자 크기").press("ArrowLeft");
-  await expect(toolbox.getByLabel("글자 크기")).toHaveValue("35");
+  await fontSlider.press("ArrowLeft");
+  await expect(fontSlider).toHaveValue("35");
   await expect(view.locator(".remote-screen .xterm")).toHaveCSS("zoom", "1");
   await expect(view.locator(".remote-screen .xterm-rows")).toHaveCSS(
     "font-size",
@@ -1282,6 +1387,7 @@ async function main() {
   console.log(
     "PASS Orbit navigation, search, focus and disconnected-only recovery with intact live PTY and control",
   );
+  await hp.locator(".workspace-sidebar .workspace-select").first().click();
   await button(view, "새 로컬 터미널").click();
   await expect(sidebar.locator(".workspace-tab")).toHaveCount(2);
   await expect(sidebar.locator(".workspace-select").last()).toHaveAttribute(
@@ -1291,6 +1397,7 @@ async function main() {
   await expect(view.locator(".workspace-bar .pill")).toHaveText("1 / 1 연결", {
     timeout: 15000,
   });
+  await backgroundTabFonts(view, hp);
   await button(view, "현재 탭 연결 종료").click();
   await button(view.getByRole("dialog"), "확인").click();
   await expect(view.locator(".workspace-bar .pill")).toHaveText("0 / 1 연결");

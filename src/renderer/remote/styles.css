@@ -515,6 +515,16 @@
 .diagnostic-events li.included {
   color: var(--text);
 }
+.diagnostic-events li span:last-child {
+  overflow-wrap: anywhere;
+}
+.diagnostic-events li small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
 .diagnostic-events li.included span:nth-child(2) {
   color: var(--accent);
 }
@@ -556,7 +566,29 @@
   max-width: 60%;
   min-width: 0;
 }
+.orbit-usage-option,
+.orbit-usage-option label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.orbit-usage-option {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.orbit-device-usage,
+.orbit-usage-option span {
+  font-variant-numeric: tabular-nums;
+}
+.orbit-device-usage {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  color: var(--text);
+}
 @media (max-width: 1050px) {
+  .remote-heading .orbit-device-usage,
   .remote-heading .orbit-link-details {
     display: none;
   }

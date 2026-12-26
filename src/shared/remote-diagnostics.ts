@@ -65,12 +65,20 @@ export const diagnosticSamples = z
   );
 
 export type DiagnosticSample = z.infer<typeof diagnosticSamples>[number];
+const release = z.string().regex(/^\d{1,5}(?:\.\d{1,5}){1,3}$/);
+export const diagnosticEnvironment = z.strictObject({
+  arch: z.enum(["x64", "arm64"]),
+  os: release,
+  electron: release,
+  chrome: release,
+});
 export type DiagnosticReport = {
   format: 1;
   version: string;
   platform: "darwin" | "win32";
   samples: DiagnosticSample[];
   events?: DiagnosticEvent[];
+  environment?: z.infer<typeof diagnosticEnvironment>;
 };
 
 // An older guide rejects unknown counters. Never change the reviewed

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Send } from "lucide-react";
 import { Modal } from "../components";
 import type { Diagnostics } from "./diagnostics";
-import type { EventCode } from "../../shared/remote-events";
+import type { DiagnosticEvent, EventCode } from "../../shared/remote-events";
 import type {
   DiagnosticSample,
   DisconnectTrigger,
@@ -50,18 +50,114 @@ const eventLabel: Record<EventCode, string> = {
   linkClosed: "직결 종료",
 };
 
+function eventDescription({ code, detail, context }: DiagnosticEvent) {
+  let label = eventLabel[code];
+  if (detail && "kind" in detail) {
+    label += detail.kind === "exception" ? " · 예외" : " · 비동기 작업 실패";
+    label += " · " + detail.category;
+    if (detail.site)
+      label +=
+        " · 앱 코드 " + detail.site.line + "행 " + detail.site.column + "열";
+  } else if (detail && "operation" in detail) {
+    label += " · " + detail.operation;
+    if (detail.cause) label += " · " + detail.cause;
+  } else if (detail && "via" in detail) {
+    label +=
+      " · " +
+      { channel: "채널 닫힘", error: "채널 오류", connection: "연결 닫힘" }[
+        detail.via
+      ];
+  } else if (detail && "rtcError" in detail) {
+    label += " · " + detail.rtcError;
+    if (detail.sctpCause !== undefined) label += " · SCTP " + detail.sctpCause;
+  }
+  if (!context) return label;
+  const { link, pending, remoteUsage } = context;
+  const info = [
+    context.online ? "온라인" : "오프라인",
+    context.hidden ? "창 숨김" : "창 표시",
+  ];
+  if (pending !== undefined) info.push("요청 대기 " + pending + "건");
+  if (link) {
+    info.push(
+      "RTC " + link.rtc,
+      "ICE " + link.ice,
+      "채널 " + link.channel,
+      "SCTP " + link.sctp,
+      "마지막 수신 " + ms(link.receiveGapMs) + " 전",
+      "앱 대기 " + link.queuedKiB + " KiB",
+      "채널 대기 " + link.bufferedKiB + " KiB",
+    );
+    if (link.lagMs !== undefined) info.push("타이머 지연 " + ms(link.lagMs));
+    if (link.route) {
+      const r = link.route;
+      info.push(
+        r.protocol.toUpperCase() +
+          " " +
+          r.local +
+          " ↔ " +
+          r.remote +
+          " · 왕복 " +
+          ms(r.rttMs) +
+          " (" +
+          ms(r.ageMs) +
+          " 전)",
+      );
+    }
+    if (link.probe)
+      info.push(
+        "일반 / 비교 " +
+          ms(link.probe.orderedMs) +
+          " / " +
+          ms(link.probe.unorderedMs) +
+          " (" +
+          ms(link.probe.ageMs) +
+          " 전)",
+      );
+  }
+  if (remoteUsage)
+    info.push(
+      "원격 CPU " +
+        remoteUsage.cpu +
+        "% · 메모리 " +
+        remoteUsage.memory +
+        "% (" +
+        ms(remoteUsage.ageMs) +
+        " 전 수신)",
+    );
+  return (
+    <>
+      {label}
+      <small>{info.join(" · ")}</small>
+    </>
+  );
+}
+
 export function DiagnosticDialog({
   log,
+  device,
   close,
 }: {
   log: Diagnostics;
+  device?: {
+    enabled: boolean;
+    toggle: (enabled: boolean) => void;
+    status: string;
+  };
   close: () => void;
 }) {
   // Freeze the exact snapshot the user reviews. Reopening refreshes it.
   const [samples] = useState(() => log.snapshot());
-  const [events] = useState(() => log.events.snapshot());
+  const [snapshot] = useState(() => log.events.snapshot());
   const [local, setLocal] = useState(false);
   const [peer, setPeer] = useState(false);
+  const [usage, setUsage] = useState(false);
+  const usageCount = snapshot.filter((e) => e.context?.remoteUsage).length;
+  const events = snapshot.map((e) => {
+    if ((local && usage) || !e.context?.remoteUsage) return e;
+    const { remoteUsage, ...context } = e.context;
+    return { ...e, context };
+  });
   const localCount = events.filter((e) => e.source === "local").length;
   const peerCount = events.length - localCount;
   const selected = events.filter((e) => (e.source === "local" ? local : peer));
@@ -96,6 +192,7 @@ export function DiagnosticDialog({
       const result = await window.remotePassport.request({
         kind: send ? "diagnostics.send" : "diagnostics.save",
         samples,
+        ...(local && usage && { includeUsage: true }),
         ...(selected.length ? { events: selected } : {}),
       });
       if (send) {
@@ -103,6 +200,14 @@ export function DiagnosticDialog({
         if (selected.length && !result.events)
           setNotice(
             "안내 서버가 오류·연결 기록을 지원하지 않아 통계만 보냈습니다. 상세 기록은 파일로 저장하세요.",
+          );
+        else if (
+          !result.details &&
+          ((local && log.environment) ||
+            selected.some((e) => e.detail || e.context))
+        )
+          setNotice(
+            "안내 서버가 오류 상세 정보를 지원하지 않아 기본 기록만 보냈습니다. 당시 상태와 오류 코드는 파일로 저장하세요.",
           );
         else if (!result.detailed)
           setNotice(
@@ -128,6 +233,19 @@ export function DiagnosticDialog({
         if (!busy) close();
       }}
     >
+      {device && (
+        <div className="orbit-usage-option">
+          <label>
+            <input
+              type="checkbox"
+              checked={device.enabled}
+              onChange={(e) => device.toggle(e.target.checked)}
+            />
+            원격 기기 CPU·메모리 표시
+          </label>
+          {device.enabled && <span>{device.status || "측정 대기 중"}</span>}
+        </div>
+      )}
       <p>이 창을 열기 전 최근 10분 · 5초 구간별 최댓값</p>
       <dl>
         {[
@@ -272,10 +390,25 @@ export function DiagnosticDialog({
                   type="checkbox"
                   checked={local}
                   disabled={busy || !!receipt}
-                  onChange={(e) => setLocal(e.target.checked)}
+                  onChange={(e) => {
+                    setLocal(e.target.checked);
+                    setUsage(false);
+                  }}
                 />
                 <span>내 오류·연결 기록 포함</span>
                 <span aria-hidden="true">{localCount}건</span>
+              </label>
+            )}
+            {usageCount > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={usage}
+                  disabled={!local || busy || !!receipt}
+                  onChange={(e) => setUsage(e.target.checked)}
+                />
+                <span>내 기록에 당시 원격 CPU·메모리 포함</span>
+                <span aria-hidden="true">{usageCount}건</span>
               </label>
             )}
             {peerCount > 0 && (
@@ -291,6 +424,11 @@ export function DiagnosticDialog({
               </label>
             )}
           </div>
+          <p>
+            선택한 오류 기록에는 오류 코드, 앱 코드 위치, 작업 종류와 당시
+            창·통신 상태가 포함될 수 있습니다. 내 기록에는 OS와 앱 실행 환경도
+            포함됩니다. 오류 원문과 파일 경로는 제외합니다.
+          </p>
           <details className="diagnostic-stages">
             <summary>
               기록 미리 보기
@@ -305,7 +443,7 @@ export function DiagnosticDialog({
                 " 상대 기록은 수신 시각에 맞춘 근삿값이며 같은 기기의 다른 원격 창 기록도 포함될 수 있습니다."}
             </p>
             <ol tabIndex={0} aria-label="오류·연결 기록">
-              {events.map(({ code, agoMs, source }, i) => (
+              {events.map(({ agoMs, source }, i) => (
                 <li
                   key={i}
                   className={
@@ -317,10 +455,17 @@ export function DiagnosticDialog({
                     {source === "local" ? "내 기기" : "상대 기기"}
                     {(source === "local" ? local : peer) && " ✓"}
                   </span>
-                  <span>{eventLabel[code]}</span>
+                  <span>{eventDescription(events[i])}</span>
                 </li>
               ))}
             </ol>
+            {local && log.environment && (
+              <p>
+                내 실행 환경 · OS {log.environment.os} · {log.environment.arch}{" "}
+                · Electron {log.environment.electron} · Chromium{" "}
+                {log.environment.chrome}
+              </p>
+            )}
           </details>
         </section>
       )}

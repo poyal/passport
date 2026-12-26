@@ -150,6 +150,8 @@ async function viewer() {
     vi.unstubAllGlobals();
   });
   const target = new EventTarget();
+  vi.stubGlobal("document", { hidden: false });
+  vi.stubGlobal("navigator", { onLine: true });
   const request = vi
     .fn()
     .mockResolvedValueOnce({ sid: "test", name: "test", retired: [] })
@@ -157,6 +159,7 @@ async function viewer() {
   let endpoint: any;
   let notify!: (msg: {
     kind: string;
+    sid?: string;
     check?: boolean;
     value?: boolean;
   }) => void;
@@ -180,10 +183,18 @@ async function viewer() {
         public sid: string,
         public receive: any,
         public end: any,
+        _stats: unknown,
+        _stun: unknown,
+        _local: unknown,
+        _diagnostics: unknown,
+        public phase: (phase: string) => void,
       ) {
         endpoint = this;
       }
       start() {}
+      snapshot() {
+        return undefined;
+      }
       send = vi.fn();
       close(reason = "접속 종료") {
         this.end(reason);
@@ -204,6 +215,54 @@ async function viewer() {
     current: () => endpoint,
   };
 }
+
+it("blocks new actions without replay and waits for a fresh workspace reply after ICE recovery", async () => {
+  const { c, endpoint, request, notify } = await viewer();
+  const pause = vi.fn();
+  c.inputPauses.add(pause);
+  endpoint.receive({ kind: "workspace" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  endpoint.send.mockClear();
+  const pending = c.call("input", { data: "once" });
+  endpoint.phase("waiting");
+  endpoint.phase("restart");
+  notify({ kind: "viewer-redraw", check: true });
+  expect(pause).toHaveBeenCalledOnce();
+  for (const kind of [
+    "input",
+    "paste",
+    "take",
+    "image.end",
+    "layout",
+    "share.send",
+    "transfer.add",
+  ])
+    await expect(c.call(kind)).rejects.toThrow(/복구 중/);
+  expect(endpoint.send).toHaveBeenCalledTimes(1);
+  endpoint.phase("checking");
+  expect(endpoint.send).toHaveBeenLastCalledWith({ kind: "probe", seq: 3 });
+  endpoint.receive({ kind: "reply", seq: 2 });
+  await pending;
+  expect(c.recovering).toBe(true);
+  notify({ kind: "visible", value: false });
+  endpoint.receive({ kind: "reply", seq: 3 });
+  expect(c.recovering).toBe(false);
+  expect(endpoint.send).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledOnce();
+  c.close();
+});
+
+it("cancels a pending automatic retry on a late signed host stop for the lost connection", async () => {
+  const { c, endpoint, request, notify, target } = await viewer();
+  endpoint.receive({ kind: "workspace" });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  endpoint.close("통신 채널 오류 · 다시 연결 중");
+  notify({ kind: "host-stop", sid: "test" });
+  target.dispatchEvent(new Event("online"));
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(request).toHaveBeenCalledOnce();
+  c.close();
+});
 
 it("coalesces local wake signals and retries a missing frame only on the local window", () => {
   vi.useFakeTimers();
@@ -368,6 +427,68 @@ it("keeps device identity, connection state and visibility local to the viewer",
     "visible",
     "workspace",
   ]);
+  c.close();
+});
+
+it("snapshots failures without payloads and excludes stale or unsubscribed usage", async () => {
+  const { c, endpoint } = await viewer();
+  endpoint.receive({ kind: "workspace", value: { deviceUsage: true } });
+  endpoint.receive({ kind: "reply", seq: 1 });
+  let seq = 1;
+  const subscribe = async (enabled: boolean) => {
+    const pending = c.call("device-usage", enabled);
+    endpoint.receive({ kind: "reply", seq: ++seq });
+    await pending;
+    endpoint.receive({ kind: "device-usage", value: { cpu: 72, memory: 57 } });
+  };
+  await subscribe(true);
+  const failed = c.call("files.action", { path: "private" });
+  endpoint.receive({
+    kind: "reply",
+    seq: ++seq,
+    error: "private",
+    cause: "EACCES",
+  });
+  await expect(failed).rejects.toThrow();
+  const reviewed = c.diagnostics.events.snapshot();
+  expect(reviewed.at(-1)).toMatchObject({
+    code: "requestFailed",
+    detail: { operation: "files", cause: "EACCES" },
+    context: { pending: 1, remoteUsage: { cpu: 72, memory: 57, ageMs: 0 } },
+  });
+  expect(JSON.stringify(reviewed)).not.toContain("private");
+  vi.advanceTimersByTime(10000);
+  c.diagnostics.events.record("probeTimeout");
+  expect(
+    c.diagnostics.events.snapshot().at(-1)?.context?.remoteUsage,
+  ).toBeUndefined();
+  await subscribe(false);
+  c.diagnostics.events.record("slowReply");
+  expect(
+    c.diagnostics.events.snapshot().at(-1)?.context?.remoteUsage,
+  ).toBeUndefined();
+  c.close();
+});
+
+it("accepts only numeric host usage percentages on an established workspace", async () => {
+  const { c, endpoint, event } = await viewer();
+  const value = { cpu: 0, memory: 100 };
+  event.mockClear();
+  endpoint.receive({ kind: "device-usage", value });
+  expect(event).not.toHaveBeenCalled();
+  endpoint.receive({ kind: "workspace", value: { deviceUsage: true } });
+  event.mockClear();
+  for (const invalid of [
+    { cpu: 101, memory: 5 },
+    { cpu: 4, memory: -1 },
+    { cpu: "20", memory: 3 },
+    { ...value, name: "other" },
+  ])
+    endpoint.receive({ kind: "device-usage", value: invalid });
+  endpoint.receive({ kind: "device-usage", value, stream: "wrong" });
+  expect(event).not.toHaveBeenCalled();
+  endpoint.receive({ kind: "device-usage", value });
+  expect(event).toHaveBeenCalledWith({ kind: "device-usage", value });
   c.close();
 });
 

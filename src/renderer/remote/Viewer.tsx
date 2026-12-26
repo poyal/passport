@@ -14,6 +14,7 @@ import {
 import { panes } from "../../shared/layout";
 import {
   viewerName,
+  type DeviceUsage,
   type RemoteWorkspace,
   type RemoteMessage,
 } from "../../shared/remote";
@@ -21,7 +22,7 @@ import type { Activity, TransferJob } from "../../shared/model";
 import { Client } from "./client";
 import { DiagnosticDialog } from "./DiagnosticDialog";
 import { Panels } from "./Workspace";
-import { manualFontSize, type FitMode } from "./fit";
+import { manualFontSize, type FitMode, type FitReport } from "./fit";
 import { Files } from "./Files";
 import { Notes, type NoteDraft, type SentNote } from "./Tools";
 
@@ -47,11 +48,24 @@ const pages = [
   "files",
   "activity",
 ];
+function fitHint(mode: FitMode, fallback = false) {
+  if (mode === "manual") return "모든 패널에 같은 글자 크기를 적용합니다.";
+  if (mode === "original")
+    return fallback
+      ? "이 패널은 원본 글자 크기를 받지 못해 전체 맞춤을 사용합니다."
+      : "패널마다 원본 글자 크기를 따릅니다. 화면보다 크면 스크롤하세요. 글자 크기를 바꾸면 수동으로 전환됩니다.";
+  return mode === "both"
+    ? "기본 줄 간격과 자간을 패널 너비에 맞춰 조절합니다. 글자 크기를 바꾸면 수동으로 전환됩니다."
+    : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다.";
+}
+
 export function Viewer() {
   const [showAppearance, setShowAppearance] = useState(false);
   const [diagnose, setDiagnose] = useState(false);
   const [fitMode, setFitMode] = useState<FitMode>("both");
-  const [fittedSize, setFittedSize] = useState<number>();
+  const [fitReport, setFitReport] = useState<FitReport>();
+  const [showUsage, setShowUsage] = useState(true);
+  const [usage, setUsage] = useState<DeviceUsage>();
   const [appearance, setAppearance] = useState(() =>
     appearanceSchema.parse({}),
   );
@@ -102,6 +116,7 @@ export function Viewer() {
   const [unread, setUnread] = useState(new Set<string>());
   const [redraw, setRedraw] = useState<{ frame: number }>();
   const [checking, setChecking] = useState(false);
+  const [linkRecovery, setLinkRecovery] = useState("");
   const [localGuideLost, setLocalGuideLost] = useState(false);
   const [hostGuideLost, setHostGuideLost] = useState(false);
   const [slowRecovery, setSlowRecovery] = useState(false);
@@ -154,6 +169,17 @@ export function Viewer() {
           setVisible(true);
           setRedraw({ frame: msg.frame });
           break;
+        case "link-recovery":
+          setLinkRecovery(
+            !msg.phase
+              ? ""
+              : msg.phase === "restart"
+                ? "연결 경로 재설정 중 · 입력 일시 중지"
+                : msg.phase === "checking"
+                  ? "상대 응답 확인 중 · 입력 일시 중지"
+                  : "연결 복구 중 · 입력 일시 중지",
+          );
+          break;
         case "checking":
           setChecking(msg.value);
           break;
@@ -172,6 +198,7 @@ export function Viewer() {
           setHostGuideLost(msg.waiting === true);
           break;
         case "offline":
+          setLinkRecovery("");
           setLocalGuideLost(false);
           setHostGuideLost(false);
           setState(undefined);
@@ -182,6 +209,7 @@ export function Viewer() {
           setJobs([]);
           setDeviceTransfers(0);
           setStats(undefined);
+          setUsage(undefined);
           setStatus(msg.reason);
           break;
         case "battery":
@@ -191,6 +219,9 @@ export function Viewer() {
         case "workspace":
           setState(msg.value);
           setStatus("");
+          break;
+        case "device-usage":
+          setUsage(msg.value);
           break;
         case "stats":
           setStats({ summary: msg.summary, details: msg.details });
@@ -212,8 +243,22 @@ export function Viewer() {
       c.close();
     };
   }, []);
+  const supportsUsage = state?.deviceUsage === true;
+  const watchingUsage = supportsUsage && showUsage && visible;
+  useEffect(() => {
+    setUsage(undefined);
+    if (client && supportsUsage)
+      void client.call("device-usage", watchingUsage).catch(() => {});
+  }, [client, supportsUsage, watchingUsage]);
+  useEffect(() => {
+    if (!usage) return;
+    // Stop displaying a stale value if the host stops sampling.
+    const timeout = setTimeout(() => setUsage(undefined), 10000);
+    return () => clearTimeout(timeout);
+  }, [usage]);
   const tab = state?.tabs.find((t) => t.id === active),
     selected = tab?.window || windowId;
+  const fitted = fitReport?.tab === active ? fitReport : undefined;
   useEffect(() => {
     if (tab)
       void window.remotePassport
@@ -277,12 +322,18 @@ export function Viewer() {
     recoveryStatus =
       (localGuideLost ? "내 PC" : "상대 PC") +
       " 안내 서버 재연결 중 · 5분 경과 시 직결 종료";
+  if (linkRecovery) recoveryStatus = linkRecovery;
   const summary = state
     ? recoveryStatus || (stats?.summary ? "직결 · " + stats.summary : "직결")
     : status || "연결 준비 중";
   const details =
     state && !recoveryStatus && stats ? " · " + stats.details : "";
-  const linkStatus = summary + details;
+  const deviceStatus =
+    watchingUsage && usage && !recoveryStatus
+      ? `CPU ${usage.cpu}% · 메모리 ${usage.memory}%`
+      : "";
+  const linkStatus =
+    summary + details + (deviceStatus ? " · 원격 기기 " + deviceStatus : "");
   useEffect(() => {
     if (!state || !client) return;
     const mac = navigator.platform.startsWith("Mac");
@@ -341,6 +392,9 @@ export function Viewer() {
             >
               {summary}
               {details && <span className="orbit-link-details">{details}</span>}
+              {deviceStatus && (
+                <span className="orbit-device-usage">{deviceStatus}</span>
+              )}
             </span>
             <IconButton
               label="입력 및 네트워크 진단"
@@ -437,7 +491,7 @@ export function Viewer() {
             <button
               className="primary"
               disabled={!client || !status || status === "직결 시도 중"}
-              onClick={() => client?.connect()}
+              onClick={() => client?.connect(true)}
             >
               다시 연결
             </button>
@@ -542,7 +596,7 @@ export function Viewer() {
                       <Panels
                         appearance={appearance}
                         fitMode={fitMode}
-                        onFit={showAppearance ? setFittedSize : undefined}
+                        onFit={showAppearance ? setFitReport : undefined}
                         changeAppearance={changeAppearance}
                         client={client}
                         tab={tab}
@@ -580,7 +634,7 @@ export function Viewer() {
                                   if (mode === "manual")
                                     changeAppearance({
                                       fontSize: manualFontSize(
-                                        fittedSize ?? appearance.fontSize,
+                                        fitted?.size ?? appearance.fontSize,
                                       ),
                                     });
                                   else setFitMode(mode);
@@ -589,20 +643,18 @@ export function Viewer() {
                                 <option value="both">전체 맞춤</option>
                                 <option value="width">가로 맞춤</option>
                                 <option value="height">세로 맞춤</option>
+                                <option value="original">원본 글자 크기</option>
                                 <option value="manual">수동</option>
                               </select>
                             </label>
                             <p className="hint">
-                              {fitMode === "manual"
-                                ? "모든 패널에 같은 글자 크기를 적용합니다."
-                                : fitMode === "both"
-                                  ? "기본 줄 간격과 자간을 패널 너비에 맞춰 조절합니다. 글자 크기를 바꾸면 수동으로 전환됩니다."
-                                  : "패널마다 자동으로 맞춥니다. 글자 크기를 바꾸면 수동으로 전환됩니다."}
+                              {fitHint(fitMode, fitted?.fallback)}
                             </p>
                             <TerminalDisplayFields
+                              fontSizePending={fitMode !== "manual" && !fitted}
                               appearance={
-                                fitMode !== "manual" && fittedSize !== undefined
-                                  ? { ...appearance, fontSize: fittedSize }
+                                fitMode !== "manual" && fitted
+                                  ? { ...appearance, fontSize: fitted.size }
                                   : appearance
                               }
                               change={changeAppearance}
@@ -693,6 +745,15 @@ export function Viewer() {
       {diagnose && client && (
         <DiagnosticDialog
           log={client.diagnostics}
+          device={
+            supportsUsage
+              ? {
+                  enabled: showUsage,
+                  toggle: setShowUsage,
+                  status: deviceStatus,
+                }
+              : undefined
+          }
           close={() => setDiagnose(false)}
         />
       )}

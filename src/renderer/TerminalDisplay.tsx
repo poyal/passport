@@ -6,14 +6,20 @@ type Props = {
   appearance: Appearance;
   change: (value: Partial<Appearance>) => void;
 };
-export function TerminalDisplayFields({ appearance, change }: Props) {
+export function TerminalDisplayFields({
+  appearance,
+  change,
+  fontSizePending,
+}: Props & { fontSizePending?: boolean }) {
   return (
     <>
       {" "}
       <label>
-        글자 크기 <span>{appearance.fontSize}px</span>
+        글자 크기{" "}
+        <span>{fontSizePending ? "—" : `${appearance.fontSize}px`}</span>
         <input
           aria-label="글자 크기"
+          aria-valuetext={fontSizePending ? "측정 대기 중" : undefined}
           type="range"
           min="8"
           max="36"

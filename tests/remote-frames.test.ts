@@ -11,8 +11,13 @@ import {
 } from "../src/renderer/remote/frames";
 import { RemoteInput, needsControl } from "../src/renderer/remote/input";
 import { remoteScreen } from "../src/renderer/remote/screen";
-import { Diagnostics } from "../src/renderer/remote/diagnostics";
+import { Diagnostics, trafficLabel } from "../src/renderer/remote/diagnostics";
 import { diagnosticEvents, EventTimeline } from "../src/shared/remote-events";
+import {
+  appFailure,
+  channelFailure,
+  requestFailure,
+} from "../src/renderer/remote/error-details";
 import {
   compatibleReport,
   diagnosticSamples,
@@ -22,6 +27,20 @@ import {
   TransportProbes,
   probeLabel,
 } from "../src/renderer/remote/transport-probes";
+
+it.each([
+  [0, "0 B"],
+  [1023, "1023 B"],
+  [1024, "1 KiB"],
+  [1536, "1.5 KiB"],
+  [1024 ** 2 - 1, "1 MiB"],
+  [40087 * 1024, "39.1 MiB"],
+  [1024 ** 3, "1 GiB"],
+  [2.5 * 1024 ** 4, "2.5 TiB"],
+  [Number.NaN, "—"],
+] as const)("formats %d cumulative link bytes as %s", (bytes, label) => {
+  expect(trafficLabel(bytes)).toBe(label);
+});
 
 it("pairs host stages only with the slowest reply and downgrades a copy for old guides", () => {
   vi.useFakeTimers();
@@ -157,11 +176,90 @@ it("rebases only validated host events and preserves local evidence in a full ti
   }
 });
 
+it("keeps only recognized causes and never retains a thrown object", () => {
+  const reason = new TypeError(
+    "Cannot read properties of undefined (reading 'private')",
+  );
+  reason.stack = "TypeError\n    at private (file:///private:17:42)";
+  const fail = (reason: unknown) =>
+    appFailure({ type: "unhandledrejection", reason } as PromiseRejectionEvent);
+  expect(fail(reason)).toEqual({
+    kind: "rejection",
+    category: "ReadUndefined",
+  });
+  expect(fail("private")).toEqual({ kind: "rejection", category: "Unknown" });
+  expect(
+    fail(Object.assign(Error("private"), { name: "private" })).category,
+  ).toBe("Unknown");
+  expect(
+    fail(
+      new Proxy(Error(), {
+        get() {
+          throw Error("private");
+        },
+      }),
+    ).category,
+  ).toBe("Unknown");
+  expect(requestFailure("files.list", "private")).toEqual({
+    operation: "files",
+  });
+  expect(requestFailure("private")).toEqual({ operation: "other" });
+  expect(
+    channelFailure({
+      error: {
+        errorDetail: "sctp-failure",
+        sctpCauseCode: 12,
+        message: "private",
+      },
+    } as unknown as Event),
+  ).toEqual({ rtcError: "sctp-failure", sctpCause: 12 });
+  expect(
+    channelFailure({
+      error: { errorDetail: "private", sctpCauseCode: 65536 },
+    } as unknown as Event),
+  ).toEqual({ rtcError: "unknown" });
+});
+
+it("keeps distinct incident evidence and rejects extra or mismatched fields from a peer", () => {
+  const log = new EventTimeline();
+  const detail = {
+    kind: "rejection",
+    category: "Error",
+    site: { line: 2, column: 34 },
+  } as const;
+  const context = { online: true, hidden: false };
+  log.record("appError", detail, context);
+  log.record("appError", detail, context);
+  log.record("appError", { ...detail, kind: "exception" }, context);
+  expect(log.snapshot()).toHaveLength(2);
+  const row = log.snapshot()[0];
+  for (const invalid of [
+    { ...row, detail: { ...detail, stack: "private" } },
+    { ...row, detail: { ...detail, site: { line: 1, column: -1 } } },
+    { ...row, context: { ...context, ip: "private" } },
+    {
+      ...row,
+      context: { ...context, remoteUsage: { cpu: 1, memory: 2, ageMs: 500 } },
+    },
+    { ...row, code: "online" },
+    { ...row, detail: { operation: "files" } },
+  ])
+    expect(log.acceptPeer([invalid])).toBe(false);
+  expect(log.acceptPeer([row])).toBe(true);
+  expect(log.snapshot().find((e) => e.source === "peer")).toMatchObject({
+    detail,
+    context,
+  });
+  log.clear();
+});
+
 it("captures the WebRTC state before teardown and emits no duplicate close signal", async () => {
   const request = vi.fn().mockResolvedValue(undefined);
   class Peer {
     static latest: Peer;
     connectionState = "connected";
+    iceConnectionState = "completed";
+    sctp?: object;
     onconnectionstatechange?: () => void;
     constructor() {
       Peer.latest = this;
@@ -171,6 +269,8 @@ it("captures the WebRTC state before teardown and emits no duplicate close signa
     }
   }
   vi.stubGlobal("window", { remotePassport: { request } });
+  vi.stubGlobal("navigator", { onLine: true });
+  vi.stubGlobal("document", { hidden: false });
   vi.stubGlobal("RTCPeerConnection", Peer);
   vi.useFakeTimers();
   try {
@@ -189,12 +289,71 @@ it("captures the WebRTC state before teardown and emits no duplicate close signa
       expect(ended).toHaveBeenCalledWith(expect.any(String), trigger, 65);
       expect(Peer.latest.connectionState).toBe("closed");
     }
+    const context = (rtc: string) => ({
+      online: true,
+      hidden: false,
+      link: {
+        rtc,
+        ice: "completed",
+        channel: "none",
+        sctp: "none",
+        receiveGapMs: 65,
+        queuedKiB: 0,
+        bufferedKiB: 0,
+      },
+    });
     expect(request.mock.calls.map(([message]) => message)).toEqual([
-      { kind: "link-event", sid: "fixture", code: "rtcDisconnects" },
+      {
+        kind: "link-event",
+        sid: "fixture",
+        code: "rtcDisconnects",
+        context: context("disconnected"),
+      },
       { kind: "closed", sid: "fixture" },
-      { kind: "link-event", sid: "fixture", code: "rtcFailures" },
+      {
+        kind: "link-event",
+        sid: "fixture",
+        code: "rtcFailures",
+        context: context("failed"),
+      },
       { kind: "closed", sid: "fixture" },
     ]);
+    const fresh = new Link("fixture", vi.fn(), vi.fn());
+    Peer.latest.sctp = {
+      state: "connected",
+      transport: {
+        iceTransport: {
+          getSelectedCandidatePair: () => ({
+            local: { type: "host", protocol: "udp", address: "private" },
+            remote: { type: "prflx", address: "private" },
+          }),
+        },
+      },
+    };
+    expect(fresh.snapshot()?.route).toEqual({
+      local: "host",
+      remote: "prflx",
+      protocol: "udp",
+      ageMs: 0,
+    });
+    Peer.latest.sctp = {
+      state: "closed",
+      transport: {
+        iceTransport: {
+          getSelectedCandidatePair() {
+            throw Error("closed");
+          },
+        },
+      },
+    };
+    expect(fresh.snapshot()?.route).toBeUndefined();
+    Peer.latest.connectionState = "closed";
+    Peer.latest.onconnectionstatechange!();
+    expect(request.mock.calls.at(-2)?.[0]).toMatchObject({
+      code: "channelCloses",
+      detail: { via: "connection" },
+      context: { link: { rtc: "closed", sctp: "closed" } },
+    });
   } finally {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -295,6 +454,11 @@ it("compares echoes by sequence, ignores duplicates and stops measuring on close
     vi.advanceTimersByTime(91);
     probes.orderedEcho(1);
     echo(2);
+    expect(probes.snapshot()).toEqual({
+      orderedMs: 19,
+      unorderedMs: 110,
+      ageMs: 0,
+    });
     expect(log.snapshot()[0]).toMatchObject({
       probes: 2,
       orderedMs: 610,
@@ -314,6 +478,8 @@ it("compares echoes by sequence, ignores duplicates and stops measuring on close
     vi.advanceTimersByTime(1000);
     expect(log.snapshot()).toEqual(before);
     expect(channel.close).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(10000);
+    expect(probes.snapshot()).toBeUndefined();
   } finally {
     vi.unstubAllGlobals();
     vi.useRealTimers();

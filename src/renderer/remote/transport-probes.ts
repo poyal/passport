@@ -19,6 +19,7 @@ export class TransportProbes {
   private pending = new Map<number, Pair>();
   private lag = 0;
   private lagAt = 0;
+  private lastPair?: { orderedMs: number; unorderedMs: number; at: number };
 
   constructor(
     private log: Diagnostics | undefined,
@@ -63,6 +64,12 @@ export class TransportProbes {
 
   input() {
     this.activeUntil = performance.now() + expiry;
+  }
+  snapshot() {
+    if (!this.lastPair) return;
+    const { orderedMs, unorderedMs, at } = this.lastPair;
+    const ageMs = Math.round(performance.now() - at);
+    if (ageMs >= 0 && ageMs < 10000) return { orderedMs, unorderedMs, ageMs };
   }
   delay() {
     const now = performance.now();
@@ -134,11 +141,18 @@ export class TransportProbes {
     pair[stream] = elapsed;
     this.log!.peak(stream === "ordered" ? "orderedMs" : "unorderedMs", elapsed);
     if (pair.ordered !== undefined && pair.unordered !== undefined) {
+      this.lastPair = {
+        orderedMs: Math.round(pair.ordered),
+        unorderedMs: Math.round(pair.unordered),
+        at: performance.now(),
+      };
       this.log!.peak("probeGapMs", Math.max(0, pair.ordered - pair.unordered));
       this.pending.delete(id);
     }
   }
   close() {
+    // The probe channel can close just before the main channel. Keep its
+    // last complete measurement available until snapshot() ages it out.
     clearInterval(this.timer);
     this.pending.clear();
     const dc = this.channel;
