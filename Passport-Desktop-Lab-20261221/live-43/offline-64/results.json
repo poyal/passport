@@ -1,0 +1,142 @@
+{
+  "vectors": {
+    "frames": 751,
+    "states": 60,
+    "cacheWrites": 70656,
+    "invalid": 12
+  },
+  "verified": 252,
+  "groups": [
+    {
+      "kind": "mixed",
+      "w": 1280,
+      "h": 720,
+      "runs": 24,
+      "js": {
+        "p50": 17.619,
+        "p95": 20.582,
+        "coreMs": 11.602,
+        "pixelMs": 1.763
+      },
+      "full": {
+        "p50": 9.7335,
+        "p95": 10.518,
+        "coreMs": 4.5885,
+        "pixelMs": 2.994
+      },
+      "half": {
+        "p50": 6.1255,
+        "p95": 6.696,
+        "coreMs": 4.63,
+        "pixelMs": 0.8545
+      },
+      "savedPct": 65.2,
+      "wins": 24
+    },
+    {
+      "kind": "partials",
+      "w": 1280,
+      "h": 720,
+      "runs": 24,
+      "js": {
+        "p50": 5.965,
+        "p95": 10.902,
+        "coreMs": 4.523,
+        "pixelMs": 0.18
+      },
+      "full": {
+        "p50": 4.2425,
+        "p95": 5.06,
+        "coreMs": 1.0025,
+        "pixelMs": 1.3705
+      },
+      "half": {
+        "p50": 2.328,
+        "p95": 3.063,
+        "coreMs": 1.0075,
+        "pixelMs": 0.794
+      },
+      "savedPct": 61,
+      "wins": 24,
+      "base": {
+        "js": {
+          "p50": 4.3675,
+          "p95": 4.698,
+          "coreMs": 2.982,
+          "pixelMs": 0.17
+        },
+        "full": {
+          "p50": 3.8225,
+          "p95": 4.017,
+          "coreMs": 0.5085,
+          "pixelMs": 1.3795
+        },
+        "half": {
+          "p50": 1.8615,
+          "p95": 1.965,
+          "coreMs": 0.5215,
+          "pixelMs": 0.794
+        },
+        "savedPct": 57.4,
+        "wins": 12
+      },
+      "partial": {
+        "js": {
+          "p50": 8.362,
+          "p95": 13.35,
+          "coreMs": 6.113,
+          "pixelMs": 0.1945
+        },
+        "full": {
+          "p50": 4.778,
+          "p95": 5.257,
+          "coreMs": 1.5065,
+          "pixelMs": 1.3485
+        },
+        "half": {
+          "p50": 2.8475,
+          "p95": 3.183,
+          "coreMs": 1.509,
+          "pixelMs": 0.7915
+        },
+        "savedPct": 65.9,
+        "wins": 12
+      }
+    },
+    {
+      "kind": "mixed",
+      "w": 5120,
+      "h": 2880,
+      "runs": 18,
+      "js": {
+        "p50": 203.003,
+        "p95": 224.82,
+        "coreMs": 170.077,
+        "pixelMs": 4.128
+      },
+      "full": {
+        "p50": 130.7475,
+        "p95": 137.285,
+        "coreMs": 74.4535,
+        "pixelMs": 24.297
+      },
+      "half": {
+        "p50": 96.018,
+        "p95": 107.713,
+        "coreMs": 75.2985,
+        "pixelMs": 12.9955
+      },
+      "savedPct": 52.7,
+      "wins": 18
+    }
+  ],
+  "soak": {
+    "elapsedMs": 300004,
+    "frames": 120942,
+    "cacheChecks": 30235,
+    "peakBytes": 11804672,
+    "growthBytes": 69632,
+    "handleDelta": 0,
+    "isolatedFailures": 3
+  }
+}

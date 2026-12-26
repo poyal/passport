@@ -1,0 +1,121 @@
+#pragma once
+#include "../MvsPixels.hpp"
+#include <span>
+#include <stdexcept>
+
+namespace mvs {
+inline void require(bool ok,const char* reason){
+    if(!ok)throw std::runtime_error(reason);
+}
+using Bytes=std::span<const byte>;
+class Bits {
+    Bytes remaining;
+    std::uint32_t acc=0;
+    int n=0;
+public:
+    explicit Bits(Bytes input):remaining(input){}
+    int get(int width=1){
+        require(width>=1&&width<=24,"bit width");
+        while(n<width){
+            require(!remaining.empty(),"truncated bits");
+            acc=(acc<<8)|remaining.front();
+            remaining=remaining.subspan(1);
+            n+=8;
+        }
+        n-=width;
+        return int((acc>>n)&((1u<<width)-1));
+    }
+    int unary(){
+        int length=0;
+        while(get())require(++length<=4096,"rice prefix");
+        return length;
+    }
+    int dc(){
+        const int k=unary();
+        if(k==0&&!get())return 0;
+        const int v=k==0?1:k<3?(1<<k)+get(k):8*k-16+get(3);
+        return get()?-v:v;
+    }
+    int ac(bool nearDC){
+        const int k=unary();
+        int v;
+        if(nearDC)v=k<4?2+4*k+get(2):8*k-14+get(3);
+        else v=k<2?(2<<k)+get(k+1):8*k-8+get(3);
+        return get()?-v:v;
+    }
+    int run(){
+        if(!get())return 1;
+        int small=get(4);
+        if(small<15)return 2+small;
+        int result=17;
+        for(int shift=0;shift<=14;shift+=7){
+            int b=get(8);
+            result+=(shift==14?b:(b&127))<<shift;
+            if(b<128)break;
+        }
+        return result;
+    }
+    void luma(Tile& out,int threshold){
+        int pos=1;
+        while(pos<64){
+            const bool nearDC=pos<=5;
+            const int scale=threshold<15?(pos<threshold?8:16):(nearDC||pos<threshold?2:8);
+            if(get()){
+                out[pos++]=std::int16_t(scale*ac(nearDC));
+                continue;
+            }
+            const int code=get(2);
+            if(code!=1){
+                out[pos++]=std::int16_t(code==0?0:code==2?scale:-scale);
+                continue;
+            }
+            if(!get())break;
+            const int length=get(2);
+            pos+=length+3;
+            if(length==3){
+                int more;
+                do{more=get(3);pos+=more;}while(more==7&&pos<64);
+            }
+        }
+    }
+    // ITU-T T.81, table K.5. The long codes enumerate the remaining
+    // run/size combinations in ascending order after the explicit prefix.
+    int symbol(){
+        static constexpr auto table=[]{
+            constexpr byte prefix[]={
+                1,2,3,0,4,0x11,5,0x12,0x21,0x31,0x41,6,0x13,0x51,0x61,
+                7,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,8,0x23,0x42,0xb1,
+                0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82};
+            std::array<byte,162> values{};
+            bool used[256]{};
+            int at=0;
+            for(byte v:prefix){values[at++]=v;used[v]=true;}
+            for(int v=1;v<256;v++)if(!used[v]&&(v&15)>0&&(v&15)<=10)values[at++]=byte(v);
+            return values;
+        }();
+        constexpr int counts[]={0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125};
+        int index=0,code=0;
+        for(int size:counts){
+            code=code*2+get();
+            if(code<size)return table[index+code];
+            code-=size;index+=size;
+        }
+        throw std::runtime_error("invalid AC code");
+    }
+    void chroma(std::int16_t* channel,int limit){
+        int pos=1;
+        while(pos<=limit){
+            const int s=symbol(),bits=s&15;
+            if(!bits){
+                if(s==240){pos+=16;continue;}
+                break;
+            }
+            pos+=s>>4;
+            int v=get(bits);
+            if(v<(1<<(bits-1)))v-=(1<<bits)-1;
+            channel[std::min(pos,63)]=std::int16_t(v);
+            pos++;
+        }
+    }
+};
+} // namespace mvs

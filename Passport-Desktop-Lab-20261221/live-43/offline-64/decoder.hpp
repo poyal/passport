@@ -1,0 +1,296 @@
+#pragma once
+#include "stream.hpp"
+#include <vector>
+
+namespace mvs {
+struct Rect{
+    int x=0,y=0,w=0,h=0;
+    bool operator==(const Rect&)const=default;
+    void include(Rect r){
+        if(!w){*this=r;return;}
+        int right=std::max(x+w,r.x+r.w),bottom=std::max(y+h,r.y+r.h);
+        x=std::min(x,r.x);y=std::min(y,r.y);w=right-x;h=bottom-y;
+    }
+};
+struct Ref{
+    std::array<std::int8_t,64> y{};
+    std::uint32_t generation=0;
+    int source=-1;
+    std::int16_t sx=0,sy=0;
+    std::int8_t cb=0,cr=0;
+    byte threshold=0,valid=0;
+};
+using Color=std::array<byte,4>;
+using Entry=std::array<std::int8_t,99>;
+class Decoder {
+    static constexpr int slots=65000;
+    Kernel kernel;
+    const int width,height,stride;
+    std::vector<byte> fb;
+    std::vector<Ref> refs;
+    std::vector<Entry> cache;
+    int latest=0,cursor=0;
+    std::uint32_t generation=0;
+    std::uint64_t inserted=0;
+    bool failed=false;
+    static Color color(Bits& bits){
+        Color c{};
+        int y=bits.get(8),b=bits.get(6)*4,r=bits.get(6)*4;
+        Kernel::rgb(c.data(),y,b,r);
+        return c;
+    }
+    static void bitmap(Bits& bits,Pixels& pixels,Color a,Color b){
+        int mask=bits.get(8);
+        for(int j=0;j<8;j++){
+            int line=(mask&(128>>j))?255:bits.get(8);
+            for(int i=0;i<8;i++)
+                std::memcpy(&pixels[32*j+4*i],((line&(128>>i))?a:b).data(),4);
+        }
+    }
+    void put(Rect t,const Pixels& pixels){
+        for(int i=0;i<t.h;i++)
+            std::memcpy(&fb[4*((t.y+i)*width+t.x)],&pixels[32*i],4*t.w);
+    }
+    void copy(Rect t,int x,int y){
+        if(x<0||y<0||x>=width||y>=height)return;
+        int bytes=4*std::min(t.w,width-x);
+        for(int j=0;j<t.h&&y+j<height;j++)
+            std::memmove(&fb[4*((t.y+j)*width+t.x)],&fb[4*((y+j)*width+x)],bytes);
+    }
+    Rect tile(Rect area,int index)const{
+        int cols=(area.w+7)/8,dx=8*(index%cols),dy=8*(index/cols);
+        return {area.x+dx,area.y+dy,std::min(8,area.w-dx),std::min(8,area.h-dy)};
+    }
+    int index(Rect r)const{return r.y/8*stride+r.x/8;}
+    void load(int slot,Pixels& p){
+        require(slot>=1&&slot<slots&&std::uint64_t(slot)<=inserted,"empty cache");
+        cursor=slot;
+        const auto& e=cache[slot];
+        Tile c{};
+        std::copy_n(e.begin(),64,c.begin());
+        std::copy_n(e.begin()+64,15,c.begin()+128);
+        std::copy_n(e.begin()+79,20,c.begin()+64);
+        kernel.render(c,p);
+    }
+    void store(const Tile& c){
+        if(++latest==slots)latest=1;
+        ++inserted;
+        auto& e=cache[latest];
+        for(int i=0;i<64;i++)e[i]=std::int8_t(c[i]);
+        for(int i=0;i<15;i++)e[64+i]=std::int8_t(c[128+i]);
+        for(int i=0;i<20;i++)e[79+i]=std::int8_t(c[64+i]);
+    }
+    void full(Rect area,Bytes payload){
+        require(payload.size()>=8,"short full update");
+        auto offset=std::size_t(payload[3])*65536+payload[4]*256+payload[5];
+        require(offset>6&&offset<payload.size(),"body offset");
+        Bits tags(payload.subspan(6,offset-6)),bits(payload.subspan(offset));
+        tags.get();
+        Color solid{0,0,0,255},a{255,255,255,255},b{181,213,254,255};
+        Tile prediction{};
+        Pixels pixels{},previousDct{};
+        Rect previous=area;
+        int prevRef=-1;
+        require(++generation!=0,"generation exhausted");
+        const int count=((area.w+7)/8)*((area.h+7)/8);
+        for(int i=0;i<count;){
+            const int type=tags.get(3);
+            int run=tags.run();
+            require(run<=count-i,"tile count");
+            while(run--){
+                Rect t=tile(area,i++);
+                const int at=index(t);
+                Ref& ref=refs[at];
+                ref.generation=generation;ref.source=-1;
+                bool write=true;
+                switch(type){
+                    case 0:pixels.fill(255);break;
+                    case 1:case 2:{
+                        bool above=type==2;
+                        ref.source=at-(above?stride:1);
+                        ref.sx=std::int16_t(above?t.x:previous.x);
+                        ref.sy=std::int16_t(above?t.y-8:previous.y);
+                        copy(t,ref.sx,ref.sy);
+                        write=false;break;
+                    }
+                    case 3:bitmap(bits,pixels,{255,255,255,255},{0,0,0,255});break;
+                    case 4:{
+                        bool pair=bits.get()!=0,reuse=bits.get()!=0;
+                        if(pair){
+                            if(!reuse){a=color(bits);b=color(bits);}
+                            bitmap(bits,pixels,a,b);
+                        }else{
+                            if(!reuse)solid=color(bits);
+                            for(int j=0;j<256;j+=4)std::memcpy(&pixels[j],solid.data(),4);
+                        }
+                        break;
+                    }
+                    case 5:{
+                        if(bits.get()){
+                            require(prevRef>=0,"missing DCT reference");
+                            ref=refs[prevRef];
+                            pixels=previousDct;
+                        }else{
+                            const bool keep=bits.get()!=0;
+                            ref.threshold=payload[bits.get()?2:1];
+                            Tile c{};
+                            for(int k:{64,128})
+                                c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-bits.dc())*2);
+                            c[0]=std::int16_t(prediction[0]-bits.dc());
+                            bits.luma(c,ref.threshold);
+                            for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
+                            ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
+                            prediction=c;
+                            kernel.render(c,pixels);
+                            previousDct=pixels;
+                        }
+                        prevRef=at;break;
+                    }
+                    case 6:load(bits.get(16),pixels);break;
+                    case 7:load(cursor+1,pixels);break;
+                }
+                if(write)put(t,pixels);
+                previous=t;
+            }
+        }
+        require(tags.get(8)==109&&bits.get(8)==109,"full marker");
+    }
+    static int step(Bits& b,int base){
+        if(base)return base+(base>0?1:-1)*b.get();
+        if(!b.get())return 0;
+        return b.get()?-1:1;
+    }
+    void refine(const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
+        require(ref.valid!=0,"missing baseline");
+        Tile c{};
+        c[0]=ref.y[0];
+        const int last=bits.get(6);
+        const int threshold=ref.threshold;
+        int prev=1;
+        for(int i=threshold==0?0:1;i<=last;i++){
+            const int base=prev<64?ref.y[prev]:0;
+            ++prev;
+            int v;
+            if(i<threshold&&threshold>=15)v=step(bits,base);
+            else if(!base)v=bits.dc();
+            else{
+                const int n=threshold<15?(i<threshold?3:4):3;
+                v=base+(base>0?1:-1)*bits.get(n);
+            }
+            c[i]=std::int8_t(v);
+        }
+        c[128]=std::int8_t(step(bits,ref.cr));
+        bits.chroma(&c[128],crCount);
+        c[64]=std::int8_t(step(bits,ref.cb));
+        bits.chroma(&c[64],cbCount);
+        kernel.render(c,px);
+        if(threshold==0){
+            for(int j=63;j>=1;j--)c[j]=c[j-1];
+            c[0]=ref.y[0];
+        }
+        store(c);
+    }
+    Rect partial(Rect area,Bytes payload){
+        require(payload.size()>=6,"short partial");
+        Bits bits(payload.subspan(3));
+        Rect damage{};
+        const int n=((area.w+7)/8)*((area.h+7)/8);
+        Pixels pixels{};
+        for(int i=0;i<n;i++){
+            int type=bits.get(2);
+            if(!type)continue;
+            Rect t=tile(area,i);
+            auto& ref=refs[index(t)];
+            if(type==2){
+                if(ref.source<0||ref.generation!=refs[ref.source].generation)continue;
+                copy(t,ref.sx,ref.sy);
+            }else{
+                if(type==1)refine(ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels);
+                else load(bits.get()?cursor+1:bits.get(16),pixels);
+                put(t,pixels);
+            }
+            damage.include(t);
+        }
+        require(bits.get(24)==0x6d7673,"partial marker");
+        return damage;
+    }
+public:
+    Decoder(int w,int h):width(w),height(h),stride((w+7)/8){
+        require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
+        fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
+        constexpr byte defaults[64]={
+            16,11,11,14,24,22,24,33,11,12,11,11,26,18,19,23,
+            13,13,14,24,20,21,22,28,13,17,14,21,23,25,34,34,
+            17,22,18,25,31,32,34,44,24,20,17,27,35,40,44,54,
+            30,35,28,30,34,44,54,64,35,30,33,38,45,55,65,75};
+        constexpr byte corner[5][5]={
+            {19,19,24,47,76},{19,21,26,66,99},{24,26,56,99,99},
+            {47,66,99,99,99},{76,99,99,99,99}};
+        int p=0;
+        for(int d=0;d<15;d++)for(int k=0;k<8;k++){
+            int y=d%2?k:7-k,x=d-y;
+            if(x>=0&&x<8)kernel.zig[p++]=byte(y*8+x);
+        }
+        for(int i=0;i<64;i++){
+            kernel.luma[i]=defaults[i];
+            kernel.chroma[i]=i/8<5&&i%8<5?corner[i/8][i%8]:99;
+        }
+    }
+    Rect decode(Rect area,Bytes payload){
+        // A failed update may have mutated predictor state. Never publish it
+        // and never continue this stream after a decoding error.
+        require(!failed,"session invalid");
+        failed=true;
+        require(!payload.empty()&&payload.size()<=(32u<<20),"size");
+        Rect damage{};
+        if(payload[0]==2){
+            require(payload.size()==129,"quantization");
+            std::copy_n(payload.data()+1,64,kernel.luma);
+            std::copy_n(payload.data()+65,64,kernel.chroma);
+        }else{
+            require(area.x>=0&&area.y>=0&&area.w>0&&area.h>0&&
+                area.w<=width-area.x&&area.h<=height-area.y,"rectangle");
+            if(payload[0]==0){full(area,payload);damage=area;}
+            else if(payload[0]==1)damage=partial(area,payload);
+            else require(false,"unknown update");
+        }
+        failed=false;
+        return damage;
+    }
+    // Round outward to complete 2x2 cells. Unchanged neighbours come from
+    // the original framebuffer even when an odd-sized tile changed.
+    Rect publish(Rect r,std::span<byte> output,bool half)const{
+        require(!failed,"session invalid");
+        const int w=half?(width+1)/2:width,h=half?(height+1)/2:height;
+        require(output.size()>=std::size_t(w)*h*4,"output capacity");
+        if(!r.w)return {};
+        require(r.x>=0&&r.y>=0&&r.w>0&&r.h>0&&r.w<=width-r.x&&r.h<=height-r.y,"damage");
+        Rect box=half?Rect{r.x/2,r.y/2,(r.x+r.w+1)/2-r.x/2,(r.y+r.h+1)/2-r.y/2}:r;
+        for(int j=box.y;j<box.y+box.h;j++){
+            auto* dst=&output[4*(j*w+box.x)];
+            int row=half?2*j:j;
+            const byte* top=&fb[4*(row*width+(half?box.x*2:box.x))];
+            const byte* bottom=row+1<height?top+4*width:top;
+            for(int i=0;i<box.w;i++,dst+=4){
+                if(half){
+                    const int dx=2*(box.x+i)+1<width?4:0;
+                    for(int k=0;k<3;k++){
+                        int a=i*8+2-k;
+                        dst[k]=byte((top[a]+top[a+dx]+bottom[a]+bottom[a+dx]+2)/4);
+                    }
+                }else{dst[0]=top[4*i+2];dst[1]=top[4*i+1];dst[2]=top[4*i];}
+                dst[3]=255;
+            }
+        }
+        return box;
+    }
+#ifdef MVS_TEST
+    Bytes pixels()const{return fb;}
+    const auto& descriptors()const{return refs;}
+    const auto& entries()const{return cache;}
+    int lastWrite()const{return latest;}
+    int lastRead()const{return cursor;}
+    std::uint64_t writes()const{return inserted;}
+#endif
+};
+} // namespace mvs

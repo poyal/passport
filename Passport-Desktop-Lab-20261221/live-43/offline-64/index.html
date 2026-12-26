@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passport Lab · 64~67차 네이티브 화면 처리</title>
+<style>
+:root{color-scheme:dark;--t:#78e3c6;--f:#aec3d7;--line:#304255}
+*{box-sizing:border-box}body{margin:0;background:#0c1420;color:#f2f6ff;font:16px/1.7 "Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:930px;padding:3rem 5vw;margin:auto}.tag,a,b{color:var(--t)}.tag{letter-spacing:.07em;font-size:.84rem}h1{font-size:clamp(1.75rem,4vw,2.65rem);line-height:1.35;margin:1rem 0}p,small{color:var(--f)}
+section{border:1px solid var(--line);background:#162231;padding:clamp(1rem,4vw,2rem);border-radius:16px;margin:1.75rem 0}h2{font-size:1.35rem}section h2{margin:0 0 .8rem}input{position:absolute;opacity:0}label{display:inline-block;cursor:pointer;padding:6px 13px;margin:3px 0;border:1px solid #537088;border-radius:22px;font-size:.92rem}input:checked+label{background:var(--t);color:#09242b}input:focus-visible+label{outline:3px solid white}
+.panel{display:none;margin-top:1rem;border-top:1px solid var(--line)}#s0:checked~#p0,#s1:checked~#p1,#s2:checked~#p2,#s3:checked~#p3{display:block}
+.row{display:grid;grid-template-columns:8rem 1fr 6rem;align-items:center;gap:.6rem;margin:.8rem 0}.row div{background:#0d1522;border-radius:6px}.row strong{text-align:right}i{display:block;height:22px;border-radius:6px}.b0{background:#8f9fb7}.b1{background:#7bacff}.b2{background:var(--t)}
+.stats,footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1.25rem}.stats strong{font-size:1.75rem;display:block}footer{justify-content:flex-start;border-top:1px solid var(--line);padding-top:1rem;margin-top:2rem}
+@media(max-width:540px){body{font-size:14px}.row{grid-template-columns:6rem 1fr 5rem;gap:.3rem}main{padding:2rem 4vw}label{font-size:.9rem;padding:5px 9px}}@media print{label{display:none}.panel{display:block}}
+</style>
+</head>
+<body><main>
+<div class="tag">PASSPORT LAB &nbsp; / &nbsp; 64~67차 &nbsp; · &nbsp; 2026.12.26</div>
+<h1>합성 5K 화면 처리 시간이<br>203.0ms에서 96.0ms로 줄었습니다</h1>
+<p>Windows의 별도 C++ 프로세스가 MVS 압축을 풀고 원본을 유지합니다. 표시용 화면은 2560×1440으로 줄여 공유 메모리로 전달합니다. Mac과의 실제 통신 및 창에 그리는 시간은 측정에서 제외했습니다.</p>
+<section>
+<h2>같은 화면을 세 방식으로 처리한 결과</h2>
+<input type="radio" name="g" id="s0" checked><label for="s0">5K 혼합</label>
+<input type="radio" name="g" id="s1"><label for="s1">720p 혼합</label>
+<input type="radio" name="g" id="s2"><label for="s2">720p 부분 갱신</label>
+<input type="radio" name="g" id="s3"><label for="s3">720p 반복 기준</label>
+<div class="panel" id="p0"><h3>5K 혼합 · 중앙값 52.7% 단축</h3>
+<div class="row"><span>개선 JS</span><div><i class="b0" style="width:100.0%"></i></div><strong>203.00ms</strong></div>
+<div class="row"><span>C++ 원본 전달</span><div><i class="b1" style="width:64.4%"></i></div><strong>130.75ms</strong></div>
+<div class="row"><span>C++ 내부 축소</span><div><i class="b2" style="width:47.3%"></i></div><strong>96.02ms</strong></div>
+<p>내부 축소 방식은 18회 모두 JS보다 빨랐습니다. P95는 224.82ms에서 107.71ms로 줄었습니다.</p></div>
+<div class="panel" id="p1"><h3>720p 혼합 · 중앙값 65.2% 단축</h3>
+<div class="row"><span>개선 JS</span><div><i class="b0" style="width:100.0%"></i></div><strong>17.62ms</strong></div>
+<div class="row"><span>C++ 원본 전달</span><div><i class="b1" style="width:55.2%"></i></div><strong>9.73ms</strong></div>
+<div class="row"><span>C++ 내부 축소</span><div><i class="b2" style="width:34.8%"></i></div><strong>6.13ms</strong></div>
+<p>내부 축소 방식은 24회 모두 JS보다 빨랐습니다. P95는 20.58ms에서 6.70ms로 줄었습니다.</p></div>
+<div class="panel" id="p2"><h3>720p 부분 갱신 · 중앙값 65.9% 단축</h3>
+<div class="row"><span>개선 JS</span><div><i class="b0" style="width:100.0%"></i></div><strong>8.36ms</strong></div>
+<div class="row"><span>C++ 원본 전달</span><div><i class="b1" style="width:57.1%"></i></div><strong>4.78ms</strong></div>
+<div class="row"><span>C++ 내부 축소</span><div><i class="b2" style="width:34.1%"></i></div><strong>2.85ms</strong></div>
+<p>내부 축소 방식은 12회 모두 JS보다 빨랐습니다. P95는 13.35ms에서 3.18ms로 줄었습니다.</p></div>
+<div class="panel" id="p3"><h3>720p 반복 기준 · 중앙값 57.4% 단축</h3>
+<div class="row"><span>개선 JS</span><div><i class="b0" style="width:100.0%"></i></div><strong>4.37ms</strong></div>
+<div class="row"><span>C++ 원본 전달</span><div><i class="b1" style="width:87.5%"></i></div><strong>3.82ms</strong></div>
+<div class="row"><span>C++ 내부 축소</span><div><i class="b2" style="width:42.6%"></i></div><strong>1.86ms</strong></div>
+<p>내부 축소 방식은 12회 모두 JS보다 빨랐습니다. P95는 4.70ms에서 1.97ms로 줄었습니다.</p></div>
+<small>압축된 갱신을 보내는 순간부터 표시용 버퍼 완성까지의 중앙값입니다. 5K는 18회 중 가장 느린 값이 P95입니다.</small>
+</section>
+<h2>원본을 보존하고 표시할 만큼만 전달합니다</h2>
+<p>이전 화면을 참조하는 부분 갱신을 정확히 복원하려면 원본 픽셀이 필요합니다. 원본은 엔진에 두고 표시할 데이터만 축소하면 한 장 전체를 전달할 때 공유 메모리에 쓰는 양이 <b>56.25 MiB에서 14.06 MiB</b>로 줄어듭니다. 네트워크 전송량은 별도입니다.</p>
+<section>
+<h2>정확성 및 격리 검사</h2>
+<div class="stats"><div><small>빌드별 갱신 대조</small><strong>751건</strong></div><div><small>참조 상태 비교</small><strong>60회</strong></div><div><small>5분 반복 갱신</small><strong>120,942회</strong></div></div>
+<p>AVX2와 스칼라 빌드에서 원본 및 축소 화면이 모두 일치했습니다. 별도 작업 프로세스 3개가 잘못된 입력으로 종료됐을 때도 정상 세션은 화면을 계속 처리했습니다.</p>
+<p>정상 프로세스의 전용 메모리는 예열 직후와 비교해 68 KiB 늘었고 핸들 수는 같았습니다. 장시간 안정성은 추가 검증이 필요합니다.</p>
+</section>
+<h2>실제 화면의 기준은 아직 62차입니다</h2>
+<p>Mac mini에서 이동이 이어질 때의 실제 표시 중앙값은 557.5ms였습니다. 다음 단계는 실기 뷰어에서 다른 화면 형식과 섞어도 참조가 유지되는지 확인하고 같은 장면을 비교하는 것입니다.</p>
+<footer><a href="README.md">재현 방법</a><a href="results.json">집계</a><a href="measurements.json">측정값</a><a href="../offline-62/index.html">62차 실기</a></footer>
+</main></body>
+</html>
