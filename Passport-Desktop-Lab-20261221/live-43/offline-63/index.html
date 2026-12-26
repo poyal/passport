@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passport Lab · 63차 MVS 처리 최적화</title>
+<style>
+:root{color-scheme:dark;--ink:#eff6ff;--sub:#b6c6d6;--teal:#76dfc8;--line:#314456}
+*{box-sizing:border-box}body{margin:0;background:#0d151f;color:var(--ink);font:16px/1.65 "Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:940px;padding:3rem 5vw}h1{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.32;margin:1rem 0}h2{font-size:1.34rem;margin:2rem 0 .5rem}h3{font-size:1.1rem}
+p,small{color:var(--sub)}b,a,.tag{color:var(--teal)}.tag{letter-spacing:.07em;font-size:.84rem;font-weight:bold}
+section{background:#16212f;border:1px solid var(--line);border-radius:16px;padding:clamp(1rem,3vw,1.65rem);margin-top:1.5rem}section h2{margin:0 0 1rem}
+input{position:absolute;opacity:0}label{cursor:pointer;display:inline-block;border:1px solid #526478;border-radius:30px;padding:6px 13px;margin:.2rem 0;font-size:.9rem}
+input:checked+label{background:var(--teal);color:#0c2225;border-color:var(--teal)}input:focus-visible+label{outline:3px solid white;outline-offset:3px}
+.chart{display:none;border-top:1px solid var(--line);margin-top:1rem}#q0:checked~#v0,#q1:checked~#v1,#q2:checked~#v2,#q3:checked~#v3{display:block}
+.bar{display:grid;grid-template-columns:3rem 1fr 6rem;gap:.45rem;align-items:center;margin:.6rem 0}.bar div{background:#0f1925;border-radius:6px}.bar i{display:block;height:22px;border-radius:6px}.bar strong{text-align:right}.c0{background:#8aaad7}.c1{background:var(--teal)}
+table{width:100%;text-align:right;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:.58rem .25rem}th:first-child{text-align:left}td:last-child{color:var(--teal)}
+footer{display:flex;flex-wrap:wrap;gap:1rem;margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line)}
+@media(max-width:520px){body{font-size:14px}main{padding:2rem 4vw}label{padding:5px 9px}.bar{grid-template-columns:2.4rem 1fr 5.3rem}}
+@media print{label{display:none}.chart{display:block}}
+</style>
+</head>
+<body>
+<main>
+<div class="tag">PASSPORT LAB &nbsp; / &nbsp; 63차 &nbsp; · &nbsp; 2026.12.26</div>
+<h1>합성 5K 화면 한 장을 처리하는 시간이<br>265.5ms에서 196.2ms로 줄었습니다</h1>
+<p>Windows 수신기에서 압축 데이터를 디코더로 보내고 픽셀을 받아 색 변환을 마칠 때까지 측정했습니다. Mac과의 통신과 실제 화면 표시 시간은 제외했습니다.</p>
+<section>
+<h2>입력에 따라 달라진 처리 시간</h2>
+<input type="radio" id="q0" name="chart" checked><label for="q0">5K 혼합</label>
+<input type="radio" id="q1" name="chart"><label for="q1">720p 혼합</label>
+<input type="radio" id="q2" name="chart"><label for="q2">720p 부분 갱신</label>
+<input type="radio" id="q3" name="chart"><label for="q3">720p 반복 기준 화면</label>
+<div class="chart" id="v0"><h3>5K 혼합 · 중앙값 26.1% 단축</h3>
+<div class="bar"><span>기존</span><div><i class="c0" style="width:100.00%"></i></div><strong>265.46ms</strong></div><div class="bar"><span>수정</span><div><i class="c1" style="width:73.91%"></i></div><strong>196.19ms</strong></div>
+<p>P95 &nbsp; 314.28ms → 215.30ms</p></div>
+<div class="chart" id="v1"><h3>720p 혼합 · 중앙값 23.1% 단축</h3>
+<div class="bar"><span>기존</span><div><i class="c0" style="width:100.00%"></i></div><strong>18.58ms</strong></div><div class="bar"><span>수정</span><div><i class="c1" style="width:76.88%"></i></div><strong>14.29ms</strong></div>
+<p>P95 &nbsp; 24.54ms → 21.45ms</p></div>
+<div class="chart" id="v2"><h3>720p 부분 갱신 · 중앙값 35.6% 단축</h3>
+<div class="bar"><span>기존</span><div><i class="c0" style="width:100.00%"></i></div><strong>14.20ms</strong></div><div class="bar"><span>수정</span><div><i class="c1" style="width:64.41%"></i></div><strong>9.15ms</strong></div>
+<p>P95 &nbsp; 25.66ms → 15.83ms</p></div>
+<div class="chart" id="v3"><h3>720p 반복 기준 화면 · 중앙값 6.1% 증가</h3>
+<div class="bar"><span>기존</span><div><i class="c0" style="width:94.23%"></i></div><strong>4.32ms</strong></div><div class="bar"><span>수정</span><div><i class="c1" style="width:100.00%"></i></div><strong>4.58ms</strong></div>
+<p>P95 &nbsp; 7.78ms → 6.89ms</p></div>
+<small>막대는 선택한 입력 내에서만 비교합니다. 5K는 13회 모두 빨라졌습니다. 반복 기준 화면은 중앙값이 0.265ms 늘었습니다.</small>
+</section>
+<h2>어떤 작업을 줄였나요?</h2>
+<p>8×8 타일에서 색이 일정한 채널은 같은 계산을 64번 반복할 필요가 없습니다. 단색은 한 픽셀을 계산해 채우고, 변화가 있는 타일은 필요한 역변환을 거쳐 한 픽셀의 네 바이트를 한 번에 기록했습니다. 다음 갱신에 필요한 참조 정보는 유지했습니다.</p>
+<p>5K 혼합 화면의 디코더 내부 중앙값은 <b>235.9 → 167.1ms</b>였습니다. 복사와 색 변환을 포함한 나머지 구간은 29.2 → 28.5ms였습니다. 각 중앙값의 합과 전체 중앙값은 다를 수 있습니다.</p>
+<section>
+<h2>C++로 픽셀 생성만 분리했을 때</h2>
+<p>이미 해석된 계수로 타일 8,192개를 변환하는 데 걸린 중앙값입니다. 단위는 ms입니다.</p>
+<table><thead><tr><th>입력</th><th>기존 JS</th><th>수정 JS</th><th>C++</th></tr></thead><tbody>
+<tr><th>단색</th><td>5.46</td><td>1.93</td><td>0.51</td></tr>
+<tr><th>윤곽선</th><td>8.04</td><td>6.05</td><td>3.96</td></tr>
+<tr><th>세부 묘사</th><td>12.21</td><td>9.99</td><td>4.05</td></tr>
+<tr><th>색차 변화</th><td>26.79</td><td>25.49</td><td>7.33</td></tr>
+<tr><th>혼합</th><td>13.54</td><td>11.00</td><td>3.68</td></tr>
+</tbody></table>
+<p>네이티브 시제품에는 압축 메시지 해석과 참조 관리가 빠져 있고 버퍼 접근 방식도 다릅니다. 전체 원격 화면의 속도 향상은 실기 검증이 필요합니다.</p>
+</section>
+<h2>정확성 검사</h2>
+<p>합성 갱신 275건과 참조 상태 25회, Windows 수신 경로 140건, 계수 경계 8,192건, C++ 타일 40,960개를 원본과 대조해 모두 일치했습니다.</p>
+<p>다음 시험에서는 Mac mini에서 화면이 계속 움직일 때의 표시 지연을 비교합니다. 현재 실기 기준은 62차의 557.5ms입니다.</p>
+<footer><a href="README.md">재현 방법과 한계</a><a href="results.json">집계</a><a href="measurements.json">반복 측정값</a><a href="../offline-62/index.html">62차 실기</a></footer>
+</main>
+</body>
+</html>
