@@ -2,9 +2,13 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-2차 · Mac mini 교차 측정 4회
+
+[실기 보고서](live-88.md) · [수치](live-88.json) · [검산](verify-live-88.mjs) · [후속 계획](plan-86.md)
+
 ## 88-1차 · 수신 버퍼 대기, 공통 시계와 해독 비교
 
-[합성 결과와 재현](flow-88.md) · [수치](flow-88.json) · [검산](verify-88.mjs) · [시계 검사](test-flow.mjs) · [버퍼 검사](test-pressure.ps1) · [다음 실기](plan-86.md)
+[합성 결과와 재현](flow-88.md) · [수치](flow-88.json) · [검산](verify-88.mjs) · [시계 검사](test-flow.mjs) · [버퍼 검사](test-pressure.ps1)
 
 ## 87차 · 개선판 Mac mini 실기
 
