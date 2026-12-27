@@ -1,6 +1,6 @@
 # Passport 호스트 원격 화면 실험 재개 안내
 
-2026-12-27 · 88-7차 합성 대조 완료 · 제품 편입 보류 · 로컬 연구용
+2026-12-27 · 88-8차 실기 대조 완료 · 제품 편입 보류 · 로컬 연구용
 
 이 브랜치는 별도 실험실의 텍스트 파일을 당시 Passport 소스와 함께 보존합니다. 사용자 화면, 덤프, 비공개 자료, 이전 실험의 캡처가 들어 있는 종합 HTML, 설치 도구, 임시 빌드는 포함하지 않았습니다. 작업 공간의 원래 실험실은 그대로 두었습니다. 외부에 게시하지 마세요.
 
@@ -10,11 +10,15 @@
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
 
-## 다음 작업 · 88-8차 Mac mini 보기 전용 실기 대조
+## 다음 작업 · 88-9차 Mac mini 실제 해독 경로 확인
+
+[88-8차 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/live-88-8.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-live-88-8.mjs) · [계측 검사](Passport-Desktop-Lab-20261221/live-43/offline-74/test-paths-88-8.mjs) · [다음 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
+
+표식은 96개 모두 확인했습니다. 연속 이동 중앙값은 기존 218.0ms, 개선 244.6ms였고 150ms 이내는 각각 2/12개와 4/12개였습니다. 기본 적용을 보류합니다. 다음에는 `-PathCounts` 전용 빌드에서 `--credits --shapes --packed --sparse --paths`로 실제 단축 경로 사용량과 대기를 구분합니다. 한 번의 로컬 로그인과 약 1분간 보기 전용 시험이 필요합니다.
 
 [88-7차 단일 영역 최적화](Passport-Desktop-Lab-20261221/live-43/offline-74/single-88-7.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-88-7.mjs) · [다음 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 
-합성 입력에서 큰 영역 해독 중앙값은 19~33%, 부분 갱신은 25~28% 줄었습니다. 혼합 무늬의 일부 최댓값은 늘었습니다. 88-6차 기준판의 `--credits --shapes`를 유지하고 후보에만 `--packed --sparse`를 추가합니다. Mac의 실제 약 1분 시험은 각 연결마다 사용자 로컬 로그인이 필요합니다. 실제 150ms 목표와 화질을 확인하기 전까지 제품 편입은 보류합니다.
+합성 입력에서 큰 영역 해독 중앙값은 19~33%, 부분 갱신은 25~28% 줄었습니다. 혼합 무늬의 일부 최댓값은 늘었습니다. 실제 Mac에서는 이 개선 폭을 확인하지 못했습니다.
 
 [88-6차 Mac mini 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/live-88-6.md) · [합성 입력](Passport-Desktop-Lab-20261221/live-43/offline-74/sequence-88-6.mjs) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-live-88-6.mjs) · [계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 

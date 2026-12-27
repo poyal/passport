@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-8차 · 단일 영역 최적화 Mac mini 실기 대조
+
+[실기 보고서](live-88-8.md) · [측정값](live-88-8.json) · [검산](verify-live-88-8.mjs) · [후속 계측 검사](test-paths-88-8.mjs) · [후속 계획](plan-86.md)
+
 ## 88-7차 · 단일 영역과 부분 갱신의 해독 최적화
 
 [합성 대조 결과](single-88-7.md) · [측정값](single-88-7.json) · [검산](verify-88-7.mjs) · [다음 실기](plan-86.md)

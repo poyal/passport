@@ -149,12 +149,12 @@ public:
             if(!blocks)start();
             std::unique_lock lock(mu);
             waitingForSpace=true;
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
             const bool empty=available==0;
             auto blocked=empty?Cost::Timer::now():Cost::Time{};
 #endif
             space.wait(lock,[&]{return available>0;});
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
             if(empty)cost.space+=Cost::elapsed(blocked);
 #endif
             waitingForSpace=false;
@@ -196,11 +196,11 @@ public:
         post();
         std::unique_lock lock(mu);
         waitingForSpace=true;
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
         auto blocked=Cost::Timer::now();
 #endif
         space.wait(lock,[&]{return available==capacity;});
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
         cost.join+=Cost::elapsed(blocked);
 #endif
         waitingForSpace=false;

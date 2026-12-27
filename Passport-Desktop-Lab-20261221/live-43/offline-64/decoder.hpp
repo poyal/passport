@@ -1,12 +1,12 @@
 #pragma once
 #include "stream.hpp"
 #include <vector>
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
 #include <chrono>
 #endif
 
 namespace mvs {
-#ifdef MVS_TRIAL_PROFILE
+#if defined(MVS_TRIAL_PROFILE) || defined(MVS_PATH_COUNTS)
 // Sample at a prime stride to avoid locking to short repeating patterns.
 struct Cost {
     using Timer=std::chrono::steady_clock;
@@ -127,6 +127,9 @@ class Decoder {
         int prevRef=-1;
         require(++generation!=0,"generation exhausted");
         const int count=((area.w+7)/8)*((area.h+7)/8);
+#ifdef MVS_PATH_COUNTS
+        paths.full+=count;
+#endif
 #if defined(__AVX2__) && !defined(MVS_SCALAR)
         const bool narrow=quick&&active&&active->compactRefs();
 #endif
@@ -187,6 +190,11 @@ class Decoder {
                             auto dc=[&](){return quick?bits.shortDC():bits.dc();};
                             bool read=false;
                             if constexpr(quick)read=packed&&!keep&&bits.unitDC(prediction,c);
+#ifdef MVS_PATH_COUNTS
+                            ++paths.parsed;
+                            paths.dc+=quick&&packed&&!keep;
+                            paths.units+=read;
+#endif
                             if(!read){
                                 for(int k:{64,128})
                                     c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-dc())*2);
@@ -246,6 +254,10 @@ class Decoder {
         auto stamp=timed?Cost::Timer::now():Cost::Time{};
 #endif
         require(ref.valid!=0,"missing baseline");
+#ifdef MVS_PATH_COUNTS
+        ++paths.refined;
+        paths.narrow+=active&&sparse&&!crCount&&!cbCount;
+#endif
         Tile c{};
         c[0]=ref.y[0];
         const int last=bits.get(6);
@@ -293,9 +305,17 @@ class Decoder {
         Bits bits(payload.subspan(3));
         Rect damage{};
         const int n=((area.w+7)/8)*((area.h+7)/8);
+#ifdef MVS_PATH_COUNTS
+        paths.partial+=n;
+#endif
         Pixels pixels{};
         for(int i=0;i<n;i++){
-            if(sparse&&n-i>=4&&bits.skipFour()){i+=3;continue;}
+            if(sparse&&n-i>=4&&bits.skipFour()){
+#ifdef MVS_PATH_COUNTS
+                paths.skipped+=4;
+#endif
+                i+=3;continue;
+            }
             int type=bits.get(2);
             if(!type)continue;
             Rect t=tile(area,i);

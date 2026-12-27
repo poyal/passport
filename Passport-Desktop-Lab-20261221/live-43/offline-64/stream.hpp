@@ -8,6 +8,14 @@ inline void require(bool ok,const char* reason){
     if(!ok)throw std::runtime_error(reason);
 }
 using Bytes=std::span<const byte>;
+#ifdef MVS_PATH_COUNTS
+// The diagnostic receiver counts operations on the single producer only.
+// No sample values, pixel positions or coefficient values are recorded.
+struct PathCounts {
+    int full=0,parsed=0,dc=0,units=0,blocks=0,partial=0,skipped=0,refined=0,narrow=0;
+};
+inline thread_local PathCounts paths;
+#endif
 class Bits {
     Bytes remaining;
     std::uint32_t acc=0;
@@ -138,6 +146,9 @@ public:
                 if(threshold>=15&&pos<=60&&pos+3<threshold){
                     const int v=peek12();
                     if(v>=0&&(v&0xdb6)==0x492){
+#ifdef MVS_PATH_COUNTS
+                        ++paths.blocks;
+#endif
                         n-=12;
                         for(int j=0;j<4;j++)out[pos+j]=std::int16_t(2-4*((v>>(9-j*3))&1));
                         pos+=3;

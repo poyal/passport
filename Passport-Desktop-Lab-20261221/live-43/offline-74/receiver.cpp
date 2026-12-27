@@ -69,6 +69,12 @@ int main(){
         require(!lean||tuned,"tuning required");
         const bool credits=timed&&enabled("PASSPORT_LAB_CREDITS");
         const bool inspect=credits&&lean&&enabled("PASSPORT_LAB_SHAPES");
+        const bool tracePaths=enabled("PASSPORT_LAB_PATHS");
+#ifdef MVS_PATH_COUNTS
+        require(tracePaths&&inspect,"diagnostic receiver requires path trace");
+#else
+        require(!tracePaths,"path counting build required");
+#endif
         Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
                     lean&&enabled("PASSPORT_LAB_GROUP"),lean&&enabled("PASSPORT_LAB_PACKED"),
                     lean&&enabled("PASSPORT_LAB_SPARSE"));
@@ -151,6 +157,9 @@ int main(){
                 }
                 SubmitTrace t;
                 t.inspect=inspect;
+#ifdef MVS_PATH_COUNTS
+                paths={};cost={};
+#endif
                 core.submit(update,timed?&t:nullptr);
                 if(timed){
                     const auto done=Clock::now();
@@ -168,6 +177,12 @@ int main(){
                         }
                         std::fprintf(stderr,"shapes %u %d %d %d %d %d %d\n",serial,
                             kinds[0],small,kinds[1],kinds[2],kinds[3],t.groupState);
+#ifdef MVS_PATH_COUNTS
+                        std::fprintf(stderr,"paths %u %d %d %d %d %d %d %d %d %d %lld %lld\n",
+                            serial,paths.full,paths.parsed,paths.dc,paths.units,paths.blocks,
+                            paths.partial,paths.skipped,paths.refined,paths.narrow,
+                            static_cast<long long>(cost.space/1000),static_cast<long long>(cost.join/1000));
+#endif
                     }
                 }
             }

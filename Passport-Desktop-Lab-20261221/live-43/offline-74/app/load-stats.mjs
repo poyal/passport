@@ -29,6 +29,28 @@ export function shapeSummary(t,group){
   }
   return out;
 }
+// Aggregate after the receiver has stopped. Worker waits overlap MVS time.
+export function pathSummary(t,markers=[]){
+  const keys=['fullTiles','parsed','dcReads','unitHits','acBlocks','partialTiles','skipped','refined',
+    'narrow','spaceUs','joinUs','mvsUs'];
+  const samples=Object.values(t);
+  const moving=markers.filter(m=>m.id%16>=10&&m.credit&&m.batch).flatMap(m=>
+    Array.from({length:m.batch.count},(_,i)=>t[m.credit[0]-i]));
+  function totals(a){
+    const sums=Object.fromEntries(keys.map(k=>[k,0]));
+    for(const r of a){
+      assert(r&&r.spaceUs+r.joinUs<=r.mvsUs);
+      for(const key of keys){
+        assert(Number.isSafeInteger(r[key])&&r[key]>=0);
+        sums[key]+=r[key];assert(Number.isSafeInteger(sums[key]));
+      }
+    }
+    return {inputs:a.length,...sums};
+  }
+  return {all:totals(samples),moving:totals(moving),
+    large:totals(samples.filter(r=>r.fullRects===1&&!r.smallRects&&!r.partialRects)),
+    partial:totals(samples.filter(r=>r.partialRects===1&&!r.fullRects))};
+}
 export function plan(small){
   // Mixed 3456x2560 sweep, per-rectangle baseline estimate in microseconds.
   const cost=small?451:604,limit=small?64:20;

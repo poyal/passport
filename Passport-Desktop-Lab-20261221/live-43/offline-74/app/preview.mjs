@@ -21,6 +21,8 @@ const credits=process.argv.includes('--credits'),guard=process.argv.includes('--
 const priority=process.argv.includes('--priority');
 const shapes=process.argv.includes('--shapes'),group=process.argv.includes('--group');
 const packed=process.argv.includes('--packed'),sparse=process.argv.includes('--sparse');
+const paths=process.argv.includes('--paths');
+assert(!paths||packed&&sparse);
 assert(!(packed||sparse)||shapes&&!group);
 assert(!shapes||credits&&lean&&!guard);
 assert(!group||shapes);
@@ -39,7 +41,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[]),
   ...(credits?['--credits']:[]),...(guard?['--guard']:[]),...(priority?['--priority']:[]),
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
-  ...(packed?['--packed']:[]),...(sparse?['--sparse']:[])]);
+  ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -64,6 +66,7 @@ if(shapes)env.PASSPORT_LAB_SHAPES='1';
 if(group)env.PASSPORT_LAB_GROUP='1';
 if(packed)env.PASSPORT_LAB_PACKED='1';
 if(sparse)env.PASSPORT_LAB_SPARSE='1';
+if(paths)env.PASSPORT_LAB_PATHS='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -144,6 +147,10 @@ try{
         assert.equal(summary.inputs,status.last);
         assert.equal(summary.mvsUs,status.all.mvsUs);
         console.log('shapeSummary='+JSON.stringify(summary));
+        if(paths){
+          const {pathSummary}=await import('./load-stats.mjs');
+          console.log('pathSummary='+JSON.stringify(pathSummary(timeline,measured?.rows)));
+        }
         // After the session ends, retain only counts and decode duration.
         // Array index + 1 is the input sequence used in creditRows.
         const rows=Array.from({length:summary.inputs},(_,i)=>{
