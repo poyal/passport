@@ -81,7 +81,8 @@ try{
     }
   }
   if(!live)assert.equal(s.view.shown,0);
-  if(live&&trace)console.log('traffic='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTraffic??null)));
+  if(trace)console.log('coverage='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.summary())));
+  if(live&&trace)console.log('traffic='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.traffic)));
   if(live||compact)console.log('localTransfer='+JSON.stringify({rawBytes:s.plainBytes,pipeBytes:s.bytes,deltas:s.deltas,
     ...(regions?{regionDeltas:s.regionDeltas,regionRaw:s.regionRaw,regionSkip:s.regionSkip}:{}),full:s.full,sparse:s.sparse,empty:s.empty}));
   console.log('previewReport='+JSON.stringify({live,delivered:s.delivered,ended:s.ended,helpers:s.helpers,alive:s.alive}));

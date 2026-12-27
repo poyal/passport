@@ -25,7 +25,7 @@ const summary=xs=>{
   const at=p=>Number(a[Math.ceil(a.length*p)-1].toFixed(1));
   return {p50Ms:at(.5),p95Ms:at(.95),maxMs:at(1)};
 };
-async function run(hz){
+async function run(hz,stages=false){
   const dir=await mkdtemp(join(root,'run-'));
   const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
     PASSPORT_DISABLE_UPDATE_CHECK:'1',PASSPORT_E2E_WINDOW_MODE:'hidden'};
@@ -37,11 +37,15 @@ async function run(hz){
   env.PASSPORT_LAB_RFB_PORT=String(fixture.port);
   env.PASSPORT_LAB_TIMING='1';
   if(process.argv.includes('--ahead'))env.PASSPORT_LAB_AHEAD='1';
+  if(process.argv.includes('--overhead')){
+    Object.assign(env,{PASSPORT_LAB_COMPACT:'1',PASSPORT_LAB_REGIONS:'1',PASSPORT_LAB_STABLE:'1',
+      PASSPORT_LAB_PIPELINE:'1',PASSPORT_LAB_STAGES:stages?'1':'0'});
+  }
   let app;
   const errors=[];
   try{
     app=await electron.launch({args:[root],env,timeout:25000});
-    console.log('appPid='+app.process().pid+' loopbackPort='+fixture.port);
+    console.log('appPid='+app.process().pid+' loopbackPort='+fixture.port+' folder='+dir.split(/[/\\]/).at(-1));
     const page=await app.firstWindow({timeout:15000});
     page.on('pageerror',err=>errors.push(err.name));
     await page.evaluate(()=>{
@@ -71,6 +75,13 @@ async function run(hz){
     const after=await audit();
     assert.equal(before.delivered,after.delivered);
     assert.equal(after.hidden.shown,0);assert.equal(after.hidden.focused,0);
+    const trace=await app.evaluate(()=>globalThis.desktopLabTrace?.summary()??null);
+    assert.equal(!!trace,stages);
+    if(stages){
+      assert.equal(trace.last,load.count+1);
+      assert.equal(trace.all.presented,after.delivered);
+      assert.equal(trace.all.missing+trace.all.incomplete+trace.all.incompletePresent+trace.late+trace.invalid,0);
+    }
     const samples=await page.evaluate(()=>window.sampled);
     assert.equal(samples.length,after.delivered);
     assert.equal(samples[0][0],1);assert(samples[0][2]);
@@ -89,6 +100,7 @@ async function run(hz){
     assert.equal(fixture.stats.errors,0);
     assert.deepEqual(errors,[]);
     return {hz,updates:load.count,commits:due.length,merged:after.merged,
+      ...(process.argv.includes('--overhead')?{stages,due,sent,totals:trace?.all??null}:{}),
       fromScheduled:summary(due),fromSocketWrite:summary(sent),lastMs:Number(due.at(-1).toFixed(1)),
       beforeIpc:summary(beforeIpc),ipc:summary(ipc),draw:summary(draw),
       pixelChecks:samples.length,idleMs:1200,extraCommits:after.delivered-before.delivered};
@@ -96,4 +108,8 @@ async function run(hz){
     try{if(app)await app.close();}finally{await fixture.close();}
   }
 }
-for(const hz of [10,15,30])console.log('motionReport='+JSON.stringify(await run(hz)));
+if(process.argv.includes('--overhead')){
+  const order=process.argv.includes('--reverse')?[true,false,false,true]:[false,true,true,false];
+  for(const hz of [10,30])for(const stages of order)
+    console.log('motionReport='+JSON.stringify(await run(hz,stages)));
+}else for(const hz of [10,15,30])console.log('motionReport='+JSON.stringify(await run(hz)));

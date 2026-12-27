@@ -70,17 +70,66 @@ export function priorActivity(timeline,serial,issued){
 }
 export function batchWindow(timeline,serial){
   const last=timeline[serial];
-  if(!Number.isSafeInteger(serial)||serial<1||serial>4096||
+  if(!Number.isSafeInteger(serial)||serial<1||serial>0xffffffff||
     !Number.isSafeInteger(last?.prior)||last.prior<0||last.prior>=serial)return null;
   let work=0;
   for(let i=last.prior+1;i<=serial;i++){
     const part=timeline[i];
     if(!part||!['begin','received','input','start','done'].every(k=>Number.isFinite(part[k])))return null;
+    if(part.done<part.start||part.received<part.begin||i>last.prior+1&&
+        (part.start<timeline[i-1].done||part.begin<timeline[i-1].begin))return null;
     work+=part.done-part.start;
   }
   const first=timeline[last.prior+1];
   return {count:serial-last.prior,beginSpan:last.begin-first.begin,
     decodeSpan:last.done-first.start,decodeWork:work};
+}
+
+// Each submit is serial. Only intersect its own phases with the requested
+// interval. MVS can be interleaved with raw rectangles, so its duration is
+// bounded when a boundary cuts through the work. Do not guess the order.
+export function priorSplit(timeline,serial,issued){
+  const batch=batchWindow(timeline,serial);
+  if(!batch||!Number.isFinite(issued))return null;
+  const first=serial-batch.count+1,lo=Math.round(issued*1000),hi=timeline[first].begin*1000;
+  if(!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||hi<lo)return null;
+  const clip=(a,b)=>Math.max(0,Math.min(hi,b)-Math.max(lo,a));
+  let lock=0,gate=0,work=0,mvsMin=0,mvsMax=0,limit=timeline[first].enterUs;
+  if(!Number.isSafeInteger(limit))return null;
+  for(let n=first-1;n>0;n--){
+    const row=timeline[n];
+    if(!validSubmit(row)||row.doneUs>limit)return null;
+    const {enterUs:a,lockedUs:b,admittedUs:c,doneUs:d,mvsUs:m}=row;
+    if(d<=lo)break;
+    const w=clip(c,d);
+    lock+=clip(a,b);gate+=clip(b,c);work+=w;
+    mvsMin+=Math.max(0,m-(d-c-w));mvsMax+=Math.min(w,m);
+    limit=a;
+    if(a<=lo)break;
+  }
+  return {intervalUs:hi-lo,lockUs:lock,gateUs:gate,workUs:work,mvsMinUs:mvsMin,mvsMaxUs:mvsMax,
+    outsideSubmitUs:hi-lo-lock-gate-work};
+}
+function validSubmit(row){
+  if(!row)return false;
+  const {enterUs:a,lockedUs:b,admittedUs:c,doneUs:d,mvsUs:m,rawUs:r}=row;
+  return [a,b,c,d,m,r].every(Number.isSafeInteger)&&a<=b&&b<=c&&c<=d&&m>=0&&r>=0&&m+r<=d-c;
+}
+export function stageBreakdown(timeline,serial){
+  const batch=batchWindow(timeline,serial);
+  if(!batch)return null;
+  const last=timeline[serial];
+  const {snapshotUs:a,copyUs:b,copiedUs:c,scaleUs:d,scaledUs:e,packedUs:f,flushedUs:g}=last;
+  if(![a,b,c,d,e,f,g].every(Number.isSafeInteger)||a>b||b>c||c>d||d>e||e>f||f>g)return null;
+  const submit={lockUs:0,gateUs:0,mvsUs:0,rawUs:0,otherUs:0};
+  for(let i=last.prior+1;i<=serial;i++){
+    const r=timeline[i];
+    if(!validSubmit(r)||i>last.prior+1&&r.enterUs<timeline[i-1].doneUs)return null;
+    submit.lockUs+=r.lockedUs-r.enterUs;submit.gateUs+=r.admittedUs-r.lockedUs;
+    submit.mvsUs+=r.mvsUs;submit.rawUs+=r.rawUs;
+    submit.otherUs+=r.doneUs-r.admittedUs-r.mvsUs-r.rawUs;
+  }
+  return {submit,display:{scanUs:b-a,copyUs:c-b,releaseUs:d-c,scaleUs:e-d,encodeUs:f-e,writeUs:g-f}};
 }
 
 const sshPath=()=>join(process.env.SystemRoot,'System32/OpenSSH/ssh.exe');
@@ -161,7 +210,8 @@ export function observe(mask){
     if(id===last){repeats++;return;}
     if(id<last){backwards++;return;}
     last=id;
-    marks.push({id,when,serial:Number(canvas.dataset.frame),glyph:glyph()});
+    marks.push({id,when,serial:Number(canvas.dataset.frame),posted:Number(canvas.dataset.posted),
+      received:Number(canvas.dataset.received),glyph:glyph()});
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
   window.finishPassportChart=()=>{
@@ -249,6 +299,10 @@ export async function measure(page,source,app,trace){
         line.batch=batchWindow(timeline,hit.serial);
         line.queue=batchQueue(timeline,hit.serial);
         line.activity=priorActivity(timeline,hit.serial,t+offset);
+        line.priorSplit=priorSplit(timeline,hit.serial,t+offset);
+        line.stages=stageBreakdown(timeline,hit.serial);
+        line.delivery=hit.posted>0&&hit.received>=hit.posted&&hit.when>=hit.received?
+          {ipcMs:hit.received-hit.posted,drawMs:round(hit.when-hit.received)}:null;
         line.joined=joinedTiming(line.timing);
       }
       return line;
@@ -256,7 +310,16 @@ export async function measure(page,source,app,trace){
     const skew=round(last.offset-first.offset);
     const clock={startRtt:round(first.rtt),endRtt:round(last.rtt),skew};
     const valid=Math.abs(skew)<15&&Math.max(clock.startRtt,clock.endRtt)<25&&result.every(x=>x.ms===null||x.ms>=0);
-    return {clock,valid,rows:result,summary:report(result),quality};
+    // A retained snapshot can start after the first marker on a busy host.
+    // Count stage coverage separately from display success and clock validity.
+    const coverage=trace?{
+      shown:result.filter(r=>r.ms!==null).length,
+      timed:result.filter(r=>r.timing).length,
+      stages:result.filter(r=>r.stages).length,
+      prior:result.filter(r=>r.priorSplit).length,
+      delivery:result.filter(r=>r.delivery).length
+    }:null;
+    return {clock,valid,rows:result,summary:report(result),quality,coverage};
   }finally{
     if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
     p.stdin.end();

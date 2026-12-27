@@ -1,6 +1,10 @@
-# 74~86차 예비 검사 · 병렬 수신과 Passport 실험용 탭
+# 74~86차 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 86-1차 · 계측 검증
+
+[합성 결과와 재현 방법](stages-86-1.md) · [측정 수치](stages-86-1.json) · [후속 계획](plan-86.md)
 
 ## 85차 · Mac mini 직접 연결 비교
 

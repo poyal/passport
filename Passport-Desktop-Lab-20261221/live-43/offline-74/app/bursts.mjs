@@ -4,6 +4,7 @@ import {mkdtemp,realpath,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {_electron as electron,expect} from '@playwright/test';
 import {analyze,total} from './bursts-stats.mjs';
+import {stageBreakdown,priorSplit} from './observe.mjs';
 
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
@@ -61,6 +62,28 @@ try{
   assert.equal(s.delivered,samples.length);
   assert.equal(s.merged,total-samples.length);
   const report=analyze({timeline,samples},overload?[50,65,80,100]:undefined);
+  const coverage=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
+  const {all}=coverage;
+  assert.equal(all.submitted,total);
+  assert.equal(all.presented,samples.length);
+  assert.equal(coverage.late+coverage.invalid+all.missing+all.incomplete+all.incompletePresent,0);
+  const split={lockUs:0,gateUs:0,mvsUs:0,rawUs:0,otherUs:0,scanUs:0,copyUs:0,
+    scaleUs:0,encodeUs:0,writeUs:0};
+  let priorCount=0;
+  for(const [id] of samples){
+    const parts=stageBreakdown(timeline,id);
+    assert(parts,'missing stages at '+id);
+    const row={...parts.submit,...parts.display};
+    for(const key of Object.keys(split))split[key]+=row[key];
+    const a=priorSplit(timeline,id,timeline[id].due);
+    if(a){
+      assert.equal(a.intervalUs,a.lockUs+a.gateUs+a.workUs+a.outsideSubmitUs);
+      assert(a.mvsMinUs<=a.mvsMaxUs&&a.mvsMaxUs<=a.workUs);
+      priorCount++;
+    }
+  }
+  for(const key of Object.keys(split))assert.equal(split[key],all[key]);
+  console.log('stages='+JSON.stringify({priorCount,all}));
   await writeFile(join(dir,'measure.json'),JSON.stringify({mode,timeline,samples,report}),{flag:'wx'});
   if(band){
     assert(s.full===1&&s.sparse>0&&s.plainBytes>=s.bytes);

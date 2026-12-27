@@ -179,7 +179,7 @@
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }
     public static void TabFixture(int frames){
-        Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=4096,"fixture_mode");
+        Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=8200,"fixture_mode");
         const int w=321,h=181;
         using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
             mvsArmed=true,pushing=true};
@@ -209,8 +209,10 @@
                 test.Delta(raw,z,scratch);
                 Require(test.at==test.pending.Length&&test.sent==0,"tab_boundary");
                 Array.Clear(test.pending);
-                System.Threading.Thread.Sleep(27);
+                if(frames<=4096)System.Threading.Thread.Sleep(27);
+                else if(i%16==0)System.Threading.Thread.Sleep(9);
             }
+            if(frames>4096)System.Threading.Thread.Sleep(5000);
             writer.Complete();
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }

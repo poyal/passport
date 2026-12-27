@@ -4,36 +4,16 @@ import {createConnection} from "node:net";
 import {createInterface} from "node:readline";
 import {createInflate, constants} from "node:zlib";
 import path from "node:path";
+import {TrialHistory} from "./history";
 
 const magic=0x34375250;
 const trace=process.env.PASSPORT_LAB_STAGES==="1";
 const compact=process.env.PASSPORT_LAB_COMPACT==="1";
 const regions=compact&&process.env.PASSPORT_LAB_REGIONS==="1";
 const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
-// Single-session timing only. No raw stderr or display contents enter IPC.
-const timeline=new Map<number,Record<string,number>>();
-if(trace)Object.assign(globalThis,{desktopLabTimes:timeline});
-function record(n:number,values:Record<string,number>){
-  if(!trace||n<1||n>4096)return;
-  timeline.set(n,{...timeline.get(n),...values});
-}
-function meter(pipe:Readable){
-  if(!trace){pipe.resume();return;}
-  const lines=createInterface({input:pipe});
-  lines.on("line",line=>{
-    if(/^traffic(?: [0-9]{1,14}){6}$/.test(line)){
-      const [wire,ms,mvs,body,raw,zlib]=line.split(" ").slice(1).map(Number);
-      Object.assign(globalThis,{desktopLabTraffic:{wire,ms,mvs,body,raw,zlib}});
-      return;
-    }
-    if(!/^(?:receive [0-9]+ [0-9]+ [0-9]+ -?[0-9]+|decode [0-9]+ [0-9]+ [0-9]+|packed [0-9]+ [0-9]+|due [0-9]+ [0-9]+)$/.test(line))return;
-    const [kind,...data]=line.split(" ");
-    const [id,a,b,c]=data.map(Number);
-    if(kind==="due")record(id,{due:a});
-    if(kind==="receive")record(id,{begin:a,received:b,queued:c});
-    if(kind==="decode")record(id,{start:a,done:b});
-    if(kind==="packed")record(id,{packed:a});
-  });
+function meter(pipe:Readable,history:TrialHistory|undefined,source:'worker'|'helper'){
+  if(!history){pipe.resume();return;}
+  createInterface({input:pipe}).on("line",line=>history.line(line,source));
 }
 function check(test:unknown):asserts test {
   if(!test)throw Error("Unexpected desktop stream");
@@ -110,7 +90,11 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   child.once("exit",failed);
   child.stdin.on("error",failed);
   child.stdout.on("error",failed);
-  meter(child.stderr);
+  const history=trace?new TrialHistory(!!options.apple):undefined;
+  // Legacy one-session runners read the latest session after it closes.
+  // Active tabs always write to their own history, even after reconnect.
+  if(history)Object.assign(globalThis,{desktopLabTimes:history.rows,desktopLabTrace:history});
+  meter(child.stderr,history,'worker');
   let incoming=0;
   const feed:Feed={
     async start(w,h,half){
@@ -124,7 +108,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
-      if(trace)record(++incoming,{input:Date.now()});
+      history?.record(++incoming,{input:Date.now()});
       await send(child.stdin,b);
     }
   };
@@ -155,7 +139,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(kind===2||kind===4)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
       else check(bytes===size);
       const body=await read(size);
-      if(trace)record(next,{output:Date.now(),prior:sequence});
+      history?.record(next,{output:Date.now(),prior:sequence});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
       const rgba=body.byteOffset===0&&body.buffer.byteLength===size
@@ -185,16 +169,16 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   // Defer the start until caller has associated the worker with its window.
   void Promise.resolve().then(async()=>{
     if(stopped)return;
-    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished);
+    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished,history);
     else await loopback(options.port!,feed,release,failed);
   }).catch(failed);
-  return {child,next,stop};
+  return {child,next,stop,history};
 }
 
 // The helper owns the pinned encrypted connection and local credential UI.
 // Only framed binary pixels and codec bodies go through its stdout pipe.
 async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,
-    helperCount:(n:number)=>void,finished:()=>void){
+    helperCount:(n:number)=>void,finished:()=>void,history:TrialHistory|undefined){
   check(process.platform==="win32");
   const script=path.resolve(root,"../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1");
   const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
@@ -209,7 +193,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   helper.stdin.on("error",failed);
   helper.stdin.end();
   helper.stdout.on("error",failed);
-  meter(helper.stderr);
+  meter(helper.stderr,history,'helper');
   const read=reader(helper.stdout);
   const head=await read(16);
   check(head.readUInt32LE()===magic);

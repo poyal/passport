@@ -1,0 +1,104 @@
+// One timeline per receiver. Arrival order between the helper, parent and
+// receiver is not guaranteed. Only numeric samples are kept in memory.
+type Row=Record<string,number>;
+const capacity=4096;
+const totals=()=>({serials:0,missing:0,incomplete:0,presented:0,incompletePresent:0,
+  submitted:0,lockUs:0,gateUs:0,mvsUs:0,rawUs:0,otherUs:0,scanUs:0,copyUs:0,
+  scaleUs:0,encodeUs:0,writeUs:0});
+type Totals=ReturnType<typeof totals>;
+function accumulate(t:Totals,r:Row|undefined,helper:boolean){
+  t.serials++;
+  if(!r){t.missing++;return;}
+  if(r.enterUs===undefined||r.input===undefined||helper&&r.begin===undefined)t.incomplete++;
+  if(r.enterUs!==undefined){
+    t.submitted++;
+    t.lockUs+=r.lockedUs-r.enterUs;
+    t.gateUs+=r.admittedUs-r.lockedUs;
+    t.mvsUs+=r.mvsUs;t.rawUs+=r.rawUs;
+    t.otherUs+=r.doneUs-r.admittedUs-r.mvsUs-r.rawUs;
+  }
+  if(r.packedUs!==undefined||r.output!==undefined){
+    if(r.output===undefined||r.packedUs===undefined)t.incompletePresent++;
+    else{
+      t.presented++;
+      t.scanUs+=r.copyUs-r.snapshotUs;
+      t.copyUs+=r.copiedUs-r.copyUs;
+      t.scaleUs+=r.scaledUs-r.scaleUs;
+      t.encodeUs+=r.packedUs-r.scaledUs;
+      t.writeUs+=r.flushedUs-r.packedUs;
+    }
+  }
+}
+const ordered=(a:number[])=>a.every((v,i)=>!i||a[i-1]<=v);
+export class TrialHistory {
+  readonly rows=new Map<number,Row>();
+  private past=totals();
+  private helper:boolean;
+  private last=0;
+  private late=0;
+  private invalid=0;
+  traffic:Row|null=null;
+  constructor(helper:boolean){this.helper=helper;}
+  record(id:number,values:Row){
+    if(!Number.isSafeInteger(id)||id<1||id>0xffffffff||!Object.values(values).every(Number.isSafeInteger)){
+      this.invalid++;return;
+    }
+    if(id<=this.past.serials){this.late++;return;}
+    if(id>this.last){
+      const limit=id-capacity;
+      while(this.past.serials<limit&&this.past.serials<this.last){
+        const n=this.past.serials+1;
+        accumulate(this.past,this.rows.get(n),this.helper);
+        this.rows.delete(n);
+      }
+      // A missing prefix or a jump in sequence numbers must not turn into
+      // work proportional to an arbitrary ID received on the pipe.
+      if(this.past.serials<limit){
+        this.past.missing+=limit-this.past.serials;
+        this.past.serials=limit;
+      }
+      this.last=id;
+    }
+    const row=this.rows.get(id);
+    if(row&&Object.keys(values).some(k=>Object.hasOwn(row,k))){this.invalid++;return;}
+    if(row)Object.assign(row,values);
+    else this.rows.set(id,values);
+  }
+  line(line:string,source:'helper'|'worker'){
+    if(line.length>240){this.invalid++;return;}
+    const [tag,...args]=line.split(' ');
+    const [id,a,b,c,d,e,f,g]=args.map(Number);
+    const known=source==='helper'?['traffic','receive','due']:['submit','present'];
+    if(!known.includes(tag))return;
+    if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='traffic'&&args.length===6&&args.every(v=>Number(v)>=0)){
+      this.traffic={wire:id,ms:a,mvs:b,body:c,raw:d,zlib:e};return;
+    }
+    if(tag==='due'&&args.length===2&&a>=0)return this.record(id,{due:a});
+    if(tag==='receive'&&args.length===4&&a>=0&&b>=a&&c>=-1)
+      return this.record(id,{begin:a,received:b,queued:c});
+    if(tag==='submit'&&args.length===7&&ordered([0,a,b,c,d])&&e>=0&&f>=0&&e+f<=d-c)
+      return this.record(id,{enterUs:a,lockedUs:b,admittedUs:c,doneUs:d,mvsUs:e,rawUs:f,
+        start:Math.floor(a/1000),done:Math.floor(d/1000)});
+    if(tag==='present'&&args.length===8&&ordered([0,a,b,c,d,e,f,g]))
+      return this.record(id,{snapshotUs:a,copyUs:b,copiedUs:c,scaleUs:d,scaledUs:e,packedUs:f,
+        flushedUs:g,packed:Math.floor(f/1000)});
+    this.invalid++;
+  }
+  summary(){
+    const all={...this.past},windows=[];
+    const first=this.past.serials+1;
+    let begin:number|null=null,end:number|null=null;
+    for(let start=first;start<=this.last;start+=512){
+      const part=totals(),last=Math.min(this.last,start+511);
+      for(let n=start;n<=last;n++){
+        const r=this.rows.get(n);
+        accumulate(all,r,this.helper);accumulate(part,r,this.helper);
+        if(r?.enterUs!==undefined){begin??=r.enterUs;end=r.doneUs;}
+      }
+      windows.push({first:start,last,...part});
+    }
+    return {first:this.last?first:null,last:this.last,retained:this.rows.size,evicted:this.past.serials,
+      retainedMs:begin===null||end===null?null:(end-begin)/1000,late:this.late,invalid:this.invalid,all,windows};
+  }
+}

@@ -4,7 +4,7 @@ param(
   [Parameter(Mandatory,ParameterSetName='Motion')][switch]$Motion,
   [Parameter(ParameterSetName='Motion')][switch]$Regions,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
-  [Parameter(ParameterSetName='Fixture')][ValidateRange(1,4096)][int]$Frames=2048,
+  [Parameter(ParameterSetName='Fixture')][ValidateRange(1,8200)][int]$Frames=2048,
   [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
   [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$VerifiedSha256,
   [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}$')][string]$Account

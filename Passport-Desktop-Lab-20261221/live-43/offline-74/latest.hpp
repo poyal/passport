@@ -9,8 +9,16 @@ namespace latest {
 using namespace mvs;
 using U32=std::uint32_t;
 struct Input { Rect area; bool raw; Bytes data; };
+struct SubmitTrace {
+    Clock::time_point enter,locked,admitted;
+    Clock::duration mvs{},raw{};
+};
+struct DisplayTrace {
+    Clock::time_point begin,copy,copied,scale,scaled;
+};
 struct Output {
     U32 serial=0, gap=0;
+    DisplayTrace trace{};
     std::vector<Rect> boxes;
     // Packed RGBA rectangles in boxes order. No row padding or stale pixels.
     std::vector<byte> bytes;
@@ -31,7 +39,7 @@ class Latest {
 #endif
     Decoder decoder;
     std::vector<byte> dirty,shadow;
-    const bool bounded;
+    const bool bounded,timed;
     std::vector<int> first,right;
     int touched=0;
     std::mutex mu;
@@ -102,7 +110,9 @@ class Latest {
             if(bounded){first[j]=nx;right[j]=0;}
         }
         if(all)out.boxes.assign(1,{0,0,w,h});
+        if(timed)out.trace.copy=Clock::now();
         for(auto r:out.boxes)save(fb,r);
+        if(timed)out.trace.copied=Clock::now();
         std::fill(dirty.begin(),dirty.end(),byte(0));
         force=false;touched=0;
     }
@@ -132,20 +142,23 @@ class Latest {
     }
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
-    Latest(int width,int height,bool reduced,bool narrow=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
         decoder(w,h,&team),
 #else
         decoder(w,h),
 #endif
-        dirty(nx*ny),shadow(4*w*h),bounded(narrow),first(ny,nx),right(ny,0){}
+        dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.
-    void submit(std::span<const Input> update){
+    void submit(std::span<const Input> update,SubmitTrace* trace=nullptr){
+        if(trace)trace->enter=Clock::now();
         std::unique_lock lock(mu);
+        if(trace)trace->locked=Clock::now();
         cv.wait(lock,[&]{return closed||!waiting||!ready();});
+        if(trace)trace->admitted=Clock::now();
         require(!closed,"closed");
         try{
             require(!update.empty()&&update.size()<=512&&seq<0xffffffffu,"update count");
@@ -156,7 +169,10 @@ public:
                 require(r.x>=0&&r.y>=0&&r.w>=0&&r.h>=0&&r.w<=w-r.x&&r.h<=h-r.y,"bounds");
                 area+=std::uint64_t(r.w)*r.h;
                 require(area<=2ull*w*h,"frame area");
-                mark(u.raw?decoder.importBGRA(r,u.data):decoder.decode(r,u.data));
+                const auto before=trace?Clock::now():Clock::time_point{};
+                auto damage=u.raw?decoder.importBGRA(r,u.data):decoder.decode(r,u.data);
+                if(trace)(u.raw?trace->raw:trace->mvs)+=Clock::now()-before;
+                mark(damage);
             }
             stats.rectangles+=update.size();
             // The deadline is anchored to the last take. A stream of new
@@ -205,6 +221,7 @@ public:
                 waiting=false;
                 if(closed)return;
                 if(!seen)force=true;
+                if(timed)out.trace.begin=Clock::now();
                 snapshot(out);
                 stats.merged+=seq-seen-1;
                 out.serial=seen=seq;out.gap=U32(gap);
@@ -212,7 +229,9 @@ public:
                 if(gap==4)stats.fast++;else if(gap==8)stats.medium++;else stats.large++;
                 cv.notify_all();
             }
+            if(timed)out.trace.scale=Clock::now();
             pack(out);
+            if(timed)out.trace.scaled=Clock::now();
             const auto outputSize=out.bytes.size();
             present(out);
             {

@@ -24,9 +24,8 @@ static bool enabled(const char* name){
     return opt&&std::string_view(opt)=="1";
 #endif
 }
-static long long millis(){
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+template<class Duration> static long long micros(Duration d){
+    return std::chrono::duration_cast<std::chrono::microseconds>(d).count();
 }
 static void read(void* dest,std::size_t n){
     require(std::fread(dest,1,n,stdin)==n,"truncated input");
@@ -61,8 +60,12 @@ int main(){
         require(init[0]==magic&&init[1]&&init[1]<=5120&&init[2]&&init[2]<=2880&&init[3]<=1,"init");
         U32 w=init[1],h=init[2],half=init[3];
         const bool pipeline=enabled("PASSPORT_LAB_PIPELINE");
-        Latest core(int(w),int(h),half!=0,pipeline);
         const bool timed=enabled("PASSPORT_LAB_STAGES"),compact=enabled("PASSPORT_LAB_COMPACT");
+        Latest core(int(w),int(h),half!=0,pipeline,timed);
+        // One epoch anchor for both threads. Intervals use only the steady clock.
+        const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
+        const auto origin=timed?Clock::now():Clock::time_point{};
+        const auto stamp=[&](Clock::time_point t){return epoch+micros(t-origin);};
         const bool regions=compact&&enabled("PASSPORT_LAB_REGIONS");
         const bool stable=regions&&enabled("PASSPORT_LAB_STABLE");
         U32 serial=0;
@@ -73,7 +76,7 @@ int main(){
                 core.serve([&](Output& out){
                     auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half),regions,stable):0u;
                     auto body=encoder.data(out,kind);
-                    if(timed)std::fprintf(stderr,"packed %u %lld\n",out.serial,millis());
+                    const auto packed=timed?Clock::now():Clock::time_point{};
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
                         U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)};
                     write(header.data(),sizeof(header));
@@ -83,6 +86,13 @@ int main(){
                     }
                     write(body.data(),body.size());
                     require(!std::fflush(stdout),"flush");
+                    if(timed){
+                        const auto flushed=Clock::now();
+                        const auto& t=out.trace;
+                        std::fprintf(stderr,"present %u %lld %lld %lld %lld %lld %lld %lld\n",out.serial,
+                            stamp(t.begin),stamp(t.copy),stamp(t.copied),stamp(t.scale),stamp(t.scaled),
+                            stamp(packed),stamp(flushed));
+                    }
                     encoder.commit(out,kind);
                 });
             }catch(...){failed=true;core.stop();}
@@ -121,9 +131,14 @@ int main(){
                     update[i].data=Bytes(body.data()+total,lengths[i]);
                     total+=lengths[i];
                 }
-                const auto start=timed?millis():0;
-                core.submit(update);
-                if(timed)std::fprintf(stderr,"decode %u %lld %lld\n",++serial,start,millis());
+                SubmitTrace t;
+                core.submit(update,timed?&t:nullptr);
+                if(timed){
+                    const auto done=Clock::now();
+                    std::fprintf(stderr,"submit %u %lld %lld %lld %lld %lld %lld\n",++serial,
+                        stamp(t.enter),stamp(t.locked),stamp(t.admitted),stamp(done),
+                        micros(t.mvs),micros(t.raw));
+                }
             }
         }catch(...){failed=true;}
         core.stop();
