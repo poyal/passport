@@ -90,6 +90,10 @@ try{
     const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
     const row=creditStats.measure(timeline,samples,status,clockCheck(timeline),arm);
     row.pregrants=await app.evaluate(()=>globalThis.desktopLabTrace.pregrants);
+    const grants=samples.map(([id])=>creditStats.grantDetails(timeline,id));
+    assert.equal(grants.reduce((s,g)=>s+g[9],0),status.all.mvsUs);
+    console.log('probe='+JSON.stringify({count:grants.length,opportunities:grants.filter(g=>g[12]).length,
+      maximumUs:Math.max(...grants.map(g=>g[13])),extra:row.pregrants}));
     await writeFile(join(dir,'credits.json'),JSON.stringify(row),{flag:'wx'});
     console.log('credits='+JSON.stringify(creditStats.digest([row])));
   }else{

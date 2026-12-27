@@ -17,6 +17,26 @@ export function creditRow(t,id){
   const wait=take-Math.max(ready,accept);
   return [id,n,ui,read-g,accept-read,ready-g,wait,copy-take,end-copy];
 }
+// Offline, after the last output. For an unmodified session, check whether a
+// new input would have reached the single-reserve threshold before the grant.
+// Negative lead means the ordinary request preceded the first pending input.
+export function grantDetails(t,id){
+  const row=creditRow(t,id),r=t[id],old=t[r.prior];
+  const first=t[r.prior+1]?.inputTick;
+  assert(Number.isSafeInteger(first));
+  let sum=0,peak=0,hits=0,earliest=0;
+  for(let k=r.prior+1;k<=id;k++){
+    const v=t[k];
+    assert(v&&Number.isSafeInteger(v.inputTick)&&Number.isSafeInteger(v.mvsUs)&&v.mvsUs>=0);
+    sum+=v.mvsUs;peak=Math.max(peak,v.mvsUs);
+    if(old&&k>=r.prior+3&&k<=r.grantAfter&&v.inputTick>=Math.max(first,old.outputTick)+24000){
+      assert(v.inputTick<=r.grantTick);
+      if(!hits)earliest=r.grantTick-v.inputTick;
+      hits++;
+    }
+  }
+  return [...row,sum,peak,r.grantTick-first,hits,earliest];
+}
 function quant(xs){
   const v=xs.toSorted((a,b)=>a-b),n=v.length;
   return [Math.round(10*(v[(n-1)>>1]+v[n>>1])/2)/10,v[Math.ceil(n*.95)-1],v[n-1]];
