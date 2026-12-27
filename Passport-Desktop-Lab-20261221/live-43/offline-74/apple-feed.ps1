@@ -4,6 +4,7 @@ param(
   [Parameter(Mandatory,ParameterSetName='Motion')][switch]$Motion,
   [Parameter(ParameterSetName='Motion')][switch]$Regions,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
+  [Parameter(ParameterSetName='Fixture')][ValidateSet('Silent','Ignored')][string]$Startup,
   [Parameter(ParameterSetName='Fixture')][ValidateRange(1,8200)][int]$Frames=2048,
   [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
   [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$VerifiedSha256,
@@ -14,6 +15,7 @@ if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe r
 & "$PSScriptRoot/../mac-frame.ps1" -Scope Live -CompileOnly
 [Console]::SetOut([IO.TextWriter]::Null)
 [DisplayProbe]::TabOutput=$true
+[DisplayProbe]::TabRetry=$env:PASSPORT_LAB_RETRY -eq '1'
 [DisplayProbe]::WholeDisplay=$true
 [DisplayProbe]::PushCompare=$true
 [DisplayProbe]::MvsTrial=$true
@@ -29,7 +31,8 @@ if($PSCmdlet.ParameterSetName -eq 'Motion'){
 }
 if($PSCmdlet.ParameterSetName -eq 'Fixture'){
     if(!$Fixture){throw 'Fixture required'}
-    [DisplayProbe]::TabFixture($Frames)
+    if($Startup -eq 'Ignored'){[DisplayProbe]::CheckStartupFixture()}
+    [DisplayProbe]::TabFixture($Frames,[bool]$Startup,($Startup -eq 'Ignored'))
     return
 }
 if(![DisplayProbe]::Run($Address.ToString(),$VerifiedSha256,$Account,$true)){exit 2}

@@ -25,7 +25,8 @@ const summary=xs=>{
   const at=p=>Number(a[Math.ceil(a.length*p)-1].toFixed(1));
   return {p50Ms:at(.5),p95Ms:at(.95),maxMs:at(1)};
 };
-async function run(hz,stages=false){
+const compare=process.argv.includes('--compare-tiles');
+async function run(hz,stages=false,tuned=false){
   const dir=await mkdtemp(join(root,'run-'));
   const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
     PASSPORT_DISABLE_UPDATE_CHECK:'1',PASSPORT_E2E_WINDOW_MODE:'hidden'};
@@ -37,7 +38,8 @@ async function run(hz,stages=false){
   env.PASSPORT_LAB_RFB_PORT=String(fixture.port);
   env.PASSPORT_LAB_TIMING='1';
   if(process.argv.includes('--ahead'))env.PASSPORT_LAB_AHEAD='1';
-  if(process.argv.includes('--overhead')){
+  if(tuned)env.PASSPORT_LAB_TUNED='1';
+  if(compare||process.argv.includes('--overhead')){
     Object.assign(env,{PASSPORT_LAB_COMPACT:'1',PASSPORT_LAB_REGIONS:'1',PASSPORT_LAB_STABLE:'1',
       PASSPORT_LAB_PIPELINE:'1',PASSPORT_LAB_STAGES:stages?'1':'0'});
   }
@@ -78,6 +80,7 @@ async function run(hz,stages=false){
     const trace=await app.evaluate(()=>globalThis.desktopLabTrace?.summary()??null);
     assert.equal(!!trace,stages);
     if(stages){
+      assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.tuned),tuned);
       assert.equal(trace.last,load.count+1);
       assert.equal(trace.all.presented,after.delivered);
       assert.equal(trace.all.missing+trace.all.incomplete+trace.all.incompletePresent+trace.late+trace.invalid,0);
@@ -100,7 +103,8 @@ async function run(hz,stages=false){
     assert.equal(fixture.stats.errors,0);
     assert.deepEqual(errors,[]);
     return {hz,updates:load.count,commits:due.length,merged:after.merged,
-      ...(process.argv.includes('--overhead')?{stages,due,sent,totals:trace?.all??null}:{}),
+      ...(compare?{tuned}:{}),
+      ...(compare||process.argv.includes('--overhead')?{stages,due,sent,totals:trace?.all??null}:{}),
       fromScheduled:summary(due),fromSocketWrite:summary(sent),lastMs:Number(due.at(-1).toFixed(1)),
       beforeIpc:summary(beforeIpc),ipc:summary(ipc),draw:summary(draw),
       pixelChecks:samples.length,idleMs:1200,extraCommits:after.delivered-before.delivered};
@@ -108,7 +112,12 @@ async function run(hz,stages=false){
     try{if(app)await app.close();}finally{await fixture.close();}
   }
 }
-if(process.argv.includes('--overhead')){
+if(compare){
+  const order=process.argv.includes('--reverse')?[true,false,false,true]:[false,true,true,false];
+  const rates=process.argv.includes('--stress')?[30]:[10,30];
+  for(const hz of rates)for(const tuned of order)
+    console.log('motionReport='+JSON.stringify(await run(hz,true,tuned)));
+}else if(process.argv.includes('--overhead')){
   const order=process.argv.includes('--reverse')?[true,false,false,true]:[false,true,true,false];
   for(const hz of [10,30])for(const stages of order)
     console.log('motionReport='+JSON.stringify(await run(hz,stages)));

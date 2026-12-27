@@ -60,8 +60,14 @@
     void CheckPush(bool tickle){
         if(!pushing||closing||MillisLeft==0)return;
         if(tabFeed!=null){
-            // A real desktop can stay still longer than the synthetic chart.
-            if(tickle&&time.ElapsedMilliseconds-pushLastEnable>=1800)EnablePush();
+            // Retry a silent startup only in the opt-in measured chart. Reuse
+            // the same subscription. Never queue a second full-frame request.
+            long now=time.ElapsedMilliseconds;
+            int action=TabRenewal(TabRetry,tabFeed.HasDelta,pushEnables,now-pushLastEnable,tickle,MillisLeft);
+            if(action>0){
+                if(action==2)tabFeed.NoteRetry(now,wire as ReadAhead);
+                EnablePush();
+            }
             return;
         }
         switch(PushAction(time.ElapsedMilliseconds,pushLastPixel,pushLastEnable,tickle)){

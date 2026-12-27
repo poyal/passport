@@ -39,6 +39,8 @@ export class TrialHistory {
   private invalid=0;
   traffic:Row|null=null;
   watch:Row|null=null;
+  reader:Row|null=null;
+  tuned=false;
   constructor(helper:boolean){this.helper=helper;}
   record(id:number,values:Row){
     if(!Number.isSafeInteger(id)||id<1||id>0xffffffff||!Object.values(values).every(Number.isSafeInteger)){
@@ -66,12 +68,17 @@ export class TrialHistory {
     else this.rows.set(id,values);
   }
   line(line:string,source:'helper'|'worker'){
+    if(source==='worker'&&line==='tuned 1'){this.tuned=true;return;}
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
-    const known=source==='helper'?['traffic','receive','due','watch']:['submit','present'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader']:['submit','present'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='reader'&&args.length===6&&!this.reader&&b>=0&&c>=0&&c<=d&&d<=131072&&
+        d<=b&&e>=0&&(id===-1&&a===-1||id>=2350&&a>=0&&a<=b)){
+      this.reader={retryMs:id,retryBytes:a,bytes:b,buffered:c,peak:d,pauses:e};return;
+    }
     if(tag==='watch'&&args.length===7&&!this.watch&&[id,a,b,c,e,f].every(v=>v>=0)&&
         a<=id&&c<=id&&e>=f&&(a===0?d===-1:d>=0&&d<=e)){
       this.watch={reads:id,deltas:a,enables:b,tickles:c,firstMs:d,longestMs:e,tailMs:f};return;

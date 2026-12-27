@@ -1,6 +1,14 @@
     // The same authenticated RFB reader is used by the isolated tab and
     // the standalone viewer. No password, metadata, paths or logs in the pipe.
     public static bool TabOutput;
+    public static bool TabRetry;
+    // 0 = wait, 1 = existing keepalive response, 2 = one silent-start retry.
+    // An earlier keepalive renewal counts as the second subscription.
+    static int TabRenewal(bool retry,bool updated,int enables,long elapsed,bool tickle,int left){
+        if(left<=0||elapsed<0)return 0;
+        if(tickle&&elapsed>=1800)return 1;
+        return retry&&!updated&&enables==1&&elapsed>=2350&&left>=1500?2:0;
+    }
     TabWriter tabFeed;
     sealed class TabWriter:IDisposable {
         readonly Stream output;
@@ -11,6 +19,17 @@
         internal readonly bool Pipeline=Environment.GetEnvironmentVariable("PASSPORT_LAB_PIPELINE")=="1";
         long firstMs,queueAge;
         int serial;
+        internal bool HasDelta=>serial>1;
+        long retryMs=-1,retryBytes=-1;
+        internal void NoteRetry(long now,ReadAhead reader){
+            Require(!HasDelta&&retryMs<0,"duplicate_renewal");
+            retryMs=now;retryBytes=reader?.Levels().bytes??0;
+        }
+        internal void ReportReader(ReadAhead reader){
+            if(!Timed)return;
+            var s=reader.Levels();
+            Console.Error.WriteLine($"reader {retryMs} {retryBytes} {s.bytes} {s.buffered} {s.peak} {s.pauses}");
+        }
         int reads;
         long origin,previous,firstDelta=-1,longest;
         internal void StartWatch(){if(Timed)origin=previous=Environment.TickCount64;}
@@ -63,14 +82,15 @@
         internal bool Commit(){
             if(count==0)return false;
             Put(packet,0,cursor-4);Put(packet,4,count);
+            ++serial;
             if(Timed){
-                if(serial>0){
+                if(serial>1){
                     long now=Environment.TickCount64;
                     if(firstDelta<0)firstDelta=now-origin;
                     longest=Math.Max(longest,now-previous);previous=now;
                 }
                 long end=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                Console.Error.WriteLine($"receive {++serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
+                Console.Error.WriteLine($"receive {serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
             }
             output.Write(packet,0,cursor);
             output.Flush();
@@ -109,6 +129,7 @@
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
                 catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){}
                 channel.ReportWatch(pushEnables,pushTickles);
+                channel.ReportReader((ReadAhead)wire);
                 if(channel.Timed)Console.Error.WriteLine($"traffic {wireBytes} {time.ElapsedMilliseconds} {channel.MvsCount} {channel.MvsBody} {rawRects} {zlibRects}");
                 tabFeed.Complete();
             }finally{
@@ -194,7 +215,38 @@
             writer.Complete();
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }
-    public static void TabFixture(int frames){
+    // Synthetic-only boundary checks. No live endpoint or credentials.
+    public static void CheckStartupFixture(){
+        Require(TabOutput,"tab_only");
+        Require(TabRenewal(true,false,1,2349,false,60000)==0&&
+                TabRenewal(true,false,1,2350,false,1500)==2&&
+                TabRenewal(true,false,1,2350,false,1499)==0&&
+                TabRenewal(true,false,1,2350,false,0)==0&&
+                TabRenewal(true,false,2,2350,false,5000)==0&&
+                TabRenewal(true,true,1,60000,false,5000)==0&&
+                TabRenewal(false,false,1,60000,false,5000)==0&&
+                TabRenewal(true,false,1,2350,true,5000)==1&&
+                TabRenewal(false,true,1,1800,true,5000)==1&&
+                TabRenewal(true,false,1,1799,true,5000)==0,"renewal_bounds");
+        const int capacity=128*1024;
+        byte[] source=new byte[capacity*2+50];
+        for(int i=0;i<source.Length;i++)source[i]=(byte)(i%251);
+        var reader=new ReadAhead(new MemoryStream(source,false),capacity,true);
+        try{
+            Require(System.Threading.SpinWait.SpinUntil(()=>reader.Levels().pauses>0,5000),"no_pause");
+            var held=reader.Levels();
+            Require(held.bytes==capacity&&held.buffered==capacity&&held.peak==capacity,"reader_limit");
+            var result=new byte[source.Length];
+            reader.ReadExactly(result);
+            Require(result.AsSpan().SequenceEqual(source)&&reader.ReadByte()==-1,"reader_order");
+            var end=reader.Levels();
+            Require(end.bytes==source.Length&&end.buffered==0&&end.peak==capacity&&end.pauses>=1,"reader_resume");
+            Console.Error.WriteLine($"reader -1 -1 {end.bytes} {end.buffered} {end.peak} {end.pauses}");
+        }finally{reader.Dispose();}
+        Require(reader.Stopped&&reader.Cleared,"reader_cleanup");
+        Console.Error.WriteLine("boundary 10");
+    }
+    public static void TabFixture(int frames,bool stall=false,bool ignore=false){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=8200,"fixture_mode");
         const int w=321,h=181;
         using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
@@ -212,6 +264,22 @@
             writer.Raw(0,0,w,h,raw);
             writer.StartWatch();
             for(int i=1;i<=frames;i++){
+                if(i==2&&stall){
+                    // Model a server waiting for a subscription. Exercise the
+                    // production decision and the same subscription serializer.
+                    int enables=1;
+                    for(int ms=0;ms<=60000;ms++){
+                        int action=TabRenewal(TabRetry,writer.HasDelta,enables,ms,false,60000-ms);
+                        if(action==0)continue;
+                        Require(action==2&&ms==2350&&enables==1,"fixture_retry");
+                        writer.NoteRetry(ms,null);
+                        byte[] packet=Subscription(w,h);
+                        Require(packet.Length==16&&packet[0]==9&&U16(packet,12)==w&&U16(packet,14)==h,"fixture_subscription");
+                        enables++;
+                    }
+                    test.pushEnables=enables;
+                    if(enables==1||ignore)break;
+                }
                 string m=i==1?"000f1900000958368001ca56d0":i%2==0?"010e1340a9436bb398":"010e13405286d76730";
                 byte[] marker=BitConverter.GetBytes((ushort)(0xf800|(i&2047)));
                 int enc=i%2==0?6:0;
@@ -231,6 +299,7 @@
             }
             if(frames>4096)System.Threading.Thread.Sleep(5000);
             writer.ReportWatch(test.pushEnables,test.pushTickles);
+            if(stall)Console.Error.WriteLine($"recovery {test.pushEnables} {(writer.HasDelta?1:0)}");
             writer.Complete();
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }

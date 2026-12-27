@@ -12,6 +12,13 @@ assert.equal(chartOutcome(live,10),'incomplete');
 live.summary.all.confirmed=47;
 assert.equal(chartOutcome(live,1),'source');
 const watch=new TrialHistory(true);
+watch.line('reader 2350 50 5000 100 250 2','helper');
+assert.deepEqual(watch.reader,{retryMs:2350,retryBytes:50,bytes:5000,buffered:100,peak:250,pauses:2});
+for(const line of ['reader 2350 50 20 0 0 0','reader 1 0 0 0 0 0','reader -1 -1 10 2 1 0',
+  'reader -1 -1 262144 0 131073 1','reader -1 0 10 0 0 0']){
+  const t=new TrialHistory(true);
+  t.line(line,'helper');assert.equal(t.reader,null);assert.equal(t.summary().invalid,1);
+}
 watch.line('watch 2 0 2 1 -1 60005 60005','helper');
 assert.deepEqual(watch.watch,{reads:2,deltas:0,enables:2,tickles:1,firstMs:-1,longestMs:60005,tailMs:60005});
 for(const line of ['watch 0 1 0 0 12 14 2','watch 0 0 0 0 0 10 5','watch 2 1 1 1 -1 8 2','watch 1 1 0 1 0 0 3']){

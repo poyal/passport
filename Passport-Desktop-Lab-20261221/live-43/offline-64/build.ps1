@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep)
 $ErrorActionPreference='Stop'
 if($TileTeam -and !$StreamOnly -and !$CheckOnly){throw 'Tile team requires the stream receiver or differential check'}
 if($FastLuma -and (!$StreamOnly -or !$TileTeam)){throw 'Use the isolated parallel stream build'}
@@ -19,6 +19,10 @@ try{
     if(!$CheckOnly){$targets+='worker'}
     if($TabOnly){$targets=@('tab')}
     if($StreamOnly){$targets=@('receiver','probe')}
+    if($Sweep){
+        if(!$StreamOnly -or !$TileTeam -or !$FastLuma){throw 'Sweep requires the fast stream team'}
+        $targets=@('sweep')
+    }
     foreach($target in $targets){
         $file=if($target -eq 'worker'){'worker'}else{'check'}
         if($target -eq 'tab'){$file='../offline-68/tab'}

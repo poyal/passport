@@ -63,6 +63,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     fail:()=>void,helperCount:(n:number)=>void,finished:()=>void){
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
+      PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
       PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",
       PASSPORT_LAB_REGIONS:regions?"1":"0",PASSPORT_LAB_PIPELINE:pipeline?"1":"0",
       PASSPORT_LAB_STABLE:regions&&process.env.PASSPORT_LAB_STABLE==="1"?"1":"0"}

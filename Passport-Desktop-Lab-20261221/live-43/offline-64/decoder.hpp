@@ -23,6 +23,10 @@ struct Ref{
 using Color=std::array<byte,4>;
 using Entry=std::array<std::int8_t,99>;
 struct TileSink {
+    // A full update's DCT tiles have exactly two chroma DC values. Refinements
+    // can have coefficients in both chroma planes and must keep the full tile.
+    virtual void fullUpdate(bool){}
+    virtual bool shortCodes()const{return false;}
     virtual void push(Kernel&,const Tile&,byte*,int,int,int,bool)=0;
     virtual void finish()=0;
 protected:
@@ -92,7 +96,7 @@ class Decoder {
         for(int i=0;i<15;i++)e[64+i]=std::int8_t(c[128+i]);
         for(int i=0;i<20;i++)e[79+i]=std::int8_t(c[64+i]);
     }
-    void full(Rect area,Bytes payload){
+    template<bool quick> void full(Rect area,Bytes payload){
         require(payload.size()>=8,"short full update");
         auto offset=std::size_t(payload[3])*65536+payload[4]*256+payload[5];
         require(offset>6&&offset<payload.size(),"body offset");
@@ -155,10 +159,12 @@ class Decoder {
 #else
                             Tile c{};
 #endif
+                            auto dc=[&](){return quick?bits.shortDC():bits.dc();};
                             for(int k:{64,128})
-                                c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-bits.dc())*2);
-                            c[0]=std::int16_t(prediction[0]-bits.dc());
-                            bits.luma(c,ref.threshold);
+                                c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-dc())*2);
+                            c[0]=std::int16_t(prediction[0]-dc());
+                            if constexpr(quick)bits.shortLuma(c,ref.threshold);
+                            else bits.luma(c,ref.threshold);
                             for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
                             ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
 #ifndef MVS_FAST_LUMA
@@ -296,7 +302,12 @@ public:
             active=area.w*area.h>=512*512?team:nullptr;
 #endif
             try{
-                if(payload[0]==0){full(area,payload);damage=area;}
+                if(active)active->fullUpdate(payload[0]==0);
+                if(payload[0]==0){
+                    if(active&&active->shortCodes())full<true>(area,payload);
+                    else full<false>(area,payload);
+                    damage=area;
+                }
                 else if(payload[0]==1)damage=partial(area,payload);
                 else require(false,"unknown update");
             }catch(...){

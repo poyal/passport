@@ -36,6 +36,35 @@ public:
         const int v=k==0?1:k<3?(1<<k)+get(k):8*k-16+get(3);
         return get()?-v:v;
     }
+    // Look ahead at most one byte. Never fabricate padding at the end.
+    int peekByte(){
+        if(n<8){
+            if(remaining.empty())return -1;
+            acc=(acc<<8)|remaining.front();
+            remaining=remaining.subspan(1);n+=8;
+        }
+        return (acc>>(n-8))&255;
+    }
+    int shortDC(){
+        struct Prefix{int value,size;};
+        static constexpr auto table=[]{
+            std::array<Prefix,256> a{};
+            for(int p=0;p<256;++p){
+                // 00, 01s, 10xs, 110xxs, 1110xxxs. Longer forms fall back.
+                int width=p<64?2:p<128?3:p<192?4:p<224?6:p<240?8:0;
+                if(!width)continue;
+                int code=p>>(8-width);
+                int v=width==2?0:width==3?1:width==4?2+((code>>1)&1):
+                    width==6?4+((code>>1)&3):8+((code>>1)&7);
+                a[p]={code&1?-v:v,width};
+            }
+            return a;
+        }();
+        const int p=peekByte();
+        if(p<0||!table[p].size)return dc();
+        n-=table[p].size;
+        return table[p].value;
+    }
     int ac(bool nearDC){
         const int k=unary();
         int v;
@@ -55,8 +84,7 @@ public:
         }
         return result;
     }
-    void luma(Tile& out,int threshold){
-        int pos=1;
+    void luma(Tile& out,int threshold,int pos=1){
         while(pos<64){
             const bool nearDC=pos<=5;
             const int scale=threshold<15?(pos<threshold?8:16):(nearDC||pos<threshold?2:8);
@@ -76,6 +104,16 @@ public:
                 int more;
                 do{more=get(3);pos+=more;}while(more==7&&pos<64);
             }
+        }
+    }
+    void shortLuma(Tile& out,int threshold){
+        for(int pos=1;pos<64;pos++){
+            int p=peekByte();
+            if(p<0||p>=128||(p>>4)==3){luma(out,threshold,pos);return;}
+            if((p>>4)==2){n-=4;return;}
+            n-=3;
+            int scale=threshold<15?(pos<threshold?8:16):(pos<=5||pos<threshold?2:8);
+            out[pos]=std::int16_t(p<64?0:p<96?scale:-scale);
         }
     }
     // ITU-T T.81, table K.5. The long codes enumerate the remaining

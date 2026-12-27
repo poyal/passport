@@ -17,6 +17,7 @@ function source(){
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fixture")return {apple:["-Fixture"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-rollover")return {apple:["-Fixture","-Frames","8200"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-short")return {apple:["-Fixture","-Frames","72"]};
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-stall")return {apple:["-Fixture","-Frames","72","-Startup","Silent"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-preview"){
     const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
     if(process.platform!=="win32"||!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||

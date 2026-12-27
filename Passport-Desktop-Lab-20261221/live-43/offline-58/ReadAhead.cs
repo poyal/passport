@@ -17,6 +17,11 @@
         Exception error;
         public int Peak {get;private set;}
         public int Pauses {get;private set;}
+        long filled;
+        // Atomic snapshot of the transport ring. No frame bytes leave the reader.
+        public (long bytes,int buffered,int peak,int pauses) Levels(){
+            lock(gate)return (filled,used,Peak,Pauses);
+        }
         public bool DataAvailable {get { lock(gate)return used!=0||done||closed; }}
         public bool Stopped=>!pump.IsAlive;
         public bool Cleared {get{lock(gate)return closed&&Stopped&&ring.AsSpan().IndexOfAnyExcept((byte)0)<0;}}
@@ -44,7 +49,7 @@
                         if(closed)return;
                         if(published!=null)Array.Fill(published,System.Diagnostics.Stopwatch.GetTimestamp(),
                             tail/256,(tail+got-1)/256-tail/256+1);
-                        used+=got;Peak=Math.Max(Peak,used);
+                        used+=got;filled+=got;Peak=Math.Max(Peak,used);
                         System.Threading.Monitor.PulseAll(gate);
                     }
                 }

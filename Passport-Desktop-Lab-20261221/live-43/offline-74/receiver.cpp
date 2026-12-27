@@ -61,7 +61,12 @@ int main(){
         U32 w=init[1],h=init[2],half=init[3];
         const bool pipeline=enabled("PASSPORT_LAB_PIPELINE");
         const bool timed=enabled("PASSPORT_LAB_STAGES"),compact=enabled("PASSPORT_LAB_COMPACT");
-        Latest core(int(w),int(h),half!=0,pipeline,timed);
+        const bool tuned=enabled("PASSPORT_LAB_TUNED");
+#ifndef MVS_TILE_TEAM
+        require(!tuned,"tile team required");
+#endif
+        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned);
+        if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
         const auto origin=timed?Clock::now():Clock::time_point{};

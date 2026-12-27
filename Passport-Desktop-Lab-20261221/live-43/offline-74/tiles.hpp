@@ -5,22 +5,34 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <variant>
 
 namespace mvs {
 // Only the final coefficient -> pixels transform is independent. The producer
 // alone reads bits, changes predictors, advances caches and resolves copies.
 // A fixed number of reusable batches bounds memory even under sustained load.
 class TileTeam final:public TileSink {
-    struct Job {
-        Tile coefficients;
+    using Short=std::array<std::int16_t,66>;
+    template<class T> struct Job {
+        T coefficients;
         byte* target;
         int w,h;
     };
+    template<class T> struct Jobs {
+        // Each job is initialized before publication. Do not clear unused entries.
+        Job<T> data[512];
+        Jobs() noexcept {}
+    };
     struct Block {
-        Job jobs[512];
+        std::variant<Jobs<Tile>,Jobs<Short>> jobs;
         Kernel* kernel;
         int size,stride;
+        bool luma;
     };
+    const unsigned threadCount;
+    const int batch;
+    const int compact;
+    bool luma=false;
     static constexpr int capacity=12;
     std::unique_ptr<Block[]> blocks;
     Block* freeList[capacity]{};
@@ -33,11 +45,30 @@ class TileTeam final:public TileSink {
     Block* writing=nullptr;
     bool posted=false;
 
-    static void render(Block& block){
+    // In full updates only, slots 0..63 contain Y and 64..65 contain Cb/Cr DC.
+    // A partial update can have arbitrary chroma AC. It always uses render().
+    template<class T> static void renderFull(Kernel& kernel,const T& c,Pixels& out){
+        byte y[64];
+        const int l=kernel.plane(c.data(),kernel.luma,y);
+        const int b=Kernel::limit((int(c[64])*kernel.chroma[0]+4)>>3);
+        const int r=Kernel::limit((int(c[65])*kernel.chroma[0]+4)>>3);
+        if(l>=0){
+            byte color[4];Kernel::rgb(color,l,b,r);
+            for(int i=0;i<64;i++)std::memcpy(out.data()+4*i,color,4);
+        }
+#if defined(MVS_FAST_LUMA) && defined(__AVX2__) && !defined(MVS_SCALAR)
+        else Kernel::paintLuma(y,b,r,out);
+#else
+        else for(int i=0;i<64;i++)Kernel::rgb(out.data()+4*i,y[i],b,r);
+#endif
+    }
+    template<class T> static void draw(Block& block,const Jobs<T>& jobs){
         Pixels tile;
         for(int j=0;j<block.size;j++){
-            const Job& job=block.jobs[j];
-            block.kernel->render(job.coefficients,tile);
+            const auto& job=jobs.data[j];
+            if constexpr(std::is_same_v<T,Short>)renderFull(*block.kernel,job.coefficients,tile);
+            else if(block.luma)renderFull(*block.kernel,job.coefficients,tile);
+            else block.kernel->render(job.coefficients,tile);
             for(int y=0;y<job.h;y++){
                 byte* target=job.target+y*block.stride;
                 auto* row=&tile[32*y];
@@ -46,6 +77,9 @@ class TileTeam final:public TileSink {
                 if(bytes)std::memcpy(target,row,bytes);
             }
         }
+    }
+    static void render(Block& block){
+        std::visit([&](const auto& jobs){draw(block,jobs);},block.jobs);
     }
     void run(){
         for(;;){
@@ -68,7 +102,7 @@ class TileTeam final:public TileSink {
     void start(){
         blocks.reset(new Block[capacity]);
         for(int i=0;i<capacity;i++)freeList[available++]=&blocks[i];
-        unsigned n=std::clamp(std::thread::hardware_concurrency()/3,1u,4u);
+        unsigned n=threadCount;
         workers.reserve(n);
         for(unsigned i=0;i<n;i++)workers.emplace_back([this]{run();});
     }
@@ -83,22 +117,42 @@ class TileTeam final:public TileSink {
         ready.notify_one();
     }
 public:
+    static unsigned defaultThreads(){return std::clamp(std::thread::hardware_concurrency()/3,1u,4u);}
+    explicit TileTeam(unsigned threads=defaultThreads(),int jobs=512,int slim=0):
+        threadCount(threads),batch(jobs),compact(slim){
+        require(threads>=1&&threads<=6&&jobs>=64&&jobs<=512&&slim>=0&&slim<=3,"team limits");
+    }
+    bool shortCodes()const override{return compact==3;}
+    void fullUpdate(bool full)override{luma=compact&&full;}
     void push(Kernel& kernel,const Tile& tile,byte* dst,int stride,int w,int h,bool repeat)override{
         if(!writing){
             if(!blocks)start();
             std::unique_lock lock(mu);
             space.wait(lock,[&]{return available>0;});
             writing=freeList[--available];
-            writing->size=0;writing->kernel=&kernel;writing->stride=stride;
+            writing->size=0;writing->kernel=&kernel;writing->stride=stride;writing->luma=luma;
+            if(luma&&compact>=2)writing->jobs.emplace<Jobs<Short>>();
+            else writing->jobs.emplace<Jobs<Tile>>();
         }
+        if(luma&&compact>=2)append(std::get<Jobs<Short>>(writing->jobs),tile,dst,w,h,repeat);
+        else append(std::get<Jobs<Tile>>(writing->jobs),tile,dst,w,h,repeat);
+    }
+private:
+    template<class T> void append(Jobs<T>& jobs,const Tile& tile,byte* dst,int w,int h,bool repeat){
         if(repeat&&writing->size){
-            Job& prev=writing->jobs[writing->size-1];
+            auto& prev=jobs.data[writing->size-1];
             // Only consecutive equal tiles on the same scan line can fuse.
             if(prev.target+4*prev.w==dst&&prev.w%8==0&&prev.h==h){prev.w+=w;return;}
         }
-        writing->jobs[writing->size++]={tile,dst,w,h};
-        if(writing->size==512)post();
+        auto& job=jobs.data[writing->size++];
+        if(luma){
+            std::copy_n(tile.begin(),65,job.coefficients.begin());
+            job.coefficients[65]=tile[128];
+        }else if constexpr(std::is_same_v<T,Tile>)job.coefficients=tile;
+        job.target=dst;job.w=w;job.h=h;
+        if(writing->size==batch)post();
     }
+public:
     void finish()override{
         if(!posted){
             if(writing){

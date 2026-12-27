@@ -14,11 +14,16 @@ const compact=process.argv.includes('--compact');
 const regions=process.argv.includes('--regions'),pipeline=process.argv.includes('--pipeline');
 assert(!regions||compact);
 const stable=process.argv.includes('--stable');
+const retry=process.argv.includes('--retry');
+const tuned=process.argv.includes('--tuned');
+assert(!tuned||trace);
+assert(!retry||trace&&(!live||timing));
 assert(!stable||regions);
 assert.equal(process.platform,'win32');
 assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),
   ...(trace?['--stages']:[]),...(compact?['--compact']:[]),
-  ...(regions?['--regions']:[]),...(pipeline?['--pipeline']:[]),...(stable?['--stable']:[])]);
+  ...(regions?['--regions']:[]),...(pipeline?['--pipeline']:[]),...(stable?['--stable']:[]),...(retry?['--retry']:[]),
+  ...(tuned?['--tuned']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -33,6 +38,8 @@ if(compact)env.PASSPORT_LAB_COMPACT='1';
 if(regions)env.PASSPORT_LAB_REGIONS='1';
 if(pipeline)env.PASSPORT_LAB_PIPELINE='1';
 if(stable)env.PASSPORT_LAB_STABLE='1';
+if(retry)env.PASSPORT_LAB_RETRY='1';
+if(tuned)env.PASSPORT_LAB_TUNED='1';
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||!user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))
@@ -43,7 +50,7 @@ const observer=timing?await import('./observe.mjs'):null;
 const source=timing?await observer.chartSource():null;
 const dir=await mkdtemp(join(root,'run-'));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
-  PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-short'});
+  PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':retry?'apple-stall':'apple-short'});
 const app=await electron.launch({args:[root],env,timeout:25000});
 let measured;
 try{
@@ -103,8 +110,11 @@ try{
   if(trace)console.log('coverage='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.summary())));
   if(trace){
     const watch=await app.evaluate(()=>globalThis.desktopLabTrace.watch);
+    assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.tuned),tuned);
     console.log('watch='+JSON.stringify(watch));
     if(!live)assert.equal(watch?.deltas,71);
+    if(!live&&retry)assert.equal(watch.enables,2);
+    if(live)console.log('reader='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.reader)));
   }
   if(live&&trace)console.log('traffic='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.traffic)));
   if(live||compact)console.log('localTransfer='+JSON.stringify({rawBytes:s.plainBytes,pipeBytes:s.bytes,deltas:s.deltas,

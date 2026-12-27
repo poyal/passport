@@ -1,6 +1,10 @@
-# 74~86차 · 병렬 수신과 Passport 실험용 탭
+# 74~87차 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 87차 · 첫 화면 재요청과 MVS 해독 실험
+
+[합성 결과 및 재현](synthetic-87.md) · [측정값](synthetic-87.json) · [검산](verify-87.mjs)
 
 ## 86-2차 · Mac mini 실기와 첫 화면 이후 갱신 실패
 
