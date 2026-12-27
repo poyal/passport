@@ -18,6 +18,8 @@ inline thread_local PathCounts paths;
 #ifdef MVS_DETAIL_COUNTS
 struct DetailCounts {
     std::int64_t copies=0,copyFinishNs=0,inlineFlushes=0,inlineNs=0;
+    std::int64_t copyInlineNs=0,copyJoinNs=0,copyInlineFlushes=0;
+    std::int64_t deferred=0,copyDrains=0,peak=0;
     std::int64_t symbols=0,hits=0,endings=0,shortBits=0,longBits=0;
 };
 inline thread_local DetailCounts details;

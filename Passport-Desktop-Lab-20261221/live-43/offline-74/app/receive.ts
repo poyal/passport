@@ -70,6 +70,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
       PASSPORT_LAB_SHAPES:credits&&process.env.PASSPORT_LAB_SHAPES==="1"?"1":"0",
       PASSPORT_LAB_PATHS:credits&&process.env.PASSPORT_LAB_PATHS==="1"?"1":"0",
+      PASSPORT_LAB_DETAIL:credits&&process.env.PASSPORT_LAB_DETAIL==="1"?"1":"0",
       PASSPORT_LAB_PACKED:credits&&process.env.PASSPORT_LAB_PACKED==="1"?"1":"0",
       PASSPORT_LAB_SPARSE:credits&&process.env.PASSPORT_LAB_SPARSE==="1"?"1":"0",
       PASSPORT_LAB_CHROMA:credits&&process.env.PASSPORT_LAB_CHROMA==="1"?"1":"0",

@@ -16,7 +16,7 @@ static unsigned threads(){return std::min(3u,TileTeam::defaultThreads());}
 struct Arm {
     TileTeam team{threads(),512,6};
     Decoder decoder;
-    explicit Arm(int mode):decoder(width,height,&team,mode&1,mode&2,mode&4){}
+    explicit Arm(int mode):decoder(width,height,&team,mode&1,mode&2,mode&4,mode&8){}
 };
 static unsigned current=0;
 #ifndef MVS_PATH_COUNTS
@@ -68,25 +68,32 @@ static void state(Decoder& a,Decoder& b){
     compare(a,b,{0,0,width,height});
 }
 #else
-static void inspect(const std::vector<Sample>& seq){
+static void inspect(const std::vector<Sample>& seq,bool batch=false,bool matrix=false){
     // Use the same decoder as live mode 4. Report only aggregate counts.
-    Arm arm(4);
+    Arm arm((batch?12:4)|(matrix?3:0));
     struct Total {DetailCounts detail;Cost timers;long long elapsed=0;int inputs=0;};
     Total totals[5]{};
     for(const auto& s:seq){
         ++current;
         auto& t=totals[s.kind];
+        paths={};
         details=t.detail;cost=t.timers;
         auto start=Clock::now();
         apply(arm.decoder,s);
         t.elapsed+=Cost::elapsed(start);
+        if(matrix)require(paths.full==s.tiles&&paths.parsed==s.parsed&&paths.dc==s.dc&&paths.units==s.hits&&
+            paths.blocks==s.blocks&&paths.partial==s.partial&&paths.skipped==s.skip&&paths.refined==s.refined&&
+            paths.narrow==s.narrow,"matrix path counts");
         t.detail=details;t.timers=cost;++t.inputs;
     }
     for(int kind:{0,2}){
         const auto& [x,timer,elapsed,count]=totals[kind];
         std::cout<<"detail=["<<kind<<","<<count<<","<<elapsed<<","<<x.copies<<","<<x.copyFinishNs
             <<","<<x.inlineFlushes<<","<<x.inlineNs<<","<<timer.space<<","<<timer.join
-            <<","<<x.symbols<<","<<x.hits<<","<<x.endings<<","<<x.shortBits<<","<<x.longBits<<"]"<<std::endl;
+            <<","<<x.symbols<<","<<x.hits<<","<<x.endings<<","<<x.shortBits<<","<<x.longBits;
+        if(matrix)std::cout<<","<<x.deferred<<","<<x.copyDrains<<","<<x.peak
+            <<","<<x.copyInlineFlushes<<","<<x.copyInlineNs<<","<<x.copyJoinNs;
+        std::cout<<"]"<<std::endl;
     }
 }
 static void counters(const std::vector<Sample>& seq){
@@ -132,12 +139,16 @@ static void timing(const std::vector<Sample>& seq,int mode){
     for(auto ns:elapsed)std::cout<<","<<ns;
     std::cout<<"]"<<std::endl;
 }
+#include "batch-88-12.hpp"
 #endif
 int main(int argc,char** argv){
     try{
         require(argc==3,"mode seed");
         const auto seed=unsigned(std::stoul(argv[2]));
-        Generator generator(seed);
+        const std::string_view cmd=argv[1];
+        const bool matrix=cmd.size()>2&&cmd[0]=='m'&&cmd[1]>='0'&&cmd[1]<='5';
+        const int cell=matrix?cmd[1]-'0':0;
+        Generator generator=matrix?Generator(seed,cell/2,cell%2!=0):Generator(seed);
         std::vector<Sample> seq(2141);
         for(auto& s:seq){
             ++current;
@@ -149,12 +160,19 @@ int main(int argc,char** argv){
         std::cin>>std::ws;require(std::cin.eof(),"trailing records");
         std::cout<<"seed="<<seed<<" threads="<<threads()<<std::endl;
         current=0;
-        const std::string_view cmd=argv[1];
 #ifdef MVS_PATH_COUNTS
-        if(cmd=="detail")inspect(seq);
+        if(matrix&&cmd.substr(2)=="detail"){
+            inspect(seq,false,true);
+            current=0;
+            inspect(seq,true,true);
+        }else if(cmd=="detail")inspect(seq);
         else{require(cmd=="counts","diagnostic build");counters(seq);}
 #else
-        if(cmd=="check")check(seq);
+        if(matrix&&(cmd.substr(2)=="test"||cmd.substr(2)=="confirm")){
+            matrixCheck(seq,cell,seed);
+            const bool reverse=(cell%2!=0)!=(cmd.substr(2)=="confirm");
+            for(int mode:{0,8,8,0})matrixTiming(seq,reverse?8-mode:mode);
+        }else if(cmd=="check")check(seq);
         else{
             require(cmd.size()>=1&&cmd.size()<=32&&cmd.find_first_not_of("01234")==std::string_view::npos,"mode");
             {Arm warm(0);for(int i=0;i<128;i++)apply(warm.decoder,seq[i]);}

@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-12차 · 타일 복사 순서와 색차 부호 길이 합성 대조
+
+[보고서](copies-88-12.md) · [기본 24회](copies-88-12.json) · [역순 8회와 진단 검사](confirm-88-12.json) · [검산](verify-88-12.mjs) · [전용 수신기 검사](test-detail-88-12.mjs) · [후속 계획](plan-86.md)
+
 ## 88-11차 · Mac mini 색차 해독 실기 교차 비교
 
 [실기 보고서](live-88-11.md) · [실기 수치](live-88-11.json) · [추가 합성 계측](detail-88-11.json) · [검산](verify-live-88-11.mjs) · [후속 계획](plan-86.md)

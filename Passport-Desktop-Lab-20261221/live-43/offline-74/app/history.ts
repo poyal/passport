@@ -112,9 +112,17 @@ export class TrialHistory {
       else this.invalid++;
       return;
     }
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit','shapes','paths'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit','shapes','paths','detail'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='detail'&&args.length===12){
+      const [,tileCopies,drains,finishNs,directCount,directNs,waitNs,symbols,hits,endings,shortBits,longBits]=args.map(Number);
+      if(args.every(v=>Number(v)>=0)&&tileCopies<=2*5120*2880&&directCount<=drains&&drains<=tileCopies&&
+        directNs+waitNs<=finishNs&&(drains||!finishNs)&&(directCount||!directNs)&&
+        hits<=symbols&&endings<=symbols&&shortBits<=hits*8&&shortBits>=hits&&
+        (symbols>hits?longBits>=symbols-hits:longBits===0))
+        return this.record(id,{tileCopies,drains,finishNs,directCount,directNs,waitNs,symbols,hits,endings,shortBits,longBits});
+    }
     if(tag==='paths'&&args.length===12){
       const [,fullTiles,parsed,dcReads,unitHits,acBlocks,partialTiles,skipped,refined,narrow,spaceUs,joinUs]=args.map(Number);
       if(args.every(v=>Number(v)>=0)&&fullTiles+partialTiles<=2*5120*2880&&

@@ -22,6 +22,8 @@ const priority=process.argv.includes('--priority');
 const shapes=process.argv.includes('--shapes'),group=process.argv.includes('--group');
 const packed=process.argv.includes('--packed'),sparse=process.argv.includes('--sparse');
 const paths=process.argv.includes('--paths');
+const detail=process.argv.includes('--detail');
+assert(!detail||paths&&!priority);
 const chroma=process.argv.includes('--chroma');
 assert(!chroma||shapes&&!group&&!packed&&!sparse&&!paths&&!priority);
 assert(!paths||packed&&sparse);
@@ -44,7 +46,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(credits?['--credits']:[]),...(guard?['--guard']:[]),...(priority?['--priority']:[]),
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
-  ...(chroma?['--chroma']:[])]);
+  ...(detail?['--detail']:[]),...(chroma?['--chroma']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -70,6 +72,7 @@ if(group)env.PASSPORT_LAB_GROUP='1';
 if(packed)env.PASSPORT_LAB_PACKED='1';
 if(sparse)env.PASSPORT_LAB_SPARSE='1';
 if(paths)env.PASSPORT_LAB_PATHS='1';
+if(detail)env.PASSPORT_LAB_DETAIL='1';
 if(chroma)env.PASSPORT_LAB_CHROMA='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
@@ -156,6 +159,11 @@ try{
           console.log('pathSummary='+JSON.stringify(pathSummary(timeline,measured?.rows)));
           // Keep counters per input so the aggregates can be checked after teardown.
           console.log('pathRows='+JSON.stringify(pathRows(timeline,summary.inputs)));
+          if(detail){
+            const {detailReport}=await import('./load-stats.mjs');
+            for(const [key,value] of Object.entries(detailReport(timeline,measured?.rows)))
+              console.log(key+'='+JSON.stringify(value));
+          }
         }
         // After the session ends, retain only counts and decode duration.
         // Array index + 1 is the input sequence used in creditRows.
@@ -205,7 +213,7 @@ try{
   if(checkpoint&&measured){
     try{
       const {markerCheckpoint}=await import('./load-stats.mjs');
-      console.log('checkpoint='+JSON.stringify(markerCheckpoint(checkpoint,measured.rows)));
+      console.log('checkpoint='+JSON.stringify(markerCheckpoint(checkpoint,measured.rows,detail)));
     }catch{console.log('checkpointIncomplete=1')}
   }
   throw error;

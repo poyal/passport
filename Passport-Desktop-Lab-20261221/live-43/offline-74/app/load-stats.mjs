@@ -68,12 +68,36 @@ export function shapeRows(t,n){
 }
 // A failed close may follow a complete marker series. Keep only the complete
 // prefix through the last marker. Do not pass this to the full-run validator.
-export function markerCheckpoint(timeline,markers){
+export function markerCheckpoint(timeline,markers,detail=false){
   const n=markers.at(-1)?.credit?.[0];
   assert(Number.isSafeInteger(n)&&n>0&&n<=Object.keys(timeline).length);
   const t=Object.fromEntries(Array.from({length:n},(_,i)=>[i+1,timeline[i+1]]));
   return {shapeSummary:shapeSummary(t,false),pathSummary:pathSummary(t,markers),
-    shapeRows:shapeRows(t,n),pathRows:pathRows(t,n)};
+    shapeRows:shapeRows(t,n),pathRows:pathRows(t,n),...(detail?detailReport(t,markers):{})};
+}
+export function detailReport(t,markers=[]){
+  const fields=['tileCopies','drains','finishNs','directCount','directNs','waitNs',
+    'symbols','hits','endings','shortBits','longBits'];
+  const samples=Array.from({length:Object.keys(t).length},(_,i)=>t[i+1]);
+  const moving=markers.filter(m=>m.id%16>=10&&m.credit&&m.batch).flatMap(m=>
+    Array.from({length:m.batch.count},(_,i)=>t[m.credit[0]-i]));
+  function totals(a){
+    const sums=Object.fromEntries(fields.map(k=>[k,0]));
+    for(const r of a){
+      assert(r&&r.tileCopies<=r.fullTiles+r.partialTiles&&r.endings<=2*r.refined&&r.symbols<=128*r.refined);
+      assert(r.directNs+r.waitNs<=r.finishNs&&Math.floor(r.waitNs/1000)<=r.joinUs&&
+        Math.floor(r.finishNs/1000)<=r.mvsUs);
+      for(const key of fields){
+        assert(Number.isSafeInteger(r[key])&&r[key]>=0);
+        sums[key]+=r[key];assert(Number.isSafeInteger(sums[key]));
+      }
+    }
+    return {inputs:a.length,...sums};
+  }
+  const detailSummary={all:totals(samples),moving:totals(moving),
+    large:totals(samples.filter(r=>r.fullRects===1&&!r.smallRects&&!r.partialRects)),
+    partial:totals(samples.filter(r=>r.partialRects===1&&!r.fullRects))};
+  return {detailSummary,detailRows:samples.map(r=>fields.map(k=>r[k]))};
 }
 export function plan(small){
   // Mixed 3456x2560 sweep, per-rectangle baseline estimate in microseconds.

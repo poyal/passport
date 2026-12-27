@@ -76,11 +76,18 @@ int main(){
         require(!tracePaths,"path counting build required");
 #endif
         const bool chroma=enabled("PASSPORT_LAB_CHROMA");
+        const bool detail=enabled("PASSPORT_LAB_DETAIL");
+#ifdef MVS_DETAIL_COUNTS
+        require(detail&&tracePaths&&enabled("PASSPORT_LAB_PACKED")&&enabled("PASSPORT_LAB_SPARSE")&&
+            !enabled("PASSPORT_LAB_GROUP")&&!enabled("PASSPORT_LAB_PRIORITY"),"isolated detail trace required");
+#else
+        require(!detail,"detail counting build required");
+#endif
         require(!chroma||(inspect&&!tracePaths&&!enabled("PASSPORT_LAB_PRIORITY")&&!enabled("PASSPORT_LAB_GROUP")&&
             !enabled("PASSPORT_LAB_PACKED")&&!enabled("PASSPORT_LAB_SPARSE")),"single chroma comparison only");
         Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
                     lean&&enabled("PASSPORT_LAB_GROUP"),lean&&enabled("PASSPORT_LAB_PACKED"),
-                    lean&&enabled("PASSPORT_LAB_SPARSE"),chroma);
+                    lean&&enabled("PASSPORT_LAB_SPARSE"),chroma||detail);
         if(chroma)std::fprintf(stderr,"chroma 1\n");
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
@@ -163,6 +170,9 @@ int main(){
                 t.inspect=inspect;
 #ifdef MVS_PATH_COUNTS
                 paths={};cost={};
+#ifdef MVS_DETAIL_COUNTS
+                details={};
+#endif
 #endif
                 core.submit(update,timed?&t:nullptr);
                 if(timed){
@@ -186,6 +196,12 @@ int main(){
                             serial,paths.full,paths.parsed,paths.dc,paths.units,paths.blocks,
                             paths.partial,paths.skipped,paths.refined,paths.narrow,
                             static_cast<long long>(cost.space/1000),static_cast<long long>(cost.join/1000));
+#ifdef MVS_DETAIL_COUNTS
+                        const auto& d=details;
+                        std::fprintf(stderr,"detail %u %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\n",
+                            serial,d.copies,d.copyDrains,d.copyFinishNs,d.copyInlineFlushes,d.copyInlineNs,
+                            d.copyJoinNs,d.symbols,d.hits,d.endings,d.shortBits,d.longBits);
+#endif
 #endif
                     }
                 }

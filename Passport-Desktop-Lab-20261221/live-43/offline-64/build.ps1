@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts)
+if($DetailCounts -and (!$PathCounts -or $Replay -or $Sweep -or $CheckOnly -or $TabOnly)){throw 'Detail counts require the isolated path receiver'}
 $ErrorActionPreference='Stop'
 if($TileTeam -and !$StreamOnly -and !$CheckOnly){throw 'Tile team requires the stream receiver or differential check'}
 if($FastLuma -and (!$StreamOnly -or !$TileTeam)){throw 'Use the isolated parallel stream build'}
@@ -37,6 +38,7 @@ try{
         if($PathCounts){
             if(!$StreamOnly -or !$FastLuma -or $Sweep){throw 'Use the isolated fast receiver for path counts'}
             if($target -eq 'receiver' -or $Replay){$arch+='/DMVS_PATH_COUNTS'}
+            if($DetailCounts -and $target -eq 'receiver'){$arch+='/DMVS_DETAIL_COUNTS'}
         }
         if($ProfileStages){
             if(!$Sweep){throw 'Stage sampling is a sweep-only option'}

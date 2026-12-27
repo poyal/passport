@@ -47,6 +47,26 @@ struct Spread {
 class Generator {
     unsigned random;
     const bool mixed;
+    // Negative keeps the earlier paired fixture byte-for-byte. In the
+    // factorial test only the type of selected runs and AC payloads vary.
+    const int copyLevel=-1;
+    const bool longCodes=false;
+    unsigned acRandom=8812;
+    unsigned acDraw(){acRandom=1664525u*acRandom+1013904223u;return acRandom>>16;}
+    void writeChroma(Writer& out,int bits){
+        // Spend exactly the same bit budget in each refinement. Leave a
+        // representable remainder when inserting a 10-bit symbol.
+        while(longCodes&&bits>=10){
+            int left=bits-10;
+            if(left==1||left==2||left==5)break;
+            out.put(5,26);out.put(5,acDraw()&31);bits=left;
+        }
+        while(bits%3){
+            require(bits>=4,"chroma budget");
+            out.put(2,1);out.put(2,acDraw()&3);bits-=4;
+        }
+        for(;bits>0;bits-=3)out.put(3,acDraw()&1);
+    }
     unsigned draw(){random=1664525u*random+1013904223u;return random>>16;}
     std::vector<std::uint64_t> nonzero=std::vector<std::uint64_t>(640*360);
     static int index(Rect a,int i){
@@ -94,13 +114,17 @@ class Generator {
             // second model break up runs with left copies. Reserve the first
             // 24 rows for later refinements. No real coordinates are used.
             Writer tags;tags.put(1,0);
-            int run=0,used=0;
+            int run=0,used=0,slot=0;
             Spread repeats(k,n-k,repeatPhase);
             for(int j=0;j<k;j++){
                 const int count=repeats.next();
                 ++run;
                 if(copyRun(used,run,count,s.area)){
-                    tags.run(5,run);tags.run(1,count);copies+=count;run=0;
+                    // White and left-copy runs have identical bit widths and
+                    // consume no coefficient data. Only their three tag bits differ.
+                    bool left=copyLevel<0||copyLevel==2||(copyLevel==1&&slot%4==0);
+                    ++slot;
+                    tags.run(5,run);tags.run(left?1:0,count);copies+=count;run=0;
                 }else run+=count;
                 used+=1+count;
             }
@@ -186,6 +210,11 @@ class Generator {
             for(int c=0;c<2;c++){
                 out.put(1,0);
                 int units=(chroma+1-c)/2;
+                if(copyLevel>=0){
+                    writeChroma(out,c?0:3*chroma);
+                    out.put(4,10);
+                    continue;
+                }
                 // Keep the bit budget constant, varying code lengths and signs.
                 if(mixed){
                     while(units>=6){
@@ -209,6 +238,9 @@ class Generator {
     }
 public:
     explicit Generator(unsigned seed):random(seed),mixed(seed%2!=0){}
+    Generator(unsigned seed,int level,bool longer):random(seed),mixed(true),copyLevel(level),longCodes(longer){
+        require(level>=0&&level<=2,"copy level");
+    }
     void generate(Sample& s){
         require(s.bytes>=0&&s.bytes<524288&&s.tiles>=0&&s.tiles<=230400&&s.parsed>=0&&
             s.dc>=0&&s.hits>=0&&s.blocks>=0&&s.partial>=0&&s.partial<=8192&&

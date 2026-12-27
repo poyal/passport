@@ -62,7 +62,10 @@ class Decoder {
     bool failed=false;
     TileSink* team=nullptr;
     TileSink* active=nullptr;
-    const bool packed,sparse,quickChroma;
+    const bool packed,sparse,quickChroma,batchCopies;
+    struct PendingCopy {std::uint16_t x,y,sx,sy;byte w,h;};
+    static constexpr int copyLimit=4096;
+    std::vector<PendingCopy> copies;
     void enqueue(Rect t,const Tile& coefficients,bool repeat=false){
         active->push(kernel,coefficients,&fb[4*(t.y*width+t.x)],4*width,t.w,t.h,repeat);
     }
@@ -84,19 +87,49 @@ class Decoder {
         for(int i=0;i<t.h;i++)
             std::memcpy(&fb[4*((t.y+i)*width+t.x)],&pixels[32*i],4*t.w);
     }
-    void copy(Rect t,int x,int y){
-        if(x<0||y<0||x>=width||y>=height)return;
-#ifdef MVS_DETAIL_COUNTS
-        ++details.copies;
-        auto begin=Cost::Timer::now();
-#endif
-        if(active)active->finish();
-#ifdef MVS_DETAIL_COUNTS
-        if(active)details.copyFinishNs+=Cost::elapsed(begin);
-#endif
+    void copyPixels(Rect t,int x,int y){
         int bytes=4*std::min(t.w,width-x);
         for(int j=0;j<t.h&&y+j<height;j++)
             std::memmove(&fb[4*((t.y+j)*width+t.x)],&fb[4*((y+j)*width+x)],bytes);
+    }
+    void drainCopies(){
+#ifdef MVS_DETAIL_COUNTS
+        const auto direct=details.inlineNs,flushes=details.inlineFlushes,wait=cost.join;
+        auto begin=Cost::Timer::now();
+#endif
+        active->finish();
+#ifdef MVS_DETAIL_COUNTS
+        details.copyFinishNs+=Cost::elapsed(begin);
+        details.copyInlineNs+=details.inlineNs-direct;
+        details.copyJoinNs+=cost.join-wait;
+        details.copyInlineFlushes+=details.inlineFlushes-flushes;
+        ++details.copyDrains;
+#endif
+        // Producers and workers no longer touch these destinations. A later
+        // copy can read an earlier copy, so retain the exact stream order.
+        for(const auto& c:copies)copyPixels({c.x,c.y,c.w,c.h},c.sx,c.sy);
+        copies.clear();
+    }
+    void copy(Rect t,int x,int y,bool interior=false){
+        if(x<0||y<0||x>=width||y>=height)return;
+#ifdef MVS_DETAIL_COUNTS
+        ++details.copies;
+#endif
+        if(active){
+            if(interior){
+                if(copies.empty()&&!copies.capacity())copies.reserve(copyLimit);
+                copies.push_back({std::uint16_t(t.x),std::uint16_t(t.y),std::uint16_t(x),
+                    std::uint16_t(y),byte(t.w),byte(t.h)});
+#ifdef MVS_DETAIL_COUNTS
+                ++details.deferred;
+                details.peak=std::max(details.peak,std::int64_t(copies.size()));
+#endif
+                if(copies.size()==copyLimit)drainCopies();
+                return;
+            }
+            drainCopies();
+        }
+        copyPixels(t,x,y);
     }
     Rect tile(Rect area,int index)const{
         int cols=(area.w+7)/8,dx=8*(index%cols),dy=8*(index/cols);
@@ -121,7 +154,7 @@ class Decoder {
         for(int i=0;i<15;i++)e[64+i]=std::int8_t(c[128+i]);
         for(int i=0;i<20;i++)e[79+i]=std::int8_t(c[64+i]);
     }
-    template<bool quick> void full(Rect area,Bytes payload){
+    template<bool quick> void full(Rect area,Bytes payload,bool defer=false){
         require(payload.size()>=8,"short full update");
         auto offset=std::size_t(payload[3])*65536+payload[4]*256+payload[5];
         require(offset>6&&offset<payload.size(),"body offset");
@@ -157,7 +190,11 @@ class Decoder {
                         ref.source=at-(above?stride:1);
                         ref.sx=std::int16_t(above?t.x:previous.x);
                         ref.sy=std::int16_t(above?t.y-8:previous.y);
-                        copy(t,ref.sx,ref.sy);
+                        // Within a single full update each tile is written once.
+                        // Only read a tile already visited in this rectangle.
+                        // Cross-row and external references take the old barrier.
+                        const bool local=above?t.y>area.y:t.x>area.x;
+                        copy(t,ref.sx,ref.sy,defer&&local);
                         write=false;break;
                     }
                     case 3:bitmap(bits,pixels,{255,255,255,255},{0,0,0,255});break;
@@ -249,6 +286,7 @@ class Decoder {
             }
         }
         require(tags.get(8)==109&&bits.get(8)==109,"full marker");
+        if(defer&&!copies.empty())drainCopies();
     }
     static int step(Bits& b,int base){
         if(base)return base+(base>0?1:-1)*b.get();
@@ -343,8 +381,8 @@ class Decoder {
         return damage;
     }
 public:
-    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false):
-        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma){
+    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,bool batch=false):
+        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma),batchCopies(batch){
         require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
         fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
         constexpr byte defaults[64]={
@@ -448,14 +486,15 @@ public:
                 const bool dcChroma=sparse&&payload.size()>=6&&payload[0]==1&&!payload[1]&&!payload[2];
                 if(active)active->fullUpdate(payload[0]==0||dcChroma);
                 if(payload[0]==0){
-                    if(active&&active->shortCodes())full<true>(area,payload);
-                    else full<false>(area,payload);
+                    if(active&&active->shortCodes())full<true>(area,payload,batchCopies);
+                    else full<false>(area,payload,batchCopies);
                     damage=area;
                 }
                 else if(payload[0]==1)damage=partial(area,payload);
                 else require(false,"unknown update");
             }catch(...){
                 if(active)active->finish();
+                copies.clear();
                 throw;
             }
             if(active)active->finish();
