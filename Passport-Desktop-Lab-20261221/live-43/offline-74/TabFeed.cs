@@ -8,6 +8,7 @@
         readonly byte[] packet;
         int cursor=8,count;
         internal readonly bool Timed=Environment.GetEnvironmentVariable("PASSPORT_LAB_STAGES")=="1";
+        internal readonly bool Pipeline=Environment.GetEnvironmentVariable("PASSPORT_LAB_PIPELINE")=="1";
         long firstMs,queueAge;
         int serial;
         internal long MvsCount,MvsBody;
@@ -103,12 +104,13 @@
     }
     // A synthetic RFB source paced against fixed deadlines. No socket, login,
     // desktop, input or capture. The 8-row band keeps Raw disjoint from MVS.
-    public static void TabMotion(string path){
+    public static void TabMotion(string path,bool regions){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565,"motion_mode");
         const int w=5120,h=2880;
+        int rw=regions?864:w,rh=regions?640:h-8;
         var frames=new byte[3][];
         using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(path))){
-            Require(file.ReadInt32()==w&&file.ReadInt32()==h-8,"motion_geometry");
+            Require(file.ReadInt32()==rw&&file.ReadInt32()==rh,"motion_geometry");
             for(int i=0;i<frames.Length;i++){
                 int n=file.ReadInt32();
                 Require(n>0&&n<=1048576,"motion_size");
@@ -126,18 +128,29 @@
         var raw=new byte[w*h*4];
         var scratch=new byte[262144];
         var edge=Hex("13fe0b3e00020002000000000000000000000000");
-        var small=Hex("00000001");
-        var prefix=Hex("000000020000000014000b38000003f300000000");
         int serial=0;
-        void Emit(int full,long due){
+        void Emit(int full,long due,int hz=0,int j=0){
             ++serial;
-            var data=full>=0?frames[full]:Array.Empty<byte>();
-            var head=full>=0?prefix:small;
-            if(full>=0)System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(16),data.Length);
             for(int k=12;k<20;k+=2)
                 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(edge.AsSpan(k),(ushort)(0xf800|serial));
-            var packet=new byte[head.Length+data.Length+edge.Length];
-            head.CopyTo(packet,0);data.CopyTo(packet,head.Length);edge.CopyTo(packet,head.Length+data.Length);
+            int tiles=full<0?0:!regions?1:hz>=50?16:4;
+            int length=4+tiles*16+edge.Length;
+            for(int k=0;k<tiles;k++)length+=frames[(full+k)%frames.Length].Length;
+            var packet=new byte[length];
+            int pos=4;
+            packet[3]=(byte)(tiles+1);
+            for(int k=0;k<tiles;k++){
+                int cols=tiles==16?4:2;
+                int x=regions?512+(k%cols)*rw+(hz==30?(j%4)*96:0):0;
+                int y=regions?128+(k/cols)*rh:0;
+                void Put16(int off,int v)=>System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(pos+off),(ushort)v);
+                Put16(0,x);Put16(2,y);Put16(4,rw);Put16(6,rh);
+                Put16(10,1011);
+                var image=frames[(full+k)%frames.Length];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(packet.AsSpan(pos+12),image.Length);
+                image.CopyTo(packet,pos+16);pos+=16+image.Length;
+            }
+            edge.CopyTo(packet,pos);
             test.pending=packet;test.at=0;
             Console.Error.WriteLine($"due {serial} {due}");
             test.Delta(raw,z,scratch);
@@ -147,14 +160,15 @@
             writer.Raw(0,0,w,h,raw);
             Emit(-1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             System.Threading.Thread.Sleep(650);
-            foreach(int hz in new[]{10,15,30,50}){
+            bool overload=regions&&Environment.GetEnvironmentVariable("PASSPORT_LAB_OVERLOAD")=="1";
+            foreach(int hz in overload?new[]{50,65,80,100}:new[]{10,15,30,50}){
                 var watch=Stopwatch.StartNew();
                 long origin=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 for(int j=0;j<48;j++){
                     int offset=(j*1000+hz/2)/hz;
                     long wait=offset-watch.ElapsedMilliseconds;
                     if(wait>0)System.Threading.Thread.Sleep((int)wait);
-                    Emit(j%3,origin+offset);
+                    Emit(j%3,origin+offset,hz,j);
                     int extra=j==9||j==28?38:4;
                     for(int k=0;k<extra;k++)Emit(-1,origin+offset);
                 }

@@ -1,7 +1,7 @@
 // Offline only. Do not launch the app or contact a host from this check.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {report,checkTarget,batchWindow} from './app/observe.mjs';
+import {report,checkTarget,batchWindow,batchQueue} from './app/observe.mjs';
 
 const names=['toHeader','assembly','toMain','toWorker','decode','ready','toApp','paint'];
 const exact=(o,keys)=>assert.deepEqual(Object.keys(o).sort(),[...keys].sort());
@@ -49,6 +49,12 @@ assert.deepEqual(batchWindow(batch,3),{count:2,beginSpan:13,decodeSpan:18,decode
 assert.deepEqual(batchWindow(batch,1),{count:1,beginSpan:0,decodeSpan:3,decodeWork:3});
 assert.equal(batchWindow({3:batch[3]},3),null);
 assert.equal(batchWindow({1:{...batch[1],prior:1}},1),null);
+assert.deepEqual(batchQueue(batch,1),{known:0,maximum:null,firstLowerMs:null,priorDecodeOverlapMs:null});
+assert.deepEqual(batchQueue({...batch,2:{...batch[2],queued:-1},3:{...batch[3],queued:17}},3),
+  {known:1,maximum:17,firstLowerMs:null,priorDecodeOverlapMs:0});
+assert.deepEqual(batchQueue({...batch,1:{...batch[1],done:11},2:{...batch[2],queued:23},3:{...batch[3],queued:0}},3),
+  {known:2,maximum:23,firstLowerMs:23,priorDecodeOverlapMs:5});
+assert.equal(batchQueue({3:batch[3]},3),null);
 for(const n of [79,80]){
   const row=JSON.parse(await readFile(new URL('live-'+n+'.json',import.meta.url),'utf8'));
   checkRun(row,n);

@@ -30,6 +30,23 @@ export function report(rows){
 // A visible marker can originate in any update since the previous output.
 // Preserve the span of the batch. Do not attribute its last header to the
 // first change, or treat host/transport/backlog time as network latency.
+// The first update in the visible batch can be far earlier than its last.
+// Negative or unavailable queue ages carry no evidence of zero waiting.
+export function batchQueue(timeline,serial){
+  const batch=batchWindow(timeline,serial);
+  if(!batch)return null;
+  const first=serial-batch.count+1;
+  let known=0,maximum=null;
+  for(let n=first;n<=serial;n++){
+    const age=timeline[n].queued;
+    if(!Number.isFinite(age)||age<0)continue;
+    known++;maximum=Math.max(maximum??0,age);
+  }
+  const age=timeline[first].queued;
+  const previous=timeline[first-1];
+  return {known,maximum,firstLowerMs:Number.isFinite(age)&&age>=0?age:null,
+    priorDecodeOverlapMs:Number.isFinite(previous?.done)?Math.max(0,previous.done-timeline[first].begin):null};
+}
 export function batchWindow(timeline,serial){
   const last=timeline[serial];
   if(!Number.isSafeInteger(serial)||serial<1||serial>4096||
@@ -209,6 +226,7 @@ export async function measure(page,source,app,trace){
           ready:stage.packed-stage.done,toApp:stage.output-stage.packed,paint:round(hit.when-stage.output),
           merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
         line.batch=batchWindow(timeline,hit.serial);
+          line.queue=batchQueue(timeline,hit.serial);
         line.joined=joinedTiming(line.timing);
       }
       return line;

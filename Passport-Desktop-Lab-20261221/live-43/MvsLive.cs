@@ -274,9 +274,11 @@
         Require(mvsArmed&&(tabFeed!=null||decoderPipe!=null||nativePipe!=null),"mvs_unrequested");
         int length=U32(Data(4));
         Require(length>=1&&length<=32*1024*1024&&(total+=length)<=raw.Length+1024*1024,"mvs_length");
-        var body=new byte[length];
+        // Data already returns an owned, clearable buffer for one chunk.
+        bool direct=tabFeed!=null&&tabFeed.Pipeline&&length<=262144;
+        var body=direct?Data(length):new byte[length];
         try{
-            for(int i=0;i<length;){
+            for(int i=direct?length:0;i<length;){
                 var chunk=Data(Math.Min(262144,length-i));
                 try{Buffer.BlockCopy(chunk,0,body,i,chunk.Length);i+=chunk.Length;}
                 finally{Array.Clear(chunk);}

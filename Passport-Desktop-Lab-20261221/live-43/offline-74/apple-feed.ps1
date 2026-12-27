@@ -2,6 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Fixture')]
 param(
   [Parameter(Mandatory,ParameterSetName='Motion')][switch]$Motion,
+  [Parameter(ParameterSetName='Motion')][switch]$Regions,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
   [Parameter(ParameterSetName='Fixture')][ValidateRange(1,4096)][int]$Frames=2048,
   [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
@@ -21,9 +22,9 @@ if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe r
 [DisplayProbe]::FastPixels=$true
 if($PSCmdlet.ParameterSetName -eq 'Motion'){
     if(!$Motion -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){throw 'Isolated motion fixture required'}
-    $file=Get-Item -LiteralPath './motion-band.bin' -Force
+    $file=Get-Item -LiteralPath $(if($Regions){'./regions.bin'}else{'./motion-band.bin'}) -Force
     if($file.LinkType -or $file.Length -gt 3145748){throw 'Bad motion fixture'}
-    [DisplayProbe]::TabMotion($file.FullName)
+    [DisplayProbe]::TabMotion($file.FullName,[bool]$Regions)
     return
 }
 if($PSCmdlet.ParameterSetName -eq 'Fixture'){

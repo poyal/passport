@@ -21,10 +21,16 @@ function patch(i){
   const b=Buffer.alloc(16,i);
   return Buffer.concat([words(1,w-2,h-2,2,2,0,b.length),b]);
 }
-const sizes=[0,0,0];
+const regions=process.argv.includes('--regions');
+const stable=process.argv.includes('--stable');
+assert(!stable||regions);
+let bypassed=0;
+const sizes=regions?[0,0,0,0,0]:[0,0,0];
 function start(compact){
-  const binary=!compact&&process.argv[4]?resolve(process.argv[4]):exe;
-  const p=spawn(binary,[],{windowsHide:true,stdio:'pipe',env:{SystemRoot:process.env.SystemRoot,PASSPORT_LAB_COMPACT:String(+compact)}});
+  const binary=!compact&&process.argv[4]&&!process.argv[4].startsWith('--')?resolve(process.argv[4]):exe;
+  const p=spawn(binary,[],{windowsHide:true,stdio:'pipe',env:{SystemRoot:process.env.SystemRoot,
+    PASSPORT_LAB_COMPACT:String(+compact),PASSPORT_LAB_REGIONS:String(+(compact&&regions)),
+    PASSPORT_LAB_PIPELINE:String(+(compact&&regions)),PASSPORT_LAB_STABLE:String(+(compact&&stable))}});
   const close=once(p,'close');
   p.stderr.resume();p.stdin.on('error',()=>{});
   const timeout=setTimeout(()=>p.kill(),40000);
@@ -47,10 +53,16 @@ function start(compact){
     const [tag,seq,x,y,count,size,flags]=Array.from({length:7},(_,k)=>head.readUInt32LE(k*4));
     assert.deepEqual([tag,seq,x,y],[0x34375250,serial,width,height]);
     const kind=flags>>>8;
-    assert((compact||!kind)&&kind<=2&&size<=bytes&&count<=512);
+    assert((compact||!kind)&&kind<sizes.length&&size<=bytes&&count<=512);
     if(compact)sizes[kind]++;
+    if(compact&&stable&&!kind&&size)bypassed++;
     const table=await read(count*16);
-    const decoded=cache.expand('A',kind,await read(size),bytes);
+    const boxes=Array.from({length:count},(_,i)=>{
+      const [x,y,w,h]=Array.from({length:4},(_,j)=>table.readUInt32LE(i*16+j*4));
+      return {x,y,w,h};
+    });
+    const decoded=cache.expand('A',kind,await read(size),bytes,boxes,width);
+    assert(size<=decoded.byteLength);
     const data=Buffer.from(decoded.buffer,decoded.byteOffset,decoded.byteLength);
     let off=0;
     for(let i=0;i<count;i++){
@@ -79,6 +91,29 @@ try{
     if(i%4===0){serial++;await update(patch(i+1));}
     if(i%6===0){serial++;await update(full[i%3]);}
   }
+  if(regions){
+    // Toggle one 4x4 square per source cell. The second region moves across
+    // its old boundary and forces a mixture of novel and reference pixels.
+    function box(x,y,bg,ink){
+      const n=768,body=Buffer.alloc(n*n*4,bg);
+      for(let j=0;j<n;j+=32)for(let i=0;i<n;i+=32)for(let r=0;r<4;r++){
+        const p=4*((j+r)*n+i);body.fill(ink,p,p+16);
+      }
+      return Buffer.concat([words(x,y,n,n,0,body.length),body]);
+    }
+    for(const [dx,bg,ink] of [[0,18,18],[0,18,45],[0,18,45],[32,18,67],[64,210,45],[0,210,95],[0,210,18]]){
+      serial++;await update(Buffer.concat([words(2),box(32,64,bg,ink),box(1920+dx,1536,bg,ink)]));
+    }
+    if(stable){
+      // A raw bypass must leave both references frozen. Restore from the
+      // earlier reference after a shift and then switch back to a full frame.
+      for(const [x,bg,ink] of [[32,210,23],[64,6,99],[32,210,18],[32,210,122]]){
+        serial++;await update(Buffer.concat([words(1),box(x,64,bg,ink)]));
+      }
+    }
+    serial++;await update(patch(99));
+    serial++;await update(full[0]);
+  }
   for(let j=0;j<38;j++){
     serial++;await update(j%3===0?full[j%3]:patch(j),j===37);
   }
@@ -86,6 +121,7 @@ try{
   for(const r of [a,b])assert.deepEqual(await r.close,[0,null]);
 }finally{for(const r of [a,b])if(r.p.exitCode===null)r.p.kill();}
 assert(sizes.every(n=>n>0));
+if(stable)assert(bypassed>=2);
 const set=new Baselines();
 const base=Buffer.alloc(bytes),empty=Buffer.alloc(bytes/128);
 set.expand('a',1,base,bytes);set.expand('b',1,Buffer.alloc(bytes,17),bytes);
@@ -96,6 +132,20 @@ assert.throws(()=>set.expand('a',2,Buffer.alloc(empty.length+16),bytes));
 const bad=Buffer.from(empty);bad[0]=1;
 assert.throws(()=>set.expand('a',2,bad,bytes));
 assert.throws(()=>set.expand('a',2,empty.subarray(1),bytes));
+if(regions){
+  const rect=[{x:32,y:32,w:128,h:64}],n=128*64*4;
+  const part=(id,kind,p,boxes=rect)=>set.expand(id,kind,p,bytes,boxes,width);
+  part('a',3,Buffer.alloc(n,199));
+  assert.equal(part('a',4,Buffer.alloc(n/128))[0],199);
+  assert.equal(part('b',4,Buffer.alloc(n/128))[0],17);
+  assert.throws(()=>part('x',3,Buffer.alloc(n)));
+  assert.throws(()=>part('a',3,Buffer.alloc(n-1)));
+  assert.throws(()=>part('a',4,Buffer.alloc(n/128),[{...rect[0],x:width}]));
+  assert.throws(()=>part('a',4,Buffer.alloc(n/128),[]));
+  assert.throws(()=>part('a',4,Buffer.alloc(n/128,255)));
+  assert.throws(()=>part('a',4,Buffer.alloc(n/128+16)));
+  assert.equal(part('a',4,Buffer.alloc(n/128))[0],199);
+}
 set.forget('a');assert.throws(()=>set.expand('a',2,empty,bytes));
 set.clear();assert.throws(()=>set.expand('b',2,empty,bytes));
-console.log(JSON.stringify({updates:serial,draws,bytesPerDraw:bytes,compared:draws*bytes,sizes,rejected:6}));
+console.log(JSON.stringify({updates:serial,draws,bytesPerDraw:bytes,compared:draws*bytes,sizes,bypassed,rejected:regions?12:6}));

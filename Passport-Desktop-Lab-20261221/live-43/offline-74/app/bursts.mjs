@@ -8,7 +8,10 @@ import {analyze,total} from './bursts-stats.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const mode=process.argv[2]??'normal';
-assert(['normal','ahead','compact','compact-ahead'].includes(mode));
+const band=['baseline','regions','pipeline','both','stable'].includes(mode);
+const overload=process.argv[3]==='--overload';
+assert(!overload||band);
+assert(band||['normal','ahead','compact','compact-ahead'].includes(mode));
 const dir=await mkdtemp(join(root,'run-'));
 const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
   PASSPORT_E2E_WINDOW_MODE:'hidden',PASSPORT_DISABLE_UPDATE_CHECK:'1'};
@@ -17,7 +20,12 @@ delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
 Object.assign(env,{PASSPORT_LAB_SOURCE:'apple-motion',PASSPORT_LAB_STAGES:'1',PASSPORT_LAB_TIMING:'1'});
 if(mode.endsWith('ahead'))env.PASSPORT_LAB_AHEAD='1';
-if(mode.startsWith('compact'))env.PASSPORT_LAB_COMPACT='1';
+if(band)env.PASSPORT_LAB_SOURCE='apple-regions';
+if(overload)env.PASSPORT_LAB_OVERLOAD='1';
+if(band||mode.startsWith('compact'))env.PASSPORT_LAB_COMPACT='1';
+if(['regions','both','stable'].includes(mode))env.PASSPORT_LAB_REGIONS='1';
+if(['pipeline','both','stable'].includes(mode))env.PASSPORT_LAB_PIPELINE='1';
+if(mode==='stable')env.PASSPORT_LAB_STABLE='1';
 const app=await electron.launch({args:[root],env,timeout:25000});
 console.log('start='+mode+' pid='+app.process().pid+' folder='+dir.split(/[\\/]/).at(-1));
 try{
@@ -52,8 +60,14 @@ try{
   assert.equal(s.hidden.shown,0);assert.equal(s.hidden.focused,0);assert.deepEqual(errors,[]);
   assert.equal(s.delivered,samples.length);
   assert.equal(s.merged,total-samples.length);
-  const report=analyze({timeline,samples});
+  const report=analyze({timeline,samples},overload?[50,65,80,100]:undefined);
   await writeFile(join(dir,'measure.json'),JSON.stringify({mode,timeline,samples,report}),{flag:'wx'});
-  assert(mode.startsWith('compact')?s.deltas>0&&s.plainBytes>s.bytes:s.deltas===0&&s.bytes===s.plainBytes);
-  console.log('result='+JSON.stringify({mode,bytes:s.bytes,plain:s.plainBytes,deltas:s.deltas,report}));
+  if(band){
+    assert(s.full===1&&s.sparse>0&&s.plainBytes>=s.bytes);
+    if(env.PASSPORT_LAB_REGIONS)assert(s.regionDeltas&&s.regionRaw&&s.plainBytes>s.bytes);
+    else assert(!s.regionDeltas&&!s.regionRaw&&s.plainBytes===s.bytes);
+    if(mode==='stable'&&!overload)assert(s.regionSkip>0);
+  }else assert(mode.startsWith('compact')?s.deltas>0&&s.plainBytes>s.bytes:s.deltas===0&&s.bytes===s.plainBytes);
+  console.log('result='+JSON.stringify({mode,bytes:s.bytes,plain:s.plainBytes,deltas:s.deltas,
+    ...(band?{raw:s.regionRaw,sparse:s.sparse,empty:s.empty,skip:s.regionSkip}:{}),report}));
 }finally{await app.close();}

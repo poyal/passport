@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>Passport Lab · 부분 갱신과 표시 지연</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#1d3435;font:16px/1.72 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:26px 4% 65px}a{color:#00685f;text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+header,section{margin:20px 0;background:white;padding:clamp(18px,4vw,34px);border:1px solid #dbe5e4;border-radius:18px}
+header{background:#103d3b;color:#fff}header p{color:#e2f3f0}small{font-weight:bold;color:#8fecdb;letter-spacing:.05em}
+h1,h2,p{margin:.55em 0}h1,h2{line-height:1.36;letter-spacing:-.04em}h1{font-size:clamp(25px,4vw,40px)}h2{font-size:22px}
+.scroll{overflow-x:auto;margin:18px 0}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;white-space:nowrap}td,th{padding:9px 11px;border-bottom:1px solid #d9e6e3}th{text-align:right}th:first-child{text-align:left}thead{color:#194944;background:#edf6f4}tbody tr:nth-child(even){background:#f8faf9}tbody tr:hover{background:#e1f5ef}
+.note{font-size:14px;color:#495f60}strong{color:#09675f}header strong{color:white}
+</style>
+</head>
+<body><main>
+<nav><a href="regions-research.md">사전 조사와 근거</a><a href="live-84.html">84차 Mac 실기</a><a href="regions-results.json">수치 원자료</a><a href="README.md">재현 절차</a><a href="index.html">실험 목록</a></nav>
+<header><small>PASSPORT LAB · 84-1~84-4 · 2026-12-27</small>
+<h1>부분 전송량은 줄었고<br>과부하 지연은 남았습니다</h1>
+<p>최종 후보는 앱 내부 화면 본문을 <strong>33.9%</strong> 줄였습니다. 초당 30회 이동 구간에서는 기준과 같은 중앙값 <strong>30ms</strong>로 96개를 모두 표시했습니다. 화면 변화 면적이 네 배인 초당 50회 구간에서는 <strong>41개만</strong> 개별 표시됐습니다.</p>
+<p>Windows Home 격리 앱 · 합성 입력 18회 · Mac 실기와 제품 적용은 보류</p></header>
+<section><h2>먼저 확인할 결론</h2>
+<p>84차 실제 Mac의 이동 지연 중앙값은 444.5ms였습니다. 화면 묶음의 첫 갱신 처리 이전 321.5ms에는 Mac과 회선, Windows의 앞선 작업 대기가 함께 들어갑니다. 이번 결과로 실기의 목표인 150ms 달성 여부를 갱신할 수 없습니다.</p>
+<p>실기 수정본에서 픽셀을 담은 474회 중 472회가 부분 출력이었고 평균 본문은 2.23MB였습니다. 전체 화면만 비교하던 최적화는 한 번도 작동하지 않았습니다. 그래서 표시용 픽셀의 일부만 변해도 비교할 수 있게 했습니다. 실제 장비로 보내는 요청, 화면 설정, 암호화 방식은 유지합니다.</p>
+<p><strong>판정</strong>　차이 전송과 이동 시 비교 생략은 실기 대조 후보로 보존합니다. 수신 최적화의 단독 효과가 일정하지 않고 고부하에서 중간 화면이 많이 생략됩니다. 기본 설정은 유지합니다.</p></section>
+<section><h2>최종 대조 · 위치가 바뀌면 비교 생략</h2>
+<p>같은 환경에서 기준 → 두 개선 병용 → 이동 시 비교 생략 순서로 실행한 뒤 역순으로 반복했습니다. 초당 30회 이동 구간의 중앙값은 30 → 33 → 30ms, P95는 48 → 53 → 43ms였습니다. 초당 50회 구간의 마지막 표시 최대 지연은 85 → 105 → 131ms로 늘었습니다. 조건별 두 번의 결과라 우열을 확정하기 어렵습니다.</p>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">초당 변화</th><th scope="col">표시 / 96</th><th scope="col">150ms 이내</th><th scope="col">중앙값</th><th scope="col">P95</th><th scope="col">해독 완료¹</th><th scope="col">마지막²</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>10</td><td>96</td><td>96</td><td>24</td><td>41</td><td>10</td><td>27</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>10</td><td>96</td><td>96</td><td>24</td><td>38</td><td>11</td><td>34</td></tr>
+<tr><th scope="row">이동 시 비교 생략</th><td>10</td><td>96</td><td>96</td><td>23</td><td>40</td><td>11</td><td>27</td></tr>
+<tr><th scope="row">기준</th><td>15</td><td>96</td><td>96</td><td>27</td><td>35</td><td>13</td><td>30</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>15</td><td>96</td><td>96</td><td>26</td><td>44</td><td>13</td><td>40</td></tr>
+<tr><th scope="row">이동 시 비교 생략</th><td>15</td><td>96</td><td>96</td><td>26</td><td>40</td><td>13</td><td>34</td></tr>
+<tr><th scope="row">기준</th><td>30</td><td>96</td><td>96</td><td>30</td><td>48</td><td>14</td><td>33</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>30</td><td>96</td><td>96</td><td>33</td><td>53</td><td>15</td><td>41</td></tr>
+<tr><th scope="row">이동 시 비교 생략</th><td>30</td><td>96</td><td>96</td><td>30</td><td>43</td><td>14</td><td>52</td></tr>
+<tr><th scope="row">기준</th><td>50</td><td>40</td><td>40</td><td>78.5</td><td>95</td><td>31</td><td>85</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>50</td><td>40</td><td>40</td><td>78</td><td>101</td><td>37</td><td>105</td></tr>
+<tr><th scope="row">이동 시 비교 생략</th><td>50</td><td>41</td><td>41</td><td>75</td><td>101</td><td>34</td><td>131</td></tr>
+</tbody></table></div>
+<p class="note">모든 시간 단위는 ms입니다. 각 행은 48개 변화씩 2회입니다. 중앙값과 P95는 따로 보인 변화만 집계합니다. ¹ 예정 시각부터 해독이 끝날 때까지 96개 전체의 중앙값입니다. ² 각 속도의 마지막 표식이 보일 때까지 두 번 중 긴 시간입니다.</p>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">전송 전 MB</th><th scope="col">실제 MB</th><th scope="col">절감률</th><th scope="col">부분 차이 전송</th><th scope="col">일반 부분 전송</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>888.18</td><td>888.18</td><td>0%</td><td>0</td><td>601</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>888.17</td><td>578.29</td><td>34.9%</td><td>215</td><td>378</td></tr>
+<tr><th scope="row">이동 시 비교 생략</th><td>923.57</td><td>610.51</td><td>33.9%</td><td>217</td><td>389</td></tr>
+</tbody></table></div>
+<p>절감률은 각 실행에서 실제로 보낸 화면과 똑같은 출력의 무압축 크기를 분모로 계산합니다. 표시 병합에 따라 출력 자체의 크기가 달라집니다. 최종 후보의 923.57MB 중 610.51MB를 로컬 프로세스 간에 전달했습니다. 실제 네트워크 절감량은 측정하지 않았습니다. 1MB는 100만 바이트입니다.</p></section>
+<section><h2>첫 대조 · 전송과 수신을 분리</h2>
+<p>부분 차이 전송으로 같은 자리에서 반복되는 변화를 작게 전달했습니다. 수신 개선은 다음 갱신 한 건의 읽기를 앞선 쓰기와 겹치고 중간 복사를 줄입니다. 해독기의 참조가 깨지지 않도록 모든 입력을 순서대로 처리했습니다. 화면을 그릴 때만 여러 갱신을 합칩니다.</p>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">초당 변화</th><th scope="col">표시 / 96</th><th scope="col">150ms 이내</th><th scope="col">중앙값</th><th scope="col">P95</th><th scope="col">해독 완료¹</th><th scope="col">마지막²</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>10</td><td>96</td><td>96</td><td>26</td><td>49</td><td>12</td><td>53</td></tr>
+<tr><th scope="row">차이 전송</th><td>10</td><td>96</td><td>96</td><td>24</td><td>46</td><td>10.5</td><td>35</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>10</td><td>96</td><td>96</td><td>24</td><td>53</td><td>11</td><td>60</td></tr>
+<tr><th scope="row">수신 개선</th><td>10</td><td>96</td><td>96</td><td>26</td><td>50</td><td>12</td><td>36</td></tr>
+<tr><th scope="row">기준</th><td>15</td><td>96</td><td>96</td><td>27</td><td>39</td><td>13</td><td>35</td></tr>
+<tr><th scope="row">차이 전송</th><td>15</td><td>96</td><td>96</td><td>25</td><td>43</td><td>12</td><td>29</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>15</td><td>96</td><td>96</td><td>26.5</td><td>42</td><td>14</td><td>32</td></tr>
+<tr><th scope="row">수신 개선</th><td>15</td><td>96</td><td>96</td><td>26.5</td><td>52</td><td>13</td><td>33</td></tr>
+<tr><th scope="row">기준</th><td>30</td><td>96</td><td>96</td><td>27</td><td>50</td><td>12</td><td>28</td></tr>
+<tr><th scope="row">차이 전송</th><td>30</td><td>96</td><td>96</td><td>32</td><td>49</td><td>15.5</td><td>35</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>30</td><td>96</td><td>96</td><td>33.5</td><td>48</td><td>14.5</td><td>39</td></tr>
+<tr><th scope="row">수신 개선</th><td>30</td><td>96</td><td>96</td><td>26.5</td><td>39</td><td>10.5</td><td>25</td></tr>
+<tr><th scope="row">기준</th><td>50</td><td>38</td><td>38</td><td>76</td><td>103</td><td>34</td><td>82</td></tr>
+<tr><th scope="row">차이 전송</th><td>50</td><td>39</td><td>39</td><td>76</td><td>98</td><td>36</td><td>86</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>50</td><td>42</td><td>42</td><td>75</td><td>96</td><td>36</td><td>94</td></tr>
+<tr><th scope="row">수신 개선</th><td>50</td><td>35</td><td>35</td><td>86</td><td>103</td><td>36</td><td>95</td></tr>
+</tbody></table></div>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">전송 전 MB</th><th scope="col">실제 MB</th><th scope="col">절감률</th><th scope="col">부분 차이 전송</th><th scope="col">일반 부분 전송</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>888.18</td><td>888.18</td><td>0%</td><td>0</td><td>604</td></tr>
+<tr><th scope="row">차이 전송</th><td>897.03</td><td>582.79</td><td>35%</td><td>216</td><td>386</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>897.02</td><td>582.78</td><td>35%</td><td>216</td><td>378</td></tr>
+<tr><th scope="row">수신 개선</th><td>888.18</td><td>888.18</td><td>0%</td><td>0</td><td>603</td></tr>
+</tbody></table></div>
+<p>초당 30회로 좌우 이동하는 구간에서 두 개선을 함께 켜면 27ms에서 33.5ms로 늘었습니다. 그래서 이동할 때 일반 전송을 사용하되 양쪽 압축 기준은 그대로 두는 후보를 추가했습니다. 최종 대조와 첫 대조는 별도 실행입니다.</p></section>
+<section><h2>해독 속도를 넘기는 추가 시험</h2>
+<p>입력마다 8.85MB에 해당하는 화면 영역을 바꾸고 초당 50~100회로 속도를 높였습니다. 이 시험은 이동 시 비교 생략을 추가하기 전에 실행했습니다. 초당 100회에서 주어진 간격은 10ms였고 해독 중앙값은 두 조건 모두 16ms였습니다. 두 개선을 함께 적용해도 예정 시각부터 처리 시작까지 최대 327ms가 걸렸고 96개 중 8개만 150ms 안에 개별 표시했습니다. 누적된 대기가 원인이 될 수 있다는 증거지만 실제 Mac에서 이 부하가 발생했다고 판단할 근거는 없습니다.</p>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">초당 변화</th><th scope="col">표시 / 96</th><th scope="col">150ms 이내</th><th scope="col">중앙값</th><th scope="col">P95</th><th scope="col">해독 완료¹</th><th scope="col">마지막²</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>50</td><td>28</td><td>28</td><td>94.5</td><td>116</td><td>40.5</td><td>110</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>50</td><td>31</td><td>24</td><td>88</td><td>185</td><td>44</td><td>189</td></tr>
+<tr><th scope="row">기준</th><td>65</td><td>25</td><td>13</td><td>146</td><td>233</td><td>93</td><td>245</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>65</td><td>27</td><td>20</td><td>115</td><td>177</td><td>73</td><td>173</td></tr>
+<tr><th scope="row">기준</th><td>80</td><td>26</td><td>9</td><td>185</td><td>297</td><td>138</td><td>317</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>80</td><td>26</td><td>10</td><td>179</td><td>263</td><td>130.5</td><td>262</td></tr>
+<tr><th scope="row">기준</th><td>100</td><td>25</td><td>6</td><td>248</td><td>415</td><td>194</td><td>445</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>100</td><td>27</td><td>8</td><td>231</td><td>391</td><td>186</td><td>403</td></tr>
+</tbody></table></div>
+<div class="scroll"><table><thead><tr><th scope="col">조건</th><th scope="col">전송 전 MB</th><th scope="col">실제 MB</th><th scope="col">절감률</th><th scope="col">부분 차이 전송</th><th scope="col">일반 부분 전송</th></tr></thead><tbody>
+<tr><th scope="row">기준</th><td>923.18</td><td>923.18</td><td>0%</td><td>0</td><td>106</td></tr>
+<tr><th scope="row">두 개선 병용</th><td>896.65</td><td>477.85</td><td>46.7%</td><td>96</td><td>16</td></tr>
+</tbody></table></div>
+<p class="note">속도별 정지 구간에서 마지막 일련번호는 모두 도착했습니다. 과부하 시험의 초당 50회와 일반 시험의 초당 50회는 앞선 부하와 실행 시점이 다릅니다. 각각 같은 표 안에서 비교합니다.</p></section>
+<section><h2>시험 조건과 손실 검사</h2>
+<ul>
+<li>5120×2880 합성 입력을 2560×1440으로 표시했습니다. 864×640 MVS 사각형 4개는 축소 후 2.21MB, 16개는 8.85MB입니다. 작은 표식과 셀 경계, 반복 내용, 병합 여부에 따라 실제 출력 크기는 달라집니다. 당시 Mac 픽셀이나 압축 패킷을 재생하지 않았습니다.</li>
+<li>48번의 변화마다 작은 갱신 4개를 붙이고 두 차례는 38개씩 붙였습니다. 18회에 걸쳐 총 22,194개 갱신을 해독하고 72개 구간의 마지막 표식을 확인했습니다. 표식이 한 번도 따로 보이지 않은 변화는 표시 수에서 제외했습니다.</li>
+<li>별도의 전수 비교에서 부분 전송 61장, 이동 시 생략 65장 모두 기준과 모든 바이트가 일치했습니다. 이동 생략 대조만 958,464,000바이트입니다. 겹치는 위치 이동, 두 영역 동시 변경, 작은 일반 전송, 동일 화면, 전체 전환, 38건 병합을 포함합니다. 이는 같은 해독 및 축소 이후의 픽셀 보존 검사입니다. 원본 5K와의 화질 차이나 물리 모니터 표시는 검사하지 않았습니다.</li>
+<li>이전 전체 전송 52장 대조도 통과했습니다. 잘못된 입력과 참조 12종, 탭 간 분리, 비정상 수신 16종, AVX2 색상 16,777,216개를 검사했습니다. 임시 빌드와 시험 프로필은 보관하지 않습니다.</li>
+<li>프로세스 시각 경계에서 최대 15ms 역전이 관측됐습니다. 전체 시간과 해독 완료 시각을 함께 보며 작은 차이로 성능을 단정하지 않습니다. 수신기와 탭의 기준 화면, 작업 버퍼가 추가로 필요합니다. 다중 탭 장시간 메모리와 복원 시간은 별도 시험 대상입니다.</li>
+</ul>
+<p><strong>85차 실기</strong>　같은 Mac과 시험 창에서 독립 뷰어와 격리 탭 순서를 교대합니다. 첫 갱신 대기 하한과 관측 가능 횟수, 이전 해독 종료 시점, 150ms 이내 표시 수와 누락, 정지 후 마지막 화면을 함께 확인합니다. Windows Pro는 제외합니다.</p>
+</section></main></body></html>

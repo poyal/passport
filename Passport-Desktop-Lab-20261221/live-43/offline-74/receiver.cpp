@@ -60,15 +60,18 @@ int main(){
         read(init.data(),sizeof(init));
         require(init[0]==magic&&init[1]&&init[1]<=5120&&init[2]&&init[2]<=2880&&init[3]<=1,"init");
         U32 w=init[1],h=init[2],half=init[3];
-        Latest core(int(w),int(h),half!=0);
+        const bool pipeline=enabled("PASSPORT_LAB_PIPELINE");
+        Latest core(int(w),int(h),half!=0,pipeline);
         const bool timed=enabled("PASSPORT_LAB_STAGES"),compact=enabled("PASSPORT_LAB_COMPACT");
+        const bool regions=compact&&enabled("PASSPORT_LAB_REGIONS");
+        const bool stable=regions&&enabled("PASSPORT_LAB_STABLE");
         U32 serial=0;
         std::atomic_bool failed=false;
         std::thread display([&]{
             try{
                 Compact encoder;
                 core.serve([&](Output& out){
-                    auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half)):0u;
+                    auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half),regions,stable):0u;
                     auto body=encoder.data(out,kind);
                     if(timed)std::fprintf(stderr,"packed %u %lld\n",out.serial,millis());
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
@@ -105,7 +108,7 @@ int main(){
                     require(length>0&&((type==0&&length==4*rw*rh)||
                         (type==1011&&length<=32u*1024*1024)),"size");
                     require(total+length<=std::size_t(w)*h*4+1048576,"update bytes");
-                    body.resize(total+length);
+                    if(!pipeline||body.size()<total+length)body.resize(total+length);
                     read(body.data()+total,length);
                     if(type==1011)require(body[total]<=2,"MVS kind");
                     // Store lengths separately until vector reallocation is over.

@@ -1,6 +1,27 @@
-# 74~84차 · 병렬 수신과 Passport 실험용 탭
+# 74~84-4차 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 84-1~84-4 · 부분 화면 전송과 수신 대기
+
+[사전 조사](regions-research.md) · [비교 보고서](regions.html) · [숫자 원자료](regions-results.json) · [재계산](verify-bursts.mjs)
+
+아래 81~83차 절차에서 `-TileTeam -FastLuma`로 빌드한 Windows 임시 앱 한 곳을 사용합니다. 모든 조건에서 같은 색 변환을 씁니다. 사용자 계정이나 네트워크 없이 실행합니다.
+
+1. `live-43`에서 `node ./offline-74/fixture.mjs synthetic 5120 --region-band > "$copy/regions.bin"`을 실행합니다. 아래 절차의 `motion.bin`도 만듭니다. 이진 리디렉션을 지원하는 PowerShell 7.4 이상이 필요합니다.
+2. `node ./offline-74/compact-test.mjs "$copy/bin/receiver.exe" "$copy/motion.bin" --regions`와 끝에 `--stable`을 추가한 경우를 각각 실행합니다. 일반 전송과 픽셀 단위로 비교하고 잘못된 기준 화면·본문·범위와 두 탭의 분리를 검사합니다.
+3. 임시 앱에서 `node ./stream/bursts.mjs baseline`의 마지막 인수를 아래 순서로 바꿉니다. 매번 숨김 창과 별도 프로필을 씁니다. 각 시험은 아래 순서와 그 역순을 이어서 실행합니다.
+   - `region`은 baseline → regions → both → pipeline입니다.
+   - `overload`는 baseline → both이고 매번 명령 끝에 `--overload`를 추가합니다.
+   - `move`는 baseline → both → stable입니다. 이동 회피 옵션을 추가한 뒤 같은 빌드에서 세 조건을 다시 측정했습니다.
+4. `live-43`에서 `node --permission --allow-fs-read=. ./offline-74/verify-bursts.mjs --regions`로 저장 자료를 검사합니다. 속도별 출력 순서는 조건, 예정 수, 표시 수, 150ms 이내 수, 지연 중앙값·P95·최대, 해독·시작 지연·IPC·병합 수·묶음 폭·해독 합계의 중앙값과 마지막 표시의 최대 지연입니다. `series`의 형식은 81~83차와 같습니다. 실제 장비의 시간으로 환산하지 않습니다.
+
+### 실험 옵션
+
+- `baseline`은 84차의 전체 화면 비교만 사용합니다. `regions`는 표시할 사각형을 탭별 참조에서 같은 순서로 모아 16바이트 단위로 비교합니다. 32KiB 미만, 정렬 불일치, 표본 일치율 25% 미만 또는 결과가 원본의 87.5%를 넘으면 그대로 보냅니다. 종류 1·2는 전체, 3·4는 부분 참조를 갱신합니다. 종류 0은 표시만 바꿉니다. 전송이 완료된 순서대로만 기준을 변경합니다. 첫 프레임과 기준 크기가 맞지 않으면 차이 전송을 사용하지 않습니다.
+- `pipeline`은 1회 쓰기와 1MiB 이하 다음 갱신 한 건의 읽기를 겹칩니다. 한 조각에 들어가는 MVS 본문의 중간 복사를 줄이고 수신 버퍼를 재사용합니다. 해독 중에는 참조 순서를 유지하고 표시용 변경 검사에서 각 행의 후보 범위만 순회합니다. `both`는 두 옵션을 함께 사용합니다.
+- `stable`은 both에 이동 회피를 추가합니다. 충분히 큰 부분 전송에서 면적의 절반을 넘는 사각형의 위치나 크기가 바뀌면 해당 출력을 종류 0으로 보냅니다. 양쪽 모두 이전 참조를 유지하며 다음 비교에서 새 부분 전체를 복원해 그립니다. `skip`은 종류 0의 비어 있지 않은 부분 전송 횟수입니다. baseline과 pipeline의 부분 출력도 여기에 포함됩니다.
+- 추가 실험은 기본값에서 꺼져 있습니다. 향후 별도 승인된 실기에서만 기존 미리보기 인수 뒤에 `--stages --compact --regions --pipeline --stable` 중 필요한 순서대로 붙입니다. `--regions`는 `--compact`가 필요하고 `--stable`은 `--regions`가 필요합니다. `queue`는 표시 묶음의 관측 가능 건수와 읽기 대기 하한의 최댓값·첫 값, 첫 처리 시작 시각에 앞선 해독이 끝나기까지의 시각 차이를 기록합니다. 모르는 값은 null입니다. 서로 다른 프로세스의 시계 오차를 고려합니다.
 
 ## 84차 · Mac mini의 실제 화면을 Windows에서 대조
 

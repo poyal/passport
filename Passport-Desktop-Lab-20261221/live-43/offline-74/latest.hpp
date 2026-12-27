@@ -31,6 +31,8 @@ class Latest {
 #endif
     Decoder decoder;
     std::vector<byte> dirty,shadow;
+    const bool bounded;
+    std::vector<int> first,right;
     int touched=0;
     std::mutex mu;
     std::condition_variable cv;
@@ -42,6 +44,10 @@ class Latest {
     void mark(Rect r){
         if(!r.w||!r.h)return;
         for(int y=r.y/cell;y<=(r.y+r.h-1)/cell;y++){
+            if(bounded){
+                first[y]=std::min(first[y],r.x/cell);
+                right[y]=std::max(right[y],(r.x+r.w-1)/cell+1);
+            }
             for(int x=r.x/cell;x<=(r.x+r.w-1)/cell;x++){
                 auto& flag=dirty[y*nx+x];
                 if(!flag){flag=1;touched++;}
@@ -77,8 +83,9 @@ class Latest {
         bool all=false;
         for(int j=0;j<ny;j++){
             int left=-1;
-            for(int i=0;i<=nx;i++){
-                const bool changed=i<nx&&(force||dirty[j*nx+i])&&different(fb,i*cell,j*cell);
+            const int end=bounded&&!force?right[j]:nx;
+            for(int i=bounded&&!force?first[j]:0;i<=end;i++){
+                const bool changed=i<end&&(force||dirty[j*nx+i])&&different(fb,i*cell,j*cell);
                 if(changed){if(left<0)left=i;continue;}
                 if(left<0)continue;
                 const int l=left*cell,t=j*cell;
@@ -92,6 +99,7 @@ class Latest {
                 }
                 left=-1;
             }
+            if(bounded){first[j]=nx;right[j]=0;}
         }
         if(all)out.boxes.assign(1,{0,0,w,h});
         for(auto r:out.boxes)save(fb,r);
@@ -124,14 +132,14 @@ class Latest {
     }
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
-    Latest(int width,int height,bool reduced):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+    Latest(int width,int height,bool reduced,bool narrow=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
         decoder(w,h,&team),
 #else
         decoder(w,h),
 #endif
-        dirty(nx*ny),shadow(4*w*h){}
+        dirty(nx*ny),shadow(4*w*h),bounded(narrow),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.

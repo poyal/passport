@@ -23,10 +23,11 @@ function draw(patch:Patch){
      !Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>5120||height>2880||
      (prev&&(canvas.width!==width||canvas.height!==height))||
      !ArrayBuffer.isView(payload)||!Array.isArray(boxes)||boxes.length>512||
-     (!prev||kind)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
+     !Number.isInteger(kind)||kind<0||kind>4||(!prev&&kind>1)||
+     (!prev||kind===1||kind===2)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
      boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
-     boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==(kind?width*height*4:payload.byteLength))throw Error("Invalid patch");
-  const rgba=frames.expand(id,kind,payload,width*height*4);
+     (!kind&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
+  const rgba=frames.expand(id,kind,payload,width*height*4,boxes,width);
   if(!prev){canvas.width=width;canvas.height=height;}
   const ctx=canvas.getContext("2d",{alpha:false})!;
   let off=rgba.byteOffset;

@@ -1,6 +1,8 @@
 # 43차 · Windows Home에서 실제 호스트 연결 확인
 
-**최신 진행 상황** · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
+**최신 진행 상황** · [84-1~84-4차 부분 전송과 수신 대기](offline-74/regions.html) · [사전 조사](offline-74/regions-research.md) · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
+
+84-1~84-4차의 Windows 합성 시험 18회에서 최종 후보의 앱 내부 전송량이 33.9% 줄었습니다. 초당 30회 이동 시 96개 모두 표시했고 중앙값은 기준과 같은 30ms였습니다. 큰 면적을 초당 50회 바꾸면 41개만 따로 보였습니다. 과부하 지연과 실기 검증이 남아 새 옵션은 꺼 두었습니다.
 
 84차 실제 Mac 화면에서 연속 이동 중앙값은 기존판 506.1ms, 수정본 444.5ms였습니다. 실제로는 부분 갱신 비중이 높아 무손실 차이 전송이 적용되지 않았습니다. 연속 이동 24건 모두 목표 150ms를 넘겨 제품 편입을 보류합니다.
 

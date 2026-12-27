@@ -8,6 +8,8 @@ import path from "node:path";
 const magic=0x34375250;
 const trace=process.env.PASSPORT_LAB_STAGES==="1";
 const compact=process.env.PASSPORT_LAB_COMPACT==="1";
+const regions=compact&&process.env.PASSPORT_LAB_REGIONS==="1";
+const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
 // Single-session timing only. No raw stderr or display contents enter IPC.
 const timeline=new Map<number,Record<string,number>>();
 if(trace)Object.assign(globalThis,{desktopLabTimes:timeline});
@@ -81,7 +83,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     fail:()=>void,helperCount:(n:number)=>void,finished:()=>void){
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
-      PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0"}
+      PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",
+      PASSPORT_LAB_REGIONS:regions?"1":"0",PASSPORT_LAB_PIPELINE:pipeline?"1":"0",
+      PASSPORT_LAB_STABLE:regions&&process.env.PASSPORT_LAB_STABLE==="1"?"1":"0"}
   });
   let busy=false,credit=false,stopped=false,sequence=0;
   const ahead=process.env.PASSPORT_LAB_AHEAD==="1";
@@ -133,7 +137,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       const next=hdr.readUInt32LE(4),width=hdr.readUInt32LE(8),height=hdr.readUInt32LE(12);
       const count=hdr.readUInt32LE(16),size=hdr.readUInt32LE(20),flags=hdr.readUInt32LE(24);
       const gap=flags&255,kind=flags>>>8;
-      check(!kind||compact&&kind<=2);
+      check(!kind||compact&&kind<=(regions?4:2));
       check(width===geometry.width&&height===geometry.height&&next>sequence);
       check(count<=512&&size<=width*height*4&&[4,8,16].includes(gap));
       const rect=await read(count*16);
@@ -145,8 +149,10 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         boxes.push({x,y,w,h});
         bytes+=w*h*4;
       }
-      if(kind||!sequence)check(count===1&&bytes===width*height*4);
-      if(kind===2)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
+      check(bytes<=width*height*4);
+      if(kind===1||kind===2||!sequence)check(count===1&&bytes===width*height*4);
+      if(kind>=3)check(sequence>0&&count>0&&(kind===3||bytes>=32768));
+      if(kind===2||kind===4)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
       else check(bytes===size);
       const body=await read(size);
       if(trace)record(next,{output:Date.now(),prior:sequence});
@@ -210,15 +216,24 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   const w=head.readUInt32LE(4),h=head.readUInt32LE(8),half=head.readUInt32LE(12);
   const {limit}=shape(w,h,half);
   await feed.start(w,h,half);
+  // One complete native write and at most one additional small message.
+  // A failed write must also interrupt a blocked read from the helper.
+  let prior:Promise<void>|undefined;
   for(;;){
     const length=(await read(4)).readUInt32LE();
+    if(prior&&(!length||length>1048576)){await prior;prior=undefined;}
     if(length===0){
       check(await ended===0);
       finished();
       return;
     }
     check(length>=4&&length<=limit);
-    await feed.update(await read(length));
+    const packet=await read(length);
+    if(prior)await prior;
+    if(pipeline){
+      prior=feed.update(packet);
+      void prior.catch(failed);
+    }else await feed.update(packet);
   }
 }
 
