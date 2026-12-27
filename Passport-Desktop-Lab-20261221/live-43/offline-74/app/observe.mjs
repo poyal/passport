@@ -298,6 +298,7 @@ export async function measure(page,source,app,trace){
     const timeline=trace?await app.evaluate(()=>globalThis.desktopLabTrace.offsetUs!=null?
       globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes)):{};
     const meter=trace&&Object.values(timeline).some(v=>v.beginTick)?await import('./flow.mjs'):null;
+    const requests=meter&&Object.values(timeline).some(v=>v.grantTick)?await import('./credit-stats.mjs'):null;
     const result=rows.map(({id,t,source})=>{
       const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
       const hit=marks.find(m=>m.id===id);
@@ -310,6 +311,7 @@ export async function measure(page,source,app,trace){
           merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
         line.batch=batchWindow(timeline,hit.serial);
         if(meter)line.pressure=meter.batchPressure(timeline,hit.serial);
+        if(requests)line.credit=requests.creditRow(timeline,hit.serial);
         line.queue=batchQueue(timeline,hit.serial);
         line.activity=priorActivity(timeline,hit.serial,t+offset);
         line.priorSplit=priorSplit(timeline,hit.serial,t+offset);

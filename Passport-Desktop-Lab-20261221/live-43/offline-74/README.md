@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-3차 · 표시 요청 대기와 중간 화면 표시
+
+[합성 34회 결과와 재현](credits-88-3.md) · [측정값](credits-88-3.json) · [검산](verify-88-3.mjs) · [계측 검사](test-credits.mjs) · [후속 계획](plan-86.md)
+
 ## 88-2차 · Mac mini 교차 측정 4회
 
 [실기 보고서](live-88.md) · [수치](live-88.json) · [검산](verify-live-88.mjs) · [후속 계획](plan-86.md)

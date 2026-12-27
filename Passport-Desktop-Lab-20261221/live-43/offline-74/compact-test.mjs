@@ -31,6 +31,7 @@ function start(compact){
   const p=spawn(binary,[],{windowsHide:true,stdio:'pipe',env:{SystemRoot:process.env.SystemRoot,
     PASSPORT_LAB_TUNED:String(+(compact&&process.argv.includes('--tuned'))),
     PASSPORT_LAB_LEAN:String(+(compact&&process.argv.includes('--lean'))),
+    PASSPORT_LAB_PRIORITY:String(+(compact&&process.argv.includes('--priority'))),
     PASSPORT_LAB_COMPACT:String(+compact),PASSPORT_LAB_REGIONS:String(+(compact&&regions)),
     PASSPORT_LAB_PIPELINE:String(+(compact&&regions)),PASSPORT_LAB_STABLE:String(+(compact&&stable))}});
   const close=once(p,'close');

@@ -63,6 +63,13 @@ export class TrialHistory {
   }
   pregrants=0;
   withheld=0;
+  // Ignore the time spent looking at a still screen. Check age only when
+  // a complete new message arrives. Missing trace history disables speculation.
+  pendingLongEnough(displayed:number,incoming:number,now:number,output=0){
+    const first=this.rows.get(displayed+1)?.inputTick;
+    return incoming-displayed>=3&&first!==undefined&&Number.isSafeInteger(first)&&
+      now-Math.max(first,output)>=24000;
+  }
   private ringSize:number;
   constructor(helper:boolean,ringSize=131072){
     this.helper=helper;this.ringSize=ringSize;
@@ -97,9 +104,11 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='credit'&&args.length===7&&a>=0&&a<=id&&b>0&&d>0&&d<=e&&ordered([b,c,e,f]))
+      return this.record(id,{requestedAt:a,requestRead:b,accepted:c,eligible:d,takeTick:e,copyTick:f});
     if(tag==='anchor'&&args.length===3&&this.offsetUs===null&&id>0&&a>0&&[0,1].includes(b)){
       this.offsetUs=id-a;this.lean=!!b;return;
     }

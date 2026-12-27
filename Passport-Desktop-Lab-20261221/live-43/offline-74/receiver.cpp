@@ -67,7 +67,8 @@ int main(){
 #endif
         const bool lean=enabled("PASSPORT_LAB_LEAN");
         require(!lean||tuned,"tuning required");
-        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean);
+        const bool credits=timed&&enabled("PASSPORT_LAB_CREDITS");
+        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"));
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
@@ -98,6 +99,11 @@ int main(){
                     if(timed){
                         const auto flushed=Clock::now();
                         const auto& t=out.trace;
+                        if(credits){
+                            const auto us=[](auto x){return micros(x.time_since_epoch());};
+                            std::fprintf(stderr,"credit %u %u %lld %lld %lld %lld %lld\n",out.serial,
+                                t.requestedAt,us(t.requestRead),us(t.accepted),us(t.eligible),us(t.begin),us(t.copy));
+                        }
                         std::fprintf(stderr,"present %u %lld %lld %lld %lld %lld %lld %lld\n",out.serial,
                             stamp(t.begin),stamp(t.copy),stamp(t.copied),stamp(t.scale),stamp(t.scaled),
                             stamp(packed),stamp(flushed));
@@ -115,7 +121,7 @@ int main(){
                 auto n=std::fread(&count,1,4,stdin);
                 if(!n&&std::feof(stdin))break;
                 require(n==4,"header");
-                if(count==0x80000001){core.request();continue;}
+                if(count==0x80000001){core.request(credits?Clock::now():Clock::time_point{});continue;}
                 require(count&&count<=512,"rectangles");
                 update.clear();
                 std::size_t total=0;

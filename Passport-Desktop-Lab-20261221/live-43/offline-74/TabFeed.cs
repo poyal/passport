@@ -259,10 +259,21 @@
             writer.Raw(0,0,w,h,raw);
             Emit(-1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             System.Threading.Thread.Sleep(650);
-            if(writer.Flow&&!regions){
+            bool creditTest=writer.Flow&&regions&&Environment.GetEnvironmentVariable("PASSPORT_LAB_CREDITS")=="1";
+            if(writer.Flow&&(!regions||creditTest)){
                 using var src=new ScheduledInput{packet=(id,f)=>Packet(id,f)};
                 int start=0;
-                foreach(int hz in new[]{30,45,60,75}){
+                if(creditTest){
+                    // A single edit after rest, then a burst and a quiet tail.
+                    // Opposite orders reduce dependence on warm-up.
+                    foreach(int count in new[]{27,61,61,27,61,27,27,61}){
+                        int step=start<2*1000||start>=6*1000?0:3;
+                        src.items.Add((start,-1));
+                        for(int k=0;k<count;k++)src.items.Add((start+180+step*k,k%3));
+                        src.items.Add((start+800,-1));
+                        start+=1000;
+                    }
+                }else foreach(int hz in new[]{30,45,60,75}){
                     for(int j=0;j<48;j++){
                         int due=start+(j*1000+hz/2)/hz;
                         src.items.Add((due,j%3));
@@ -278,7 +289,10 @@
                 using(var pump=new ReadAhead(src,capacity,true)){
                     writer.Meter=pump;
                     foreach(var it in src.items){
-                        var packet=new byte[4+edge.Length+(it.frame<0?0:16+frames[it.frame].Length)];
+                        int length=4+edge.Length;
+                        if(it.frame>=0)for(int k=0;k<(regions?4:1);k++)
+                            length+=16+frames[(it.frame+k)%frames.Length].Length;
+                        var packet=new byte[length];
                         pump.ReadExactly(packet);
                         Apply(packet,epoch+it.offset);
                     }

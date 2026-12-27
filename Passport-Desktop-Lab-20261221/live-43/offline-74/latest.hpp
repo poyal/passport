@@ -15,6 +15,8 @@ struct SubmitTrace {
 };
 struct DisplayTrace {
     Clock::time_point begin,copy,copied,scale,scaled;
+    Clock::time_point requestRead{},accepted{},eligible{};
+    U32 requestedAt=0;
 };
 struct Output {
     U32 serial=0, gap=0;
@@ -39,7 +41,9 @@ class Latest {
 #endif
     Decoder decoder;
     std::vector<byte> dirty,shadow;
-    const bool bounded,timed;
+    const bool bounded,timed,priority;
+    Clock::time_point requestRead{},accepted{},eligible{};
+    U32 requestedAt=0;
     std::vector<int> first,right;
     int touched=0;
     std::mutex mu;
@@ -142,7 +146,7 @@ class Latest {
     }
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
-    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false,bool prefer=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
         team(tuned?std::min(3u,TileTeam::defaultThreads()):TileTeam::defaultThreads(),512,tuned?(lean?6:3):0),
@@ -150,7 +154,7 @@ public:
 #else
         decoder(w,h),
 #endif
-        dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),first(ny,nx),right(ny,0){}
+        dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.
@@ -158,7 +162,9 @@ public:
         if(trace)trace->enter=Clock::now();
         std::unique_lock lock(mu);
         if(trace)trace->locked=Clock::now();
-        cv.wait(lock,[&]{return closed||!waiting||!ready();});
+        // A display consumer returning from pack/write may still be trying
+        // to take mu. A paid, due snapshot can take precedence even then.
+        cv.wait(lock,[&]{return closed||(!priority&&!waiting)||!ready();});
         if(trace)trace->admitted=Clock::now();
         require(!closed,"closed");
         try{
@@ -181,6 +187,7 @@ public:
             if(seq==seen){
                 gap=interval(touched,nx*ny);
                 due=last+Ms(gap);
+                if(timed)eligible=std::max(due,Clock::now());
             }
             ++seq;++stats.frames;
         }catch(...){closed=true;cv.notify_all();throw;}
@@ -189,9 +196,14 @@ public:
     static int interval(int changed,int total){
         return changed*100<=total*2?4:(changed*4<total?8:16);
     }
-    void request(){
+    void request(Clock::time_point readAt={}){
         std::lock_guard lock(mu);
         require(!closed&&!want,"unexpected display credit");
+        if(timed){
+            requestRead=readAt;
+            accepted=Clock::now();
+            requestedAt=seq;
+        }
         want=true;
         cv.notify_all();
     }
@@ -222,7 +234,13 @@ public:
                 waiting=false;
                 if(closed)return;
                 if(!seen)force=true;
-                if(timed)out.trace.begin=Clock::now();
+                if(timed){
+                    out.trace.begin=Clock::now();
+                    out.trace.requestRead=requestRead;
+                    out.trace.accepted=accepted;
+                    out.trace.eligible=eligible;
+                    out.trace.requestedAt=requestedAt;
+                }
                 snapshot(out);
                 stats.merged+=seq-seen-1;
                 out.serial=seen=seq;out.gap=U32(gap);

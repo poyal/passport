@@ -17,6 +17,9 @@ const stable=process.argv.includes('--stable');
 const retry=process.argv.includes('--retry');
 const tuned=process.argv.includes('--tuned');
 const flow=process.argv.includes('--flow'),lean=process.argv.includes('--lean');
+const credits=process.argv.includes('--credits'),guard=process.argv.includes('--guard');
+assert(!credits||flow&&(!live||timing));
+assert(!guard||credits);
 assert(!flow||trace);
 assert(!lean||flow&&tuned);
 assert(!tuned||trace);
@@ -26,7 +29,8 @@ assert.equal(process.platform,'win32');
 assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),
   ...(trace?['--stages']:[]),...(compact?['--compact']:[]),
   ...(regions?['--regions']:[]),...(pipeline?['--pipeline']:[]),...(stable?['--stable']:[]),...(retry?['--retry']:[]),
-  ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[])]);
+  ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[]),
+  ...(credits?['--credits']:[]),...(guard?['--guard']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -45,6 +49,8 @@ if(retry)env.PASSPORT_LAB_RETRY='1';
 if(tuned)env.PASSPORT_LAB_TUNED='1';
 if(flow)env.PASSPORT_LAB_FLOW='1';
 if(lean)Object.assign(env,{PASSPORT_LAB_LEAN:'1',PASSPORT_LAB_FASTFEED:'1'});
+if(credits)env.PASSPORT_LAB_CREDITS='1';
+if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||!user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))
@@ -115,6 +121,14 @@ try{
     const count=emitted.length;
     console.log('timedFrames='+count);
     assert(live?count>0:count===72);
+    if(credits){
+      const {creditRow}=await import('./credit-stats.mjs');
+      const rows=emitted.map(id=>creditRow(timeline,id));
+      const grants=await app.evaluate(()=>globalThis.desktopLabTrace.pregrants);
+      if(!guard)assert.equal(grants,0);
+      console.log('creditSummary='+JSON.stringify({outputs:rows.length,grants,
+        maxRequestUs:Math.max(...rows.map(r=>r[3])),maxReadyWaitUs:Math.max(...rows.map(r=>r[6]))}));
+    }
     if(!live){
       const {batchWindow}=await import('./observe.mjs');
       for(const serial of emitted)assert.equal(batchWindow(timeline,serial)?.count,serial-timeline[serial].prior);

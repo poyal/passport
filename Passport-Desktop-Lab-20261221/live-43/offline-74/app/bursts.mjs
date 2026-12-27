@@ -3,15 +3,19 @@ import assert from 'node:assert/strict';
 import {mkdtemp,realpath,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {_electron as electron,expect} from '@playwright/test';
-import {analyze,total} from './bursts-stats.mjs';
+import {analyze,total as ordinaryTotal} from './bursts-stats.mjs';
 import {stageBreakdown,priorSplit} from './observe.mjs';
 import {clockCheck} from './flow.mjs';
 
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const mode=process.argv[2]??'normal';
-const flow=process.argv[3]==='--flow',arm=process.argv[4];
-if(flow)assert(mode==='stable'&&['base','copy','lean','both','ahead','adaptive','wide'].includes(arm));
+const credits=process.argv[3]==='--credits';
+const flow=credits||process.argv[3]==='--flow',arm=process.argv[4];
+const creditStats=credits?await import('./credit-stats.mjs'):null;
+const total=credits?creditStats.total:ordinaryTotal;
+if(credits)assert(mode==='stable'&&['base','priority','ahead','combined','reserve','held','rescue','late','late-held','guard','guard-held','joint','joint-held'].includes(arm));
+else if(flow)assert(mode==='stable'&&['base','copy','lean','both','ahead','adaptive','wide'].includes(arm));
 const band=['baseline','regions','pipeline','both','stable'].includes(mode);
 const overload=process.argv[3]==='--overload';
 assert(!overload||band);
@@ -30,7 +34,17 @@ if(band||mode.startsWith('compact'))env.PASSPORT_LAB_COMPACT='1';
 if(['regions','both','stable'].includes(mode))env.PASSPORT_LAB_REGIONS='1';
 if(['pipeline','both','stable'].includes(mode))env.PASSPORT_LAB_PIPELINE='1';
 if(mode==='stable')env.PASSPORT_LAB_STABLE='1';
-if(flow){
+if(credits){
+  Object.assign(env,{PASSPORT_LAB_FLOW:'1',PASSPORT_LAB_TUNED:'1',PASSPORT_LAB_LEAN:'1',
+    PASSPORT_LAB_FASTFEED:'1',PASSPORT_LAB_CREDITS:'1'});
+  if(['priority','combined'].includes(arm))env.PASSPORT_LAB_PRIORITY='1';
+  if(['ahead','combined'].includes(arm))env.PASSPORT_LAB_AHEAD='1';
+  if(['reserve','rescue','late','late-held'].includes(arm))env.PASSPORT_LAB_RESERVE='1';
+  if(['late','late-held'].includes(arm))env.PASSPORT_LAB_LATE='1';
+  if(['guard','guard-held','joint','joint-held'].includes(arm))Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1'});
+  if(['joint','joint-held'].includes(arm))env.PASSPORT_LAB_JOINT='1';
+  if(['held','rescue','late-held','guard-held','joint-held'].includes(arm))env.PASSPORT_LAB_TEST_HOLD='1';
+}else if(flow){
   Object.assign(env,{PASSPORT_LAB_SOURCE:'apple-motion',PASSPORT_LAB_FLOW:'1',PASSPORT_LAB_TUNED:'1'});
   if(['copy','both','ahead','adaptive','wide'].includes(arm))env.PASSPORT_LAB_FASTFEED='1';
   if(['lean','both','ahead','adaptive','wide'].includes(arm))env.PASSPORT_LAB_LEAN='1';
@@ -72,6 +86,13 @@ try{
   assert.equal(s.hidden.shown,0);assert.equal(s.hidden.focused,0);assert.deepEqual(errors,[]);
   assert.equal(s.delivered,samples.length);
   assert.equal(s.merged,total-samples.length);
+  if(credits){
+    const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
+    const row=creditStats.measure(timeline,samples,status,clockCheck(timeline),arm);
+    row.pregrants=await app.evaluate(()=>globalThis.desktopLabTrace.pregrants);
+    await writeFile(join(dir,'credits.json'),JSON.stringify(row),{flag:'wx'});
+    console.log('credits='+JSON.stringify(creditStats.digest([row])));
+  }else{
   const windows=[];
   const report=analyze({timeline,samples},flow?[30,45,60,75]:overload?[50,65,80,100]:undefined,
     flow?(hz,groups,last)=>{
@@ -130,4 +151,5 @@ try{
   }else assert(mode.startsWith('compact')?s.deltas>0&&s.plainBytes>s.bytes:s.deltas===0&&s.bytes===s.plainBytes);
   console.log('result='+JSON.stringify({mode,bytes:s.bytes,plain:s.plainBytes,deltas:s.deltas,
     ...(band?{raw:s.regionRaw,sparse:s.sparse,empty:s.empty,skip:s.regionSkip}:{}),report}));
+  }
 }finally{await app.close();}

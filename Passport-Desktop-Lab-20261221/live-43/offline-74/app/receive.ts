@@ -12,6 +12,7 @@ const compact=process.env.PASSPORT_LAB_COMPACT==="1";
 const regions=compact&&process.env.PASSPORT_LAB_REGIONS==="1";
 const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
 const flow=trace&&process.env.PASSPORT_LAB_FLOW==="1";
+const credits=flow&&process.env.PASSPORT_LAB_CREDITS==="1";
 const tick=()=>Number(process.hrtime.bigint()/1000n);
 function meter(pipe:Readable,history:TrialHistory|undefined,source:'worker'|'helper'){
   if(!history){pipe.resume();return;}
@@ -66,6 +67,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
+      PASSPORT_LAB_CREDITS:credits?"1":"0",PASSPORT_LAB_PRIORITY:credits&&process.env.PASSPORT_LAB_PRIORITY==="1"?"1":"0",
       PASSPORT_LAB_FLOW:flow?"1":"0",PASSPORT_LAB_LEAN:process.env.PASSPORT_LAB_LEAN==="1"?"1":"0",
       PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",
       PASSPORT_LAB_REGIONS:regions?"1":"0",PASSPORT_LAB_PIPELINE:pipeline?"1":"0",
@@ -102,6 +104,36 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   if(history)Object.assign(globalThis,{desktopLabTimes:history.rows,desktopLabTrace:history});
   meter(child.stderr,history,'worker');
   let incoming=0;
+  let grantTick=0,grantAfter=0;
+  // Permit just one unsolicited snapshot after a paid display if new
+  // updates pile up before the next renderer acknowledgement. No timer.
+  const reserve=credits&&process.env.PASSPORT_LAB_RESERVE==="1";
+  const late=reserve&&process.env.PASSPORT_LAB_LATE==="1";
+  const guarded=reserve&&process.env.PASSPORT_LAB_GUARD==="1";
+  const joint=guarded&&process.env.PASSPORT_LAB_JOINT==="1";
+  let lastOutput=0;
+  let mayReserve=false;
+  function tryReserve(){
+    if(!reserve||!mayReserve||busy||credit||stopped||incoming-sequence<3)return;
+    // A healthy UI normally acknowledges a delivery within one refresh.
+    // Give it a chance to do so before spending the single reserve.
+    if(late&&tick()-lastOutput<20000)return;
+    if(guarded&&!history?.pendingLongEnough(sequence,incoming,tick(),joint?lastOutput:0))return;
+    mayReserve=false;
+    grant();
+    if(history)history.pregrants++;
+  }
+  // Hiding a renderer acknowledgement is restricted to the synthetic source.
+  // The producer continues to read and decode all packets while it is held.
+  const holds=new Map<number,number>();
+  if(credits&&process.env.PASSPORT_LAB_SOURCE==="apple-regions"&&process.env.PASSPORT_LAB_TEST_HOLD==="1"){
+    let start=2;
+    for(const n of [27,61,61,27,61,27,27,61]){
+      holds.set(start,start+n);
+      start+=n+2;
+    }
+  }
+  let deferUntil=0;
   const feed:Feed={
     async start(w,h,half){
       check(!geometry&&!stopped);
@@ -115,7 +147,13 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
       history?.record(++incoming,{input:Date.now(),...(flow?{inputTick:tick()}:{})});
-      await send(child.stdin,b);
+      const sent=send(child.stdin,b);
+      tryReserve();
+      await sent;
+      if(deferUntil&&incoming>=deferUntil){
+        deferUntil=0;
+        next();
+      }
     }
   };
   async function output(){
@@ -145,7 +183,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(kind===2||kind===4)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
       else check(bytes===size);
       const body=await read(size);
-      history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence});
+      history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence,
+        ...(credits?{grantTick,grantAfter}:{})});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
       const rgba=body.byteOffset===0&&body.buffer.byteLength===size
@@ -154,6 +193,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       sequence=next;
       const extra=!credit;
       credit=false;
+      if(late||joint)lastOutput=tick();
+      mayReserve=reserve&&!extra;
+      tryReserve();
       // Overlap one large IPC copy with the next decode. A prefetch without a
       // fresh UI credit cannot generate another prefetch. A hidden canvas must
       // still apply the final in-flight patch to retain the correct base.
@@ -179,10 +221,14 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   function grant(){
     if(!geometry||busy||stopped)return;
     busy=true;
+    if(credits){grantAfter=incoming;grantTick=tick();}
     void send(child.stdin,words(0x80000001)).catch(failed);
   }
   function next(){
     if(!geometry||credit||stopped)return;
+    if(deferUntil)return;
+    const until=holds.get(sequence);
+    if(until&&incoming<until){deferUntil=until;return;}
     credit=true;
     grant();
   }
