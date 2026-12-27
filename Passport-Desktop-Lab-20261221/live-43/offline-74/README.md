@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 87차 · 개선판 Mac mini 실기
+
+[실기 결과](live-87.md) · [수치](live-87.json) · [검산](verify-live-87.mjs) · [다음 계획](plan-86.md)
+
 ## 87차 · 첫 화면 재요청과 MVS 해독 실험
 
 [합성 결과 및 재현](synthetic-87.md) · [측정값](synthetic-87.json) · [검산](verify-87.mjs)
