@@ -11,9 +11,18 @@
         internal readonly bool Pipeline=Environment.GetEnvironmentVariable("PASSPORT_LAB_PIPELINE")=="1";
         long firstMs,queueAge;
         int serial;
+        int reads;
+        long origin,previous,firstDelta=-1,longest;
+        internal void StartWatch(){if(Timed)origin=previous=Environment.TickCount64;}
+        internal void ReportWatch(int enables,int tickles){
+            if(!Timed)return;
+            long tail=Environment.TickCount64-previous;
+            Console.Error.WriteLine($"watch {reads} {serial-1} {enables} {tickles} {firstDelta} {Math.Max(longest,tail)} {tail}");
+        }
         internal long MvsCount,MvsBody;
         internal void BeginUpdate(bool pendingData,ReadAhead reader){
             if(!Timed)return;
+            reads++;
             firstMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             double head=pendingData?0:reader?.HeadPublishedMs??0;
             queueAge=head>0?Math.Max(0,(long)(ClockMs()-head)):-1;
@@ -55,6 +64,11 @@
             if(count==0)return false;
             Put(packet,0,cursor-4);Put(packet,4,count);
             if(Timed){
+                if(serial>0){
+                    long now=Environment.TickCount64;
+                    if(firstDelta<0)firstDelta=now-origin;
+                    longest=Math.Max(longest,now-previous);previous=now;
+                }
                 long end=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 Console.Error.WriteLine($"receive {++serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
             }
@@ -84,6 +98,7 @@
             try{
                 tabFeed.Raw(0,0,w,h,raw);
                 tabFeed.Commit();
+                channel.StartWatch();
                 time.Restart();
                 wireBytes=0;
                 liveActive=true;
@@ -93,6 +108,7 @@
                 ActivateMvs();
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
                 catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){}
+                channel.ReportWatch(pushEnables,pushTickles);
                 if(channel.Timed)Console.Error.WriteLine($"traffic {wireBytes} {time.ElapsedMilliseconds} {channel.MvsCount} {channel.MvsBody} {rawRects} {zlibRects}");
                 tabFeed.Complete();
             }finally{
@@ -194,6 +210,7 @@
         try{
             for(int i=0;i<raw.Length;i+=4){raw[i]=30;raw[i+1]=57;raw[i+2]=83;raw[i+3]=255;}
             writer.Raw(0,0,w,h,raw);
+            writer.StartWatch();
             for(int i=1;i<=frames;i++){
                 string m=i==1?"000f1900000958368001ca56d0":i%2==0?"010e1340a9436bb398":"010e13405286d76730";
                 byte[] marker=BitConverter.GetBytes((ushort)(0xf800|(i&2047)));
@@ -213,6 +230,7 @@
                 else if(i%16==0)System.Threading.Thread.Sleep(9);
             }
             if(frames>4096)System.Threading.Thread.Sleep(5000);
+            writer.ReportWatch(test.pushEnables,test.pushTickles);
             writer.Complete();
         }finally{Array.Clear(raw);Array.Clear(scratch);}
     }

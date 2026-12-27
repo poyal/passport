@@ -1,7 +1,23 @@
 // Replay the same parser as Electron. No application, host or system clock is needed.
 import assert from 'node:assert/strict';
 import {TrialHistory} from './app/history.ts';
-import {batchWindow,priorActivity,priorSplit,stageBreakdown} from './app/observe.mjs';
+import {batchWindow,priorActivity,priorSplit,stageBreakdown,chartOutcome} from './app/observe.mjs';
+const live={valid:true,summary:{all:{total:48,confirmed:48,shown:48}},quality:{backwards:0,finalId:60}};
+assert.equal(chartOutcome(live,49),'complete');
+assert.equal(chartOutcome({...live,valid:false},49),'clock');
+assert.equal(chartOutcome({...live,quality:{...live.quality,backwards:1}},49),'incomplete');
+live.summary.all.shown=0;
+assert.equal(chartOutcome(live,1),'initial-only');
+assert.equal(chartOutcome(live,10),'incomplete');
+live.summary.all.confirmed=47;
+assert.equal(chartOutcome(live,1),'source');
+const watch=new TrialHistory(true);
+watch.line('watch 2 0 2 1 -1 60005 60005','helper');
+assert.deepEqual(watch.watch,{reads:2,deltas:0,enables:2,tickles:1,firstMs:-1,longestMs:60005,tailMs:60005});
+for(const line of ['watch 0 1 0 0 12 14 2','watch 0 0 0 0 0 10 5','watch 2 1 1 1 -1 8 2','watch 1 1 0 1 0 0 3']){
+  const x=new TrialHistory(true);
+  x.line(line,'helper');assert.equal(x.watch,null);assert.equal(x.summary().invalid,1);
+}
 const us=1_800_000_000_000_000;
 const ms=us/1000;
 function stage(sourceDelay,mvsDelay,displayDelay,lock=0,gate=0){

@@ -14,6 +14,15 @@ const round=v=>Math.round(v*10)/10;
 const number=i=>16*Math.floor(i/12)+i%12+1;
 const phase=id=>id%16>=10?'sustained':id%16===9?'onset':id===1?'start':id%16===1?'transition':'still';
 
+// Only the active chart promises visible changes. An idle desktop can be still.
+export function chartOutcome(result,delivered){
+  if(!result.valid)return 'clock';
+  const a=result.summary.all;
+  if(a.total!==48||a.confirmed!==48)return 'source';
+  if(delivered<=1)return 'initial-only';
+  if(a.shown!==a.total||result.quality.backwards||result.quality.finalId!==60)return 'incomplete';
+  return 'complete';
+}
 export function report(rows){
   function summarize(a){
     const good=a.filter(r=>r.source&&r.ms!==null);
@@ -186,6 +195,7 @@ export function observe(mask){
   let last=0,checks=0,unreadable=0,backwards=0,repeats=0,current=0;
   const observer=new MutationObserver(()=>{
     const when=performance.timeOrigin+performance.now();
+    const drawn=Date.now(); // Match the two Date.now() samples made by main and preload.
     current=0;
     if(last){checks++;unreadable++;}
     const pixels=ctx.getImageData(768,715,1024,11).data;
@@ -210,7 +220,7 @@ export function observe(mask){
     if(id===last){repeats++;return;}
     if(id<last){backwards++;return;}
     last=id;
-    marks.push({id,when,serial:Number(canvas.dataset.frame),posted:Number(canvas.dataset.posted),
+    marks.push({id,when,drawn,serial:Number(canvas.dataset.frame),posted:Number(canvas.dataset.posted),
       received:Number(canvas.dataset.received),glyph:glyph()});
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
@@ -301,8 +311,8 @@ export async function measure(page,source,app,trace){
         line.activity=priorActivity(timeline,hit.serial,t+offset);
         line.priorSplit=priorSplit(timeline,hit.serial,t+offset);
         line.stages=stageBreakdown(timeline,hit.serial);
-        line.delivery=hit.posted>0&&hit.received>=hit.posted&&hit.when>=hit.received?
-          {ipcMs:hit.received-hit.posted,drawMs:round(hit.when-hit.received)}:null;
+        line.delivery=hit.posted>0&&hit.received>=hit.posted&&hit.drawn>=hit.received?
+          {ipcMs:hit.received-hit.posted,drawMs:hit.drawn-hit.received}:null;
         line.joined=joinedTiming(line.timing);
       }
       return line;

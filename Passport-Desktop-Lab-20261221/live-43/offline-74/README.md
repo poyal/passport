@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 86-2차 · Mac mini 실기와 첫 화면 이후 갱신 실패
+
+[두 차례 실기 결과와 후속 검사](live-86-2.md) · [측정 수치](live-86-2.json) · [검산](verify-86-2.mjs)
+
 ## 86-1차 · 계측 검증
 
 [합성 결과와 재현 방법](stages-86-1.md) · [측정 수치](stages-86-1.json) · [후속 계획](plan-86.md)

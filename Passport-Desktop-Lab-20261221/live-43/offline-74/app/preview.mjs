@@ -25,7 +25,10 @@ const env={...process.env};
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
-if(trace)env.PASSPORT_LAB_STAGES='1';
+if(trace){
+  env.PASSPORT_LAB_STAGES='1';
+  env.PASSPORT_LAB_TIMING='1';
+}
 if(compact)env.PASSPORT_LAB_COMPACT='1';
 if(regions)env.PASSPORT_LAB_REGIONS='1';
 if(pipeline)env.PASSPORT_LAB_PIPELINE='1';
@@ -42,9 +45,21 @@ const dir=await mkdtemp(join(root,'run-'));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
   PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-short'});
 const app=await electron.launch({args:[root],env,timeout:25000});
+let measured;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
+  if(trace&&!live)await page.evaluate(()=>{
+    window.labTimedDraws=0;
+    const watcher=new MutationObserver(records=>{
+      for(const {target} of records){
+        const {posted,received}=target.dataset;
+        if(Number(posted)>0&&Number(received)>=Number(posted)&&Date.now()>=Number(received))
+          window.labTimedDraws++;
+      }
+    });
+    watcher.observe(document,{subtree:true,attributes:true,attributeFilter:['data-frame']});
+  });
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     view:globalThis.__passportE2EWindowAudit}));
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:10000});
@@ -58,6 +73,7 @@ try{
     await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('data-frame',/^[1-9]/,{timeout:5000});
     console.log('firstCanvas=1');
     const result=await observer.measure(page,source,app,trace);
+    measured=result;
     console.log('measured='+JSON.stringify(result));
   }
   await expect.poll(async()=>{
@@ -78,14 +94,27 @@ try{
       const {batchWindow}=await import('./observe.mjs');
       for(const serial of emitted)assert.equal(batchWindow(timeline,serial)?.count,serial-timeline[serial].prior);
       console.log('timedBatches='+count);
+      const draws=await page.evaluate(()=>window.labTimedDraws);
+      assert(draws>0&&draws<=count);
+      console.log('timedDraws='+draws);
     }
   }
   if(!live)assert.equal(s.view.shown,0);
   if(trace)console.log('coverage='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.summary())));
+  if(trace){
+    const watch=await app.evaluate(()=>globalThis.desktopLabTrace.watch);
+    console.log('watch='+JSON.stringify(watch));
+    if(!live)assert.equal(watch?.deltas,71);
+  }
   if(live&&trace)console.log('traffic='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.traffic)));
   if(live||compact)console.log('localTransfer='+JSON.stringify({rawBytes:s.plainBytes,pipeBytes:s.bytes,deltas:s.deltas,
     ...(regions?{regionDeltas:s.regionDeltas,regionRaw:s.regionRaw,regionSkip:s.regionSkip}:{}),full:s.full,sparse:s.sparse,empty:s.empty}));
   console.log('previewReport='+JSON.stringify({live,delivered:s.delivered,ended:s.ended,helpers:s.helpers,alive:s.alive}));
+  if(timing){
+    const outcome=observer.chartOutcome(measured,s.delivered);
+    console.log('chartOutcome='+outcome);
+    assert.equal(outcome,'complete','Incomplete live chart. Keep the failure counts and exclude from latency comparisons.');
+  }
 }finally{
   await app.close();
 }
