@@ -86,7 +86,14 @@ class Decoder {
     }
     void copy(Rect t,int x,int y){
         if(x<0||y<0||x>=width||y>=height)return;
+#ifdef MVS_DETAIL_COUNTS
+        ++details.copies;
+        auto begin=Cost::Timer::now();
+#endif
         if(active)active->finish();
+#ifdef MVS_DETAIL_COUNTS
+        if(active)details.copyFinishNs+=Cost::elapsed(begin);
+#endif
         int bytes=4*std::min(t.w,width-x);
         for(int j=0;j<t.h&&y+j<height;j++)
             std::memmove(&fb[4*((t.y+j)*width+t.x)],&fb[4*((y+j)*width+x)],bytes);

@@ -1,5 +1,9 @@
 // Headless in-memory test. Build the measurements separately from the counters.
 #define MVS_STATE_CHECK
+#ifdef MVS_PATH_COUNTS
+// Extra counters exist only in the offline diagnostic executable.
+#define MVS_DETAIL_COUNTS
+#endif
 #include "generator-88-10.hpp"
 #include <chrono>
 #include <string_view>
@@ -64,6 +68,27 @@ static void state(Decoder& a,Decoder& b){
     compare(a,b,{0,0,width,height});
 }
 #else
+static void inspect(const std::vector<Sample>& seq){
+    // Use the same decoder as live mode 4. Report only aggregate counts.
+    Arm arm(4);
+    struct Total {DetailCounts detail;Cost timers;long long elapsed=0;int inputs=0;};
+    Total totals[5]{};
+    for(const auto& s:seq){
+        ++current;
+        auto& t=totals[s.kind];
+        details=t.detail;cost=t.timers;
+        auto start=Clock::now();
+        apply(arm.decoder,s);
+        t.elapsed+=Cost::elapsed(start);
+        t.detail=details;t.timers=cost;++t.inputs;
+    }
+    for(int kind:{0,2}){
+        const auto& [x,timer,elapsed,count]=totals[kind];
+        std::cout<<"detail=["<<kind<<","<<count<<","<<elapsed<<","<<x.copies<<","<<x.copyFinishNs
+            <<","<<x.inlineFlushes<<","<<x.inlineNs<<","<<timer.space<<","<<timer.join
+            <<","<<x.symbols<<","<<x.hits<<","<<x.endings<<","<<x.shortBits<<","<<x.longBits<<"]"<<std::endl;
+    }
+}
 static void counters(const std::vector<Sample>& seq){
     Arm arm(3);
     for(const auto& s:seq){
@@ -126,7 +151,8 @@ int main(int argc,char** argv){
         current=0;
         const std::string_view cmd=argv[1];
 #ifdef MVS_PATH_COUNTS
-        require(cmd=="counts","diagnostic build");counters(seq);
+        if(cmd=="detail")inspect(seq);
+        else{require(cmd=="counts","diagnostic build");counters(seq);}
 #else
         if(cmd=="check")check(seq);
         else{

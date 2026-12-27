@@ -15,6 +15,13 @@ struct PathCounts {
     int full=0,parsed=0,dc=0,units=0,blocks=0,partial=0,skipped=0,refined=0,narrow=0;
 };
 inline thread_local PathCounts paths;
+#ifdef MVS_DETAIL_COUNTS
+struct DetailCounts {
+    std::int64_t copies=0,copyFinishNs=0,inlineFlushes=0,inlineNs=0;
+    std::int64_t symbols=0,hits=0,endings=0,shortBits=0,longBits=0;
+};
+inline thread_local DetailCounts details;
+#endif
 #endif
 class Bits {
     Bytes remaining;
@@ -219,8 +226,16 @@ public:
                 // Consume only a complete symbol plus its magnitude. A short
                 // tail or a longer code still starts at the same bit position.
                 const int p=peekByte();
+#ifdef MVS_DETAIL_COUNTS
+                ++details.symbols;
+#endif
                 if(p>=0&&lookup[p].width){
                     const auto item=lookup[p];
+#ifdef MVS_DETAIL_COUNTS
+                    ++details.hits;
+                    details.shortBits+=item.width;
+                    details.endings+=!item.value;
+#endif
                     n-=item.width;
                     if(!item.value)break;
                     pos+=item.zeros;
@@ -229,7 +244,16 @@ public:
                     continue;
                 }
             }
+#ifdef MVS_DETAIL_COUNTS
+            const auto before=remaining.size()*8+n;
+#endif
             const int s=symbol(),bits=s&15;
+#ifdef MVS_DETAIL_COUNTS
+            if constexpr(fast){
+                details.longBits+=before-(remaining.size()*8+n)+bits;
+                details.endings+=!s;
+            }
+#endif
             if(!bits){
                 if(s==240){pos+=16;continue;}
                 break;

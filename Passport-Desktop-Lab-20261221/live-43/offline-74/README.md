@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-11차 · Mac mini 색차 해독 실기 교차 비교
+
+[실기 보고서](live-88-11.md) · [실기 수치](live-88-11.json) · [추가 합성 계측](detail-88-11.json) · [검산](verify-live-88-11.mjs) · [후속 계획](plan-86.md)
+
 ## 88-10차 · Mac 갱신 통계와 일치하는 합성 대조
 
 [결과 보고서](replay-88-10.md) · [20회 측정](replay-88-10.json) · [8회 추가 대조](confirm-88-10.json) · [검산](verify-88-10.mjs) · [후속 계획](plan-86.md)

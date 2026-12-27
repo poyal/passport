@@ -11,7 +11,7 @@ const numeric=o=>{
   assert(typeof o==='object');
   Object.values(o).forEach(numeric);
 };
-function verify(d,detail){
+function verify(d,detail,allowEarlierBatch=false){
   numeric(d);
   const {clock,rows,quality:q,history:h,preview:p,coverage:c,transfer:t,traffic}=d;
   assert(d.valid&&clock.startRtt>0&&clock.endRtt>0&&Math.max(clock.startRtt,clock.endRtt)<25&&Math.abs(clock.skew)<15);
@@ -47,15 +47,23 @@ function verify(d,detail){
     assert(a.priorDecodeOverlapMs>=0&&b.decodeSpan>=b.decodeWork-1);
     assert.deepEqual(j,joinedTiming(t));
     assert(Math.abs(ms-t.toHeader-t.assembly-j.toDecoder-t.decode-t.ready-j.toCanvas)<.11);
-    counts(w);counts(s.submit);counts(s.display);
-    assert.equal(w.intervalUs,w.lockUs+w.gateUs+w.workUs+w.outsideSubmitUs);
-    assert(w.mvsMinUs<=w.mvsMaxUs&&w.mvsMaxUs<=w.workUs);
-    assert(Math.abs(t.toHeader-b.beginSpan-w.intervalUs/1000)<.051);
+    counts(s.submit);counts(s.display);
+    if(allowEarlierBatch&&w===null){
+      // If a merged batch started before the marker was issued there
+      // is no pre-batch interval. Keep the display time and never impute 0.
+      assert(b.count>1&&t.toHeader<b.beginSpan);
+    }else{
+      counts(w);
+      assert.equal(w.intervalUs,w.lockUs+w.gateUs+w.workUs+w.outsideSubmitUs);
+      assert(w.mvsMinUs<=w.mvsMaxUs&&w.mvsMaxUs<=w.workUs);
+      assert(Math.abs(t.toHeader-b.beginSpan-w.intervalUs/1000)<.051);
+    }
     assert(Math.abs(b.decodeWork-sum(Object.values(s.submit))/1000)<=b.count);
     if(!detail)assert.equal(delivery,null);
     else counts(delivery);
   }
-  assert.deepEqual(c,{shown:48,timed:48,stages:48,prior:48,delivery:detail?48:0});
+  const prior=allowEarlierBatch?rows.filter(r=>r.priorSplit!==null).length:48;
+  assert.deepEqual(c,{shown:48,timed:48,stages:48,prior,delivery:detail?48:0});
 }
 const stats=arr=>[arr.length,arr.filter(v=>v<=150).length,round(median(arr)),round(pct95(arr)),round(Math.max(...arr))];
 const split=rows=>{
@@ -77,8 +85,8 @@ const split=rows=>{
 };
 
 
-function validate(d,enhanced){
-  verify(d,true);
+function validate(d,enhanced,{allowEarlierBatch=false}={}){
+  verify(d,true,allowEarlierBatch);
   assert.equal(chartOutcome(d,d.preview.delivered),'complete');
   const {reader:r,watch:w,traffic:t,history:h,pressure:p,aligned:a}=d;
   counts(p);

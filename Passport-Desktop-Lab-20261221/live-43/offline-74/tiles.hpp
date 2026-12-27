@@ -186,7 +186,14 @@ public:
     void finish()override{
         if(!posted){
             if(writing){
+#ifdef MVS_DETAIL_COUNTS
+                auto begin=Cost::Timer::now();
+#endif
                 render(*writing);
+#ifdef MVS_DETAIL_COUNTS
+                ++details.inlineFlushes;
+                details.inlineNs+=Cost::elapsed(begin);
+#endif
                 std::lock_guard lock(mu);
                 freeList[available++]=writing;
                 writing=nullptr;
