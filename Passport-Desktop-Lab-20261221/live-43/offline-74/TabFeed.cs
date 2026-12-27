@@ -7,6 +7,15 @@
         readonly int stride;
         readonly byte[] packet;
         int cursor=8,count;
+        internal readonly bool Timed=Environment.GetEnvironmentVariable("PASSPORT_LAB_STAGES")=="1";
+        long firstMs,queueAge;
+        int serial;
+        internal void BeginUpdate(bool pendingData,ReadAhead reader){
+            if(!Timed)return;
+            firstMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            double head=pendingData?0:reader?.HeadPublishedMs??0;
+            queueAge=head>0?Math.Max(0,(long)(ClockMs()-head)):-1;
+        }
         static void Put(byte[] dest,int offset,int value)=>
             System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(dest.AsSpan(offset),value);
         internal TabWriter(int w,int h,bool half,Stream output){
@@ -42,6 +51,10 @@
         internal bool Commit(){
             if(count==0)return false;
             Put(packet,0,cursor-4);Put(packet,4,count);
+            if(Timed){
+                long end=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                Console.Error.WriteLine($"receive {++serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
+            }
             output.Write(packet,0,cursor);
             output.Flush();
             Array.Clear(packet,0,cursor);

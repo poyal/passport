@@ -1,0 +1,193 @@
+// One 48-event chart. Only synthetic IDs, offsets and timing data leave the
+// display. The renderer never returns pixels and the source uses no disk files.
+import {execFile,spawn} from 'node:child_process';
+import {promisify} from 'node:util';
+import {once} from 'node:events';
+import {readFile} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {createInterface} from 'node:readline';
+import {performance} from 'node:perf_hooks';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+const now=()=>performance.timeOrigin+performance.now();
+const round=v=>Math.round(v*10)/10;
+const number=i=>16*Math.floor(i/12)+i%12+1;
+const phase=id=>id%16>=10?'sustained':id%16===9?'onset':id===1?'start':id%16===1?'transition':'still';
+
+export function report(rows){
+  function summarize(a){
+    const good=a.filter(r=>r.source&&r.ms!==null);
+    const times=good.map(r=>r.ms).sort((x,y)=>x-y);
+    return {total:a.length,confirmed:a.filter(r=>r.source).length,shown:good.length,
+      timely:times.filter(t=>t<850).length,
+      p50:times.length?round((times[(times.length-1)>>1]+times[times.length>>1])/2):null,
+      p95:times.length?times[Math.ceil(.95*times.length)-1]:null,max:times.at(-1)??null};
+  }
+  return Object.fromEntries(['all','start','still','onset','sustained','transition'].map(k=>
+    [k,summarize(k==='all'?rows:rows.filter(r=>phase(r.id)===k))]));
+}
+
+// A visible marker can originate in any update since the previous output.
+// Preserve the span of the batch. Do not attribute its last header to the
+// first change, or treat host/transport/backlog time as network latency.
+export function batchWindow(timeline,serial){
+  const last=timeline[serial];
+  if(!Number.isSafeInteger(serial)||serial<1||serial>4096||
+    !Number.isSafeInteger(last?.prior)||last.prior<0||last.prior>=serial)return null;
+  let work=0;
+  for(let i=last.prior+1;i<=serial;i++){
+    const part=timeline[i];
+    if(!part||!['begin','received','input','start','done'].every(k=>Number.isFinite(part[k])))return null;
+    work+=part.done-part.start;
+  }
+  const first=timeline[last.prior+1];
+  return {count:serial-last.prior,beginSpan:last.begin-first.begin,
+    decodeSpan:last.done-first.start,decodeWork:work};
+}
+
+const sshPath=()=>join(process.env.SystemRoot,'System32/OpenSSH/ssh.exe');
+const sshArgs=['-T','-o','BatchMode=yes','-o','ConnectionAttempts=1','-o','ConnectTimeout=6',
+  '-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ForwardAgent=no','-o','ClearAllForwardings=yes','mac-mini-m4'];
+
+export function checkTarget(config,ip,user){
+  const lines=config.split(/\r?\n/);
+  if(!ip||!user||!lines.includes('hostname '+ip)||!lines.includes('user '+user))
+    throw Error('Chart host differs from the verified display target');
+}
+
+export async function chartSource(){
+  const {stdout}=await promisify(execFile)(sshPath(),['-G',...sshArgs],{windowsHide:true,timeout:6000});
+  checkTarget(stdout,process.env.PASSPORT_LAB_IP,process.env.PASSPORT_LAB_USER);
+  const dir=resolve('../../../../Passport-Desktop-Lab-20261221/live-43');
+  const read=name=>readFile(join(dir,name),'utf8');
+  const mask=process.env.PASSPORT_LAB_MASK;
+  assert(mask&&Buffer.from(mask,'base64').length===7680);
+  const text=(await read('text-chart.py')).replace('MASK64',mask);
+  const py=(await read('stimulus.py')).replace('compare = False','compare = True')
+    .replace('paired = False','paired = True')
+    .replace('# INSERT_OWN_WINDOW_SAMPLER',await read('window-sample.py'))
+    .replace('    mark(0)',text+'\n    mark(0)');
+  assert(py.includes('paired = True')&&py.includes('compare = True')&&py.includes('add_text_target()'));
+  return py;
+}
+
+// Executed inside a freshly created, isolated Passport test page only.
+// Do not sample on idle, before the chart is ready, or outside the marker.
+export function observe(){
+  const canvas=document.querySelector('canvas[data-lab-canvas]');
+  if(!canvas||canvas.width!==2560||canvas.height!==1440)throw Error('unexpected canvas geometry');
+  const ctx=canvas.getContext('2d');
+  const marks=[];
+  let last=0;
+  const observer=new MutationObserver(()=>{
+    const when=performance.timeOrigin+performance.now();
+    const pixels=ctx.getImageData(768,715,1024,11).data;
+    let code=0;
+    for(let j=0;j<32;j++){
+      let white=0,black=0;
+      for(let d=-5;d<=5;d+=5){
+        const p=((5+d)*1024+16+32*j+d)*4;
+        const sum=pixels[p]+pixels[p+1]+pixels[p+2];
+        if(sum>=630)white++;
+        if(sum<=120)black++;
+      }
+      if(white!==3&&black!==3){pixels.fill(0);return;}
+      code=(code<<1)|(white===3?1:0);
+    }
+    pixels.fill(0);
+    const id=code>>>16&255;
+    if(code>>>24!==165||(code&255)!==90||(code>>>8&255)!==255-id||
+      id===0||id>60||id%16<1||id%16>12||id<=last)return;
+    last=id;
+    marks.push({id,when,serial:Number(canvas.dataset.frame)});
+  });
+  observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
+  window.finishPassportChart=()=>{observer.disconnect();delete window.finishPassportChart;return marks;};
+}
+
+export async function measure(page,source,app,trace){
+  const cmd='/usr/bin/python3 -IBu -c \'import sys; data=sys.stdin.buffer.read('+Buffer.byteLength(source)+'); exec(compile(data,"<passport-chart>","exec"))\'';
+  // Wait for the chart and verify its PID is gone in the
+  // same remote shell. No remote path, background job or settings change.
+  const remote='echo shell=$$; exec 3<&0; '+cmd+' <&3 3<&- & chart=$!; echo chart=$chart; exec 3<&-; wait $chart; rc=$?; if kill -0 "$chart" 2>/dev/null; then exit 19; fi; echo cleaned=$chart; exit $rc';
+  const p=spawn(sshPath(),[...sshArgs,remote],{windowsHide:true,stdio:'pipe'});
+  console.log('sshPid='+p.pid);
+  p.stderr.resume();
+  p.stdin.on('error',()=>{});
+  const finished=once(p,'close');
+  const lines=createInterface({input:p.stdout})[Symbol.asyncIterator]();
+  async function read(ms=3300){
+    let timer;
+    try{
+      const row=await Promise.race([lines.next(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('chart timeout')),ms);
+      })]);
+      assert(!row.done&&row.value.length<260,'chart stopped');
+      return row.value.trim().split(/\s+/);
+    }finally{clearTimeout(timer);}
+  }
+  async function sync(){
+    let best={rtt:Infinity};
+    for(let k=0;k<14;k++){
+      const a=now();p.stdin.write('ping\n');const [tag,ts]=await read();const b=now();
+      assert(tag==='pong'&&Number(ts)>0);
+      if(b-a<best.rtt)best={rtt:b-a,time:Number(ts)/1e6,offset:(a+b)/2-Number(ts)/1e6};
+    }
+    return best;
+  }
+  let attached=false;
+  try{
+    p.stdin.write(source);
+    const [shell]=await read(10000),[child]=await read();
+    assert(/^shell=\d+$/.test(shell)&&/^chart=\d+$/.test(child));
+    console.log(shell+' '+child);
+    const [ready,pid]=await read(10000);
+    assert(ready==='ready'&&child==='chart='+pid);
+    await page.evaluate(observe);attached=true;
+    const first=await sync();
+    const rows=[];
+    p.stdin.write('start\n');
+    for(let k=0;k<48;k++){
+      const [tag,id,ts,done]=await read();
+      assert(tag==='stamp'&&Number(id)===number(k)&&Number(done)>=Number(ts));
+      const [sample,which,a,,,b]=await read();
+      assert(sample==='seen'&&which===id);
+      rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id});
+      if(rows.length%12===0)console.log('sentMarkers='+rows.length);
+    }
+    assert.equal((await read())[0],'end');
+    const last=await sync();
+    const marks=await page.evaluate(()=>window.finishPassportChart());
+    attached=false;
+    p.stdin.end('close\n');
+    assert.equal((await read(5500))[0],'cleaned='+pid);
+    const [status]=await finished;assert.equal(status,0);
+    console.log('chartClosed='+pid);
+    const timeline=trace?await app.evaluate(()=>Object.fromEntries(globalThis.desktopLabTimes)):{};
+    const result=rows.map(({id,t,source})=>{
+      const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
+      const hit=marks.find(m=>m.id===id);
+      const line={id,source,ms:hit?round(hit.when-t-offset):null};
+      const stage=hit&&timeline[hit.serial];
+      if(stage&&['begin','received','input','start','done','packed','output','prior','queued'].every(k=>Number.isFinite(stage[k]))){
+        line.timing={toHeader:round(stage.begin-t-offset),assembly:stage.received-stage.begin,
+          toMain:stage.input-stage.received,toWorker:stage.start-stage.input,decode:stage.done-stage.start,
+          ready:stage.packed-stage.done,toApp:stage.output-stage.packed,paint:round(hit.when-stage.output),
+          merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
+        line.batch=batchWindow(timeline,hit.serial);
+      }
+      return line;
+    });
+    const skew=round(last.offset-first.offset);
+    const clock={startRtt:round(first.rtt),endRtt:round(last.rtt),skew};
+    const valid=Math.abs(skew)<15&&Math.max(clock.startRtt,clock.endRtt)<25&&result.every(x=>x.ms===null||x.ms>=0);
+    return {clock,valid,rows:result,summary:report(result)};
+  }finally{
+    if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
+    p.stdin.end();
+    if(p.exitCode===null){
+      await Promise.race([finished,delay(4500,null,{ref:false})]);
+      if(p.exitCode===null)p.kill();
+    }
+  }
+}

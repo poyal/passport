@@ -1,10 +1,31 @@
 import {spawn, type ChildProcessWithoutNullStreams} from "node:child_process";
 import type {Readable, Writable} from "node:stream";
 import {createConnection} from "node:net";
+import {createInterface} from "node:readline";
 import {createInflate, constants} from "node:zlib";
 import path from "node:path";
 
 const magic=0x34375250;
+const trace=process.env.PASSPORT_LAB_STAGES==="1";
+// Single-session timing only. No raw stderr or display contents enter IPC.
+const timeline=new Map<number,Record<string,number>>();
+if(trace)Object.assign(globalThis,{desktopLabTimes:timeline});
+function record(n:number,values:Record<string,number>){
+  if(!trace||n<1||n>4096)return;
+  timeline.set(n,{...timeline.get(n),...values});
+}
+function meter(pipe:Readable){
+  if(!trace){pipe.resume();return;}
+  const lines=createInterface({input:pipe});
+  lines.on("line",line=>{
+    if(!/^(?:receive [0-9]+ [0-9]+ [0-9]+ -?[0-9]+|decode [0-9]+ [0-9]+ [0-9]+|packed [0-9]+ [0-9]+)$/.test(line))return;
+    const [kind,...data]=line.split(" ");
+    const [id,a,b,c]=data.map(Number);
+    if(kind==="receive")record(id,{begin:a,received:b,queued:c});
+    if(kind==="decode")record(id,{start:a,done:b});
+    if(kind==="packed")record(id,{packed:a});
+  });
+}
 function check(test:unknown):asserts test {
   if(!test)throw Error("Unexpected desktop stream");
 }
@@ -52,7 +73,7 @@ type Options={port?:number,apple?:string[]};
 export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
     fail:()=>void,helperCount:(n:number)=>void,finished:()=>void){
   const child=spawn(path.join(root,"bin","receiver"),[],{
-    windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot}
+    windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,PASSPORT_LAB_STAGES:trace?"1":"0"}
   });
   let busy=false,credit=false,stopped=false,sequence=0;
   const ahead=process.env.PASSPORT_LAB_AHEAD==="1";
@@ -77,7 +98,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   child.once("exit",failed);
   child.stdin.on("error",failed);
   child.stdout.on("error",failed);
-  child.stderr.resume();
+  meter(child.stderr);
+  let incoming=0;
   const feed:Feed={
     async start(w,h,half){
       check(!geometry&&!stopped);
@@ -90,6 +112,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
+      if(trace)record(++incoming,{input:Date.now()});
       await send(child.stdin,b);
     }
   };
@@ -114,6 +137,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       }
       check(bytes===size&&(sequence||count===1&&size===width*height*4));
       const body=await read(size);
+      if(trace)record(next,{output:Date.now(),prior:sequence});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
       const rgba=body.byteOffset===0&&body.buffer.byteLength===size
@@ -167,7 +191,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   helper.stdin.on("error",failed);
   helper.stdin.end();
   helper.stdout.on("error",failed);
-  helper.stderr.resume();
+  meter(helper.stderr);
   const read=reader(helper.stdout);
   const head=await read(16);
   check(head.readUInt32LE()===magic);

@@ -155,6 +155,7 @@
         int tag;
         if(PushCompare){
             if(!AwaitPushData())return;
+            tabFeed?.BeginUpdate(at<pending.Length,wire as ReadAhead);
             tag=ReadPushTag();
             firstPixelHeader=ClockMs();
             stages?.Move(Step.Work,firstPixelHeader);

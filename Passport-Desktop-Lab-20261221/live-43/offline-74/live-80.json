@@ -1,0 +1,123 @@
+{
+  "trial": 80,
+  "preview": {
+    "live": true,
+    "delivered": 475,
+    "ended": 1,
+    "helpers": 0,
+    "alive": 0
+  },
+  "timedFrames": 475,
+  "clock": {
+    "startRtt": 0.8,
+    "endRtt": 0.7,
+    "skew": -1.3
+  },
+  "valid": true,
+  "rows": [
+    {"id":1,"source":true,"ms":142,"timing":{"toHeader":98.6,"assembly":0,"toMain":1,"toWorker":0,"decode":0,"ready":38,"toApp":0,"paint":4.4,"merged":1,"queueLowerMs":15}},
+    {"id":2,"source":true,"ms":119.3,"timing":{"toHeader":110.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":3.9,"merged":1,"queueLowerMs":15}},
+    {"id":3,"source":true,"ms":58.6,"timing":{"toHeader":45.8,"assembly":0,"toMain":1,"toWorker":6,"decode":0,"ready":1,"toApp":0,"paint":4.8,"merged":4,"queueLowerMs":2}},
+    {"id":4,"source":true,"ms":79.2,"timing":{"toHeader":58.9,"assembly":0,"toMain":0,"toWorker":0,"decode":8,"ready":4,"toApp":2,"paint":6.3,"merged":4,"queueLowerMs":0}},
+    {"id":5,"source":true,"ms":108.4,"timing":{"toHeader":103.9,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":3.5,"merged":0,"queueLowerMs":15}},
+    {"id":6,"source":true,"ms":114,"timing":{"toHeader":107.9,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":4,"toApp":0,"paint":1.1,"merged":0,"queueLowerMs":14}},
+    {"id":7,"source":true,"ms":110.9,"timing":{"toHeader":107.3,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.6,"merged":0,"queueLowerMs":14}},
+    {"id":8,"source":true,"ms":96.8,"timing":{"toHeader":54.7,"assembly":0,"toMain":2,"toWorker":27,"decode":0,"ready":3,"toApp":1,"paint":9.1,"merged":7,"queueLowerMs":6}},
+    {"id":9,"source":true,"ms":127.2,"timing":{"toHeader":73.6,"assembly":1,"toMain":0,"toWorker":1,"decode":32,"ready":3,"toApp":6,"paint":10.6,"merged":0,"queueLowerMs":2}},
+    {"id":10,"source":true,"ms":472.5,"timing":{"toHeader":345,"assembly":1,"toMain":32,"toWorker":36,"decode":34,"ready":4,"toApp":8,"paint":12.5,"merged":1,"queueLowerMs":36}},
+    {"id":11,"source":true,"ms":513.8,"timing":{"toHeader":426.6,"assembly":0,"toMain":15,"toWorker":40,"decode":7,"ready":4,"toApp":9,"paint":12.2,"merged":4,"queueLowerMs":28}},
+    {"id":12,"source":true,"ms":662.8,"timing":{"toHeader":581.2,"assembly":0,"toMain":11,"toWorker":43,"decode":6,"ready":6,"toApp":5,"paint":10.6,"merged":5,"queueLowerMs":0}},
+    {"id":17,"source":true,"ms":456.4,"timing":{"toHeader":365.7,"assembly":0,"toMain":58,"toWorker":11,"decode":6,"ready":4,"toApp":4,"paint":7.7,"merged":9,"queueLowerMs":0}},
+    {"id":18,"source":true,"ms":114.4,"timing":{"toHeader":105.2,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":4,"toApp":0,"paint":4.2,"merged":1,"queueLowerMs":14}},
+    {"id":19,"source":true,"ms":87.4,"timing":{"toHeader":54.8,"assembly":0,"toMain":0,"toWorker":8,"decode":0,"ready":19,"toApp":0,"paint":5.6,"merged":1,"queueLowerMs":9}},
+    {"id":20,"source":true,"ms":83.8,"timing":{"toHeader":61.8,"assembly":0,"toMain":1,"toWorker":13,"decode":0,"ready":3,"toApp":0,"paint":5,"merged":7,"queueLowerMs":4}},
+    {"id":21,"source":true,"ms":104.2,"timing":{"toHeader":95.3,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":-1,"paint":4.9,"merged":1,"queueLowerMs":14}},
+    {"id":22,"source":true,"ms":113.5,"timing":{"toHeader":107.8,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":0.7,"merged":1,"queueLowerMs":14}},
+    {"id":23,"source":true,"ms":114,"timing":{"toHeader":110.1,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.9,"merged":0,"queueLowerMs":14}},
+    {"id":24,"source":true,"ms":102.9,"timing":{"toHeader":93.7,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":4.2,"merged":1,"queueLowerMs":15}},
+    {"id":25,"source":true,"ms":130,"timing":{"toHeader":69.8,"assembly":0,"toMain":1,"toWorker":0,"decode":38,"ready":4,"toApp":5,"paint":12.2,"merged":0,"queueLowerMs":6}},
+    {"id":26,"source":true,"ms":667.1,"timing":{"toHeader":586.9,"assembly":0,"toMain":10,"toWorker":43,"decode":7,"ready":5,"toApp":4,"paint":11.2,"merged":5,"queueLowerMs":46}},
+    {"id":27,"source":true,"ms":553.8,"timing":{"toHeader":416.3,"assembly":1,"toMain":33,"toWorker":39,"decode":41,"ready":7,"toApp":5,"paint":11.5,"merged":1,"queueLowerMs":32}},
+    {"id":28,"source":true,"ms":658.6,"timing":{"toHeader":586.6,"assembly":0,"toMain":40,"toWorker":10,"decode":1,"ready":6,"toApp":4,"paint":11,"merged":38,"queueLowerMs":0}},
+    {"id":33,"source":true,"ms":598.2,"timing":{"toHeader":545.8,"assembly":0,"toMain":23,"toWorker":11,"decode":0,"ready":12,"toApp":0,"paint":6.4,"merged":7,"queueLowerMs":11}},
+    {"id":34,"source":true,"ms":88.3,"timing":{"toHeader":65.3,"assembly":0,"toMain":2,"toWorker":13,"decode":0,"ready":2,"toApp":1,"paint":5,"merged":6,"queueLowerMs":2}},
+    {"id":35,"source":true,"ms":79.7,"timing":{"toHeader":55.9,"assembly":0,"toMain":0,"toWorker":14,"decode":0,"ready":1,"toApp":1,"paint":7.8,"merged":3,"queueLowerMs":11}},
+    {"id":36,"source":true,"ms":93.4,"timing":{"toHeader":83.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":5,"merged":1,"queueLowerMs":14}},
+    {"id":37,"source":true,"ms":102.1,"timing":{"toHeader":98.3,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.8,"merged":0,"queueLowerMs":14}},
+    {"id":38,"source":true,"ms":101.9,"timing":{"toHeader":97.4,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":3.5,"merged":0,"queueLowerMs":14}},
+    {"id":39,"source":true,"ms":119.9,"timing":{"toHeader":115.9,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":4,"merged":0,"queueLowerMs":14}},
+    {"id":40,"source":true,"ms":128.7,"timing":{"toHeader":112.9,"assembly":0,"toMain":1,"toWorker":0,"decode":1,"ready":8,"toApp":0,"paint":5.8,"merged":1,"queueLowerMs":14}},
+    {"id":41,"source":true,"ms":110.3,"timing":{"toHeader":57.3,"assembly":1,"toMain":0,"toWorker":0,"decode":31,"ready":5,"toApp":4,"paint":12,"merged":0,"queueLowerMs":1}},
+    {"id":42,"source":true,"ms":522.9,"timing":{"toHeader":464.9,"assembly":0,"toMain":22,"toWorker":8,"decode":0,"ready":4,"toApp":10,"paint":14,"merged":20,"queueLowerMs":0}},
+    {"id":43,"source":true,"ms":483.7,"timing":{"toHeader":407.1,"assembly":0,"toMain":12,"toWorker":39,"decode":7,"ready":4,"toApp":4,"paint":10.6,"merged":4,"queueLowerMs":0}},
+    {"id":44,"source":true,"ms":546.6,"timing":{"toHeader":467.6,"assembly":0,"toMain":14,"toWorker":34,"decode":7,"ready":6,"toApp":5,"paint":13,"merged":4,"queueLowerMs":0}},
+    {"id":49,"source":true,"ms":580.7,"timing":{"toHeader":512.9,"assembly":0,"toMain":18,"toWorker":19,"decode":0,"ready":23,"toApp":1,"paint":6.8,"merged":7,"queueLowerMs":37}},
+    {"id":50,"source":true,"ms":109.4,"timing":{"toHeader":100.9,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":4.5,"merged":0,"queueLowerMs":15}},
+    {"id":51,"source":true,"ms":93,"timing":{"toHeader":89.1,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.9,"merged":0,"queueLowerMs":1}},
+    {"id":52,"source":true,"ms":95.1,"timing":{"toHeader":84.6,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":8,"toApp":0,"paint":1.5,"merged":0,"queueLowerMs":15}},
+    {"id":53,"source":true,"ms":93.5,"timing":{"toHeader":82.7,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":9.8,"merged":0,"queueLowerMs":14}},
+    {"id":54,"source":true,"ms":86.8,"timing":{"toHeader":81.7,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":5.1,"merged":0,"queueLowerMs":14}},
+    {"id":55,"source":true,"ms":85,"timing":{"toHeader":80.7,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":3.3,"merged":0,"queueLowerMs":14}},
+    {"id":56,"source":true,"ms":110.8,"timing":{"toHeader":105.3,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":-1,"paint":1.5,"merged":0,"queueLowerMs":14}},
+    {"id":57,"source":true,"ms":110.4,"timing":{"toHeader":59.4,"assembly":1,"toMain":0,"toWorker":1,"decode":30,"ready":5,"toApp":4,"paint":10,"merged":0,"queueLowerMs":4}},
+    {"id":58,"source":true,"ms":576,"timing":{"toHeader":476.4,"assembly":0,"toMain":28,"toWorker":11,"decode":34,"ready":5,"toApp":8,"paint":13.6,"merged":7,"queueLowerMs":0}},
+    {"id":59,"source":true,"ms":518.2,"timing":{"toHeader":359.7,"assembly":1,"toMain":65,"toWorker":34,"decode":39,"ready":3,"toApp":5,"paint":11.5,"merged":1,"queueLowerMs":0}},
+    {"id":60,"source":true,"ms":531.4,"timing":{"toHeader":421.2,"assembly":1,"toMain":15,"toWorker":36,"decode":38,"ready":4,"toApp":4,"paint":12.2,"merged":2,"queueLowerMs":25}}
+  ],
+  "summary": {
+    "all": {
+      "total": 48,
+      "confirmed": 48,
+      "shown": 48,
+      "timely": 48,
+      "p50": 113.8,
+      "p95": 658.6,
+      "max": 667.1
+    },
+    "start": {
+      "total": 1,
+      "confirmed": 1,
+      "shown": 1,
+      "timely": 1,
+      "p50": 142,
+      "p95": 142,
+      "max": 142
+    },
+    "still": {
+      "total": 28,
+      "confirmed": 28,
+      "shown": 28,
+      "timely": 28,
+      "p50": 102,
+      "p95": 119.9,
+      "max": 128.7
+    },
+    "onset": {
+      "total": 4,
+      "confirmed": 4,
+      "shown": 4,
+      "timely": 4,
+      "p50": 118.8,
+      "p95": 130,
+      "max": 130
+    },
+    "sustained": {
+      "total": 12,
+      "confirmed": 12,
+      "shown": 12,
+      "timely": 12,
+      "p50": 539,
+      "p95": 667.1,
+      "max": 667.1
+    },
+    "transition": {
+      "total": 3,
+      "confirmed": 3,
+      "shown": 3,
+      "timely": 3,
+      "p50": 580.7,
+      "p95": 598.2,
+      "max": 598.2
+    }
+  }
+}

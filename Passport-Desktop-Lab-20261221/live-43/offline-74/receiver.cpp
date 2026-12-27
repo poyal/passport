@@ -7,10 +7,26 @@
 #include "latest.hpp"
 #include <cstdio>
 #include <atomic>
+#include <cstdlib>
+#include <string_view>
 
 using namespace latest;
 static_assert(std::endian::native==std::endian::little);
 static constexpr U32 magic=0x34375250;
+static bool traceEnabled(){
+#ifdef _MSC_VER
+    char flag[2]{};
+    std::size_t size=0;
+    return getenv_s(&size,flag,sizeof(flag),"PASSPORT_LAB_STAGES")==0&&size==2&&flag[0]=='1';
+#else
+    const char* opt=std::getenv("PASSPORT_LAB_STAGES");
+    return opt&&std::string_view(opt)=="1";
+#endif
+}
+static long long millis(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
 static void read(void* dest,std::size_t n){
     require(std::fread(dest,1,n,stdin)==n,"truncated input");
 }
@@ -28,10 +44,13 @@ int main(){
         require(init[0]==magic&&init[1]&&init[1]<=5120&&init[2]&&init[2]<=2880&&init[3]<=1,"init");
         U32 w=init[1],h=init[2],half=init[3];
         Latest core(int(w),int(h),half!=0);
+        const bool timed=traceEnabled();
+        U32 serial=0;
         std::atomic_bool failed=false;
         std::thread display([&]{
             try{
                 core.serve([&](const Output& out){
+                    if(timed)std::fprintf(stderr,"packed %u %lld\n",out.serial,millis());
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
                         U32(out.boxes.size()),U32(out.bytes.size()),out.gap};
                     write(header.data(),sizeof(header));
@@ -78,7 +97,9 @@ int main(){
                     update[i].data=Bytes(body.data()+total,lengths[i]);
                     total+=lengths[i];
                 }
+                const auto start=timed?millis():0;
                 core.submit(update);
+                if(timed)std::fprintf(stderr,"decode %u %lld %lld\n",++serial,start,millis());
             }
         }catch(...){failed=true;}
         core.stop();

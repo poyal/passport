@@ -1,6 +1,6 @@
 // Default is an offline Windows fixture. Manual live mode is intentionally
 // separate from automated checks and requires a locally verified endpoint.
-// The script never receives the password, captures pixels, or sends input.
+// Only the helper receives a password. No screen files or remote input.
 import assert from 'node:assert/strict';
 import {mkdtemp,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -8,20 +8,25 @@ import {isIP} from 'node:net';
 import {_electron as electron,expect} from '@playwright/test';
 
 const live=process.argv.includes('--live');
+const timing=live&&process.argv.includes('--measure');
+const trace=process.argv.includes('--stages');
 assert.equal(process.platform,'win32');
-assert.deepEqual(process.argv.slice(2),live?['--live','--show']:[]);
+assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),...(trace?['--stages']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
+if(trace)env.PASSPORT_LAB_STAGES='1';
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||!user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))
     throw Error('Missing verified endpoint');
   Object.assign(env,{PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user});
 }
+const observer=timing?await import('./observe.mjs'):null;
+const source=timing?await observer.chartSource():null;
 const dir=await mkdtemp(join(root,'run-'));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
   PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-short'});
@@ -32,11 +37,18 @@ try{
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     view:globalThis.__passportE2EWindowAudit}));
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:10000});
+  if(live)console.log('localPromptRequested=1');
   await expect.poll(async()=>{
     const s=await state();
     return s.delivered>0||s.ended>0;
   },{timeout:live?150000:17000}).toBe(true);
   assert((await state()).delivered>0,'No valid display received');
+  if(timing){
+    await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('data-frame',/^[1-9]/,{timeout:5000});
+    console.log('firstCanvas=1');
+    const result=await observer.measure(page,source,app,trace);
+    console.log('measured='+JSON.stringify(result));
+  }
   await expect.poll(async()=>{
     const s=await state();return s.alive+s.helpers;
   },{timeout:live?75000:10000}).toBe(0);
@@ -44,6 +56,19 @@ try{
   const s=await state();
   assert.equal(s.started,1);assert.equal(s.ended,1);
   assert.equal(s.helpersStarted,1);assert.equal(s.helpers,0);
+  if(trace){
+    const timeline=await app.evaluate(()=>Object.fromEntries(globalThis.desktopLabTimes));
+    const emitted=Object.keys(timeline).filter(n=>['begin','received','input','start','done','packed','output','prior']
+      .every(k=>Number.isFinite(timeline[n][k]))).map(Number);
+    const count=emitted.length;
+    console.log('timedFrames='+count);
+    assert(live?count>0:count===72);
+    if(!live){
+      const {batchWindow}=await import('./observe.mjs');
+      for(const serial of emitted)assert.equal(batchWindow(timeline,serial)?.count,serial-timeline[serial].prior);
+      console.log('timedBatches='+count);
+    }
+  }
   if(!live)assert.equal(s.view.shown,0);
   console.log('previewReport='+JSON.stringify({live,delivered:s.delivered,ended:s.ended,helpers:s.helpers,alive:s.alive}));
 }finally{
