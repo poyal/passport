@@ -27,7 +27,7 @@ class TileTeam final:public TileSink {
         std::variant<Jobs<Tile>,Jobs<Short>> jobs;
         Kernel* kernel;
         int size,stride;
-        bool luma;
+        bool luma,rows;
     };
     const unsigned threadCount;
     const int batch;
@@ -44,14 +44,31 @@ class TileTeam final:public TileSink {
     std::vector<std::thread> workers;
     Block* writing=nullptr;
     bool posted=false;
+    bool waitingForSpace=false;
 
     // In full updates only, slots 0..63 contain Y and 64..65 contain Cb/Cr DC.
     // A partial update can have arbitrary chroma AC. It always uses render().
-    template<class T> static void renderFull(Kernel& kernel,const T& c,Pixels& out){
+    template<class T> static void renderFull(Kernel& kernel,const T& c,Pixels& out,bool rows){
         byte y[64];
-        const int l=kernel.plane(c.data(),kernel.luma,y);
         const int b=Kernel::limit((int(c[64])*kernel.chroma[0]+4)>>3);
         const int r=Kernel::limit((int(c[65])*kernel.chroma[0]+4)>>3);
+        // With zigzag positions 0 and 1 only, the first transform produces
+        // eight equal rows. Preserve both 32-bit wraps and rounding steps.
+        if(rows&&c[1]!=0&&kernel.zig[1]==1&&std::all_of(c.begin()+2,c.begin()+64,[](auto v){return !v;})){
+            auto first=[&](int k){
+                return std::bit_cast<std::int32_t>(std::uint32_t(int(c[k])*kernel.luma[k])*8192u+1024u)>>11;
+            };
+            const auto dc=std::uint32_t(first(0))*8192u+(1u<<17);
+            const auto ac=std::uint32_t(first(1));
+            for(int i=0;i<4;i++){
+                auto v=ac*std::uint32_t(Kernel::basis[i][1]);
+                Kernel::rgb(out.data()+4*i,Kernel::limit(std::bit_cast<std::int32_t>(dc+v)>>18),b,r);
+                Kernel::rgb(out.data()+4*(7-i),Kernel::limit(std::bit_cast<std::int32_t>(dc-v)>>18),b,r);
+            }
+            for(int i=1;i<8;i++)std::memcpy(out.data()+32*i,out.data(),32);
+            return;
+        }
+        const int l=kernel.plane(c.data(),kernel.luma,y);
         if(l>=0){
             byte color[4];Kernel::rgb(color,l,b,r);
             for(int i=0;i<64;i++)std::memcpy(out.data()+4*i,color,4);
@@ -66,8 +83,8 @@ class TileTeam final:public TileSink {
         Pixels tile;
         for(int j=0;j<block.size;j++){
             const auto& job=jobs.data[j];
-            if constexpr(std::is_same_v<T,Short>)renderFull(*block.kernel,job.coefficients,tile);
-            else if(block.luma)renderFull(*block.kernel,job.coefficients,tile);
+            if constexpr(std::is_same_v<T,Short>)renderFull(*block.kernel,job.coefficients,tile,block.rows);
+            else if(block.luma)renderFull(*block.kernel,job.coefficients,tile,false);
             else block.kernel->render(job.coefficients,tile);
             for(int y=0;y<job.h;y++){
                 byte* target=job.target+y*block.stride;
@@ -92,11 +109,13 @@ class TileTeam final:public TileSink {
                 --count;
             }
             render(*b);
+            bool notify;
             {
                 std::lock_guard lock(mu);
                 freeList[available++]=b;
+                notify=compact<6||waitingForSpace;
             }
-            space.notify_one();
+            if(notify)space.notify_one();
         }
     }
     void start(){
@@ -120,17 +139,21 @@ public:
     static unsigned defaultThreads(){return std::clamp(std::thread::hardware_concurrency()/3,1u,4u);}
     explicit TileTeam(unsigned threads=defaultThreads(),int jobs=512,int slim=0):
         threadCount(threads),batch(jobs),compact(slim){
-        require(threads>=1&&threads<=6&&jobs>=64&&jobs<=512&&slim>=0&&slim<=3,"team limits");
+        require(threads>=1&&threads<=6&&jobs>=64&&jobs<=512&&slim>=0&&slim<=6,"team limits");
     }
-    bool shortCodes()const override{return compact==3;}
+    bool shortCodes()const override{return compact>=3;}
+    bool compactRefs()const override{return compact>=4;}
     void fullUpdate(bool full)override{luma=compact&&full;}
     void push(Kernel& kernel,const Tile& tile,byte* dst,int stride,int w,int h,bool repeat)override{
         if(!writing){
             if(!blocks)start();
             std::unique_lock lock(mu);
+            waitingForSpace=true;
             space.wait(lock,[&]{return available>0;});
+            waitingForSpace=false;
             writing=freeList[--available];
             writing->size=0;writing->kernel=&kernel;writing->stride=stride;writing->luma=luma;
+            writing->rows=compact>=5;
             if(luma&&compact>=2)writing->jobs.emplace<Jobs<Short>>();
             else writing->jobs.emplace<Jobs<Tile>>();
         }
@@ -165,7 +188,9 @@ public:
         }
         post();
         std::unique_lock lock(mu);
+        waitingForSpace=true;
         space.wait(lock,[&]{return available==capacity;});
+        waitingForSpace=false;
         posted=false;
     }
     ~TileTeam(){

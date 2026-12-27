@@ -17,6 +17,16 @@
         int cursor=8,count;
         internal readonly bool Timed=Environment.GetEnvironmentVariable("PASSPORT_LAB_STAGES")=="1";
         internal readonly bool Pipeline=Environment.GetEnvironmentVariable("PASSPORT_LAB_PIPELINE")=="1";
+        internal readonly bool Flow=Environment.GetEnvironmentVariable("PASSPORT_LAB_FLOW")=="1";
+        internal readonly bool FastFeed=Environment.GetEnvironmentVariable("PASSPORT_LAB_FASTFEED")=="1";
+        internal ReadAhead Meter;
+        static long CounterUs()=>(long)(Stopwatch.GetTimestamp()*(1000000.0/Stopwatch.Frequency));
+        long beginUs;
+        internal void ReportPressure(){
+            if(!Flow||!Timed||Meter==null)return;
+            var p=Meter.Pressure();
+            Console.Error.WriteLine($"pressure {serial} {p.count} {p.blocked} {p.resume} {p.longest} {p.used}");
+        }
         long firstMs,queueAge;
         int serial;
         internal bool HasDelta=>serial>1;
@@ -39,8 +49,24 @@
             Console.Error.WriteLine($"watch {reads} {serial-1} {enables} {tickles} {firstDelta} {Math.Max(longest,tail)} {tail}");
         }
         internal long MvsCount,MvsBody;
+        long saved;
+        internal int ReadLarge(int x,int y,int w,int h,int length,Func<int,byte[]> read){
+            Begin(x,y,w,h,1011,length);
+            int start=cursor;
+            while(cursor-start<length){
+                int n=Math.Min(262144,length-(cursor-start));
+                byte[] chunk=read(n);
+                try{
+                    Require(chunk.Length==n,"short_chunk");
+                    Buffer.BlockCopy(chunk,0,packet,cursor,n);cursor+=n;
+                }finally{Array.Clear(chunk);}
+            }
+            if(Timed){MvsCount++;MvsBody+=length;saved+=length;}
+            return packet[start];
+        }
         internal void BeginUpdate(bool pendingData,ReadAhead reader){
             if(!Timed)return;
+            if(Flow)beginUs=CounterUs();
             reads++;
             firstMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             double head=pendingData?0:reader?.HeadPublishedMs??0;
@@ -90,6 +116,12 @@
                     longest=Math.Max(longest,now-previous);previous=now;
                 }
                 long end=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                if(Flow){
+                    long finishUs=CounterUs();
+                    Console.Error.WriteLine($"counter {serial} {(beginUs>0?beginUs:finishUs)} {finishUs}");
+                    ReportPressure();
+                    Console.Error.WriteLine($"copies {serial} {MvsBody} {saved}");
+                }
                 Console.Error.WriteLine($"receive {serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
             }
             output.Write(packet,0,cursor);
@@ -123,6 +155,7 @@
                 wireBytes=0;
                 liveActive=true;
                 AttachReader();
+                channel.Meter=(ReadAhead)wire;
                 Send(request565);
                 pushing=true;
                 ActivateMvs();
@@ -138,6 +171,31 @@
                 wire.Dispose();
             }
         },true,Geometry);
+    }
+    // One synthetic packet at a time. Demand is scheduled independently of
+    // decoding and the same bounded ReadAhead pump handles bytes as in live mode.
+    sealed class ScheduledInput:MemoryStream {
+        internal readonly List<(int offset,int frame)> items=new();
+        internal readonly Stopwatch clock=new();
+        internal Func<int,int,byte[]> packet;
+        internal long end;
+        int index,pos;
+        byte[] data;
+        volatile bool stop;
+        public override int Read(byte[] dest,int start,int n){
+            if(data==null){
+                if(index==items.Count)return 0;
+                var item=items[index];
+                while(!stop&&clock.ElapsedMilliseconds<item.offset)System.Threading.Thread.Sleep(1);
+                if(stop)return 0;
+                data=packet(index+2,item.frame);index++;pos=0;
+            }
+            int take=Math.Min(n,data.Length-pos);
+            Buffer.BlockCopy(data,pos,dest,start,take);pos+=take;
+            if(pos==data.Length){end+=data.Length;data=null;}
+            return take;
+        }
+        protected override void Dispose(bool disposing){stop=true;base.Dispose(disposing);}
     }
     // A synthetic RFB source paced against fixed deadlines. No socket, login,
     // desktop, input or capture. The 8-row band keeps Raw disjoint from MVS.
@@ -166,10 +224,9 @@
         var scratch=new byte[262144];
         var edge=Hex("13fe0b3e00020002000000000000000000000000");
         int serial=0;
-        void Emit(int full,long due,int hz=0,int j=0){
-            ++serial;
+        byte[] Packet(int number,int full,int hz=0,int j=0){
             for(int k=12;k<20;k+=2)
-                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(edge.AsSpan(k),(ushort)(0xf800|serial));
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(edge.AsSpan(k),(ushort)(0xf800|number));
             int tiles=full<0?0:!regions?1:hz>=50?16:4;
             int length=4+tiles*16+edge.Length;
             for(int k=0;k<tiles;k++)length+=frames[(full+k)%frames.Length].Length;
@@ -188,15 +245,51 @@
                 image.CopyTo(packet,pos+16);pos+=16+image.Length;
             }
             edge.CopyTo(packet,pos);
+            return packet;
+        }
+        void Apply(byte[] packet,long due){
+            ++serial;
             test.pending=packet;test.at=0;
             Console.Error.WriteLine($"due {serial} {due}");
             test.Delta(raw,z,scratch);
             Require(test.at==packet.Length&&test.sent==0,"motion_boundary");
         }
+        void Emit(int full,long due,int hz=0,int j=0)=>Apply(Packet(serial+1,full,hz,j),due);
         try{
             writer.Raw(0,0,w,h,raw);
             Emit(-1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             System.Threading.Thread.Sleep(650);
+            if(writer.Flow&&!regions){
+                using var src=new ScheduledInput{packet=(id,f)=>Packet(id,f)};
+                int start=0;
+                foreach(int hz in new[]{30,45,60,75}){
+                    for(int j=0;j<48;j++){
+                        int due=start+(j*1000+hz/2)/hz;
+                        src.items.Add((due,j%3));
+                        int extra=j==9||j==28?38:4;
+                        for(int k=0;k<extra;k++)src.items.Add((due,-1));
+                    }
+                    start+=48000/hz+1250;
+                }
+                long epoch=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                src.clock.Start();
+                // Capacity experiment is confined to this synthetic input.
+                int capacity=Environment.GetEnvironmentVariable("PASSPORT_LAB_WIDE_RING")=="1"?512*1024:128*1024;
+                using(var pump=new ReadAhead(src,capacity,true)){
+                    writer.Meter=pump;
+                    foreach(var it in src.items){
+                        var packet=new byte[4+edge.Length+(it.frame<0?0:16+frames[it.frame].Length)];
+                        pump.ReadExactly(packet);
+                        Apply(packet,epoch+it.offset);
+                    }
+                    Require(pump.ReadByte()==-1&&pump.Levels().bytes==src.end,"flow_bytes");
+                    writer.ReportReader(pump);
+                }
+                Require(writer.Meter.Stopped&&writer.Meter.Cleared,"flow_cleanup");
+                System.Threading.Thread.Sleep(1000);
+                writer.Complete();
+                return;
+            }
             bool overload=regions&&Environment.GetEnvironmentVariable("PASSPORT_LAB_OVERLOAD")=="1";
             foreach(int hz in overload?new[]{50,65,80,100}:new[]{10,15,30,50}){
                 var watch=Stopwatch.StartNew();

@@ -41,7 +41,32 @@ export class TrialHistory {
   watch:Row|null=null;
   reader:Row|null=null;
   tuned=false;
-  constructor(helper:boolean){this.helper=helper;}
+  offsetUs:number|null=null;
+  lean=false;
+  // All three Windows processes read the performance counter. The worker
+  // supplies one wall anchor. Keep wall fields for auditing, never clip times.
+  aligned(){
+    const offset=this.offsetUs;
+    if(offset===null)throw Error('Missing clock anchor');
+    const ms=(tick:number)=>Math.floor((tick+offset)/1000);
+    const result:Record<number,Row>={};
+    for(const [id,r] of this.rows){
+      const v=result[id]={...r};
+      if(r.beginTick!==undefined){
+        v.wallBegin=r.begin;v.wallReceived=r.received;
+        v.begin=ms(r.beginTick);v.received=ms(r.endTick);
+      }
+      if(r.inputTick!==undefined){v.wallInput=r.input;v.input=ms(r.inputTick);}
+      if(r.outputTick!==undefined){v.wallOutput=r.output;v.output=ms(r.outputTick);}
+    }
+    return result;
+  }
+  pregrants=0;
+  withheld=0;
+  private ringSize:number;
+  constructor(helper:boolean,ringSize=131072){
+    this.helper=helper;this.ringSize=ringSize;
+  }
   record(id:number,values:Row){
     if(!Number.isSafeInteger(id)||id<1||id>0xffffffff||!Object.values(values).every(Number.isSafeInteger)){
       this.invalid++;return;
@@ -72,10 +97,17 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
-    const known=source==='helper'?['traffic','receive','due','watch','reader']:['submit','present'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
-    if(tag==='reader'&&args.length===6&&!this.reader&&b>=0&&c>=0&&c<=d&&d<=131072&&
+    if(tag==='anchor'&&args.length===3&&this.offsetUs===null&&id>0&&a>0&&[0,1].includes(b)){
+      this.offsetUs=id-a;this.lean=!!b;return;
+    }
+    if(tag==='counter'&&args.length===3&&a>0&&b>=a)return this.record(id,{beginTick:a,endTick:b});
+    if(tag==='pressure'&&args.length===6&&[a,b,c,d,e].every(n=>n>=0)&&d<=b&&e<=this.ringSize)
+      return this.record(id,{pauses:a,blockedUs:b,resumeUs:c,longestUs:d,buffered:e});
+    if(tag==='copies'&&args.length===3&&a>=0&&b>=0&&b<=a)return this.record(id,{mvsBytes:a,savedBytes:b});
+    if(tag==='reader'&&args.length===6&&!this.reader&&b>=0&&c>=0&&c<=d&&d<=this.ringSize&&
         d<=b&&e>=0&&(id===-1&&a===-1||id>=2350&&a>=0&&a<=b)){
       this.reader={retryMs:id,retryBytes:a,bytes:b,buffered:c,peak:d,pauses:e};return;
     }

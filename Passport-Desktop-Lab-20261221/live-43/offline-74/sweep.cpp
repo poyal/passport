@@ -43,9 +43,41 @@ static void differential(){
     require(truncated>0,"missing truncation");
     std::cout<<"prefixChecks=131072 truncated="<<truncated<<"\n";
 }
+// Exact comparison for row reuse with signed DC/AC extremes, quantization
+// changes and nonsparse fallbacks. The last block is deliberately incomplete.
+static void rowCheck(){
+    TileTeam team(3,512,6);
+    std::uint32_t seed=88001;
+    auto next=[&](){seed=1664525u*seed+1013904223u;return seed;};
+    Kernel kernel;
+    for(int i=0;i<64;i++)kernel.zig[i]=byte(i);
+    constexpr int count=1025;
+    std::vector<Pixels> slow(count),fast(count);
+    for(int pass=0;pass<64;pass++){
+        team.fullUpdate(true);
+        for(int i=0;i<64;i++){
+            kernel.luma[i]=byte(next()>>24);
+            kernel.chroma[i]=byte(next()>>24);
+        }
+        for(int i=0;i<count;i++){
+            Tile t{};
+            for(int k:{0,1,64,128})t[k]=std::int16_t(next()>>16);
+            if(i%3==0)t[1]=0;
+            if(i%5==0)t[63]=std::int16_t(next()>>16);
+            if(i%7==0)t[2]=std::int16_t(next()>>16);
+            if(i%11==0)t[0]=-32768;
+            kernel.render(t,slow[i]);
+            team.push(kernel,t,fast[i].data(),32,8,8,false);
+        }
+        team.finish();
+        require(fast==slow,"single-row mismatch");
+    }
+    std::cout<<"rowChecks="<<count*64<<"\n";
+}
 int main(int argc,char** argv){
     try{
         if(argc==2&&std::string_view(argv[1])=="--check"){differential();return 0;}
+        if(argc==2&&std::string_view(argv[1])=="--tile-check"){rowCheck();return 0;}
         require(argc==3||argc==4,"sweep input repeats [compact]");
         std::ifstream src(argv[1],std::ios::binary);
         auto word=[&]{std::uint32_t n;require(bool(src.read(reinterpret_cast<char*>(&n),4)),"word");return int(n);};
@@ -65,6 +97,8 @@ int main(int argc,char** argv){
         if(argc==4){
             if(std::string_view(argv[3])=="compact")
                 configs={{n,512,0},{n,512,1},{n,512,2},{2,512,2},{3,512,2},{6,512,2}};
+            else if(std::string_view(argv[3])=="flow")
+                configs={{3,512,3},{3,512,4},{3,512,5},{3,512,6},{3,256,6},{2,512,6}};
             else {
                 require(std::string_view(argv[3])=="prefix","mode");
                 configs={{n,512,0},{n,512,2},{n,512,3},{3,512,3},{2,512,3}};

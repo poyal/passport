@@ -27,6 +27,7 @@ struct TileSink {
     // can have coefficients in both chroma planes and must keep the full tile.
     virtual void fullUpdate(bool){}
     virtual bool shortCodes()const{return false;}
+    virtual bool compactRefs()const{return false;}
     virtual void push(Kernel&,const Tile&,byte*,int,int,int,bool)=0;
     virtual void finish()=0;
 protected:
@@ -109,6 +110,9 @@ class Decoder {
         int prevRef=-1;
         require(++generation!=0,"generation exhausted");
         const int count=((area.w+7)/8)*((area.h+7)/8);
+#if defined(__AVX2__) && !defined(MVS_SCALAR)
+        const bool narrow=quick&&active&&active->compactRefs();
+#endif
         for(int i=0;i<count;){
             const int type=tags.get(3);
             int run=tags.run();
@@ -165,6 +169,20 @@ class Decoder {
                             c[0]=std::int16_t(prediction[0]-dc());
                             if constexpr(quick)bits.shortLuma(c,ref.threshold);
                             else bits.luma(c,ref.threshold);
+#if defined(__AVX2__) && !defined(MVS_SCALAR)
+                            if(narrow){
+                                // The reference stores the low byte, including negative
+                                // and out-of-range values. Mask before saturating pack.
+                                const auto mask=_mm256_set1_epi16(255);
+                                for(int k=0;k<64;k+=32){
+                                    auto a0=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c.data()+k));
+                                    auto a1=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c.data()+k+16));
+                                    auto b0=_mm256_packus_epi16(_mm256_and_si256(a0,mask),_mm256_and_si256(a1,mask));
+                                    _mm256_storeu_si256(reinterpret_cast<__m256i*>(ref.y.data()+k),
+                                        _mm256_permute4x64_epi64(b0,0xd8));
+                                }
+                            }else
+#endif
                             for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
                             ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
 #ifndef MVS_FAST_LUMA

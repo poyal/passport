@@ -295,7 +295,9 @@ export async function measure(page,source,app,trace){
     assert.equal((await read(5500))[0],'cleaned='+pid);
     const [status]=await finished;assert.equal(status,0);
     console.log('chartClosed='+pid);
-    const timeline=trace?await app.evaluate(()=>Object.fromEntries(globalThis.desktopLabTimes)):{};
+    const timeline=trace?await app.evaluate(()=>globalThis.desktopLabTrace.offsetUs!=null?
+      globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes)):{};
+    const meter=trace&&Object.values(timeline).some(v=>v.beginTick)?await import('./flow.mjs'):null;
     const result=rows.map(({id,t,source})=>{
       const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
       const hit=marks.find(m=>m.id===id);
@@ -307,6 +309,7 @@ export async function measure(page,source,app,trace){
           ready:stage.packed-stage.done,toApp:stage.output-stage.packed,paint:round(hit.when-stage.output),
           merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
         line.batch=batchWindow(timeline,hit.serial);
+        if(meter)line.pressure=meter.batchPressure(timeline,hit.serial);
         line.queue=batchQueue(timeline,hit.serial);
         line.activity=priorActivity(timeline,hit.serial,t+offset);
         line.priorSplit=priorSplit(timeline,hit.serial,t+offset);

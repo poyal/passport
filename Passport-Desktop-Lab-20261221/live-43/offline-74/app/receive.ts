@@ -11,6 +11,8 @@ const trace=process.env.PASSPORT_LAB_STAGES==="1";
 const compact=process.env.PASSPORT_LAB_COMPACT==="1";
 const regions=compact&&process.env.PASSPORT_LAB_REGIONS==="1";
 const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
+const flow=trace&&process.env.PASSPORT_LAB_FLOW==="1";
+const tick=()=>Number(process.hrtime.bigint()/1000n);
 function meter(pipe:Readable,history:TrialHistory|undefined,source:'worker'|'helper'){
   if(!history){pipe.resume();return;}
   createInterface({input:pipe}).on("line",line=>history.line(line,source));
@@ -64,6 +66,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
+      PASSPORT_LAB_FLOW:flow?"1":"0",PASSPORT_LAB_LEAN:process.env.PASSPORT_LAB_LEAN==="1"?"1":"0",
       PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",
       PASSPORT_LAB_REGIONS:regions?"1":"0",PASSPORT_LAB_PIPELINE:pipeline?"1":"0",
       PASSPORT_LAB_STABLE:regions&&process.env.PASSPORT_LAB_STABLE==="1"?"1":"0"}
@@ -91,7 +94,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   child.once("exit",failed);
   child.stdin.on("error",failed);
   child.stdout.on("error",failed);
-  const history=trace?new TrialHistory(!!options.apple):undefined;
+  const history=trace?new TrialHistory(!!options.apple,process.env.PASSPORT_LAB_WIDE_RING==="1"?524288:131072):undefined;
+  const adapt=flow&&process.env.PASSPORT_LAB_ADAPT==="1";
+  let previousBlock=0,holdUntil=0;
   // Legacy one-session runners read the latest session after it closes.
   // Active tabs always write to their own history, even after reconnect.
   if(history)Object.assign(globalThis,{desktopLabTimes:history.rows,desktopLabTrace:history});
@@ -109,7 +114,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
-      history?.record(++incoming,{input:Date.now()});
+      history?.record(++incoming,{input:Date.now(),...(flow?{inputTick:tick()}:{})});
       await send(child.stdin,b);
     }
   };
@@ -140,7 +145,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(kind===2||kind===4)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
       else check(bytes===size);
       const body=await read(size);
-      history?.record(next,{output:Date.now(),prior:sequence});
+      history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
       const rgba=body.byteOffset===0&&body.buffer.byteLength===size
@@ -152,7 +157,22 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       // Overlap one large IPC copy with the next decode. A prefetch without a
       // fresh UI credit cannot generate another prefetch. A hidden canvas must
       // still apply the final in-flight patch to retain the correct base.
-      if(ahead&&!extra&&size>=1048576)grant();
+      if((ahead||adapt)&&!extra&&size>=1048576){
+        let allow=true;
+        if(adapt){
+          const now=tick(),sample=history?.rows.get(next);
+          const age=now-(sample?.endTick??NaN);
+          const blocked=sample?.blockedUs;
+          if(blocked===undefined||!(age>=0&&age<65000))allow=false;
+          if(blocked!==undefined){
+            if(blocked-previousBlock>=2000)holdUntil=now+400000;
+            previousBlock=blocked;
+          }
+          if(now<holdUntil)allow=false;
+        }
+        if(allow){grant();if(history)history.pregrants++;}
+        else if(history)history.withheld++;
+      }
       pixels({sequence,width,height,boxes,rgba,gap,extra,kind});
     }
   }

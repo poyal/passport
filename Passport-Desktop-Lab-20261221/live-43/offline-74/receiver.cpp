@@ -65,11 +65,15 @@ int main(){
 #ifndef MVS_TILE_TEAM
         require(!tuned,"tile team required");
 #endif
-        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned);
+        const bool lean=enabled("PASSPORT_LAB_LEAN");
+        require(!lean||tuned,"tuning required");
+        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean);
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
         const auto origin=timed?Clock::now():Clock::time_point{};
+        if(timed&&enabled("PASSPORT_LAB_FLOW"))
+            std::fprintf(stderr,"anchor %lld %lld %d\n",epoch,micros(origin.time_since_epoch()),int(lean));
         const auto stamp=[&](Clock::time_point t){return epoch+micros(t-origin);};
         const bool regions=compact&&enabled("PASSPORT_LAB_REGIONS");
         const bool stable=regions&&enabled("PASSPORT_LAB_STABLE");

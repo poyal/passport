@@ -18,6 +18,18 @@
         public int Peak {get;private set;}
         public int Pauses {get;private set;}
         long filled;
+        // Single reader and writer. Split a full-ring wait at the actual read
+        // that frees space, not when the pump eventually acquires the monitor.
+        long waitStart,spaceAt,blockedTicks,resumeTicks,maxBlockedTicks;
+        static long Micros(long ticks)=>(long)(ticks*(1000000.0/System.Diagnostics.Stopwatch.Frequency));
+        public (int count,long blocked,long resume,long longest,int used) Pressure(){
+            lock(gate){
+                long now=System.Diagnostics.Stopwatch.GetTimestamp();
+                long full=waitStart==0?0:(spaceAt==0?now:spaceAt)-waitStart;
+                long wake=spaceAt==0?0:now-spaceAt;
+                return (Pauses,Micros(blockedTicks+full),Micros(resumeTicks+wake),Micros(Math.Max(maxBlockedTicks,full)),used);
+            }
+        }
         // Atomic snapshot of the transport ring. No frame bytes leave the reader.
         public (long bytes,int buffered,int peak,int pauses) Levels(){
             lock(gate)return (filled,used,Peak,Pauses);
@@ -37,8 +49,19 @@
                 while(true){
                     int tail,n;
                     lock(gate){
-                        if(used==ring.Length)Pauses++;
+                        if(used==ring.Length&&!closed){
+                            Pauses++;
+                            if(published!=null)waitStart=System.Diagnostics.Stopwatch.GetTimestamp();
+                        }
                         while(!closed&&used==ring.Length)System.Threading.Monitor.Wait(gate);
+                        if(waitStart!=0){
+                            long now=System.Diagnostics.Stopwatch.GetTimestamp();
+                            long split=spaceAt==0?now:spaceAt;
+                            blockedTicks+=split-waitStart;
+                            resumeTicks+=now-split;
+                            maxBlockedTicks=Math.Max(maxBlockedTicks,split-waitStart);
+                            waitStart=spaceAt=0;
+                        }
                         if(closed)return;
                         tail=(head+used)%ring.Length;
                         n=Math.Min(65536,Math.Min(ring.Length-used,ring.Length-tail));
@@ -75,6 +98,7 @@
                 var bytes=ring.AsSpan(head,n);
                 bytes.CopyTo(dst);bytes.Clear();
                 head=(head+n)%ring.Length;used-=n;
+                if(waitStart!=0&&spaceAt==0)spaceAt=System.Diagnostics.Stopwatch.GetTimestamp();
                 System.Threading.Monitor.PulseAll(gate);
                 return n;
             }

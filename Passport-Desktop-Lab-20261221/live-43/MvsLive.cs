@@ -274,6 +274,13 @@
         Require(mvsArmed&&(tabFeed!=null||decoderPipe!=null||nativePipe!=null),"mvs_unrequested");
         int length=U32(Data(4));
         Require(length>=1&&length<=32*1024*1024&&(total+=length)<=raw.Length+1024*1024,"mvs_length");
+        if(tabFeed!=null&&tabFeed.FastFeed&&length>262144){
+            // Assemble chunks directly into the bounded, clear-on-dispose
+            // packet. Nothing is committed until every rectangle is valid.
+            int type=tabFeed.ReadLarge(x,y,w,h,length,Data);
+            if(type!=2){area+=w*h;Require(area<=2*width*height,"mvs_area");}
+            return;
+        }
         // Data already returns an owned, clearable buffer for one chunk.
         bool direct=tabFeed!=null&&tabFeed.Pipeline&&length<=262144;
         var body=direct?Data(length):new byte[length];

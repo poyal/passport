@@ -16,6 +16,9 @@ assert(!regions||compact);
 const stable=process.argv.includes('--stable');
 const retry=process.argv.includes('--retry');
 const tuned=process.argv.includes('--tuned');
+const flow=process.argv.includes('--flow'),lean=process.argv.includes('--lean');
+assert(!flow||trace);
+assert(!lean||flow&&tuned);
 assert(!tuned||trace);
 assert(!retry||trace&&(!live||timing));
 assert(!stable||regions);
@@ -23,7 +26,7 @@ assert.equal(process.platform,'win32');
 assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),
   ...(trace?['--stages']:[]),...(compact?['--compact']:[]),
   ...(regions?['--regions']:[]),...(pipeline?['--pipeline']:[]),...(stable?['--stable']:[]),...(retry?['--retry']:[]),
-  ...(tuned?['--tuned']:[])]);
+  ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -40,6 +43,8 @@ if(pipeline)env.PASSPORT_LAB_PIPELINE='1';
 if(stable)env.PASSPORT_LAB_STABLE='1';
 if(retry)env.PASSPORT_LAB_RETRY='1';
 if(tuned)env.PASSPORT_LAB_TUNED='1';
+if(flow)env.PASSPORT_LAB_FLOW='1';
+if(lean)Object.assign(env,{PASSPORT_LAB_LEAN:'1',PASSPORT_LAB_FASTFEED:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||!user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))
@@ -91,7 +96,20 @@ try{
   assert.equal(s.started,1);assert.equal(s.ended,1);
   assert.equal(s.helpersStarted,1);assert.equal(s.helpers,0);
   if(trace){
-    const timeline=await app.evaluate(()=>Object.fromEntries(globalThis.desktopLabTimes));
+    const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
+    if(flow){
+      const {clockCheck,finalPressure}=await import('./flow.mjs');
+      const counters=clockCheck(timeline);
+      console.log('aligned='+JSON.stringify(counters));
+      if(live){
+        const last=await app.evaluate(()=>globalThis.desktopLabTrace.summary().last);
+        console.log('pressure='+JSON.stringify(finalPressure(timeline,last)));
+      }
+      assert.equal(counters.missing,0);
+      assert.equal(counters.alignedBack,0);
+      assert(counters.inputs>0&&counters.skewMs<50);
+      assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.lean),lean);
+    }
     const emitted=Object.keys(timeline).filter(n=>['begin','received','input','start','done','packed','output','prior']
       .every(k=>Number.isFinite(timeline[n][k]))).map(Number);
     const count=emitted.length;

@@ -142,10 +142,10 @@ class Latest {
     }
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
-    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
-        team(tuned?std::min(3u,TileTeam::defaultThreads()):TileTeam::defaultThreads(),512,tuned?3:0),
+        team(tuned?std::min(3u,TileTeam::defaultThreads()):TileTeam::defaultThreads(),512,tuned?(lean?6:3):0),
         decoder(w,h,&team),
 #else
         decoder(w,h),

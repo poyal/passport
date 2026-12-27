@@ -1,6 +1,10 @@
-# 74~87차 · 병렬 수신과 Passport 실험용 탭
+# 74~88차 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 88-1차 · 수신 버퍼 대기, 공통 시계와 해독 비교
+
+[합성 결과와 재현](flow-88.md) · [수치](flow-88.json) · [검산](verify-88.mjs) · [시계 검사](test-flow.mjs) · [버퍼 검사](test-pressure.ps1) · [다음 실기](plan-86.md)
 
 ## 87차 · 개선판 Mac mini 실기
 

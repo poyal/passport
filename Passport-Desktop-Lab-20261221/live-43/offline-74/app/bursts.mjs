@@ -5,10 +5,13 @@ import {join} from 'node:path';
 import {_electron as electron,expect} from '@playwright/test';
 import {analyze,total} from './bursts-stats.mjs';
 import {stageBreakdown,priorSplit} from './observe.mjs';
+import {clockCheck} from './flow.mjs';
 
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const mode=process.argv[2]??'normal';
+const flow=process.argv[3]==='--flow',arm=process.argv[4];
+if(flow)assert(mode==='stable'&&['base','copy','lean','both','ahead','adaptive','wide'].includes(arm));
 const band=['baseline','regions','pipeline','both','stable'].includes(mode);
 const overload=process.argv[3]==='--overload';
 assert(!overload||band);
@@ -27,6 +30,14 @@ if(band||mode.startsWith('compact'))env.PASSPORT_LAB_COMPACT='1';
 if(['regions','both','stable'].includes(mode))env.PASSPORT_LAB_REGIONS='1';
 if(['pipeline','both','stable'].includes(mode))env.PASSPORT_LAB_PIPELINE='1';
 if(mode==='stable')env.PASSPORT_LAB_STABLE='1';
+if(flow){
+  Object.assign(env,{PASSPORT_LAB_SOURCE:'apple-motion',PASSPORT_LAB_FLOW:'1',PASSPORT_LAB_TUNED:'1'});
+  if(['copy','both','ahead','adaptive','wide'].includes(arm))env.PASSPORT_LAB_FASTFEED='1';
+  if(['lean','both','ahead','adaptive','wide'].includes(arm))env.PASSPORT_LAB_LEAN='1';
+  if(arm==='ahead')env.PASSPORT_LAB_AHEAD='1';
+  if(arm==='adaptive')env.PASSPORT_LAB_ADAPT='1';
+  if(arm==='wide')env.PASSPORT_LAB_WIDE_RING='1';
+}
 const app=await electron.launch({args:[root],env,timeout:25000});
 console.log('start='+mode+' pid='+app.process().pid+' folder='+dir.split(/[\\/]/).at(-1));
 try{
@@ -55,13 +66,23 @@ try{
   await expect.poll(async()=>(await state()).helpers).toBe(0);
   const s=await state();
   const samples=await page.evaluate(()=>window.samples);
-  const timeline=await app.evaluate(()=>Object.fromEntries(globalThis.desktopLabTimes));
+  const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
   console.log('samples='+samples.length+' last='+samples.at(-1)?.[0]+' decoded='+Object.keys(timeline).length);
   assert.equal(s.started,1);assert.equal(s.helpersStarted,1);assert.equal(s.alive,0);
   assert.equal(s.hidden.shown,0);assert.equal(s.hidden.focused,0);assert.deepEqual(errors,[]);
   assert.equal(s.delivered,samples.length);
   assert.equal(s.merged,total-samples.length);
-  const report=analyze({timeline,samples},overload?[50,65,80,100]:undefined);
+  const windows=[];
+  const report=analyze({timeline,samples},flow?[30,45,60,75]:overload?[50,65,80,100]:undefined,
+    flow?(hz,groups,last)=>{
+      const end=timeline[groups.at(-1).last],start=timeline[groups[0].first-1];
+      const delta=k=>end[k]-(start[k]??0);
+      const pauses=delta('pauses'),blocked=delta('blockedUs'),resume=delta('resumeUs');
+      const jobs=Object.values(timeline).slice(groups[0].first-1,groups.at(-1).last);
+      const mvs=jobs.reduce((s,r)=>s+r.mvsUs,0);
+      windows.push({hz,pauses,blocked,resume,mvs,last,
+        shown:groups.map(g=>g.shows?g.elapsed:null),done:groups.map(g=>g.through)});
+    }:null);
   const coverage=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
   const {all}=coverage;
   assert.equal(all.submitted,total);
@@ -85,7 +106,23 @@ try{
   for(const key of Object.keys(split))assert.equal(split[key],all[key]);
   console.log('stages='+JSON.stringify({priorCount,all}));
   await writeFile(join(dir,'measure.json'),JSON.stringify({mode,timeline,samples,report}),{flag:'wx'});
-  if(band){
+  if(flow){
+    const {reader,tuned,lean}=await app.evaluate(()=>{const {reader,tuned,lean}=globalThis.desktopLabTrace;return {reader,tuned,lean};});
+    const clock=clockCheck(timeline),end=timeline[total];
+    console.log('clock='+JSON.stringify(clock));
+    assert(tuned&&lean===!!env.PASSPORT_LAB_LEAN&&reader);
+    assert.equal(reader.bytes,end.mvsBytes+192*16+1232*24);
+    assert.equal(reader.buffered,0);assert.equal(reader.pauses,end.pauses);
+    assert.equal(clock.missing,0);
+    assert.equal(clock.alignedBack,0);
+    assert(clock.skewMs<50);
+    assert.equal(end.savedBytes,env.PASSPORT_LAB_FASTFEED?end.mvsBytes:0);
+    assert.equal(windows.reduce((s,r)=>s+r.mvs,0),all.mvsUs);
+    const row={arm,reader,clock,commits:s.delivered,merged:s.merged,processed:all.submitted,
+      bytes:end.mvsBytes,saved:end.savedBytes,longest:end.longestUs,windows};
+    const counts=await app.evaluate(()=>{const {pregrants,withheld}=globalThis.desktopLabTrace;return {pregrants,withheld};});
+    console.log('flowReport='+JSON.stringify({...row,...counts}));
+  }else if(band){
     assert(s.full===1&&s.sparse>0&&s.plainBytes>=s.bytes);
     if(env.PASSPORT_LAB_REGIONS)assert(s.regionDeltas&&s.regionRaw&&s.plainBytes>s.bytes);
     else assert(!s.regionDeltas&&!s.regionRaw&&s.plainBytes===s.bytes);

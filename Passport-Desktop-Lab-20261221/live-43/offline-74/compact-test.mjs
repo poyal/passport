@@ -30,6 +30,7 @@ function start(compact){
   const binary=!compact&&process.argv[4]&&!process.argv[4].startsWith('--')?resolve(process.argv[4]):exe;
   const p=spawn(binary,[],{windowsHide:true,stdio:'pipe',env:{SystemRoot:process.env.SystemRoot,
     PASSPORT_LAB_TUNED:String(+(compact&&process.argv.includes('--tuned'))),
+    PASSPORT_LAB_LEAN:String(+(compact&&process.argv.includes('--lean'))),
     PASSPORT_LAB_COMPACT:String(+compact),PASSPORT_LAB_REGIONS:String(+(compact&&regions)),
     PASSPORT_LAB_PIPELINE:String(+(compact&&regions)),PASSPORT_LAB_STABLE:String(+(compact&&stable))}});
   const close=once(p,'close');
