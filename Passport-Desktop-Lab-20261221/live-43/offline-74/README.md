@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-10차 · Mac 갱신 통계와 일치하는 합성 대조
+
+[결과 보고서](replay-88-10.md) · [20회 측정](replay-88-10.json) · [8회 추가 대조](confirm-88-10.json) · [검산](verify-88-10.mjs) · [후속 계획](plan-86.md)
+
 ## 88-9차 · 실제 해독 경로 사용량과 작업 대기
 
 [실기 보고서](live-88-9.md) · [실기 수치](live-88-9.json) · [중단 회차 표식](incomplete-88-9.json) · [검산](verify-live-88-9.mjs) · [후속 계획](plan-86.md)

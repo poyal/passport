@@ -166,31 +166,69 @@ public:
     }
     // ITU-T T.81, table K.5. The long codes enumerate the remaining
     // run/size combinations in ascending order after the explicit prefix.
+private:
+    static constexpr int counts[]={0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125};
+    static constexpr auto symbols=[]{
+        constexpr byte prefix[]={
+            1,2,3,0,4,0x11,5,0x12,0x21,0x31,0x41,6,0x13,0x51,0x61,
+            7,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,8,0x23,0x42,0xb1,
+            0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82};
+        std::array<byte,162> values{};
+        bool used[256]{};
+        int at=0;
+        for(byte v:prefix){values[at++]=v;used[v]=true;}
+        for(int v=1;v<256;v++)if(!used[v]&&(v&15)>0&&(v&15)<=10)values[at++]=byte(v);
+        return values;
+    }();
+    struct ShortAC {byte width,zeros;std::int16_t value;};
+    static constexpr auto lookup=[]{
+        std::array<ShortAC,256> out{};
+        for(int p=0;p<256;p++){
+            int code=0,at=0;
+            for(int len=1;len<=8;len++){
+                code=2*code+((p>>(8-len))&1);
+                if(code<counts[len-1]){
+                    int s=symbols[at+code],bits=s&15;
+                    if(!s)out[p]={byte(len),0,0}; // end of block
+                    else if(bits&&len+bits<=8){
+                        int v=(p>>(8-len-bits))&((1<<bits)-1);
+                        if(v<(1<<(bits-1)))v-=(1<<bits)-1;
+                        out[p]={byte(len+bits),byte(s>>4),std::int16_t(v)};
+                    }
+                    break;
+                }
+                code-=counts[len-1];at+=counts[len-1];
+            }
+        }
+        return out;
+    }();
+public:
     int symbol(){
-        static constexpr auto table=[]{
-            constexpr byte prefix[]={
-                1,2,3,0,4,0x11,5,0x12,0x21,0x31,0x41,6,0x13,0x51,0x61,
-                7,0x22,0x71,0x14,0x32,0x81,0x91,0xa1,8,0x23,0x42,0xb1,
-                0xc1,0x15,0x52,0xd1,0xf0,0x24,0x33,0x62,0x72,0x82};
-            std::array<byte,162> values{};
-            bool used[256]{};
-            int at=0;
-            for(byte v:prefix){values[at++]=v;used[v]=true;}
-            for(int v=1;v<256;v++)if(!used[v]&&(v&15)>0&&(v&15)<=10)values[at++]=byte(v);
-            return values;
-        }();
-        constexpr int counts[]={0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125};
         int index=0,code=0;
         for(int size:counts){
             code=code*2+get();
-            if(code<size)return table[index+code];
+            if(code<size)return symbols[index+code];
             code-=size;index+=size;
         }
         throw std::runtime_error("invalid AC code");
     }
-    void chroma(std::int16_t* channel,int limit){
+    template<bool fast=false> void chroma(std::int16_t* channel,int limit){
         int pos=1;
         while(pos<=limit){
+            if constexpr(fast){
+                // Consume only a complete symbol plus its magnitude. A short
+                // tail or a longer code still starts at the same bit position.
+                const int p=peekByte();
+                if(p>=0&&lookup[p].width){
+                    const auto item=lookup[p];
+                    n-=item.width;
+                    if(!item.value)break;
+                    pos+=item.zeros;
+                    channel[std::min(pos,63)]=item.value;
+                    pos++;
+                    continue;
+                }
+            }
             const int s=symbol(),bits=s&15;
             if(!bits){
                 if(s==240){pos+=16;continue;}

@@ -75,9 +75,13 @@ int main(){
 #else
         require(!tracePaths,"path counting build required");
 #endif
+        const bool chroma=enabled("PASSPORT_LAB_CHROMA");
+        require(!chroma||(inspect&&!tracePaths&&!enabled("PASSPORT_LAB_PRIORITY")&&!enabled("PASSPORT_LAB_GROUP")&&
+            !enabled("PASSPORT_LAB_PACKED")&&!enabled("PASSPORT_LAB_SPARSE")),"single chroma comparison only");
         Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
                     lean&&enabled("PASSPORT_LAB_GROUP"),lean&&enabled("PASSPORT_LAB_PACKED"),
-                    lean&&enabled("PASSPORT_LAB_SPARSE"));
+                    lean&&enabled("PASSPORT_LAB_SPARSE"),chroma);
+        if(chroma)std::fprintf(stderr,"chroma 1\n");
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;

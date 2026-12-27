@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay)
 $ErrorActionPreference='Stop'
 if($TileTeam -and !$StreamOnly -and !$CheckOnly){throw 'Tile team requires the stream receiver or differential check'}
 if($FastLuma -and (!$StreamOnly -or !$TileTeam)){throw 'Use the isolated parallel stream build'}
@@ -23,6 +23,10 @@ try{
         if(!$StreamOnly -or !$TileTeam -or !$FastLuma){throw 'Sweep requires the fast stream team'}
         $targets=@('sweep')
     }
+    if($Replay){
+        if(!$StreamOnly -or !$TileTeam -or !$FastLuma -or $Sweep -or $ProfileStages -or $CheckOnly -or $TabOnly){throw 'Replay requires the fast stream team alone'}
+        $targets=@('replay-88-10')
+    }
     foreach($target in $targets){
         $file=if($target -eq 'worker'){'worker'}else{'check'}
         if($target -eq 'tab'){$file='../offline-68/tab'}
@@ -32,7 +36,7 @@ try{
         if($FastLuma){$arch+='/DMVS_FAST_LUMA'}
         if($PathCounts){
             if(!$StreamOnly -or !$FastLuma -or $Sweep){throw 'Use the isolated fast receiver for path counts'}
-            if($target -eq 'receiver'){$arch+='/DMVS_PATH_COUNTS'}
+            if($target -eq 'receiver' -or $Replay){$arch+='/DMVS_PATH_COUNTS'}
         }
         if($ProfileStages){
             if(!$Sweep){throw 'Stage sampling is a sweep-only option'}

@@ -62,7 +62,7 @@ class Decoder {
     bool failed=false;
     TileSink* team=nullptr;
     TileSink* active=nullptr;
-    const bool packed,sparse;
+    const bool packed,sparse,quickChroma;
     void enqueue(Rect t,const Tile& coefficients,bool repeat=false){
         active->push(kernel,coefficients,&fb[4*(t.y*width+t.x)],4*width,t.w,t.h,repeat);
     }
@@ -276,9 +276,11 @@ class Decoder {
             c[i]=std::int8_t(v);
         }
         c[128]=std::int8_t(step(bits,ref.cr));
-        bits.chroma(&c[128],crCount);
+        if(quickChroma)bits.chroma<true>(&c[128],crCount);
+        else bits.chroma(&c[128],crCount);
         c[64]=std::int8_t(step(bits,ref.cb));
-        bits.chroma(&c[64],cbCount);
+        if(quickChroma)bits.chroma<true>(&c[64],cbCount);
+        else bits.chroma(&c[64],cbCount);
 #ifdef MVS_TRIAL_PROFILE
         if(timed){cost.samples++;cost.bits+=Cost::elapsed(stamp);}
 #endif
@@ -334,8 +336,8 @@ class Decoder {
         return damage;
     }
 public:
-    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false):
-        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty){
+    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false):
+        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma){
         require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
         fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
         constexpr byte defaults[64]={

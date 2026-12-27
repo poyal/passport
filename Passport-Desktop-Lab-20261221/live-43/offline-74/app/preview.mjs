@@ -22,6 +22,8 @@ const priority=process.argv.includes('--priority');
 const shapes=process.argv.includes('--shapes'),group=process.argv.includes('--group');
 const packed=process.argv.includes('--packed'),sparse=process.argv.includes('--sparse');
 const paths=process.argv.includes('--paths');
+const chroma=process.argv.includes('--chroma');
+assert(!chroma||shapes&&!group&&!packed&&!sparse&&!paths&&!priority);
 assert(!paths||packed&&sparse);
 assert(!(packed||sparse)||shapes&&!group);
 assert(!shapes||credits&&lean&&!guard);
@@ -41,7 +43,8 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[]),
   ...(credits?['--credits']:[]),...(guard?['--guard']:[]),...(priority?['--priority']:[]),
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
-  ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[])]);
+  ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
+  ...(chroma?['--chroma']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -67,6 +70,7 @@ if(group)env.PASSPORT_LAB_GROUP='1';
 if(packed)env.PASSPORT_LAB_PACKED='1';
 if(sparse)env.PASSPORT_LAB_SPARSE='1';
 if(paths)env.PASSPORT_LAB_PATHS='1';
+if(chroma)env.PASSPORT_LAB_CHROMA='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -114,7 +118,7 @@ try{
   await expect.poll(async()=>{
     const s=await state();return s.alive+s.helpers;
   },{timeout:live?75000:10000}).toBe(0);
-  if(paths)console.log('discardedAtDeadline='+await app.evaluate(()=>globalThis.desktopLabTrace.discardedAtDeadline));
+  if(shapes)console.log('discardedAtDeadline='+await app.evaluate(()=>globalThis.desktopLabTrace.discardedAtDeadline));
   await expect(page.locator('[data-lab-count]')).toHaveText('원격 화면 0');
   const s=await state();
   assert.equal(s.started,1);assert.equal(s.ended,1);
@@ -180,6 +184,8 @@ try{
   if(trace){
     const watch=await app.evaluate(()=>globalThis.desktopLabTrace.watch);
     assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.tuned),tuned);
+    assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.chroma),chroma);
+    if(chroma)console.log('chroma=1');
     console.log('watch='+JSON.stringify(watch));
     if(!live)assert.equal(watch?.deltas,71);
     if(!live&&retry)assert.equal(watch.enables,2);
