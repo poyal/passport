@@ -1,6 +1,7 @@
 # Binary stdout only. A fixture never reaches the login routine.
 [CmdletBinding(DefaultParameterSetName='Fixture')]
 param(
+  [Parameter(Mandatory,ParameterSetName='Motion')][switch]$Motion,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
   [Parameter(ParameterSetName='Fixture')][ValidateRange(1,4096)][int]$Frames=2048,
   [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
@@ -18,6 +19,13 @@ if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe r
 [DisplayProbe]::MatchedPush=$true
 [DisplayProbe]::Rgb565=$true
 [DisplayProbe]::FastPixels=$true
+if($PSCmdlet.ParameterSetName -eq 'Motion'){
+    if(!$Motion -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){throw 'Isolated motion fixture required'}
+    $file=Get-Item -LiteralPath './motion-band.bin' -Force
+    if($file.LinkType -or $file.Length -gt 3145748){throw 'Bad motion fixture'}
+    [DisplayProbe]::TabMotion($file.FullName)
+    return
+}
 if($PSCmdlet.ParameterSetName -eq 'Fixture'){
     if(!$Fixture){throw 'Fixture required'}
     [DisplayProbe]::TabFixture($Frames)

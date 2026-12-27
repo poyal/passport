@@ -6,12 +6,13 @@ import {receive} from "./receive";
 type Session=ReturnType<typeof receive>;
 const workers=new Map<string,Session>();
 const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersStarted:0,
-  merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0};
+  merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0,deltas:0,plainBytes:0};
 Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 
 // The renderer can open only the endpoint selected at isolated app launch.
 // A real attempt is explicitly gated, single-use, read-only and time limited.
 function source(){
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-motion")return {apple:["-Motion"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fixture")return {apple:["-Fixture"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-short")return {apple:["-Fixture","-Frames","72"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-preview"){
@@ -75,7 +76,9 @@ export function attachDesktopLab(win:BrowserWindow){
         last=patch.sequence;
         audit.bytes+=patch.rgba.byteLength;
         audit.fullBytes+=size;
-        if(patch.rgba.length===size)audit.full++;
+        if(patch.kind===2)audit.deltas++;
+        audit.plainBytes+=patch.kind===2?size:patch.rgba.length;
+        if(patch.kind===2||patch.rgba.length===size)audit.full++;
         else if(patch.rgba.length)audit.sparse++;
         else audit.empty++;
         const posted=process.env.PASSPORT_LAB_TIMING==="1"?Date.now():0;

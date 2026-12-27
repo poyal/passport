@@ -1,6 +1,39 @@
-# 74~80차 · 병렬 수신과 Passport 실험용 탭
+# 74~83차 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 81~83차 · Windows 합성 5K 과부하와 무손실 전송
+
+[표시 지연 비교](bursts.html) · [수치](bursts-results.json) · [오프라인 집계 검사](verify-bursts.mjs)
+
+이 단계는 Mac에 연결하지 않습니다. Windows 임시 앱의 숨김 탭에서 RFB 합성 입력을 기존 C# 갱신 처리기에 직접 공급하고, 실제 앱 메인 프로세스와 C++ 수신기, 격리된 프리로드, 캔버스까지 통과시킵니다. Mac의 화면 캡처·인코딩과 실제 네트워크·인증·암호화 시간은 들어가지 않습니다. `late`에는 합성 입력의 예약 시각 이후 Windows의 스케줄링과 이전 갱신 처리 대기가 함께 들어갑니다.
+
+### 설계와 결과 해석
+
+- 5120×2880 원본에서 5120×2872 영역을 세 가지 혼합 MVS 영상으로 교대합니다. 나머지 8줄 안의 2×2 RGB565 표식은 실제 일련번호입니다. 화면 전체와 표식을 따로 덮어쓰지 않도록 영역을 분리했습니다. 표시 크기는 2560×1440입니다.
+- 속도별 48번의 큰 변화마다 작은 갱신을 4개씩 붙입니다. 10번째와 29번째에는 각각 38개를 붙입니다. 속도별로 총 308개 갱신을 해독합니다. 첫 기준 화면까지 포함하면 81차는 925개, 82~83차는 1,233개입니다. 50회/초는 과부하용이며 실제 Mac 송신 빈도를 나타내지 않습니다.
+- 큰 변화가 만들어진 뒤 다음 큰 변화가 덮기 전에 해당 묶음의 표식이 한 번이라도 캔버스에 나타나면 1회로 셉니다. 150ms 이내 표시는 **예정했던 48개 전체**를 분모로 둡니다. 지연 중앙값과 P95는 표시한 변화에 한합니다. 여러 갱신을 합친 횟수와 표시하지 못한 큰 변화 수는 서로 다릅니다. 매 속도 구간의 마지막 일련번호, 표시 크기, 모든 표시의 표식, 종료와 숨김 상태를 검사합니다.
+- `normal`은 기존 방식입니다. `ahead`는 큰 패치를 보낼 때 한 장을 미리 요청합니다. `compact`는 앱 내부의 완전한 화면끼리 16바이트 단위로 정확히 비교해 바뀐 묶음과 비트맵만 전송합니다. 일부 영역은 기존 방식으로 보내고 이전 전체 화면은 그대로 유지합니다. 크기 조건을 만족하지 않거나 바뀐 비중이 높은 경우 전체 전송으로 돌아갑니다. 프리로드는 탭별로 원본을 하나씩 관리하고 종료하면 해제합니다. `compact-ahead`는 두 옵션을 모두 사용합니다.
+- `-FastLuma`는 Windows AVX2 전용 빌드에서 색차가 일정한 블록의 RGB 변환을 묶어 처리하고 같은 계수를 반복 복사하는 비용을 줄입니다. MVS 참조 순서와 화면 크기는 유지합니다. 두 최적화 모두 실험용 선택 사항입니다. 추가 전체 화면 버퍼가 필요하므로 실기와 장시간 메모리 대조 전에 기본값으로 채택하지 않습니다.
+- `83-transfer`는 같은 수신기에서 내부 전송 방식만 비교하고 `83-fast`는 색상 계산 최적화 빌드의 옵션을 탐색합니다. `83-final`은 기존판 → 두 최적화 적용 → 두 최적화 적용 → 기존판 순서로 검사합니다. 모두 한 장 선처리를 끕니다. `bytes`는 실험 프로세스 간 화면 본문 바이트, `plain`은 같은 출력에서 압축 전 본문 바이트입니다. 인터넷 트래픽 감소량과는 다릅니다.
+- JSON의 각 `series`는 `metrics` 순서에 맞춘 48개 값의 배열입니다. 표시하지 않은 항목의 표시 지연은 null입니다. `report`의 세 값은 중앙값·P95·최댓값입니다. `elapsed`는 예정 시각부터 캔버스까지, `through`는 해당 큰 변화의 해독 완료까지, `after`는 그 뒤 출력 준비까지입니다. `head`는 직전 표시 이후 첫 갱신의 예정 시각부터, `tail`은 현재 출력에 속하는 마지막 갱신의 처리 시작부터 캔버스까지입니다. `span`은 첫 처리 시작과 마지막 처리 시작 사이, `work`는 그 사이에 합쳐진 모든 갱신의 해독 시간 합계입니다. 시계가 다른 프로세스 사이의 짧은 구간에 최대 12ms 역전이 관찰되어 원값을 보존했습니다. 구간별 중앙값을 합쳐 전체 지연으로 사용하지 않습니다.
+
+### 재현 순서
+
+1. 아래 74~78차의 앱 격리 절차를 사용합니다. Windows PowerShell 7.4 이상에서 기준판은 `./offline-64/build.ps1 -OutputDirectory $serial -StreamOnly -TileTeam`, 최적화판은 `./offline-64/build.ps1 -OutputDirectory $team -StreamOnly -TileTeam -FastLuma`로 만듭니다. 출력 폴더는 다른 빈 전용 폴더 두 곳입니다. 각 수신기를 해당 임시 앱의 `bin/receiver.exe`로 배치합니다.
+2. `live-43`에서 아래 명령으로 각 앱의 합성 입력을 만듭니다. `$copy`는 전용 앱 루트입니다. 생성기는 외부 디코더 없이 동작합니다. 새 프로필만 사용합니다.
+
+```powershell
+node ./offline-74/fixture.mjs synthetic 5120 --motion-band > "$copy/motion-band.bin"
+node ./offline-74/fixture.mjs synthetic 5120 --motion > "$copy/motion.bin"
+node ./offline-74/compact-test.mjs "$team/receiver.exe" "$copy/motion.bin" "$serial/receiver.exe"
+$env:PASSPORT_LAB_TEST_LUMA='1'
+try { & "$team/receiver.exe" } finally { $env:PASSPORT_LAB_TEST_LUMA=$null }
+```
+
+3. 임시 앱 루트에서 `node stream/bursts.mjs normal`, `node stream/bursts.mjs compact`를 해당 빌드별로 실행합니다. 출력한 임시 프로필 경로와 PID를 기록합니다. 현재 구동기는 82차 이후의 네 속도를 사용합니다. 81차 기록은 세 속도입니다. 83차 최종 대조는 같은 합성 입력으로 순서를 반대로 한 번 더 측정합니다. 시간 비교 중에는 다른 부하 시험을 동시에 실행하지 않습니다.
+4. 저장된 기록 검증은 `live-43`에서 `node --permission --allow-fs-read=. ./offline-74/verify-bursts.mjs`를 실행합니다. 모든 20회 측정에서 표시 횟수, 기한, 중앙값, P95와 구간 합계를 대조합니다. Windows 앱에서 관찰된 시각 역전 때문에 `toMain + toWorker` 및 `toApp + paint`를 묶어 판단합니다. 후속 실기 계측은 이 합계와 역전 여부를 `joined`에 남깁니다.
+5. 다음 실기에서 사용자와 시간을 맞추고 79~80차의 동일한 대상 검증 절차를 따릅니다. 기존 수신기의 `node stream/preview.mjs --live --show --measure --stages`와 최적화 수신기의 `node stream/preview.mjs --live --show --measure --stages --compact`를 비교합니다. 81~83차에서는 이 실기 옵션을 쓰지 않았습니다.
 
 ## 79~80차 · 실제 Mac 화면과 탭
 

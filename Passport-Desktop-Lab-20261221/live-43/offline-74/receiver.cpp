@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #endif
 #include "latest.hpp"
+#include "compact.hpp"
 #include <cstdio>
 #include <atomic>
 #include <cstdlib>
@@ -13,13 +14,13 @@
 using namespace latest;
 static_assert(std::endian::native==std::endian::little);
 static constexpr U32 magic=0x34375250;
-static bool traceEnabled(){
+static bool enabled(const char* name){
 #ifdef _MSC_VER
     char flag[2]{};
     std::size_t size=0;
-    return getenv_s(&size,flag,sizeof(flag),"PASSPORT_LAB_STAGES")==0&&size==2&&flag[0]=='1';
+    return getenv_s(&size,flag,sizeof(flag),name)==0&&size==2&&flag[0]=='1';
 #else
-    const char* opt=std::getenv("PASSPORT_LAB_STAGES");
+    const char* opt=std::getenv(name);
     return opt&&std::string_view(opt)=="1";
 #endif
 }
@@ -34,6 +35,22 @@ static void write(const void* src,std::size_t n){
     if(n)require(std::fwrite(src,1,n,stdout)==n,"output");
 }
 int main(){
+#if defined(MVS_FAST_LUMA) && defined(__AVX2__)
+    if(enabled("PASSPORT_LAB_TEST_LUMA")){
+        Pixels pixels;
+        byte y[64],expected[4];
+        for(int cb=0;cb<256;cb++)for(int cr=0;cr<256;cr++)for(int n=0;n<256;n+=64){
+            for(int k=0;k<64;k++)y[k]=byte(n+k);
+            Kernel::paintLuma(y,cb,cr,pixels);
+            for(int k=0;k<64;k++){
+                Kernel::rgb(expected,y[k],cb,cr);
+                if(std::memcmp(expected,pixels.data()+4*k,4))return 3;
+            }
+        }
+        std::puts("colors=16777216");
+        return 0;
+    }
+#endif
 #ifdef _WIN32
     _setmode(_fileno(stdin),_O_BINARY);
     _setmode(_fileno(stdout),_O_BINARY);
@@ -44,22 +61,26 @@ int main(){
         require(init[0]==magic&&init[1]&&init[1]<=5120&&init[2]&&init[2]<=2880&&init[3]<=1,"init");
         U32 w=init[1],h=init[2],half=init[3];
         Latest core(int(w),int(h),half!=0);
-        const bool timed=traceEnabled();
+        const bool timed=enabled("PASSPORT_LAB_STAGES"),compact=enabled("PASSPORT_LAB_COMPACT");
         U32 serial=0;
         std::atomic_bool failed=false;
         std::thread display([&]{
             try{
-                core.serve([&](const Output& out){
+                Compact encoder;
+                core.serve([&](Output& out){
+                    auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half)):0u;
+                    auto body=encoder.data(out,kind);
                     if(timed)std::fprintf(stderr,"packed %u %lld\n",out.serial,millis());
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
-                        U32(out.boxes.size()),U32(out.bytes.size()),out.gap};
+                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)};
                     write(header.data(),sizeof(header));
                     for(const auto& b:out.boxes){
                         std::array<U32,4> rect{U32(b.x),U32(b.y),U32(b.w),U32(b.h)};
                         write(rect.data(),sizeof(rect));
                     }
-                    write(out.bytes.data(),out.bytes.size());
+                    write(body.data(),body.size());
                     require(!std::fflush(stdout),"flush");
+                    encoder.commit(out,kind);
                 });
             }catch(...){failed=true;core.stop();}
         });

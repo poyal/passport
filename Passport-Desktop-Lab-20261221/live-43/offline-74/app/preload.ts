@@ -1,18 +1,20 @@
 import {contextBridge,ipcRenderer} from "electron";
+import {Baselines} from "./desktop-compact";
+const frames=new Baselines();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
 let port:MessagePort|undefined;
 let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
 const latest=new Map<string,number>();
 type Box={x:number,y:number,w:number,h:number};
-type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean};
+type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number};
 const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
 
 // Keep the pixel payload inside this isolated world. Only a small completion
 // notice crosses the context bridge. The page cannot obtain the IPC port.
 function draw(patch:Patch){
   const received=patch.posted?Date.now():0;
-  const {id,sequence,width,height,rgba,boxes}=patch;
+  const {id,sequence,width,height,rgba:payload,boxes,kind}=patch;
   if(!valid(id))return;
   if(!waiting.delete(id)&&!patch.extra)throw Error("Unrequested patch");
   const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
@@ -20,10 +22,11 @@ function draw(patch:Patch){
   if(!canvas||!Number.isSafeInteger(sequence)||sequence<=prev||
      !Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>5120||height>2880||
      (prev&&(canvas.width!==width||canvas.height!==height))||
-     !ArrayBuffer.isView(rgba)||!Array.isArray(boxes)||boxes.length>512||
-     (!prev&&(boxes.length!==1||rgba.byteLength!==width*height*4))||
+     !ArrayBuffer.isView(payload)||!Array.isArray(boxes)||boxes.length>512||
+     (!prev||kind)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
      boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
-     boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==rgba.byteLength)throw Error("Invalid patch");
+     boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==(kind?width*height*4:payload.byteLength))throw Error("Invalid patch");
+  const rgba=frames.expand(id,kind,payload,width*height*4);
   if(!prev){canvas.width=width;canvas.height=height;}
   const ctx=canvas.getContext("2d",{alpha:false})!;
   let off=rgba.byteOffset;
@@ -49,6 +52,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
       catch{
         if(!valid(data.id))return;
         latest.delete(data.id);
+        frames.forget(data.id);
         port?.postMessage("stop:"+data.id);
         receive?.({type:"failed",id:data.id});
       }
@@ -56,13 +60,14 @@ ipcRenderer.once("desktop-lab:port",event=>{
     }
     if(data.type==="closed"||data.type==="failed"){
       latest.delete(data.id);
+      frames.forget(data.id);
       waiting.delete(data.id);
     }
     receive?.(data);
   };
   port.onmessageerror=()=>{
     port?.close();port=undefined;
-    waiting.clear();latest.clear();
+    waiting.clear();latest.clear();frames.clear();
     receive?.({type:"disconnected"});
   };
   receive?.({type:"ready"});

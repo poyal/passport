@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>Passport Lab · 5K 연속 변화와 병합 지연</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#193535;font:16px/1.75 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1010px;margin:auto;padding:28px 4% 65px}nav{display:flex;gap:12px 22px;flex-wrap:wrap;font-size:14px}
+a,summary{color:#006a5e;text-underline-offset:4px}header,section{padding:clamp(18px,4vw,34px);background:white;border:1px solid #dce7e4;border-radius:18px;margin-top:18px}
+header{background:#103d3b;color:white}header small,header strong{color:#9df0d9}header p{color:#d5edeb}
+h1,h2,p{margin:.45em 0}h1,h2{line-height:1.35;letter-spacing:-.04em}h1{font-size:clamp(26px,4vw,40px)}h2{font-size:23px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:15px}td,th{padding:.65em;text-align:right;border-bottom:1px solid #dce7e5}th:first-child{text-align:left}tr strong{color:#087465}
+.small{color:#4c6764;font-size:14px}.note{background:#fff3dc;color:#694119;padding:14px 18px;border-radius:10px;margin-top:18px}
+input{position:absolute;opacity:0}label{display:inline-block;padding:6px 14px;margin:6px 3px 15px 0;background:#ecf3f0;border-radius:8px;font-weight:700;cursor:pointer}input:focus-visible+label{outline:3px solid #d97721}input:checked+label{background:#116d62;color:white}
+.panel{display:none}#s0:checked~.h0,#s1:checked~.h1,#s2:checked~.h2,#s3:checked~.h3{display:block}
+.bar{display:flex;border-radius:8px;overflow:hidden;height:19px;background:#dce5e5;margin:5px 0 20px}.bar div{background:#148879}.bar i{background:#e79d41}
+summary{font-weight:bold;cursor:pointer;margin-top:14px}
+@media print{nav{display:none}header,header p,header small,header strong{color:#103d3b;background:white}section{break-inside:avoid}}
+</style></head><body><main>
+<nav><a href="live.html">Mac 실기 결과</a><a href="README.md">재현 방법</a><a href="bursts-results.json">20회 측정 수치</a><a href="verify-bursts.mjs">검증 코드</a></nav>
+<header><small>PASSPORT LAB · 81~83차 · 2026.12.27</small>
+<h1>5K 화면을 초당 15회 바꿨을 때<br>96개 중 95개가 150ms 안에 표시됐습니다</h1>
+<p>Windows의 격리된 Passport 탭에 합성 화면을 전송했습니다. 무손실 차이 전송과 색상 계산 개선을 함께 적용했습니다. 초당 30회 이상에서는 중간 변화가 많이 생략돼 제품 편입은 보류합니다.</p>
+</header>
+<section><h2>최종 대조 결과</h2>
+<p>기존판 → 수정본 → 수정본 → 기존판 순서로 각각 같은 5K 입력을 2560×1440으로 표시했습니다. 한 장 선처리는 껐습니다. 속도별로 각 방식에 48개씩 두 번, 총 96개 변화를 보냈습니다.</p>
+<div class="scroll"><table><thead><tr><th>초당 변화</th><th>중앙값 (ms)</th><th>P95 (ms)</th><th>표시 수</th><th>150ms 이내</th></tr></thead>
+<tbody>
+<tr><th>10회</th><td>107 → <strong>79</strong></td><td>137 → <strong>102</strong></td><td>96 → <strong>96</strong></td><td>94 → <strong>96</strong></td></tr>
+<tr><th>15회</th><td>125 → <strong>83</strong></td><td>160 → <strong>114</strong></td><td>79 → <strong>95</strong></td><td>72 → <strong>95</strong></td></tr>
+<tr><th>30회</th><td>116.5 → <strong>91</strong></td><td>150 → <strong>108</strong></td><td>42 → <strong>51</strong></td><td>40 → <strong>51</strong></td></tr>
+<tr><th>50회</th><td>386.5 → <strong>224</strong></td><td>602 → <strong>410</strong></td><td>26 → <strong>37</strong></td><td>3 → <strong>10</strong></td></tr>
+</tbody></table></div>
+<p class="small">왼쪽은 기존판, 오른쪽은 수정본입니다. 지연은 표시한 변화만 집계했습니다. 표시 수와 150ms 이내 수는 전체 변화 96개를 기준으로 합니다.</p>
+</section>
+<section><h2>속도에 따른 표시 누락</h2>
+<p class="small">속도를 선택하면 기한 내 표시한 비율은 초록색, 늦게 표시한 비율은 주황색, 표시하지 못한 비율은 회색으로 나타납니다.</p>
+<input type="radio" name="speed" id="s0"><label for="s0">10회/초</label>
+<input type="radio" name="speed" id="s1"><label for="s1">15회/초</label>
+<input type="radio" name="speed" id="s2" checked><label for="s2">30회/초</label>
+<input type="radio" name="speed" id="s3"><label for="s3">50회/초</label>
+<div class="panel h0">
+<p><b>기존판</b> · 기한 내 94개 · 지연 2개 · 미표시 0개</p><div class="bar" aria-hidden="true"><div style="width:97.917%"></div><i style="width:2.083%"></i></div>
+<p><b>수정본</b> · 기한 내 96개 · 지연 0개 · 미표시 0개</p><div class="bar" aria-hidden="true"><div style="width:100.000%"></div><i style="width:0.000%"></i></div>
+<p class="small">해독 중앙값 28.5 → <strong>22</strong>ms · 표시 한 번에 합쳐진 중간 갱신 수 중앙값 0 → <strong>0</strong>개 · 마지막 갱신 지연 최댓값 138 → <strong>81</strong>ms</p>
+</div>
+<div class="panel h1">
+<p><b>기존판</b> · 기한 내 72개 · 지연 7개 · 미표시 17개</p><div class="bar" aria-hidden="true"><div style="width:75.000%"></div><i style="width:7.292%"></i></div>
+<p><b>수정본</b> · 기한 내 95개 · 지연 0개 · 미표시 1개</p><div class="bar" aria-hidden="true"><div style="width:98.958%"></div><i style="width:0.000%"></i></div>
+<p class="small">해독 중앙값 28.5 → <strong>23</strong>ms · 표시 한 번에 합쳐진 중간 갱신 수 중앙값 4 → <strong>4</strong>개 · 마지막 갱신 지연 최댓값 114 → <strong>91</strong>ms</p>
+</div>
+<div class="panel h2">
+<p><b>기존판</b> · 기한 내 40개 · 지연 2개 · 미표시 54개</p><div class="bar" aria-hidden="true"><div style="width:41.667%"></div><i style="width:2.083%"></i></div>
+<p><b>수정본</b> · 기한 내 51개 · 지연 0개 · 미표시 45개</p><div class="bar" aria-hidden="true"><div style="width:53.125%"></div><i style="width:0.000%"></i></div>
+<p class="small">해독 중앙값 30 → <strong>25</strong>ms · 표시 한 번에 합쳐진 중간 갱신 수 중앙값 14 → <strong>9</strong>개 · 마지막 갱신 지연 최댓값 91 → <strong>105</strong>ms</p>
+</div>
+<div class="panel h3">
+<p><b>기존판</b> · 기한 내 3개 · 지연 23개 · 미표시 70개</p><div class="bar" aria-hidden="true"><div style="width:3.125%"></div><i style="width:23.958%"></i></div>
+<p><b>수정본</b> · 기한 내 10개 · 지연 27개 · 미표시 59개</p><div class="bar" aria-hidden="true"><div style="width:10.417%"></div><i style="width:28.125%"></i></div>
+<p class="small">해독 중앙값 28.5 → <strong>23</strong>ms · 표시 한 번에 합쳐진 중간 갱신 수 중앙값 19 → <strong>14</strong>개 · 마지막 갱신 지연 최댓값 602 → <strong>438</strong>ms</p>
+</div>
+<p class="note">초당 30회에서 수정본이 표시한 51개는 모두 150ms 이내였지만, 나머지 45개는 화면에 나타나기 전에 다음 변화가 덮었습니다. 중간 상태가 생략돼도 해독은 순서대로 진행하며 모든 속도에서 마지막 번호를 확인했습니다.</p>
+</section>
+<section><h2>지연이 누적된 구간</h2>
+<p>초당 50회에서는 20ms마다 큰 변화가 들어옵니다. 기존판의 큰 화면 해독 중앙값은 28.5ms, 수정본은 23ms였습니다. 둘 다 입력 간격보다 깁니다. 합성 입력의 예정 시각부터 갱신 처리 시작까지 밀린 시간은 중앙값 208.5ms에서 105.5ms로 줄었습니다.</p>
+<p>81차에 한 장 선처리를 켰을 때 15회/초에서는 기한 내 표시가 69개에서 82개로 늘었고 30회/초에서는 36개에서 22개로 줄었습니다. 최종 대조에서는 양쪽 모두 선처리를 끄고 비교했습니다.</p>
+<p>차이 전송만 적용한 별도 비교에서는 50회/초의 P95가 671ms에서 964ms로 늘었습니다. 빠른 색상 계산도 적용한 최종 대조에서 이 값은 602ms에서 410ms로 줄었습니다. 과부하 해소는 추가 검증이 필요합니다.</p>
+<details><summary>전송량과 픽셀 정확도</summary>
+<p>수정본이 실제로 표시한 결과를 일반 전송하면 본문 3,907,697,664바이트가 필요합니다. 차이 전송은 2,007,431,952바이트로 48.6% 줄었습니다. Windows 내부 수신기에서 앱으로 보낸 본문 기준입니다. 인터넷 회선의 사용량은 측정하지 않았습니다.</p>
+<p>기존판과 수정본이 동일한 시점에 출력을 만들도록 하고 52개 출력의 766,771,200바이트를 전부 대조했습니다. 차이가 없었습니다. 색차가 일정한 블록의 RGB 변환은 Y·Cb·Cr 16,777,216개 조합을 대조했고 손상된 차이 입력과 잘못된 참조 6건을 거부했습니다.</p></details>
+</section>
+<section><h2>측정 한계와 다음 시험</h2>
+<p>이 시험은 Windows의 수신 처리기부터 캔버스까지 진행했습니다. 실제 Mac의 송신, 네트워크, 암호화, 원격 입력과 물리 모니터 표시 시간은 포함하지 않습니다. 일부 프로세스 경계의 시각이 최대 12ms 역전되어 해당 경계를 넘는 세부 시간은 합쳐서 해석했습니다. 150ms 주변의 개수는 측정 오차에 민감합니다.</p>
+<p>다음 실기에서는 같은 Mac mini와 Windows에서 같은 화면 번호 시험을 반복하고 지연과 누락, 차이 전송 적용률, 마지막 화면을 대조해야 합니다. 실기에서 두 개선의 효과와 추가 버퍼의 장시간 메모리 비용은 아직 확인되지 않았습니다.</p>
+</section></main></body></html>

@@ -107,6 +107,21 @@ static inline void rgb(byte *dst,int y,int cb,int cr) {
     dst[1]=clip(y+((32768-22554*cb-46802*cr)>>16));
     dst[2]=clip(y+((116130*cb+32768)>>16));dst[3]=255;
 }
+#if defined(MVS_FAST_LUMA) && defined(__AVX2__) && !defined(MVS_SCALAR)
+// For constant chroma the color offsets are invariant over all 64 samples.
+// rgb(0) and 255-rgb(255) yield the positive and negative parts exactly.
+static inline void paintLuma(const byte *y,int cb,int cr,Pixels &out){
+    byte low[4],high[4];rgb(low,0,cb,cr);rgb(high,255,cb,cr);
+    int a,b;std::memcpy(&a,low,4);std::memcpy(&b,high,4);
+    auto pos=_mm256_set1_epi32(a),neg=_mm256_set1_epi32(~b);
+    for(int i=0;i<64;i+=8){
+        auto gray=_mm256_cvtepu8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(y+i)));
+        auto triplet=_mm256_mullo_epi32(gray,_mm256_set1_epi32(0x010101));
+        auto rgba=_mm256_subs_epu8(_mm256_adds_epu8(triplet,pos),neg);
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(out.data()+i*4),rgba);
+    }
+}
+#endif
 void render(const Tile &tile,Pixels &out){
     byte y[64],cb[64],cr[64];
     int l=plane(tile.data(),luma,y);
@@ -115,7 +130,11 @@ void render(const Tile &tile,Pixels &out){
     if(b>=0&&r>=0&&l>=0){
         byte p[4];rgb(p,l,b,r);
         for(int i=0;i<64;i++)std::memcpy(out.data()+4*i,p,4);
-    }else for(int i=0;i<64;i++)rgb(out.data()+4*i,l<0?y[i]:l,b<0?cb[i]:b,r<0?cr[i]:r);
+    }
+#if defined(MVS_FAST_LUMA) && defined(__AVX2__) && !defined(MVS_SCALAR)
+    else if(b>=0&&r>=0)paintLuma(y,b,r,out);
+#endif
+    else for(int i=0;i<64;i++)rgb(out.data()+4*i,l<0?y[i]:l,b<0?cb[i]:b,r<0?cr[i]:r);
 }
 };
 } // namespace mvs

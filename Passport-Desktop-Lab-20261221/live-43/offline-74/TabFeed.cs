@@ -97,6 +97,69 @@
             }
         },true,Geometry);
     }
+    // A synthetic RFB source paced against fixed deadlines. No socket, login,
+    // desktop, input or capture. The 8-row band keeps Raw disjoint from MVS.
+    public static void TabMotion(string path){
+        Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565,"motion_mode");
+        const int w=5120,h=2880;
+        var frames=new byte[3][];
+        using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(path))){
+            Require(file.ReadInt32()==w&&file.ReadInt32()==h-8,"motion_geometry");
+            for(int i=0;i<frames.Length;i++){
+                int n=file.ReadInt32();
+                Require(n>0&&n<=1048576,"motion_size");
+                frames[i]=file.ReadBytes(n);
+                Require(frames[i].Length==n&&frames[i][0]==0,"motion_full");
+            }
+            Require(file.BaseStream.Position==file.BaseStream.Length,"motion_trailing");
+        }
+        using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
+            mvsArmed=true,pushing=true};
+        using var output=Console.OpenStandardOutput();
+        using var writer=new TabWriter(w,h,true,output);
+        test.tabFeed=writer;
+        using var z=new ZReader(test.Data);
+        var raw=new byte[w*h*4];
+        var scratch=new byte[262144];
+        var edge=Hex("13fe0b3e00020002000000000000000000000000");
+        var small=Hex("00000001");
+        var prefix=Hex("000000020000000014000b38000003f300000000");
+        int serial=0;
+        void Emit(int full,long due){
+            ++serial;
+            var data=full>=0?frames[full]:Array.Empty<byte>();
+            var head=full>=0?prefix:small;
+            if(full>=0)System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(16),data.Length);
+            for(int k=12;k<20;k+=2)
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(edge.AsSpan(k),(ushort)(0xf800|serial));
+            var packet=new byte[head.Length+data.Length+edge.Length];
+            head.CopyTo(packet,0);data.CopyTo(packet,head.Length);edge.CopyTo(packet,head.Length+data.Length);
+            test.pending=packet;test.at=0;
+            Console.Error.WriteLine($"due {serial} {due}");
+            test.Delta(raw,z,scratch);
+            Require(test.at==packet.Length&&test.sent==0,"motion_boundary");
+        }
+        try{
+            writer.Raw(0,0,w,h,raw);
+            Emit(-1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            System.Threading.Thread.Sleep(650);
+            foreach(int hz in new[]{10,15,30,50}){
+                var watch=Stopwatch.StartNew();
+                long origin=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                for(int j=0;j<48;j++){
+                    int offset=(j*1000+hz/2)/hz;
+                    long wait=offset-watch.ElapsedMilliseconds;
+                    if(wait>0)System.Threading.Thread.Sleep((int)wait);
+                    Emit(j%3,origin+offset);
+                    int extra=j==9||j==28?38:4;
+                    for(int k=0;k<extra;k++)Emit(-1,origin+offset);
+                }
+                System.Threading.Thread.Sleep(1600);
+            }
+            System.Threading.Thread.Sleep(1200);
+            writer.Complete();
+        }finally{Array.Clear(raw);Array.Clear(scratch);}
+    }
     public static void TabFixture(int frames){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=4096,"fixture_mode");
         const int w=321,h=181;

@@ -146,14 +146,24 @@ class Decoder {
                         }else{
                             const bool keep=bits.get()!=0;
                             ref.threshold=payload[bits.get()?2:1];
+#ifdef MVS_FAST_LUMA
+                            // Full DCT uses only the three prior DC values.
+                            // The team copies a job at enqueue. Reuse the
+                            // prediction storage without carrying luma AC.
+                            auto& c=prediction;
+                            std::fill_n(c.begin()+1,63,std::int16_t(0));
+#else
                             Tile c{};
+#endif
                             for(int k:{64,128})
                                 c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-bits.dc())*2);
                             c[0]=std::int16_t(prediction[0]-bits.dc());
                             bits.luma(c,ref.threshold);
                             for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
                             ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
+#ifndef MVS_FAST_LUMA
                             prediction=c;
+#endif
                             if(active){enqueue(t,c);write=false;}
                             else {kernel.render(c,pixels);previousDct=pixels;}
                         }

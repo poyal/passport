@@ -105,6 +105,13 @@ export function observe(){
   window.finishPassportChart=()=>{observer.disconnect();delete window.finishPassportChart;return marks;};
 }
 
+// The intermediate Electron clock can run behind the native clocks on
+// Windows. Prefer durations that cancel it. Keep the raw splits for audit.
+export function joinedTiming(t){
+  return {toDecoder:t.toMain+t.toWorker,toCanvas:round(t.toApp+t.paint),
+    splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
+}
+
 export async function measure(page,source,app,trace){
   const cmd='/usr/bin/python3 -IBu -c \'import sys; data=sys.stdin.buffer.read('+Buffer.byteLength(source)+'); exec(compile(data,"<passport-chart>","exec"))\'';
   // Wait for the chart and verify its PID is gone in the
@@ -175,6 +182,7 @@ export async function measure(page,source,app,trace){
           ready:stage.packed-stage.done,toApp:stage.output-stage.packed,paint:round(hit.when-stage.output),
           merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
         line.batch=batchWindow(timeline,hit.serial);
+        line.joined=joinedTiming(line.timing);
       }
       return line;
     });

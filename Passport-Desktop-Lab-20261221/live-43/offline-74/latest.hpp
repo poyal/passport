@@ -205,12 +205,13 @@ public:
                 cv.notify_all();
             }
             pack(out);
+            const auto outputSize=out.bytes.size();
             present(out);
             {
                 std::lock_guard lock(mu);
                 rendering=false;
-                if(out.bytes.empty())stats.unchanged++;else stats.draws++;
-                stats.bytes+=out.bytes.size();
+                if(!outputSize)stats.unchanged++;else stats.draws++;
+                stats.bytes+=outputSize;
             }
         }
     }

@@ -10,8 +10,10 @@ import {_electron as electron,expect} from '@playwright/test';
 const live=process.argv.includes('--live');
 const timing=live&&process.argv.includes('--measure');
 const trace=process.argv.includes('--stages');
+const compact=process.argv.includes('--compact');
 assert.equal(process.platform,'win32');
-assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),...(trace?['--stages']:[])]);
+assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?['--measure']:[])]:[]),
+  ...(trace?['--stages']:[]),...(compact?['--compact']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -19,6 +21,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
 if(trace)env.PASSPORT_LAB_STAGES='1';
+if(compact)env.PASSPORT_LAB_COMPACT='1';
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!pin||!/^[a-f\d]{64}$/i.test(pin)||!user||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(user))
@@ -70,6 +73,7 @@ try{
     }
   }
   if(!live)assert.equal(s.view.shown,0);
+  if(compact)console.log('localTransfer='+JSON.stringify({rawBytes:s.plainBytes,pipeBytes:s.bytes,deltas:s.deltas}));
   console.log('previewReport='+JSON.stringify({live,delivered:s.delivered,ended:s.ended,helpers:s.helpers,alive:s.alive}));
 }finally{
   await app.close();
