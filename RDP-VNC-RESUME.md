@@ -10,6 +10,10 @@
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
 
+## 다음 작업 · 86-1차
+
+[86~89차 실행 계획과 판정 기준](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)을 따릅니다. 먼저 장비 없이 탭의 앞선 작업에서 해독과 표시 대기를 구분하고, 4,096건을 넘는 기록의 정확도를 검증합니다. 다음 Mac 실기는 계측 검증 후 진행합니다.
+
 ## 85차 실기와 86차 예비 검사
 
 [결과](Passport-Desktop-Lab-20261221/live-43/offline-74/live-85.html) · [실기 데이터](Passport-Desktop-Lab-20261221/live-43/offline-74/live-85.json) · [합성 유지 시험](Passport-Desktop-Lab-20261221/live-43/offline-74/hold-86.json) · [재현 절차](Passport-Desktop-Lab-20261221/live-43/offline-74/README.md)
