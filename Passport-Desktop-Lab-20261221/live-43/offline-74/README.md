@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-9차 · 실제 해독 경로 사용량과 작업 대기
+
+[실기 보고서](live-88-9.md) · [실기 수치](live-88-9.json) · [중단 회차 표식](incomplete-88-9.json) · [검산](verify-live-88-9.mjs) · [후속 계획](plan-86.md)
+
 ## 88-8차 · 단일 영역 최적화 Mac mini 실기 대조
 
 [실기 보고서](live-88-8.md) · [측정값](live-88-8.json) · [검산](verify-live-88-8.mjs) · [후속 계측 검사](test-paths-88-8.mjs) · [후속 계획](plan-86.md)

@@ -1,6 +1,6 @@
 # Passport 호스트 원격 화면 실험 재개 안내
 
-2026-12-27 · 88-8차 실기 대조 완료 · 제품 편입 보류 · 로컬 연구용
+2026-12-27 · 88-9차 계측 완료 · 제품 편입 보류 · 로컬 연구용
 
 이 브랜치는 별도 실험실의 텍스트 파일을 당시 Passport 소스와 함께 보존합니다. 사용자 화면, 덤프, 비공개 자료, 이전 실험의 캡처가 들어 있는 종합 HTML, 설치 도구, 임시 빌드는 포함하지 않았습니다. 작업 공간의 원래 실험실은 그대로 두었습니다. 외부에 게시하지 마세요.
 
@@ -10,11 +10,15 @@
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
 
-## 다음 작업 · 88-9차 Mac mini 실제 해독 경로 확인
+## 다음 작업 · 88-10차 실제 입력 분포에 맞춘 합성 시험
+
+[88-9차 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/live-88-9.md) · [측정값](Passport-Desktop-Lab-20261221/live-43/offline-74/live-88-9.json) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-live-88-9.mjs) · [후속 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
+
+실기 표식은 두 번 모두 48개를 확인했습니다. 첫 연결은 종료 오류로 경로 통계에서 제외했습니다. 수정 후 정상 종료한 연결에서 연속 이동 중앙값은 354.3ms, 150ms 이내는 1/12개였습니다. 계측 전용 빌드입니다. DC 동시 처리 성공률은 시도 대비 0.301%였고 부분 보정 축소는 0회였습니다. 다음 작업은 추가 로그인 없이 입력 2,141개의 숫자만 이용해 합성 갱신의 크기와 계수 분포를 맞추고 일반 빌드에서 대조하는 것입니다.
 
 [88-8차 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/live-88-8.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-live-88-8.mjs) · [계측 검사](Passport-Desktop-Lab-20261221/live-43/offline-74/test-paths-88-8.mjs) · [다음 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 
-표식은 96개 모두 확인했습니다. 연속 이동 중앙값은 기존 218.0ms, 개선 244.6ms였고 150ms 이내는 각각 2/12개와 4/12개였습니다. 기본 적용을 보류합니다. 다음에는 `-PathCounts` 전용 빌드에서 `--credits --shapes --packed --sparse --paths`로 실제 단축 경로 사용량과 대기를 구분합니다. 한 번의 로컬 로그인과 약 1분간 보기 전용 시험이 필요합니다.
+표식은 96개 모두 확인했습니다. 연속 이동 중앙값은 기존 218.0ms, 개선 244.6ms였고 150ms 이내는 각각 2/12개와 4/12개였습니다. 기본 적용을 보류합니다. 88-9차에는 `-PathCounts` 전용 빌드에서 `--credits --shapes --packed --sparse --paths`로 실제 단축 경로 사용량과 대기를 구분했습니다.
 
 [88-7차 단일 영역 최적화](Passport-Desktop-Lab-20261221/live-43/offline-74/single-88-7.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-88-7.mjs) · [다음 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 

@@ -50,6 +50,7 @@
         }
         internal long MvsCount,MvsBody;
         long saved;
+        long committedCount,committedBody,committedSaved;
         internal int ReadLarge(int x,int y,int w,int h,int length,Func<int,byte[]> read){
             Begin(x,y,w,h,1011,length);
             int start=cursor;
@@ -126,15 +127,47 @@
             }
             output.Write(packet,0,cursor);
             output.Flush();
+            committedCount=MvsCount;committedBody=MvsBody;committedSaved=saved;
             Array.Clear(packet,0,cursor);
             cursor=8;count=0;
             return true;
+        }
+        // A deadline can interrupt ReadLarge after Begin but before Commit.
+        // Discard the WHOLE pending update. Never publish a partial rectangle.
+        internal void EndAtDeadline(){
+            if(count==0)return;
+            Array.Clear(packet,0,cursor);
+            cursor=8;count=0;
+            MvsCount=committedCount;MvsBody=committedBody;saved=committedSaved;
+            if(Timed)Console.Error.WriteLine("discardedAtDeadline 1");
         }
         internal void Complete(){
             Require(count==0,"partial_tab_message");
             output.Write(new byte[4]);output.Flush();
         }
         public void Dispose(){Array.Clear(packet);}
+    }
+    public static void CheckTabDeadline(){
+        using var output=new MemoryStream();
+        using var w=new TabWriter(16,16,false,output);
+        w.Mvs(0,0,8,8,new byte[]{0,1,2,3});
+        Require(w.Commit(),"deadline_initial");
+        long at=output.Length;
+        w.Mvs(0,0,8,8,new byte[]{1,2,3});
+        int parts=0;
+        try{
+            w.ReadLarge(0,8,8,8,262145,n=>{
+                if(++parts==2)throw new InvalidDataException("deadline");
+                return new byte[n];
+            });
+            throw new Exception("missing_deadline");
+        }catch(InvalidDataException e)when(e.Message=="deadline"){}
+        try{w.Complete();throw new Exception("accepted_partial");}
+        catch(InvalidDataException e)when(e.Message=="partial_tab_message"){}
+        w.EndAtDeadline();
+        w.Complete();
+        Require(output.Length==at+4&&BitConverter.ToInt32(output.GetBuffer(),(int)at)==0,"deadline_boundary");
+        Require(!w.Timed||w.MvsCount==1&&w.MvsBody==4,"deadline_totals");
     }
     void StreamToTab(){
         Require(WholeDisplay&&width==5120&&height==2880&&PushCompare&&MvsTrial&&MatchedPush&&Rgb565&&
@@ -160,7 +193,7 @@
                 pushing=true;
                 ActivateMvs();
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
-                catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){}
+                catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){channel.EndAtDeadline();}
                 channel.ReportWatch(pushEnables,pushTickles);
                 channel.ReportReader((ReadAhead)wire);
                 if(channel.Timed)Console.Error.WriteLine($"traffic {wireBytes} {time.ElapsedMilliseconds} {channel.MvsCount} {channel.MvsBody} {rawRects} {zlibRects}");

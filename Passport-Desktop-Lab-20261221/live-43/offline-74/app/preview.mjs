@@ -80,7 +80,7 @@ const dir=await mkdtemp(join(root,'run-'));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
   PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':retry?'apple-stall':'apple-short'});
 const app=await electron.launch({args:[root],env,timeout:25000});
-let measured;
+let measured,checkpoint;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
@@ -107,13 +107,14 @@ try{
   if(timing){
     await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('data-frame',/^[1-9]/,{timeout:5000});
     console.log('firstCanvas=1');
-    const result=await observer.measure(page,source,app,trace);
+    const result=await observer.measure(page,source,app,trace,paths?t=>{checkpoint=t}:undefined);
     measured=result;
     console.log('measured='+JSON.stringify(result));
   }
   await expect.poll(async()=>{
     const s=await state();return s.alive+s.helpers;
   },{timeout:live?75000:10000}).toBe(0);
+  if(paths)console.log('discardedAtDeadline='+await app.evaluate(()=>globalThis.desktopLabTrace.discardedAtDeadline));
   await expect(page.locator('[data-lab-count]')).toHaveText('원격 화면 0');
   const s=await state();
   assert.equal(s.started,1);assert.equal(s.ended,1);
@@ -140,7 +141,7 @@ try{
     assert(live?count>0:count===72);
     if(credits){
       if(shapes){
-        const {shapeSummary}=await import('./load-stats.mjs');
+        const {shapeSummary,pathSummary,shapeRows,pathRows}=await import('./load-stats.mjs');
         const summary=shapeSummary(timeline,group);
         const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
         assert.equal(status.evicted+status.late+status.invalid,0);
@@ -148,16 +149,14 @@ try{
         assert.equal(summary.mvsUs,status.all.mvsUs);
         console.log('shapeSummary='+JSON.stringify(summary));
         if(paths){
-          const {pathSummary}=await import('./load-stats.mjs');
           console.log('pathSummary='+JSON.stringify(pathSummary(timeline,measured?.rows)));
+          // Keep counters per input so the aggregates can be checked after teardown.
+          console.log('pathRows='+JSON.stringify(pathRows(timeline,summary.inputs)));
         }
         // After the session ends, retain only counts and decode duration.
         // Array index + 1 is the input sequence used in creditRows.
-        const rows=Array.from({length:summary.inputs},(_,i)=>{
-          const r=timeline[i+1];
-          return [r.fullRects,r.smallRects,r.partialRects,r.quantRects,r.rawRects,r.groupState,r.mvsUs];
-        });
-        console.log('shapeRows='+JSON.stringify(rows));
+        console.log('shapeRows='+JSON.stringify(shapeRows(timeline,summary.inputs)));
+        checkpoint=undefined;
       }
       const {grantDetails}=await import('./credit-stats.mjs');
       const rows=emitted.map(id=>grantDetails(timeline,id));
@@ -195,6 +194,15 @@ try{
     console.log('chartOutcome='+outcome);
     assert.equal(outcome,'complete','Incomplete live chart. Keep the failure counts and exclude from latency comparisons.');
   }
+}catch(error){
+  // This is a separate, incomplete sample. Never mask a failed close.
+  if(checkpoint&&measured){
+    try{
+      const {markerCheckpoint}=await import('./load-stats.mjs');
+      console.log('checkpoint='+JSON.stringify(markerCheckpoint(checkpoint,measured.rows)));
+    }catch{console.log('checkpointIncomplete=1')}
+  }
+  throw error;
 }finally{
   await app.close();
 }

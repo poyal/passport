@@ -38,6 +38,7 @@ export class TrialHistory {
   private late=0;
   private invalid=0;
   traffic:Row|null=null;
+  discardedAtDeadline=0;
   watch:Row|null=null;
   reader:Row|null=null;
   tuned=false;
@@ -104,6 +105,11 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
+    if(source==='helper'&&tag==='discardedAtDeadline'){
+      if(!this.discardedAtDeadline&&args.length===1&&args[0]==='1')this.discardedAtDeadline=1;
+      else this.invalid++;
+      return;
+    }
     const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit','shapes','paths'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}

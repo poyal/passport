@@ -51,6 +51,30 @@ export function pathSummary(t,markers=[]){
     large:totals(samples.filter(r=>r.fullRects===1&&!r.smallRects&&!r.partialRects)),
     partial:totals(samples.filter(r=>r.partialRects===1&&!r.fullRects))};
 }
+export function pathRows(t,n){
+  const fields=['fullTiles','parsed','dcReads','unitHits','acBlocks','partialTiles',
+    'skipped','refined','narrow','spaceUs','joinUs'];
+  return Array.from({length:n},(_,i)=>{
+    const r=t[i+1],bytes=r.mvsBytes-(i?t[i].mvsBytes:0);
+    assert(Number.isSafeInteger(bytes)&&bytes>=0);
+    return [...fields.map(k=>r[k]),bytes];
+  });
+}
+export function shapeRows(t,n){
+  return Array.from({length:n},(_,i)=>{
+    const r=t[i+1];
+    return [r.fullRects,r.smallRects,r.partialRects,r.quantRects,r.rawRects,r.groupState,r.mvsUs];
+  });
+}
+// A failed close may follow a complete marker series. Keep only the complete
+// prefix through the last marker. Do not pass this to the full-run validator.
+export function markerCheckpoint(timeline,markers){
+  const n=markers.at(-1)?.credit?.[0];
+  assert(Number.isSafeInteger(n)&&n>0&&n<=Object.keys(timeline).length);
+  const t=Object.fromEntries(Array.from({length:n},(_,i)=>[i+1,timeline[i+1]]));
+  return {shapeSummary:shapeSummary(t,false),pathSummary:pathSummary(t,markers),
+    shapeRows:shapeRows(t,n),pathRows:pathRows(t,n)};
+}
 export function plan(small){
   // Mixed 3456x2560 sweep, per-rectangle baseline estimate in microseconds.
   const cost=small?451:604,limit=small?64:20;

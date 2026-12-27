@@ -237,7 +237,7 @@ export function joinedTiming(t){
     splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
 }
 
-export async function measure(page,source,app,trace){
+export async function measure(page,source,app,trace,onTimeline){
   const cmd='/usr/bin/python3 -IBu -c \'import sys; data=sys.stdin.buffer.read('+Buffer.byteLength(source)+'); exec(compile(data,"<passport-chart>","exec"))\'';
   // Wait for the chart and verify its PID is gone in the
   // same remote shell. No remote path, background job or settings change.
@@ -334,6 +334,7 @@ export async function measure(page,source,app,trace){
       prior:result.filter(r=>r.priorSplit).length,
       delivery:result.filter(r=>r.delivery).length
     }:null;
+    onTimeline?.(timeline);
     return {clock,valid,rows:result,summary:report(result),quality,coverage};
   }finally{
     if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
