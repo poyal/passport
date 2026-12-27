@@ -215,18 +215,21 @@ function overlap(d){
     inChart:windows.filter(w=>w.id>=d.rows[0].credit[0]&&w.id<=d.rows.at(-1).credit[0]&&w.worker>=24000).length,
     afterFirstMax:Math.max(...deliveries(d).out.filter(x=>x.id>=d.rows[0].credit[0]).map(x=>x.count))};
 }
-const runs=JSON.parse(await readFile(new URL('live-88-4.json',import.meta.url),'utf8'));
-assert.equal(runs.length,2);
-for(const [i,d] of runs.entries()){
-  console.log('trial',i+1);
-  validate(d,true);
-  assert.equal(d.creditSummary.grants,0);
-  assert.equal(d.rows.filter(r=>r.credit).length,48);
-  showCredits(d);extra(d);
-  console.log('overlap='+JSON.stringify(overlap(d)));
-  console.log('summary='+JSON.stringify(digest([d])));
-  for(const bad of [q=>q.creditRows[0][9]++,q=>q.creditRows.pop(),q=>q.creditRows[1][1]=-1,
-    q=>q.creditRows[1][12]=5000,q=>q.creditRows[2][4]=-1,q=>q.rows[7].credit[3]++]){
-    const copy=structuredClone(d);bad(copy);assert.throws(()=>deliveries(copy));
+export {validate,deliveries,overlap,digest};
+if(import.meta.main){
+  const runs=JSON.parse(await readFile(new URL('live-88-4.json',import.meta.url),'utf8'));
+  assert.equal(runs.length,2);
+  for(const [i,d] of runs.entries()){
+    console.log('trial',i+1);
+    validate(d,true);
+    assert.equal(d.creditSummary.grants,0);
+    assert.equal(d.rows.filter(r=>r.credit).length,48);
+    showCredits(d);extra(d);
+    console.log('overlap='+JSON.stringify(overlap(d)));
+    console.log('summary='+JSON.stringify(digest([d])));
+    for(const bad of [q=>q.creditRows[0][9]++,q=>q.creditRows.pop(),q=>q.creditRows[1][1]=-1,
+      q=>q.creditRows[1][12]=5000,q=>q.creditRows[2][4]=-1,q=>q.rows[7].credit[3]++]){
+      const copy=structuredClone(d);bad(copy);assert.throws(()=>deliveries(copy));
+    }
   }
 }

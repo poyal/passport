@@ -133,7 +133,19 @@ try{
     if(credits){
       if(shapes){
         const {shapeSummary}=await import('./load-stats.mjs');
-        console.log('shapeSummary='+JSON.stringify(shapeSummary(timeline,group)));
+        const summary=shapeSummary(timeline,group);
+        const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
+        assert.equal(status.evicted+status.late+status.invalid,0);
+        assert.equal(summary.inputs,status.last);
+        assert.equal(summary.mvsUs,status.all.mvsUs);
+        console.log('shapeSummary='+JSON.stringify(summary));
+        // After the session ends, retain only counts and decode duration.
+        // Array index + 1 is the input sequence used in creditRows.
+        const rows=Array.from({length:summary.inputs},(_,i)=>{
+          const r=timeline[i+1];
+          return [r.fullRects,r.smallRects,r.partialRects,r.quantRects,r.rawRects,r.groupState,r.mvsUs];
+        });
+        console.log('shapeRows='+JSON.stringify(rows));
       }
       const {grantDetails}=await import('./credit-stats.mjs');
       const rows=emitted.map(id=>grantDetails(timeline,id));
