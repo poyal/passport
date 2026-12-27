@@ -10,6 +10,7 @@
         internal readonly bool Timed=Environment.GetEnvironmentVariable("PASSPORT_LAB_STAGES")=="1";
         long firstMs,queueAge;
         int serial;
+        internal long MvsCount,MvsBody;
         internal void BeginUpdate(bool pendingData,ReadAhead reader){
             if(!Timed)return;
             firstMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -36,6 +37,7 @@
             cursor+=24;count++;
         }
         internal void Mvs(int x,int y,int w,int h,byte[] bytes){
+            if(Timed){MvsCount++;MvsBody+=bytes.Length;}
             Begin(x,y,w,h,1011,bytes.Length);
             Buffer.BlockCopy(bytes,0,packet,cursor,bytes.Length);
             cursor+=bytes.Length;
@@ -82,6 +84,7 @@
                 tabFeed.Raw(0,0,w,h,raw);
                 tabFeed.Commit();
                 time.Restart();
+                wireBytes=0;
                 liveActive=true;
                 AttachReader();
                 Send(request565);
@@ -89,6 +92,7 @@
                 ActivateMvs();
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
                 catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){}
+                if(channel.Timed)Console.Error.WriteLine($"traffic {wireBytes} {time.ElapsedMilliseconds} {channel.MvsCount} {channel.MvsBody} {rawRects} {zlibRects}");
                 tabFeed.Complete();
             }finally{
                 closing=true;tabFeed=null;

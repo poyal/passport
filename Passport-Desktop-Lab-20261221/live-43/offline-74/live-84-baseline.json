@@ -1,0 +1,151 @@
+{
+  "variant": "baseline",
+  "clock": {
+    "startRtt": 0.7,
+    "endRtt": 0.7,
+    "skew": -1.3
+  },
+  "valid": true,
+  "rows": [
+    {"id":1,"source":true,"ms":142.3,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":94.5,"assembly":0,"toMain":1,"toWorker":1,"decode":0,"ready":41,"toApp":0,"paint":4.8,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":1,"decodeWork":0},"joined":{"toDecoder":2,"toCanvas":4.8,"splitReversed":false}},
+    {"id":2,"source":true,"ms":106,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":85.8,"assembly":0,"toMain":2,"toWorker":0,"decode":0,"ready":8,"toApp":1,"paint":9.2,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":1,"decodeWork":0},"joined":{"toDecoder":2,"toCanvas":10.2,"splitReversed":false}},
+    {"id":3,"source":true,"ms":97.6,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":92.6,"assembly":0,"toMain":0,"toWorker":0,"decode":1,"ready":0,"toApp":0,"paint":4,"merged":0,"queueLowerMs":1},"batch":{"count":1,"beginSpan":0,"decodeSpan":1,"decodeWork":1},"joined":{"toDecoder":0,"toCanvas":4,"splitReversed":false}},
+    {"id":4,"source":true,"ms":110.8,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":102,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":4.8,"merged":1,"queueLowerMs":14},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.8,"splitReversed":false}},
+    {"id":5,"source":true,"ms":61.9,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":48.9,"assembly":0,"toMain":0,"toWorker":6,"decode":0,"ready":1,"toApp":2,"paint":4,"merged":3,"queueLowerMs":2},"batch":{"count":4,"beginSpan":0,"decodeSpan":5,"decodeWork":5},"joined":{"toDecoder":6,"toCanvas":6,"splitReversed":false}},
+    {"id":6,"source":true,"ms":89.2,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":83.4,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":4,"toApp":0,"paint":0.8,"merged":1,"queueLowerMs":4},"batch":{"count":2,"beginSpan":0,"decodeSpan":1,"decodeWork":1},"joined":{"toDecoder":1,"toCanvas":0.8,"splitReversed":false}},
+    {"id":7,"source":true,"ms":101.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":95.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":1,"toApp":0,"paint":4.7,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.7,"splitReversed":false}},
+    {"id":8,"source":true,"ms":120.3,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":111.6,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":3.7,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":3.7,"splitReversed":false}},
+    {"id":9,"source":true,"ms":147.8,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":72.9,"assembly":1,"toMain":0,"toWorker":0,"decode":52,"ready":4,"toApp":6,"paint":11.9,"merged":0,"queueLowerMs":12},"batch":{"count":1,"beginSpan":0,"decodeSpan":52,"decodeWork":52},"joined":{"toDecoder":0,"toCanvas":17.9,"splitReversed":false}},
+    {"id":10,"source":true,"ms":521.3,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":398.7,"assembly":2,"toMain":31,"toWorker":35,"decode":33,"ready":5,"toApp":4,"paint":12.6,"merged":1,"queueLowerMs":37},"batch":{"count":2,"beginSpan":37,"decodeSpan":68,"decodeWork":68},"joined":{"toDecoder":66,"toCanvas":16.6,"splitReversed":false}},
+    {"id":11,"source":true,"ms":566.5,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":461.8,"assembly":0,"toMain":41,"toWorker":7,"decode":30,"ready":4,"toApp":10,"paint":12.7,"merged":17,"queueLowerMs":23},"batch":{"count":18,"beginSpan":77,"decodeSpan":102,"decodeWork":100},"joined":{"toDecoder":48,"toCanvas":22.7,"splitReversed":false}},
+    {"id":12,"source":true,"ms":410.7,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":327.8,"assembly":1,"toMain":18,"toWorker":8,"decode":31,"ready":6,"toApp":6,"paint":12.9,"merged":11,"queueLowerMs":0},"batch":{"count":12,"beginSpan":73,"decodeSpan":95,"decodeWork":95},"joined":{"toDecoder":26,"toCanvas":18.9,"splitReversed":false}},
+    {"id":17,"source":true,"ms":488.8,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":421.7,"assembly":0,"toMain":39,"toWorker":10,"decode":0,"ready":15,"toApp":1,"paint":2.1,"merged":9,"queueLowerMs":52},"batch":{"count":10,"beginSpan":0,"decodeSpan":4,"decodeWork":4},"joined":{"toDecoder":49,"toCanvas":3.1,"splitReversed":false}},
+    {"id":18,"source":true,"ms":111,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":106.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":1,"toApp":0,"paint":3.6,"merged":0,"queueLowerMs":25},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":3.6,"splitReversed":false}},
+    {"id":19,"source":true,"ms":90.9,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":86.6,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":4.3,"merged":0,"queueLowerMs":15},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.3,"splitReversed":false}},
+    {"id":20,"source":true,"ms":90.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":86.2,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.9,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":3.9,"splitReversed":false}},
+    {"id":21,"source":true,"ms":101.4,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":96.7,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":3.7,"merged":0,"queueLowerMs":12},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":1,"toCanvas":3.7,"splitReversed":false}},
+    {"id":22,"source":true,"ms":106.3,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":66.5,"assembly":0,"toMain":1,"toWorker":27,"decode":0,"ready":2,"toApp":0,"paint":9.8,"merged":3,"queueLowerMs":13},"batch":{"count":4,"beginSpan":1,"decodeSpan":28,"decodeWork":27},"joined":{"toDecoder":28,"toCanvas":9.8,"splitReversed":false}},
+    {"id":23,"source":true,"ms":102.7,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":93.8,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":4.9,"merged":1,"queueLowerMs":14},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.9,"splitReversed":false}},
+    {"id":24,"source":true,"ms":84.8,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":79.3,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":0.5,"merged":1,"queueLowerMs":6},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":0.5,"splitReversed":false}},
+    {"id":25,"source":true,"ms":95.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":44,"assembly":1,"toMain":0,"toWorker":0,"decode":30,"ready":4,"toApp":4,"paint":12.1,"merged":0,"queueLowerMs":5},"batch":{"count":1,"beginSpan":0,"decodeSpan":30,"decodeWork":30},"joined":{"toDecoder":0,"toCanvas":16.1,"splitReversed":false}},
+    {"id":26,"source":true,"ms":456,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":339.2,"assembly":1,"toMain":28,"toWorker":35,"decode":33,"ready":4,"toApp":5,"paint":10.8,"merged":1,"queueLowerMs":32},"batch":{"count":2,"beginSpan":34,"decodeSpan":68,"decodeWork":68},"joined":{"toDecoder":63,"toCanvas":15.8,"splitReversed":false}},
+    {"id":27,"source":true,"ms":508.2,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":444.5,"assembly":0,"toMain":6,"toWorker":34,"decode":5,"ready":4,"toApp":4,"paint":10.7,"merged":11,"queueLowerMs":0},"batch":{"count":12,"beginSpan":62,"decodeSpan":56,"decodeWork":56},"joined":{"toDecoder":40,"toCanvas":14.7,"splitReversed":false}},
+    {"id":28,"source":true,"ms":530.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":450.3,"assembly":0,"toMain":12,"toWorker":41,"decode":7,"ready":4,"toApp":5,"paint":10.8,"merged":2,"queueLowerMs":0},"batch":{"count":3,"beginSpan":22,"decodeSpan":48,"decodeWork":48},"joined":{"toDecoder":53,"toCanvas":15.8,"splitReversed":false}},
+    {"id":33,"source":true,"ms":489.2,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":430.7,"assembly":0,"toMain":27,"toWorker":10,"decode":0,"ready":2,"toApp":2,"paint":17.5,"merged":10,"queueLowerMs":12},"batch":{"count":11,"beginSpan":13,"decodeSpan":20,"decodeWork":20},"joined":{"toDecoder":37,"toCanvas":19.5,"splitReversed":false}},
+    {"id":34,"source":true,"ms":102.5,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":93.6,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":4,"toApp":0,"paint":3.9,"merged":1,"queueLowerMs":14},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":1,"toCanvas":3.9,"splitReversed":false}},
+    {"id":35,"source":true,"ms":103.9,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":100,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":3.9,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":3.9,"splitReversed":false}},
+    {"id":36,"source":true,"ms":87.7,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":83.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":4.3,"merged":0,"queueLowerMs":4},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.3,"splitReversed":false}},
+    {"id":37,"source":true,"ms":80.6,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":74.9,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":5,"toApp":0,"paint":0.7,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":0.7,"splitReversed":false}},
+    {"id":38,"source":true,"ms":88.5,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":72.4,"assembly":0,"toMain":0,"toWorker":10,"decode":0,"ready":1,"toApp":0,"paint":5.1,"merged":4,"queueLowerMs":13},"batch":{"count":5,"beginSpan":0,"decodeSpan":10,"decodeWork":10},"joined":{"toDecoder":10,"toCanvas":5.1,"splitReversed":false}},
+    {"id":39,"source":true,"ms":105.5,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":99.4,"assembly":0,"toMain":1,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":1.1,"merged":1,"queueLowerMs":14},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":1,"toCanvas":1.1,"splitReversed":false}},
+    {"id":40,"source":true,"ms":96,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":87.5,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":4.5,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.5,"splitReversed":false}},
+    {"id":41,"source":true,"ms":99.2,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":49,"assembly":1,"toMain":0,"toWorker":0,"decode":30,"ready":4,"toApp":5,"paint":10.2,"merged":0,"queueLowerMs":9},"batch":{"count":1,"beginSpan":0,"decodeSpan":30,"decodeWork":30},"joined":{"toDecoder":0,"toCanvas":15.2,"splitReversed":false}},
+    {"id":42,"source":true,"ms":229.8,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":108.5,"assembly":1,"toMain":31,"toWorker":35,"decode":33,"ready":4,"toApp":5,"paint":12.3,"merged":1,"queueLowerMs":14},"batch":{"count":2,"beginSpan":64,"decodeSpan":68,"decodeWork":68},"joined":{"toDecoder":66,"toCanvas":17.3,"splitReversed":false}},
+    {"id":43,"source":true,"ms":495.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":402.7,"assembly":1,"toMain":12,"toWorker":32,"decode":28,"ready":4,"toApp":4,"paint":11.4,"merged":1,"queueLowerMs":20},"batch":{"count":2,"beginSpan":21,"decodeSpan":60,"decodeWork":60},"joined":{"toDecoder":44,"toCanvas":15.4,"splitReversed":false}},
+    {"id":44,"source":true,"ms":503.9,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":425.8,"assembly":0,"toMain":15,"toWorker":36,"decode":6,"ready":4,"toApp":5,"paint":12.1,"merged":4,"queueLowerMs":15},"batch":{"count":5,"beginSpan":30,"decodeSpan":52,"decodeWork":52},"joined":{"toDecoder":51,"toCanvas":17.1,"splitReversed":false}},
+    {"id":49,"source":true,"ms":485.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":430.3,"assembly":0,"toMain":20,"toWorker":15,"decode":0,"ready":12,"toApp":1,"paint":6.8,"merged":9,"queueLowerMs":38},"batch":{"count":10,"beginSpan":0,"decodeSpan":8,"decodeWork":8},"joined":{"toDecoder":35,"toCanvas":7.8,"splitReversed":false}},
+    {"id":50,"source":true,"ms":105,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":98.7,"assembly":0,"toMain":1,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":1.3,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":1,"toCanvas":1.3,"splitReversed":false}},
+    {"id":51,"source":true,"ms":86.9,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":82.8,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":4.1,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.1,"splitReversed":false}},
+    {"id":52,"source":true,"ms":84,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":79.9,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":0,"toApp":0,"paint":4.1,"merged":0,"queueLowerMs":15},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":4.1,"splitReversed":false}},
+    {"id":53,"source":true,"ms":83.6,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":78.4,"assembly":0,"toMain":0,"toWorker":0,"decode":0,"ready":4,"toApp":0,"paint":1.2,"merged":0,"queueLowerMs":14},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":0,"toCanvas":1.2,"splitReversed":false}},
+    {"id":54,"source":true,"ms":57.3,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":51.9,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":0,"toApp":0,"paint":4.4,"merged":0,"queueLowerMs":8},"batch":{"count":1,"beginSpan":0,"decodeSpan":0,"decodeWork":0},"joined":{"toDecoder":1,"toCanvas":4.4,"splitReversed":false}},
+    {"id":55,"source":true,"ms":82.2,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":47.3,"assembly":0,"toMain":1,"toWorker":22,"decode":0,"ready":3,"toApp":0,"paint":8.9,"merged":6,"queueLowerMs":1},"batch":{"count":7,"beginSpan":0,"decodeSpan":16,"decodeWork":16},"joined":{"toDecoder":23,"toCanvas":8.9,"splitReversed":false}},
+    {"id":56,"source":true,"ms":102.6,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":93.1,"assembly":0,"toMain":0,"toWorker":1,"decode":0,"ready":4,"toApp":0,"paint":4.5,"merged":1,"queueLowerMs":15},"batch":{"count":2,"beginSpan":0,"decodeSpan":1,"decodeWork":1},"joined":{"toDecoder":1,"toCanvas":4.5,"splitReversed":false}},
+    {"id":57,"source":true,"ms":99.6,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":39.5,"assembly":1,"toMain":0,"toWorker":0,"decode":33,"ready":4,"toApp":10,"paint":12.1,"merged":0,"queueLowerMs":2},"batch":{"count":1,"beginSpan":0,"decodeSpan":33,"decodeWork":33},"joined":{"toDecoder":0,"toCanvas":22.1,"splitReversed":false}},
+    {"id":58,"source":true,"ms":258.1,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":169.7,"assembly":0,"toMain":6,"toWorker":42,"decode":7,"ready":10,"toApp":8,"paint":15.4,"merged":2,"queueLowerMs":0},"batch":{"count":3,"beginSpan":64,"decodeSpan":49,"decodeWork":49},"joined":{"toDecoder":48,"toCanvas":23.4,"splitReversed":false}},
+    {"id":59,"source":true,"ms":578.7,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":499.2,"assembly":0,"toMain":15,"toWorker":37,"decode":7,"ready":4,"toApp":4,"paint":12.5,"merged":5,"queueLowerMs":0},"batch":{"count":6,"beginSpan":30,"decodeSpan":60,"decodeWork":60},"joined":{"toDecoder":52,"toCanvas":16.5,"splitReversed":false}},
+    {"id":60,"source":true,"ms":550.5,"glyph":{"diff":0,"inkLost":0,"error":4512},"timing":{"toHeader":464.8,"assembly":0,"toMain":16,"toWorker":41,"decode":2,"ready":10,"toApp":6,"paint":10.7,"merged":7,"queueLowerMs":5},"batch":{"count":8,"beginSpan":22,"decodeSpan":47,"decodeWork":47},"joined":{"toDecoder":57,"toCanvas":16.7,"splitReversed":false}}
+  ],
+  "summary": {
+    "all": {
+      "total": 48,
+      "confirmed": 48,
+      "shown": 48,
+      "timely": 48,
+      "p50": 104.5,
+      "p95": 550.5,
+      "max": 578.7
+    },
+    "start": {
+      "total": 1,
+      "confirmed": 1,
+      "shown": 1,
+      "timely": 1,
+      "p50": 142.3,
+      "p95": 142.3,
+      "max": 142.3
+    },
+    "still": {
+      "total": 28,
+      "confirmed": 28,
+      "shown": 28,
+      "timely": 28,
+      "p50": 96.8,
+      "p95": 111,
+      "max": 120.3
+    },
+    "onset": {
+      "total": 4,
+      "confirmed": 4,
+      "shown": 4,
+      "timely": 4,
+      "p50": 99.4,
+      "p95": 147.8,
+      "max": 147.8
+    },
+    "sustained": {
+      "total": 12,
+      "confirmed": 12,
+      "shown": 12,
+      "timely": 12,
+      "p50": 506.1,
+      "p95": 578.7,
+      "max": 578.7
+    },
+    "transition": {
+      "total": 3,
+      "confirmed": 3,
+      "shown": 3,
+      "timely": 3,
+      "p50": 488.8,
+      "p95": 489.2,
+      "max": 489.2
+    }
+  },
+  "quality": {
+    "checks": 358,
+    "unreadable": 39,
+    "backwards": 0,
+    "repeats": 272,
+    "finalId": 60,
+    "finalGlyph": {
+      "diff": 0,
+      "inkLost": 0,
+      "error": 4512
+    }
+  },
+  "traffic": {
+    "wire": 110953962,
+    "ms": 60009,
+    "mvs": 2322,
+    "body": 110749827,
+    "raw": 0,
+    "zlib": 0
+  },
+  "transfer": {
+    "rawBytes": 860049408,
+    "pipeBytes": 860049408,
+    "deltas": 0,
+    "full": 2,
+    "sparse": 385,
+    "empty": 61
+  },
+  "timedFrames": 448,
+  "preview": {
+    "live": true,
+    "delivered": 448,
+    "ended": 1,
+    "helpers": 0,
+    "alive": 0
+  }
+}

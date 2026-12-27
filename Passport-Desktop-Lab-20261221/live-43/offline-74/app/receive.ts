@@ -19,6 +19,11 @@ function meter(pipe:Readable){
   if(!trace){pipe.resume();return;}
   const lines=createInterface({input:pipe});
   lines.on("line",line=>{
+    if(/^traffic(?: [0-9]{1,14}){6}$/.test(line)){
+      const [wire,ms,mvs,body,raw,zlib]=line.split(" ").slice(1).map(Number);
+      Object.assign(globalThis,{desktopLabTraffic:{wire,ms,mvs,body,raw,zlib}});
+      return;
+    }
     if(!/^(?:receive [0-9]+ [0-9]+ [0-9]+ -?[0-9]+|decode [0-9]+ [0-9]+ [0-9]+|packed [0-9]+ [0-9]+|due [0-9]+ [0-9]+)$/.test(line))return;
     const [kind,...data]=line.split(" ");
     const [id,a,b,c]=data.map(Number);

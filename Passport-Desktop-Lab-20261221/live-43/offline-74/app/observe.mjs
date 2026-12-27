@@ -1,4 +1,4 @@
-// One 48-event chart. Only synthetic IDs, offsets and timing data leave the
+// One 48-event chart. Only synthetic IDs, quality counts and timing data leave the
 // display. The renderer never returns pixels and the source uses no disk files.
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -72,15 +72,35 @@ export async function chartSource(){
 }
 
 // Executed inside a freshly created, isolated Passport test page only.
-// Do not sample on idle, before the chart is ready, or outside the marker.
-export function observe(){
+// Sample only the synthetic marker and aligned text strip while the chart runs.
+export function observe(mask){
   const canvas=document.querySelector('canvas[data-lab-canvas]');
   if(!canvas||canvas.width!==2560||canvas.height!==1440)throw Error('unexpected canvas geometry');
   const ctx=canvas.getContext('2d');
   const marks=[];
-  let last=0;
+  const expected=atob(mask);
+  if(expected.length!==7680)throw Error('wrong test pattern');
+  // Compare only the generated text chart after recognizing its marker.
+  // Discard pixels in this isolated renderer and export numeric counts only.
+  function glyph(){
+    const p=ctx.getImageData(768,768,320,24).data;
+    try{
+      const luma=i=>(p[i*4]+2*p[i*4+1]+p[i*4+2])>>2;
+      if(luma(963)<180||luma(6403)>75||luma(6716)<180||luma(1276)>75)return null;
+      let diff=0,inkLost=0,error=0;
+      for(let y=0;y<24;y++)for(let x=8;x<312;x++){
+        const i=320*y+x,v=luma(i),ref=expected.charCodeAt(i);
+        error+=Math.abs(v-ref);
+        if((v>=128)!==(ref>=128)){diff++;if(ref)inkLost++;}
+      }
+      return {diff,inkLost,error};
+    }finally{p.fill(0);}
+  }
+  let last=0,checks=0,unreadable=0,backwards=0,repeats=0,current=0;
   const observer=new MutationObserver(()=>{
     const when=performance.timeOrigin+performance.now();
+    current=0;
+    if(last){checks++;unreadable++;}
     const pixels=ctx.getImageData(768,715,1024,11).data;
     let code=0;
     for(let j=0;j<32;j++){
@@ -97,12 +117,19 @@ export function observe(){
     pixels.fill(0);
     const id=code>>>16&255;
     if(code>>>24!==165||(code&255)!==90||(code>>>8&255)!==255-id||
-      id===0||id>60||id%16<1||id%16>12||id<=last)return;
+      id===0||id>60||id%16<1||id%16>12)return;
+    current=id;
+    if(last)unreadable--;
+    if(id===last){repeats++;return;}
+    if(id<last){backwards++;return;}
     last=id;
-    marks.push({id,when,serial:Number(canvas.dataset.frame)});
+    marks.push({id,when,serial:Number(canvas.dataset.frame),glyph:glyph()});
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
-  window.finishPassportChart=()=>{observer.disconnect();delete window.finishPassportChart;return marks;};
+  window.finishPassportChart=()=>{
+    observer.disconnect();delete window.finishPassportChart;
+    return {marks,quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
+  };
 }
 
 // The intermediate Electron clock can run behind the native clocks on
@@ -150,7 +177,7 @@ export async function measure(page,source,app,trace){
     console.log(shell+' '+child);
     const [ready,pid]=await read(10000);
     assert(ready==='ready'&&child==='chart='+pid);
-    await page.evaluate(observe);attached=true;
+    await page.evaluate(observe,process.env.PASSPORT_LAB_MASK);attached=true;
     const first=await sync();
     const rows=[];
     p.stdin.write('start\n');
@@ -164,7 +191,7 @@ export async function measure(page,source,app,trace){
     }
     assert.equal((await read())[0],'end');
     const last=await sync();
-    const marks=await page.evaluate(()=>window.finishPassportChart());
+    const {marks,quality}=await page.evaluate(()=>window.finishPassportChart());
     attached=false;
     p.stdin.end('close\n');
     assert.equal((await read(5500))[0],'cleaned='+pid);
@@ -174,7 +201,7 @@ export async function measure(page,source,app,trace){
     const result=rows.map(({id,t,source})=>{
       const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
       const hit=marks.find(m=>m.id===id);
-      const line={id,source,ms:hit?round(hit.when-t-offset):null};
+      const line={id,source,ms:hit?round(hit.when-t-offset):null,glyph:hit?.glyph??null};
       const stage=hit&&timeline[hit.serial];
       if(stage&&['begin','received','input','start','done','packed','output','prior','queued'].every(k=>Number.isFinite(stage[k]))){
         line.timing={toHeader:round(stage.begin-t-offset),assembly:stage.received-stage.begin,
@@ -189,7 +216,7 @@ export async function measure(page,source,app,trace){
     const skew=round(last.offset-first.offset);
     const clock={startRtt:round(first.rtt),endRtt:round(last.rtt),skew};
     const valid=Math.abs(skew)<15&&Math.max(clock.startRtt,clock.endRtt)<25&&result.every(x=>x.ms===null||x.ms>=0);
-    return {clock,valid,rows:result,summary:report(result)};
+    return {clock,valid,rows:result,summary:report(result),quality};
   }finally{
     if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
     p.stdin.end();

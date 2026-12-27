@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>84차 · 실제 Mac 화면의 표시 지연</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#193535;font:16px/1.72 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1030px;margin:auto;padding:28px 4% 64px}a,summary{color:#096d63;text-underline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px}header,section{margin:20px 0;background:#fff;padding:clamp(18px,4vw,34px);border:1px solid #dbe5e4;border-radius:18px}
+header{color:white;background:#103d3b}header p{color:#d5edeb}header small,header strong{color:#9cefd7}h1,h2,p,h3{margin:.45em 0}h1,h2{line-height:1.35;letter-spacing:-.04em}h1{font-size:clamp(26px,4vw,42px)}h2{font-size:24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px;margin-top:24px}.stats div{border-left:2px solid #59988e;padding-left:14px;font-size:14px}.stats strong{display:block;font:700 27px/1.5 system-ui}
+.small{color:#4c6764;font-size:14px}.note{padding:14px 18px;background:#fff3dc;color:#714317;border-radius:10px;margin-top:18px}summary{font-weight:bold;cursor:pointer;margin:18px 0 10px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:15px}td,th{padding:.62em;border-bottom:1px solid #dbe5e4;text-align:right}th:first-child{text-align:left}.highlight{background:#e4f4f0;color:#074f48;font-weight:bold}
+.chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 28px}.pair{display:grid;grid-template-columns:32px 1fr;align-items:center;font-size:14px}
+.pair>div{background:linear-gradient(to right,transparent 24.6%,#b77b27 24.6%,#b77b27 25%,transparent 25%) #f1f5f4}.bar{color:white;padding-right:7px;text-align:right;line-height:21px;border-radius:0 3px 3px 0;font-size:13px}.old{background:#51657b;margin-bottom:2px}.new{background:#087468}
+@media print{nav{display:none}section{break-inside:avoid}header,header p,header strong,header small{color:#193535;background:white}}
+</style></head>
+<body><main>
+<nav><a href="bursts.html">합성 시험</a><a href="live.html">직전 실기</a><a href="README.md">측정 절차</a><a href="live-84-baseline.json">기존판 수치</a><a href="live-84-optimized.json">수정본 수치</a></nav>
+<header><small>PASSPORT LAB · 84차 · 2026.12.27</small>
+<h1>Mac 화면을 계속 움직이면<br>수정본에서도 약 0.44초 늦습니다</h1>
+<p>Mac mini의 화면 공유를 Windows Home의 격리된 Passport 탭에서 두 번 열었습니다. 모니터 한 대의 5120×2880 화면을 2560×1440으로 표시했습니다. 기존판 다음에 색상 계산과 차이 전송을 적용한 수정본을 한 번씩 시험했습니다.</p>
+<div class="stats"><div>연속 이동 중앙값<strong>506.1 → 444.5ms</strong></div><div>수정본 이동 중 150ms 이내<strong>0 / 12</strong></div><div>두 연결의 850ms 이내 표시<strong>96 / 96</strong></div></div></header>
+<section><h2>표시된 화면의 지연</h2>
+<p>자동 시험 창의 번호를 850ms마다 바꾸고 Mac이 변경을 제출한 시점부터 Windows 탭에 처음 반영되기까지 측정했습니다. 연속 이동 중앙값은 61.6ms 짧아졌습니다. 두 번의 연결에서 도착한 데이터의 양과 내용이 달라 이 차이를 최적화 효과로 확정할 수 없습니다.</p>
+<div class="scroll"><table><thead><tr><th>상태</th><th>각 표본 수</th><th>기존 중앙값</th><th>기존 P95</th><th>수정 중앙값</th><th>수정 P95</th></tr></thead>
+<tbody>
+<tr><th>정지 중</th><td>28</td><td>96.8</td><td>111</td><td>87.4</td><td>110.3</td></tr>
+<tr><th>이동 시작</th><td>4</td><td>99.4</td><td>147.8</td><td>101.6</td><td>110.4</td></tr>
+<tr class="highlight"><th>연속 이동</th><td>12</td><td>506.1</td><td>578.7</td><td>444.5</td><td>521.9</td></tr>
+<tr><th>정지 직후</th><td>3</td><td>488.8</td><td>489.2</td><td>252.7</td><td>435.8</td></tr>
+<tr><th>전체</th><td>48</td><td>104.5</td><td>550.5</td><td>103.7</td><td>477.6</td></tr>
+</tbody></table></div>
+<p class="small">단위는 ms입니다. 전체에는 시작 번호 1개도 포함합니다. 연속 이동 12건과 정지 직후 3건에서 P95는 최댓값에 해당합니다.</p>
+<details open><summary>연속 이동 중 번호별 비교</summary>
+<p class="small">같은 번호에서 위쪽 회청색은 기존판, 아래쪽 녹색은 수정본입니다. 가로축은 0~600ms이며 세로선은 150ms입니다.</p>
+<div class="chart">
+<div class="pair"><b>10</b><div><div class="bar old" style="width:86.9%">521.3</div><div class="bar new" style="width:78.1%">468.7</div></div></div>
+<div class="pair"><b>11</b><div><div class="bar old" style="width:94.4%">566.5</div><div class="bar new" style="width:77.8%">466.6</div></div></div>
+<div class="pair"><b>12</b><div><div class="bar old" style="width:68.5%">410.7</div><div class="bar new" style="width:72.4%">434.2</div></div></div>
+<div class="pair"><b>26</b><div><div class="bar old" style="width:76.0%">456</div><div class="bar new" style="width:65.0%">390.1</div></div></div>
+<div class="pair"><b>27</b><div><div class="bar old" style="width:84.7%">508.2</div><div class="bar new" style="width:54.7%">328.3</div></div></div>
+<div class="pair"><b>28</b><div><div class="bar old" style="width:88.4%">530.1</div><div class="bar new" style="width:41.2%">247.3</div></div></div>
+<div class="pair"><b>42</b><div><div class="bar old" style="width:38.3%">229.8</div><div class="bar new" style="width:47.8%">286.9</div></div></div>
+<div class="pair"><b>43</b><div><div class="bar old" style="width:82.5%">495.1</div><div class="bar new" style="width:75.1%">450.6</div></div></div>
+<div class="pair"><b>44</b><div><div class="bar old" style="width:84.0%">503.9</div><div class="bar new" style="width:73.0%">438.3</div></div></div>
+<div class="pair"><b>58</b><div><div class="bar old" style="width:43.0%">258.1</div><div class="bar new" style="width:79.6%">477.6</div></div></div>
+<div class="pair"><b>59</b><div><div class="bar old" style="width:96.5%">578.7</div><div class="bar new" style="width:87.0%">521.9</div></div></div>
+<div class="pair"><b>60</b><div><div class="bar old" style="width:91.8%">550.5</div><div class="bar new" style="width:81.5%">488.8</div></div></div>
+</div></details></section>
+<section><h2>표시 직전보다 앞에서 지연이 쌓였습니다</h2>
+<div class="scroll"><table><thead><tr><th>연속 이동 12건의 중앙값</th><th>기존판</th><th>수정본</th></tr></thead><tbody>
+<tr><th>번호 제출 → 출력 묶음의 첫 갱신 처리 시작</th><td>382.1ms</td><td>321.5ms</td></tr>
+<tr><th>묶음에 포함된 갱신의 해독 시간 합계</th><td>60ms</td><td>49ms</td></tr>
+<tr><th>네이티브 출력 준비 완료 → 탭 캔버스</th><td>16.7ms</td><td>17.1ms</td></tr>
+</tbody></table></div>
+<p>수정본은 연속 이동 12건 중 11건에서 해당 묶음의 첫 갱신을 처리하기 전 이미 150ms가 지났습니다. 이 구간에는 Mac의 화면 처리, 송신과 회선 대기, Windows가 앞선 갱신을 처리하는 시간까지 섞일 수 있습니다. 개별 원인의 기여도는 아직 모릅니다.</p>
+<p class="small">한 번의 표시가 여러 갱신을 합칩니다. 번호가 처음 담긴 갱신은 이 묶음 안에서 특정하지 않았습니다. 표의 중앙값은 전체를 분할해 더할 수 있는 값이 아닙니다. 수정본 8개 표식에서 프로세스 사이의 시각이 최대 1ms 역전돼 중간 경계를 합산했습니다.</p></section>
+<section><h2>앱 내부 무손실 차이 전송은 0회였습니다</h2>
+<div class="scroll"><table><thead><tr><th>연결당 약 60초</th><th>기존판</th><th>수정본</th></tr></thead><tbody>
+<tr><th>첫 화면 이후 수신기가 읽은 데이터</th><td>105.8MiB</td><td>124.0MiB</td></tr>
+<tr><th>평균 수신 속도</th><td>14.8Mbps</td><td>17.3Mbps</td></tr>
+<tr><th>MVS 사각형 수</th><td>2,322</td><td>2,558</td></tr>
+<tr><th>네이티브 수신기 → 앱 본문</th><td>820.2MiB</td><td>1,031.8MiB</td></tr>
+<tr><th>전체 / 부분 / 변경 없는 출력</th><td>2 / 385 / 61</td><td>2 / 472 / 77</td></tr>
+<tr><th>차이 전송 적용</th><td>꺼짐</td><td>0 / 551</td></tr>
+</tbody></table></div>
+<p>수정본이 픽셀을 보낸 출력 474개 중 472개가 부분 갱신이었습니다. 기존 차이 전송 코드는 전체 화면이 한 사각형일 때만 비교합니다. 첫 전체 화면은 비교 기준으로 쓰며 이후에도 바뀐 비율이 높으면 그대로 보냅니다. 두 번째 전체 화면의 제외 사유는 기록하지 않았습니다.</p>
+<div class="note">합성 시험의 48.6% 절감은 이 실기에서 재현되지 않았습니다. 내부 전달량은 압축을 푼 뒤 표시용 픽셀을 전달한 크기입니다. 수신량에는 최초 로그인과 첫 화면, TCP/IP 헤더가 포함되지 않습니다.</div></section>
+<section><h2>화질과 깜빡임 검사의 범위</h2>
+<p>두 연결 모두 시험 번호 48개와 최종 번호가 일치했습니다. 각 번호에서 판독한 한글·영문 시험 영역 7,296픽셀의 흑백 분류는 원본과 일치했습니다. 회색조 오차는 남았고, 전체 화면의 픽셀 일치나 정지 후 무손실 복원 시간은 측정할 수 없었습니다.</p>
+<p>첫 번호 이후 캔버스 갱신 중 바코드가 온전하게 읽히지 않은 경우는 기존판 358회 중 39회, 수정본 503회 중 36회였습니다. 번호가 뒤로 돌아간 경우는 없었습니다. 중간 갱신이 물리 화면에 실제로 표시됐는지, 눈에 띄는 깜빡임이 있었는지는 이 수치로 판단할 수 없습니다.</p>
+<p>다음 대조에서는 같은 Mac과 화면 변경 순서를 유지하고 독립 네이티브 뷰어와 탭의 실행 순서를 바꿔 비교합니다. 수신 대기 시간과 부분 갱신 처리 비용을 우선 확인합니다.</p></section>
+</main></body></html>
