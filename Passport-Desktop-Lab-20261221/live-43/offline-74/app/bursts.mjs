@@ -10,11 +10,14 @@ import {clockCheck} from './flow.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const mode=process.argv[2]??'normal';
-const credits=process.argv[3]==='--credits';
+const load=process.argv[3]==='--load';
+const shapes=load&&process.argv[5]==='--shapes';
+const credits=load||process.argv[3]==='--credits';
 const flow=credits||process.argv[3]==='--flow',arm=process.argv[4];
-const creditStats=credits?await import('./credit-stats.mjs'):null;
+const creditStats=load?await import('./load-stats.mjs'):credits?await import('./credit-stats.mjs'):null;
 const total=credits?creditStats.total:ordinaryTotal;
-if(credits)assert(mode==='stable'&&['base','priority','ahead','combined','reserve','held','rescue','late','late-held','guard','guard-held','joint','joint-held'].includes(arm));
+if(load)assert(mode==='stable'&&/^(small|large)-(base|priority|group|both)$/.test(arm));
+else if(credits)assert(mode==='stable'&&['base','priority','ahead','combined','reserve','held','rescue','late','late-held','guard','guard-held','joint','joint-held'].includes(arm));
 else if(flow)assert(mode==='stable'&&['base','copy','lean','both','ahead','adaptive','wide'].includes(arm));
 const band=['baseline','regions','pipeline','both','stable'].includes(mode);
 const overload=process.argv[3]==='--overload';
@@ -44,6 +47,8 @@ if(credits){
   if(['guard','guard-held','joint','joint-held'].includes(arm))Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1'});
   if(['joint','joint-held'].includes(arm))env.PASSPORT_LAB_JOINT='1';
   if(['held','rescue','late-held','guard-held','joint-held'].includes(arm))env.PASSPORT_LAB_TEST_HOLD='1';
+  if(load)Object.assign(env,creditStats.settings(arm));
+  if(shapes)env.PASSPORT_LAB_SHAPES='1';
 }else if(flow){
   Object.assign(env,{PASSPORT_LAB_SOURCE:'apple-motion',PASSPORT_LAB_FLOW:'1',PASSPORT_LAB_TUNED:'1'});
   if(['copy','both','ahead','adaptive','wide'].includes(arm))env.PASSPORT_LAB_FASTFEED='1';
@@ -86,7 +91,22 @@ try{
   assert.equal(s.hidden.shown,0);assert.equal(s.hidden.focused,0);assert.deepEqual(errors,[]);
   assert.equal(s.delivered,samples.length);
   assert.equal(s.merged,total-samples.length);
-  if(credits){
+  if(load){
+    const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
+    const row=creditStats.measure(timeline,samples,status,clockCheck(timeline),arm);
+    if(shapes){
+      const summary=creditStats.shapeSummary(timeline,env.PASSPORT_LAB_GROUP==='1');
+      const small=env.PASSPORT_LAB_SMALL==='1';
+      const count=creditStats.plan(small).flat().reduce((a,b)=>a+b,0);
+      assert.equal(summary.inputs,total);assert.equal(summary.full,count);
+      assert.equal(summary.small,small?count:0);
+      assert.equal(summary.eligible,total-17);
+      assert.equal(summary.used,env.PASSPORT_LAB_GROUP==='1'?total-17:0);
+      assert.equal(summary.eligibleUs,row.mvs);
+      console.log('shapeSummary='+JSON.stringify(summary));
+    }
+    console.log('loadReport='+JSON.stringify(row));
+  }else if(credits){
     const status=await app.evaluate(()=>globalThis.desktopLabTrace.summary());
     const row=creditStats.measure(timeline,samples,status,clockCheck(timeline),arm);
     row.pregrants=await app.evaluate(()=>globalThis.desktopLabTrace.pregrants);

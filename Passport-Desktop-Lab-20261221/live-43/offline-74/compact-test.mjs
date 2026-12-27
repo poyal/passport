@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {make} from '../offline-63/patterns.mjs';
 const exe=resolve(process.argv[2]),src=await readFile(process.argv[3]);
 const w=5120,h=2880,width=w/2,height=h/2,bytes=width*height*4;
 assert.equal(src.readUInt32LE(),w);assert.equal(src.readUInt32LE(4),h);
@@ -22,6 +23,8 @@ function patch(i){
   return Buffer.concat([words(1,w-2,h-2,2,2,0,b.length),b]);
 }
 const regions=process.argv.includes('--regions');
+const group=process.argv.includes('--group');
+if(group)assert(regions&&process.argv.includes('--lean')&&process.argv.includes('--tuned'));
 const stable=process.argv.includes('--stable');
 assert(!stable||regions);
 let bypassed=0;
@@ -32,6 +35,7 @@ function start(compact){
     PASSPORT_LAB_TUNED:String(+(compact&&process.argv.includes('--tuned'))),
     PASSPORT_LAB_LEAN:String(+(compact&&process.argv.includes('--lean'))),
     PASSPORT_LAB_PRIORITY:String(+(compact&&process.argv.includes('--priority'))),
+    PASSPORT_LAB_GROUP:String(+(compact&&group)),
     PASSPORT_LAB_COMPACT:String(+compact),PASSPORT_LAB_REGIONS:String(+(compact&&regions)),
     PASSPORT_LAB_PIPELINE:String(+(compact&&regions)),PASSPORT_LAB_STABLE:String(+(compact&&stable))}});
   const close=once(p,'close');
@@ -89,6 +93,25 @@ const update=async(data,show=true)=>{
 };
 try{
   await update(words(0x34375250,w,h,1),false);
+  if(group){
+    // The reference process uses independent decode and plain pixel output.
+    // Exercise the real message boundary, dirty shadow and final RGBA canvas.
+    for(const side of [2,4,8]){
+      const rw=3456/side,rh=2560/side;
+      for(const kind of ['mixed','repeat','partial','overlap','unaligned','mixed']){
+        const b=make(['overlap','unaligned'].includes(kind)?'mixed':kind,rw,rh,746);
+        const parts=[words(side*side+1)];
+        for(let i=0;i<side*side;i++){
+          const col=kind==='overlap'&&i===1?0:i%side;
+          const x=512+rw*col+Number(kind==='unaligned'),y=128+rh*Math.floor(i/side);
+          parts.push(words(x,y,rw,rh,1011,b.length),b);
+        }
+        serial++;
+        parts.push(patch(serial).subarray(4));
+        await update(Buffer.concat(parts));
+      }
+    }
+  }
   for(let i=0;i<36;i++){
     serial++;await update(full[i%3]);
     if(i%4===0){serial++;await update(patch(i+1));}

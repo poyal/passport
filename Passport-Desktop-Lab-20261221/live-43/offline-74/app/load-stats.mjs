@@ -1,0 +1,85 @@
+// Targets reconstructed by verify-88-5.mjs from 88-4 creditRows. No capture.
+import assert from 'node:assert/strict';
+import {step,creditRow} from './credit-stats.mjs';
+export const targets=[
+  [388,28,133668,21553],
+  [475,25,123448,20571],
+  [680,26,164401,20982],
+  [1138,23,137697,21601],
+  [1449,32,168908,22750],
+  [1934,22,171013,20657],
+  [2003,39,155403,22391],
+  [2111,29,150098,20578]
+];
+export const total=1+targets.reduce((s,[,n])=>s+n+2,0);
+export function shapeSummary(t,group){
+  const out={inputs:0,full:0,small:0,partial:0,quant:0,raw:0,eligible:0,used:0,
+    mvsUs:0,eligibleUs:0,smallOnly:0,smallOnlyUs:0};
+  for(const r of Object.values(t)){
+    const {fullRects:a,smallRects:b,partialRects:c,quantRects:d,rawRects:e,groupState:g,mvsUs:us}=r;
+    assert([a,b,c,d,e,g,us].every(n=>Number.isSafeInteger(n)&&n>=0));
+    assert(b<=a&&a+c+d+e>=1&&a+c+d+e<=512);
+    out.inputs++;out.full+=a;out.small+=b;out.partial+=c;out.quant+=d;out.raw+=e;out.mvsUs+=us;
+    if(g){
+      assert.equal(g,group?2:1);
+      assert(a>=2&&a<=64&&!c&&!d&&e<=1);
+      out.eligible++;out.eligibleUs+=us;if(g===2)out.used++;
+      if(a===b){out.smallOnly++;out.smallOnlyUs+=us;}
+    }
+  }
+  return out;
+}
+export function plan(small){
+  // Mixed 3456x2560 sweep, per-rectangle baseline estimate in microseconds.
+  const cost=small?451:604,limit=small?64:20;
+  return targets.map(([,n,sum,peak])=>{
+    const largest=Math.min(limit,Math.round(peak/cost));
+    const rest=Math.round(sum/cost)-largest;
+    const tiles=Array.from({length:n-1},(_,j)=>Math.round((j+1)*rest/(n-1))-Math.round(j*rest/(n-1)));
+    tiles.splice(Math.floor(n/3),0,largest);
+    assert(tiles.every(x=>x>=2&&x<=limit));
+    return tiles;
+  });
+}
+export function settings(arm){
+  const [shape,mode]=arm.split('-'),small=shape==='small';
+  return {PASSPORT_LAB_LOAD:plan(small).map(v=>v.join(',')).join('/'),PASSPORT_LAB_SMALL:small?'1':'0',
+    PASSPORT_LAB_GROUP:['group','both'].includes(mode)?'1':'0',
+    PASSPORT_LAB_PRIORITY:['priority','both'].includes(mode)?'1':'0'};
+}
+export function measure(t,samples,status,clock,arm){
+  const {all}=status;
+  assert.equal(clock.inputs,total);assert.equal(clock.outputs,samples.length);
+  assert.equal(clock.missing+clock.alignedBack,0);assert(clock.skewMs<50);
+  assert.equal(all.submitted,total);assert.equal(all.presented,samples.length);
+  assert.equal(status.invalid+status.late+status.evicted+all.missing+all.incomplete+all.incompletePresent,0);
+  const draws=new Map();
+  let prev=0;
+  for(const [id,at,ok] of samples){
+    assert(ok&&id>prev&&t[id].prior===prev);
+    const elapsed=at-t[id].due;
+    assert(Number.isSafeInteger(elapsed)&&elapsed>=0);
+    draws.set(id,[elapsed,creditRow(t,id)[6]]);
+    prev=id;
+  }
+  assert.equal(samples[0][0],1);assert.equal(prev,total);
+  let next=2;
+  const windows=targets.map(([,n],i)=>{
+    const quiet=next++,first=next,last=first+n-1,start=t[quiet].due;
+    assert.equal(start-t[2].due,i*1000);
+    assert.equal(t[last+1].due,start+800);
+    assert(draws.has(quiet)&&draws.has(last)&&draws.has(last+1),'missing final or isolated edit '+i);
+    const inputs=[];
+    for(let j=0;j<n;j++){
+      const id=next++,r=t[id];
+      assert.equal(r.due,start+180+step(i)*j);
+      inputs.push([r.mvsUs,r.begin-r.due,r.done-r.due,...(draws.get(id)??[])]);
+    }
+    next++;
+    return {rest:draws.get(quiet)[0],stop:draws.get(last+1)[0],inputs};
+  });
+  assert.equal(next,total+1);
+  // No single region body exceeds the 256 KiB direct-read threshold.
+  assert(t[total].mvsBytes>0);assert.equal(t[total].savedBytes,0);
+  return {arm,bytes:t[total].mvsBytes,clock,mvs:all.mvsUs,windows};
+}

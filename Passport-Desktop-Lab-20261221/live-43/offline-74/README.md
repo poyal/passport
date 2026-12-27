@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-5차 · 작은 영역 묶음 해독과 이동 후반 지연
+
+[합성 비교 16회](load-88-5.md) · [측정값](load-88-5.json) · [검산](verify-88-5.mjs) · [다음 실기](plan-86.md)
+
 ## 88-4차 · 실제 Mac 화면의 표시 요청과 해독 대기
 
 [실기 보고서](live-88-4.md) · [측정값](live-88-4.json) · [검산](verify-live-88-4.mjs) · [후속 계획](plan-86.md)

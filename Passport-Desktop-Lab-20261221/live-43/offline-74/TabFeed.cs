@@ -202,7 +202,10 @@
     public static void TabMotion(string path,bool regions){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565,"motion_mode");
         const int w=5120,h=2880;
-        int rw=regions?864:w,rh=regions?640:h-8;
+        string load=regions?Environment.GetEnvironmentVariable("PASSPORT_LAB_LOAD"):null;
+        bool small=regions&&Environment.GetEnvironmentVariable("PASSPORT_LAB_SMALL")=="1";
+        Require(!small||load!=null,"small_load");
+        int rw=small?432:regions?864:w,rh=small?320:regions?640:h-8;
         var frames=new byte[3][];
         using(var file=new System.IO.BinaryReader(System.IO.File.OpenRead(path))){
             Require(file.ReadInt32()==rw&&file.ReadInt32()==rh,"motion_geometry");
@@ -227,14 +230,14 @@
         byte[] Packet(int number,int full,int hz=0,int j=0){
             for(int k=12;k<20;k+=2)
                 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(edge.AsSpan(k),(ushort)(0xf800|number));
-            int tiles=full<0?0:!regions?1:hz>=50?16:4;
+            int tiles=full<0?0:load!=null?full/3:!regions?1:hz>=50?16:4;
             int length=4+tiles*16+edge.Length;
             for(int k=0;k<tiles;k++)length+=frames[(full+k)%frames.Length].Length;
             var packet=new byte[length];
             int pos=4;
             packet[3]=(byte)(tiles+1);
             for(int k=0;k<tiles;k++){
-                int cols=tiles==16?4:2;
+                int cols=load!=null?(small?8:5):tiles==16?4:2;
                 int x=regions?512+(k%cols)*rw+(hz==30?(j%4)*96:0):0;
                 int y=regions?128+(k/cols)*rh:0;
                 void Put16(int off,int v)=>System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(pos+off),(ushort)v);
@@ -260,10 +263,27 @@
             Emit(-1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             System.Threading.Thread.Sleep(650);
             bool creditTest=writer.Flow&&regions&&Environment.GetEnvironmentVariable("PASSPORT_LAB_CREDITS")=="1";
+            Require(load==null||creditTest,"load_mode");
             if(writer.Flow&&(!regions||creditTest)){
                 using var src=new ScheduledInput{packet=(id,f)=>Packet(id,f)};
                 int start=0;
-                if(creditTest){
+                if(load!=null){
+                    var windows=load.Split('/');
+                    Require(windows.Length==8,"load_windows");
+                    foreach(var window in windows){
+                        var counts=window.Split(',');
+                        Require(counts.Length>=2&&counts.Length<=64,"load_count");
+                        int step=start<2000||start>=6000?0:3;
+                        src.items.Add((start,-1));
+                        for(int k=0;k<counts.Length;k++){
+                            int tiles=int.Parse(counts[k]);
+                            Require(tiles>=1&&tiles<=(small?64:20),"load_size");
+                            src.items.Add((start+180+step*k,3*tiles+k%3));
+                        }
+                        src.items.Add((start+800,-1));
+                        start+=1000;
+                    }
+                }else if(creditTest){
                     // A single edit after rest, then a burst and a quiet tail.
                     // Opposite orders reduce dependence on warm-up.
                     foreach(int count in new[]{27,61,61,27,61,27,27,61}){
@@ -290,7 +310,7 @@
                     writer.Meter=pump;
                     foreach(var it in src.items){
                         int length=4+edge.Length;
-                        if(it.frame>=0)for(int k=0;k<(regions?4:1);k++)
+                        if(it.frame>=0)for(int k=0;k<(load!=null?it.frame/3:regions?4:1);k++)
                             length+=16+frames[(it.frame+k)%frames.Length].Length;
                         var packet=new byte[length];
                         pump.ReadExactly(packet);

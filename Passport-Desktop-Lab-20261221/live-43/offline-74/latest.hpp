@@ -12,6 +12,8 @@ struct Input { Rect area; bool raw; Bytes data; };
 struct SubmitTrace {
     Clock::time_point enter,locked,admitted;
     Clock::duration mvs{},raw{};
+    bool inspect=false;
+    int groupState=0; // 0 excluded, 1 eligible baseline, 2 actually grouped
 };
 struct DisplayTrace {
     Clock::time_point begin,copy,copied,scale,scaled;
@@ -41,7 +43,7 @@ class Latest {
 #endif
     Decoder decoder;
     std::vector<byte> dirty,shadow;
-    const bool bounded,timed,priority;
+    const bool bounded,timed,priority,grouped;
     Clock::time_point requestRead{},accepted{},eligible{};
     U32 requestedAt=0;
     std::vector<int> first,right;
@@ -146,7 +148,7 @@ class Latest {
     }
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
-    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false,bool prefer=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+    Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false,bool prefer=false,bool group=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
         team(tuned?std::min(3u,TileTeam::defaultThreads()):TileTeam::defaultThreads(),512,tuned?(lean?6:3):0),
@@ -154,7 +156,7 @@ public:
 #else
         decoder(w,h),
 #endif
-        dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),first(ny,nx),right(ny,0){}
+        dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),grouped(group),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.
@@ -176,6 +178,22 @@ public:
                 require(r.x>=0&&r.y>=0&&r.w>=0&&r.h>=0&&r.w<=w-r.x&&r.h<=h-r.y,"bounds");
                 area+=std::uint64_t(r.w)*r.h;
                 require(area<=2ull*w*h,"frame area");
+            }
+            auto pending=update;
+            if(grouped||(trace&&trace->inspect)){
+                // At most one group per message. Keep a trailing raw marker
+                // ordered after all completed pixel writes.
+                auto body=update.first(update.size()-(update.back().raw?1:0));
+                const auto before=trace?Clock::now():Clock::time_point{};
+                if(grouped&&decoder.tryFullGroup(body)){
+                    if(trace)trace->groupState=2;
+                    if(trace)trace->mvs+=Clock::now()-before;
+                    for(const auto& u:body)mark(u.area);
+                    pending=update.subspan(body.size());
+                }else if(!grouped&&decoder.canFullGroup(body))trace->groupState=1;
+            }
+            for(const auto& u:pending){
+                auto r=u.area;
                 const auto before=trace?Clock::now():Clock::time_point{};
                 auto damage=u.raw?decoder.importBGRA(r,u.data):decoder.decode(r,u.data);
                 if(trace)(u.raw?trace->raw:trace->mvs)+=Clock::now()-before;

@@ -24,7 +24,8 @@ if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe r
 [DisplayProbe]::FastPixels=$true
 if($PSCmdlet.ParameterSetName -eq 'Motion'){
     if(!$Motion -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){throw 'Isolated motion fixture required'}
-    $file=Get-Item -LiteralPath $(if($Regions){'./regions.bin'}else{'./motion-band.bin'}) -Force
+    $small=$Regions -and $env:PASSPORT_LAB_SMALL -eq '1'
+    $file=Get-Item -LiteralPath $(if($small){'./bin/groups/small.bin'}elseif($Regions){'./regions.bin'}else{'./motion-band.bin'}) -Force
     if($file.LinkType -or $file.Length -gt 3145748){throw 'Bad motion fixture'}
     [DisplayProbe]::TabMotion($file.FullName,[bool]$Regions)
     return

@@ -68,7 +68,9 @@ int main(){
         const bool lean=enabled("PASSPORT_LAB_LEAN");
         require(!lean||tuned,"tuning required");
         const bool credits=timed&&enabled("PASSPORT_LAB_CREDITS");
-        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"));
+        const bool inspect=credits&&lean&&enabled("PASSPORT_LAB_SHAPES");
+        Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
+                    lean&&enabled("PASSPORT_LAB_GROUP"));
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
@@ -147,12 +149,25 @@ int main(){
                     total+=lengths[i];
                 }
                 SubmitTrace t;
+                t.inspect=inspect;
                 core.submit(update,timed?&t:nullptr);
                 if(timed){
                     const auto done=Clock::now();
                     std::fprintf(stderr,"submit %u %lld %lld %lld %lld %lld %lld\n",++serial,
                         stamp(t.enter),stamp(t.locked),stamp(t.admitted),stamp(done),
                         micros(t.mvs),micros(t.raw));
+                    if(inspect){
+                        // Aggregate counts only. No coordinates, data or identifiers
+                        // other than the same stream-local serial used by submit.
+                        int kinds[4]{},small=0;
+                        for(const auto& u:update){
+                            int kind=u.raw?3:u.data[0];
+                            ++kinds[kind];
+                            if(kind==0&&u.area.w*u.area.h<512*512)++small;
+                        }
+                        std::fprintf(stderr,"shapes %u %d %d %d %d %d %d\n",serial,
+                            kinds[0],small,kinds[1],kinds[2],kinds[3],t.groupState);
+                    }
                 }
             }
         }catch(...){failed=true;}

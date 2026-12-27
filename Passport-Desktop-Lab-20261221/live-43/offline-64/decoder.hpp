@@ -300,6 +300,47 @@ public:
         failed=false;
         return r;
     }
+    // Only defer the pixel writes. Parse in wire order, retaining the
+    // per-rectangle predictor lifetime and cache writes. copy() drains the
+    // team before reading even a source outside its own rectangle.
+    template<class Input> bool canFullGroup(std::span<const Input> group)const{
+        require(!failed,"session invalid");
+        if(!team||group.size()<2||group.size()>64)return false;
+        int pixels=0;
+        for(std::size_t i=0;i<group.size();++i){
+            const auto& u=group[i];
+            const auto a=u.area;
+            if(u.raw||u.data.empty()||u.data.size()>(32u<<20)||u.data[0]!=0||
+               a.x<0||a.y<0||a.w<=0||a.h<=0||a.w>width-a.x||a.h>height-a.y||
+               ((a.x|a.y|a.w|a.h)&7))return false;
+            for(std::size_t j=0;j<i;++j){
+                const auto b=group[j].area;
+                if(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h)return false;
+            }
+            pixels+=a.w*a.h;
+        }
+        return pixels>=512*512;
+    }
+    template<class Input> bool tryFullGroup(std::span<const Input> group){
+        if(!canFullGroup(group))return false;
+        // A false result always precedes mutation. A parse error instead
+        // invalidates the stream, exactly as for a single rectangle.
+        failed=true;
+        active=team;
+        try{
+            active->fullUpdate(true);
+            for(const auto& u:group){
+                if(active->shortCodes())full<true>(u.area,u.data);
+                else full<false>(u.area,u.data);
+            }
+        }catch(...){
+            active->finish();active=nullptr;
+            throw;
+        }
+        active->finish();active=nullptr;
+        failed=false;
+        return true;
+    }
     Rect decode(Rect area,Bytes payload){
         // A failed update may have mutated predictor state. Never publish it
         // and never continue this stream after a decoding error.

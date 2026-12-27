@@ -104,9 +104,12 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies']:['submit','present','anchor','credit','shapes'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='shapes'&&args.length===7&&[a,b,c,d,e,f].every(n=>n>=0)&&b<=a&&
+      a+c+d+e>=1&&a+c+d+e<=512&&f<=2&&(!f||(a>=2&&a<=64&&!c&&!d&&e<=1)))
+      return this.record(id,{fullRects:a,smallRects:b,partialRects:c,quantRects:d,rawRects:e,groupState:f});
     if(tag==='credit'&&args.length===7&&a>=0&&a<=id&&b>0&&d>0&&d<=e&&ordered([b,c,e,f]))
       return this.record(id,{requestedAt:a,requestRead:b,accepted:c,eligible:d,takeTick:e,copyTick:f});
     if(tag==='anchor'&&args.length===3&&this.offsetUs===null&&id>0&&a>0&&[0,1].includes(b)){

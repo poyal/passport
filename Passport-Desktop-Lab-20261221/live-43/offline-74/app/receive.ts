@@ -67,6 +67,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
+      PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
+      PASSPORT_LAB_SHAPES:credits&&process.env.PASSPORT_LAB_SHAPES==="1"?"1":"0",
       PASSPORT_LAB_CREDITS:credits?"1":"0",PASSPORT_LAB_PRIORITY:credits&&process.env.PASSPORT_LAB_PRIORITY==="1"?"1":"0",
       PASSPORT_LAB_FLOW:flow?"1":"0",PASSPORT_LAB_LEAN:process.env.PASSPORT_LAB_LEAN==="1"?"1":"0",
       PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",

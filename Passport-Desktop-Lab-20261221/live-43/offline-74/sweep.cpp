@@ -8,6 +8,7 @@
 using namespace mvs;
 using Buffer=std::vector<byte>;
 using Clock=std::chrono::steady_clock;
+#include "group-check.hpp"
 struct Config{unsigned workers;int jobs;int slim;};
 // Exercise the complete short-code prefix space and unrelated, truncated
 // coefficient streams. Compare values AND the following bits with the scalar parser.
@@ -76,6 +77,7 @@ static void rowCheck(){
 }
 int main(int argc,char** argv){
     try{
+        if(argc==2&&std::string_view(argv[1])=="--groups"){groupCheck();return 0;}
         if(argc==2&&std::string_view(argv[1])=="--check"){differential();return 0;}
         if(argc==2&&std::string_view(argv[1])=="--tile-check"){rowCheck();return 0;}
         require(argc==3||argc==4,"sweep input repeats [compact]");
