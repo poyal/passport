@@ -17,7 +17,7 @@ function extra(line,keys){
     return result;
 }
 export function collect(input,native=false){
-    const modes=variants(native);
+    const modes=native==='singlePush'?['nativePush1']:variants(native);
     const lines=input.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
     for(const prefix of ['pin=match ','login=accepted','fullStream=1103','mvsPixels=confirmed','viewer=closed','result=ok']){
         assert(lines.some(x=>x.startsWith(prefix)),'incomplete session '+prefix);
@@ -33,11 +33,11 @@ export function collect(input,native=false){
         ...only('rawIDs=','rawIDs bitmapIDs mismatchRaw mismatchBitmap')};
     assert(lines.some(l=>l.startsWith('readAheadPeak=')&&l.includes('cleared=True')));
     const clocks=lines.filter(l=>l.startsWith('syncStartMs='));
-    assert.equal(clocks.length,4);
+    assert.equal(clocks.length,modes.length);
     if(native){
         const start=only('nativePid=','nativePid'),end=only('nativeClosed=','nativeClosed status');
         assert(start.nativePid>0&&end.nativeClosed===start.nativePid&&end.status===0);
-        if(native==='paced')Object.assign(session,only('nativeBulk=','nativeBulk'));
+        if(native==='paced'||native==='singlePush')Object.assign(session,only('nativeBulk=','nativeBulk'));
     }
     const rounds=modes.map((mode,i)=>{
         const n=i+1;
@@ -48,7 +48,7 @@ export function collect(input,native=false){
             ...only('roundEnd='+n+' ','roundEnd sourceOK shown fullRequests regionRequests')};
     });
     const rows=lines.filter(s=>s.startsWith('id=')).map((line,i)=>{
-        const stage=parse(line);
+        const stage=parse(line,native);
         assert.equal(line.split(' ').filter(x=>x.startsWith('stageVariant=')).length,1);
         const label=modes[Math.floor(i/48)];
         assert(line.endsWith(' stageVariant='+(native?label.slice(0,-1):label)),'wrong variant');

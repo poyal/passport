@@ -1,7 +1,7 @@
 // Offline only. Do not launch the app or contact a host from this check.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {report,checkTarget,batchWindow,batchQueue} from './app/observe.mjs';
+import {report,checkTarget,batchWindow,batchQueue,priorActivity} from './app/observe.mjs';
 
 const names=['toHeader','assembly','toMain','toWorker','decode','ready','toApp','paint'];
 const exact=(o,keys)=>assert.deepEqual(Object.keys(o).sort(),[...keys].sort());
@@ -55,6 +55,14 @@ assert.deepEqual(batchQueue({...batch,2:{...batch[2],queued:-1},3:{...batch[3],q
 assert.deepEqual(batchQueue({...batch,1:{...batch[1],done:11},2:{...batch[2],queued:23},3:{...batch[3],queued:0}},3),
   {known:2,maximum:23,firstLowerMs:23,priorDecodeOverlapMs:5});
 assert.equal(batchQueue({3:batch[3]},3),null);
+const history={...batch,3:{...batch[3],prior:2}};
+assert.deepEqual(priorActivity(history,3,4),{intervalMs:15,priorSubmitMs:11,count:2});
+assert.deepEqual(priorActivity({...history,2:{...batch[2],done:21}},3,15.5),
+  {intervalMs:3.5,priorSubmitMs:3.5,count:1});
+assert.deepEqual(priorActivity(history,3,18),{intervalMs:1,priorSubmitMs:0,count:0});
+assert.equal(priorActivity(history,3,20),null);
+assert.equal(priorActivity({...history,1:{...batch[1],done:10}},3,4),null);
+assert.equal(priorActivity({3:history[3]},3,4),null);
 for(const n of [79,80]){
   const row=JSON.parse(await readFile(new URL('live-'+n+'.json',import.meta.url),'utf8'));
   checkRun(row,n);

@@ -89,10 +89,13 @@
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,
             StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=new UTF8Encoding(false)
         };
+        string chartCommand="/usr/bin/python3 -IBu -c 'import sys; data=sys.stdin.buffer.read("+Encoding.UTF8.GetByteCount(Stimulus)+"); exec(compile(data,\"<passport-chart>\",\"exec\"))'";
+        if(NativeChart)chartCommand="echo shell $$; exec 3<&0; "+chartCommand+
+            " <&3 3<&- & chart=$!; echo chart $chart; exec 3<&-; wait $chart; rc=$?; if kill -0 \"$chart\" 2>/dev/null; then exit 19; fi; echo cleaned $chart; exit $rc";
         foreach(string arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectionAttempts=1",
                 "-o","ConnectTimeout=6","-o","StrictHostKeyChecking=yes","-o","UpdateHostKeys=no",
                 "-o","ForwardAgent=no","-o","ClearAllForwardings=yes","mac-mini-m4",
-                "/usr/bin/python3 -IBu -c 'import sys; data=sys.stdin.buffer.read("+Encoding.UTF8.GetByteCount(Stimulus)+"); exec(compile(data,\"<passport-chart>\",\"exec\"))'"})
+                chartCommand})
             info.ArgumentList.Add(arg);
         using var p=Process.Start(info);
         try{
@@ -100,9 +103,17 @@
             // Length-prefixed source over the same stdin as the later clock
             // handshake. This keeps the source out of OS command line limits.
             p.StandardInput.Write(Stimulus);
+            int chartPid=0;
+            if(NativeChart){
+                var shell=Line(p,10000);var child=Line(p);
+                Require(shell.Length==2&&shell[0]=="shell"&&int.TryParse(shell[1],out _),"chart_shell");
+                Require(child.Length==2&&child[0]=="chart"&&int.TryParse(child[1],out chartPid)&&chartPid>0,"chart_pid");
+                Note($"sshPid={p.Id} shell={shell[1]} chart={chartPid}");
+            }
             var ready=Line(p,10000);
             Require(ready.Length==2&&ready[0]=="ready"&&int.TryParse(ready[1],out _),"not_ready");
             Note("stimulusPid="+ready[1]);
+            if(NativeChart)Require(ready[1]==chartPid.ToString(),"chart_identity");
             var a=Sync(p);
             p.StandardInput.WriteLine("start");
             for(int index=1;index<=count;index++){
@@ -122,6 +133,11 @@
             Require(Line(p)[0]=="end","not_finished");
             var b=Sync(p);
             p.StandardInput.WriteLine("close");
+            if(NativeChart){
+                var end=Line(p,5500);
+                Require(end.Length==2&&end[0]=="cleaned"&&end[1]==chartPid.ToString(),"chart_cleanup");
+                Note("chartClosed="+chartPid);
+            }
             Require(p.WaitForExit(3000)&&p.ExitCode==0,"stimulus_exit");
             Note(FormattableString.Invariant($"syncStartMs={a.rtt:F3} syncEndMs={b.rtt:F3} offsetChangeMs={b.offset-a.offset:F3} maxCommitMs={submitCost.Max():F2}"));
             Require(Math.Max(a.rtt,b.rtt)<40&&Math.Abs(a.offset-b.offset)<20,"clock_quality");

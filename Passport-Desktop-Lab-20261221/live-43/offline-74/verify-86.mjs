@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {quant} from './app/bursts-stats.mjs';
+const d=JSON.parse(await readFile(new URL('hold-86.json',import.meta.url),'utf8'));
+function verify(d){
+  const {cycles,stats,elapsedMs,checks,readings}=d;
+  assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
+  assert(elapsedMs>=cycles*5000-150);
+  assert(d.ended===2&&d.alive===0&&stats.started===2&&stats.ended===2&&stats.errors===0);
+  assert.equal(d.delivered+d.merged,2*(cycles*50+1));
+  assert.equal(stats.mvs,2*(cycles*49+1));
+  assert.equal(stats.raw,2*(cycles*26+1));
+  assert.equal(stats.zlib,2*(cycles*25+1));
+  assert(d.bytes>0&&d.bytes<d.plainBytes&&d.regionDeltas>0&&d.regionRaw>0&&d.regionSkip>0);
+  assert.equal(checks.length,2*cycles);
+  assert(checks.every(n=>Number.isSafeInteger(n)&&n>=0));
+  const scheduled=[0];
+  for(let n=1;n<=cycles;n++)if(n%6===0||n===cycles)scheduled.push(n);
+  assert.deepEqual(readings.map(x=>x.cycle),scheduled);
+  for(const r of readings){
+    assert(r.native.length===2&&r.native.every(a=>a.length===2));
+    assert([r.electronKiB,...r.native.flat()].every(v=>Number.isSafeInteger(v)&&v>0));
+  }
+  const trend=values=>[values[0],values.at(-1),Math.min(...values),Math.max(...values)];
+  return {elapsedMs,frames:d.delivered+d.merged,checks:checks.length,comparedPixels:checks.length*2560*1440,
+    restoreMs:quant(checks.filter((_,i)=>!(i%2))),switchMs:quant(checks.filter((_,i)=>i%2)),
+    electronKiB:trend(readings.map(r=>r.electronKiB)),
+    nativeBytes:trend(readings.map(r=>r.native[0][0]+r.native[1][0])),
+    handles:trend(readings.map(r=>r.native[0][1]+r.native[1][1]))};
+}
+for(const mutate of [r=>r.checks.pop(),r=>r.readings[0].native.pop(),r=>r.stats.mvs--,r=>r.alive++]){
+  const bad=structuredClone(d);mutate(bad);assert.throws(()=>verify(bad));
+}
+console.log(JSON.stringify(verify(d)));

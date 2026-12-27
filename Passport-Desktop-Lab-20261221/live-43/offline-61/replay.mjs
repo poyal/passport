@@ -15,7 +15,7 @@ const median=a=>{
 const pct95=a=>a.length?a.toSorted((x,y)=>x-y)[Math.ceil(a.length*.95)-1]:null;
 const idAt=i=>16*Math.floor(i/12)+i%12+1;
 const phase=id=>id%16>=10?'sustained':id%16===9?'onset':id===1?'start':id%16===1?'transition':'still';
-function parse(line){
+function parse(line,armOrder='AABB'){
     const row=Object.create(null);
     for(const part of line.trim().split(/\s+/)){
         const split=part.indexOf('=');
@@ -31,7 +31,8 @@ function parse(line){
             row[field]=Number(v);
         }
     }
-    assert(row.stageRound>=1&&row.stageRound<=4&&row.stageArm===(row.stageRound<=2?'A':'B'),'round');
+    const order=armOrder==='singlePush'?'B':'AABB';
+    assert(row.stageRound>=1&&row.stageRound<=order.length&&row.stageArm===order[row.stageRound-1],'round');
     assert(row.id>=1&&row.id<=60&&row.id%16>=1&&row.id%16<=12,'chart position');
     assert(['order','history','missing','ok'].includes(row.stageStatus),'status');
     if(row.stageStatus!=='ok')return row;

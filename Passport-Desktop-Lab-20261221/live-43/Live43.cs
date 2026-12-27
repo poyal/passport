@@ -7,7 +7,7 @@
     long rawBytes;
     volatile bool closing,liveActive;
     System.Threading.Tasks.Task reader;
-    static int duration=>Repeats>0?45000*Repeats:60000;
+    static int duration=>Repeats>1?45000*Repeats:60000;
     public int MillisLeft=>Math.Max(0,duration-(int)time.ElapsedMilliseconds);
     public bool Finished=>MillisLeft==0||reader.IsCompleted||test?.IsCompleted==true;
     public int Frames=>System.Threading.Volatile.Read(ref generation);
@@ -51,6 +51,9 @@
                 Send(request565);
                 Note("requestedPixelFormat=RGB565");
             }
+            // The single-chart comparison starts in automatic mode just like
+            // the tab. Do not precede it with a pair of pull-mode trials.
+            if(NativeChart)pushing=true;
             if(PaceTrial||ComparePipeline)ActivateMvs();
             else {
                 Send(liveEncodings);

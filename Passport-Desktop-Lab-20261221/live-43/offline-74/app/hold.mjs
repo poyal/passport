@@ -1,0 +1,115 @@
+// Exercise 2 synthetic streams locally. Never enable real credentials or capture a user's screen.
+import assert from 'node:assert/strict';
+import {readFile,realpath,mkdtemp} from 'node:fs/promises';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {_electron as electron,expect} from '@playwright/test';
+import {startFixture} from './rfb.mjs';
+
+const root=await realpath(process.cwd());
+assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
+const cycles=Number(process.argv[2]);
+assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
+const dir=await mkdtemp(join(root,'run-'));
+const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
+  PASSPORT_E2E_WINDOW_MODE:'hidden',PASSPORT_DISABLE_UPDATE_CHECK:'1'};
+for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
+delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
+const input=await readFile('regions.bin');
+assert.equal(input.readUInt32LE(0),864);assert.equal(input.readUInt32LE(4),640);
+let pos=8;
+const packets=Array.from({length:3},()=>{
+  const n=input.readUInt32LE(pos);pos+=4;
+  assert(n>0&&n<=1048576);const b=input.subarray(pos,pos+n);pos+=n;
+  assert.equal(b[0],0);return b;
+});
+assert.equal(pos,input.length);
+const pending=new Map();
+const load={packets,start:0,hz:10,count:cycles*50,due:[],sent:[[],[],[]],
+  restore:Buffer.alloc(960*640*4,Buffer.from([30,57,83,0])),
+  pause(channel,seq){return new Promise(resolve=>pending.set(channel,{resolve,seq}));}};
+const fixture=await startFixture({wide:true,load});
+Object.assign(env,{PASSPORT_LAB_RFB_PORT:String(fixture.port),PASSPORT_LAB_COMPACT:'1',
+  PASSPORT_LAB_REGIONS:'1',PASSPORT_LAB_PIPELINE:'1',PASSPORT_LAB_STABLE:'1'});
+let app;
+try{
+  app=await electron.launch({args:[root],env,timeout:25000});
+  console.log('appPid='+app.process().pid+' loopbackPort='+fixture.port+' folder='+dir.split(/[/\\]/).at(-1));
+  const page=await app.firstWindow({timeout:15000});
+  const click=name=>page.getByRole('button',{name,exact:true}).click({timeout:5000});
+  const errors=[],checks=[],readings=[];
+  page.on('pageerror',e=>errors.push(e.name));
+  const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
+    hidden:globalThis.__passportE2EWindowAudit}));
+  const inspect=async cycle=>{
+    const stats=await app.evaluate(({app})=>({
+      pids:[...globalThis.desktopLabWorkers.values()].map(s=>s.child.pid),
+      electronKiB:app.getAppMetrics().reduce((n,p)=>n+p.memory.privateBytes,0)
+    }));
+    const {pids,electronKiB}=stats;
+    assert(Number.isFinite(electronKiB)&&electronKiB>0);
+    assert.equal(pids.length,2);assert(pids.every(v=>Number.isSafeInteger(v)&&v>0));
+    if(cycle===0)console.log('workers='+pids.join(','));
+    const {stdout}=await promisify(execFile)(join(process.env.ProgramFiles,'PowerShell','7','pwsh.exe'),
+      ['-NoProfile','-NonInteractive','-Command','Get-Process -Id '+pids.join(',')+' | Sort-Object Id | ForEach-Object { "$($_.PrivateMemorySize64) $($_.HandleCount)" }'],
+      {windowsHide:true,timeout:8000,env});
+    const native=stdout.trim().split(/\r?\n/).map(row=>row.trim().split(' ').map(Number));
+    assert(native.length===2&&native.every(row=>row.length===2&&row.every(v=>Number.isInteger(v)&&v>0)));
+    readings.push({cycle,electronKiB,native});
+    console.log('cycle='+cycle+' privateKiB='+electronKiB);
+  };
+  const canvas=n=>page.locator('canvas[aria-label="원격 화면 '+n+'"]');
+  load.start=Date.now()+2300;
+  for(let n=1;n<=2;n++){
+    await click('시험 화면 열기');
+    await expect(canvas(n)).toHaveAttribute('data-frame',/^[1-9]/,{timeout:12000});
+  }
+  await inspect(0);
+  for(let c=1;c<=cycles;c++){
+    const active=c%2?2:1,other=3-active,seq=c*50+1;
+    for(const n of [active,other]){
+      const start=Date.now();
+      if(n===other)await click('원격 화면 '+n);
+      await expect(canvas(n)).toHaveAttribute('data-frame',String(seq),{timeout:13000});
+      const {ok,at}=await canvas(n).evaluate((el,{seq,n})=>{
+        const at=Date.now(),ctx=el.getContext('2d');
+        const data=ctx.getImageData(0,0,el.width,el.height).data;
+        try{
+          const rgba=new Uint32Array(data.buffer);
+          const marker=(0xff000000|((91+n)<<16)|seq)>>>0;
+          const ok=el.width===2560&&el.height===1440&&rgba.at(-1)===marker&&
+            rgba.subarray(0,-1).every(v=>v===0xff1e3953);
+          return {ok,at};
+        }finally{data.fill(0);}
+      },{seq,n});
+      assert(ok,'restored image or tab marker mismatch '+c+' '+n);
+      const from=n===active?load.sent[n][seq]:start;
+      assert(Number.isFinite(from)&&at>=from);
+      checks.push(at-from);
+    }
+    if(c%6===0||c===cycles)await inspect(c);
+    if(c<cycles){
+      await expect.poll(()=>pending.size).toBe(2);
+      for(const {seq:s,resolve} of pending.values()){assert.equal(s,seq);resolve();}
+      pending.clear();
+    }
+  }
+  const end=Date.now();
+  for(const n of [2,1])await click('원격 화면 '+n+' 닫기');
+  await expect.poll(async()=>(await state()).alive).toBe(0);
+  await expect.poll(()=>fixture.stats.ended).toBe(2);
+  const s=await state();
+  assert.equal(s.hidden.shown+s.hidden.focused,0);
+  assert.equal(s.started,2);assert.equal(s.ended,2);assert.equal(s.peak,2);
+  assert.equal(s.delivered+s.merged,2*(1+load.count));
+  assert(s.regionDeltas>0&&s.regionSkip>0&&s.regionRaw>0);
+  assert.equal(fixture.stats.errors,0);assert.deepEqual(errors,[]);
+  const {delivered,merged,regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive}=s;
+  console.log('hold='+JSON.stringify({cycles,elapsedMs:end-load.start,checks,readings,delivered,merged,
+    regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive,stats:fixture.stats}));
+}finally{
+  for(const {resolve} of pending.values())resolve();
+  try{if(app)await app.close();}finally{await fixture.close();}
+}

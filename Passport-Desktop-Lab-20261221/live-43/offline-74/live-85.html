@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'">
+<title>Passport Lab · Mac mini 실기 · 탭과 독립 뷰어</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#1d3435;font:16px/1.72 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:26px 4% 65px}a{color:#00685f;text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+header,section{margin:20px 0;background:white;padding:clamp(18px,4vw,34px);border:1px solid #dbe5e4;border-radius:18px}
+header{background:#103d3b;color:#fff}header p{color:#e2f3f0}small{font-weight:bold;color:#8fecdb;letter-spacing:.05em}
+h1,h2,p{margin:.55em 0}h1,h2{line-height:1.36;letter-spacing:-.04em}h1{font-size:clamp(25px,4vw,40px)}h2{font-size:22px}
+.scroll{overflow-x:auto;margin:18px 0}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;white-space:nowrap}td,th{padding:9px 11px;border-bottom:1px solid #d9e6e3}th{text-align:right}th:first-child{text-align:left}thead{color:#194944;background:#edf6f4}tbody tr:nth-child(even){background:#f8faf9}tbody tr:hover{background:#e1f5ef}
+.note{font-size:14px;color:#495f60}strong{color:#09675f}header strong{color:white}
+</style>
+</head>
+<body><main>
+<nav><a href="live-85.json">실측 수치</a><a href="verify-85.mjs">재검산 코드</a><a href="regions.html">합성 대조</a><a href="live-84.html">84차 Mac 비교</a><a href="README.md">재현 절차</a><a href="index.html">실험 목록</a></nav>
+<header><small>PASSPORT LAB · 85차 · 2026-12-27</small>
+<h1>탭이 더 빨랐지만<br>움직임을 따라가기엔 늦었습니다</h1>
+<p>연속 이동 지연 중앙값은 개선된 탭 <strong>409ms</strong>, 독립 뷰어 <strong>651.5ms</strong>였습니다. 목표 150ms 안에 표시된 이동 표식은 각 24개 중 1개와 0개입니다. 4회 모두 최종 표식을 표시했습니다.</p>
+<p>Mac mini 한 대 → Windows Home · 5120×2880 수신 · 2560×1440 표시 · 보기 전용</p></header>
+<section><h2>같은 시험 창에서 순서를 바꿔 비교</h2>
+<p>각 연결에서 Mac이 48개 표식을 순서대로 바꿨습니다. 두 번은 개선된 격리 탭을, 두 번은 독립 뷰어를 사용했습니다. 양쪽 모두 자동 전송과 RGB565를 사용했습니다. Mac의 시험 창 자체에서 제출한 번호를 확인한 뒤 Windows에서 해당 번호가 그려지는 시각을 기록했습니다.</p>
+<div class="scroll"><table><thead><tr><th>실행 순서</th><th>표시</th><th>정지 중앙값</th><th>이동 중앙값</th><th>이동 P95</th><th>이동 150ms 이내</th></tr></thead>
+<tbody>
+<tr><th>1 · 탭</th><td>48 / 48</td><td>94.4</td><td>417</td><td>689.7</td><td>0 / 12</td></tr>
+<tr><th>2 · 독립 뷰어</th><td>48 / 48</td><td>108.5</td><td>669</td><td>792</td><td>0 / 12</td></tr>
+<tr><th>3 · 독립 뷰어</th><td>48 / 48</td><td>111</td><td>637.5</td><td>850</td><td>0 / 12</td></tr>
+<tr><th>4 · 탭</th><td>48 / 48</td><td>95.3</td><td>404.2</td><td>561.2</td><td>1 / 12</td></tr>
+</tbody></table></div>
+<p class="note">시간은 ms입니다. 12개 표본에서 올림 방식의 P95는 최대값입니다. 합산값은 각 실행의 중앙값을 평균하지 않고 표본을 합쳐 계산했습니다. 독립 뷰어의 표시는 정수 ms로 반올림했습니다.</p>
+<div class="scroll"><table><thead><tr><th>구간</th><th>방식별 표본</th><th>탭 중앙값</th><th>독립 중앙값</th><th>탭 P95</th><th>독립 P95</th></tr></thead><tbody>
+<tr><th>정지</th><td>56</td><td>94.7</td><td>111</td><td>113.6</td><td>140</td></tr>
+<tr><th>이동 시작</th><td>8</td><td>96.5</td><td>132</td><td>156.9</td><td>170</td></tr>
+<tr><th>연속 이동</th><td>24</td><td>409</td><td>651.5</td><td>561.2</td><td>792</td></tr>
+<tr><th>이동 직후</th><td>6</td><td>384</td><td>705</td><td>561.5</td><td>780</td></tr>
+</tbody></table></div><p class="note">연결별 첫 표식은 별도로 구분했습니다. 사용자가 느끼는 키보드·마우스 응답과 물리 모니터 표시 시간은 측정하지 않았습니다.</p></section>
+<section><h2>시간이 걸린 구간</h2>
+<p><strong>독립 뷰어</strong>　이동 표식을 담은 갱신 처리 전 시간 중앙값은 586.4ms였습니다. 앞선 MVS 처리에 쓴 시간 중앙값은 558.8ms였습니다. 24개 표식의 전체 지연 합계에서 앞선 MVS 처리 구간이 85.6%를 차지했습니다. 이 구간에는 별도 프로세스의 해독, 대기, 프로세스 간 전달과 픽셀 복사가 포함됩니다. 순수 CPU 시간으로 볼 수 없습니다. 해독 후 표시는 중앙값 19.1ms였습니다.</p>
+<p><strong>탭</strong>　표시한 묶음의 첫 갱신 처리까지 중앙값 281.6ms가 걸렸고 24개 중 20개가 이때 이미 목표를 넘었습니다. 이전 해독 완료와 첫 갱신 처리 시작의 겹침은 중앙값 44ms였습니다. 해당 묶음의 해독 시간 합계는 중앙값 50.5ms, 출력 준비 후 캔버스 반영은 17.1ms였습니다. 첫 갱신 대기 하한의 중앙값 0은 대기가 없었다는 뜻으로 해석할 수 없습니다.</p>
+<p>탭의 첫 처리 전 구간에는 송신과 전송, Windows에서 밀린 작업이 섞입니다. 독립 뷰어의 85.6%를 탭에 적용할 수 없습니다. 다음 측정부터는 표식 제출에서 첫 갱신 처리 직전까지를 앞선 수신기 작업 구간들과 대조합니다. 85차에는 그 전체 내역이 남아 있지 않습니다.</p></section>
+<section><h2>합성 시험과 실기의 차이</h2>
+<p>부분 갱신 863회 중 76회만 차이 전송으로 보냈습니다. 두 탭 연결의 앱 내부 전송량은 같은 화면의 원래 본문 2,024,438,784바이트에서 1,988,495,904바이트로 <strong>1.8%</strong> 줄었습니다. 합성 시험 33.9%보다 효과가 작았습니다. 전송 대상과 출력 크기가 다른 만큼 이 비율을 회선 절감 효과로 해석하지 않습니다.</p>
+<p>독립 뷰어는 약 42.6초, 탭은 약 60초간 연결됐습니다. 시험 창의 동일한 48개 표식 구간만 지연을 비교했습니다. 두 구현은 해독기의 병렬 처리와 프로세스 간 복사, 표시 및 병합 방식도 다릅니다. 차이를 창 종류 하나의 효과로 볼 수 없습니다.</p></section>
+<section><h2>정확도와 한계</h2>
+<ul><li>192개 표식 모두 표시했습니다. 각 표식에서 정렬한 시험 문자 영역의 흑백 분류 차이와 사라진 글자 픽셀은 0이었습니다. 절대 휘도 오차 합은 매번 4,512였습니다. 실기 화면 전체가 무손실임을 의미하지 않습니다.</li>
+<li>두 탭 실행에서 표식 판독이 일시적으로 불가능한 캔버스 갱신은 각각 32회와 41회였고 번호 역행은 0회였습니다. 표식이 유효해질 때까지의 지연은 측정에 포함됩니다.</li>
+<li>시작·종료 시계 동기화 왕복은 1ms 미만이었습니다. 탭 표식 96개 중 47개는 일부 중간 프로세스 시각이 역전됐습니다. 이 경계는 합산해 비교했으며 구간별 중앙값은 더하지 않습니다.</li>
+<li>실제 연결은 보기 전용이었습니다. 원격 창은 메모리에서 실행하고 종료를 확인했습니다. 사용자 화면과 로그인 정보는 보존하지 않았습니다. 제품 편입은 보류합니다.</li></ul>
+</section>
+<section><h2>86차 예비 검사 · 두 탭에서 5분 유지</h2>
+<p>별도의 Windows 로컬 합성 시험입니다. 각 탭에서 5K 입력을 초당 10회씩 처리하고 5초마다 원래 배경을 전송했습니다. 활성 탭과 전환한 탭의 화면 전체를 각 60번 비교했습니다. 120번 모두 배경과 구분 표식이 일치했습니다. 6,002개 갱신 중 2,932개가 개별 표시됐고 나머지는 병합됐습니다. 두 세션과 작업자가 모두 종료됐습니다.</p>
+<div class="scroll"><table><thead><tr><th>항목</th><th>시작</th><th>종료</th><th>관측 범위</th></tr></thead><tbody>
+<tr><th>수신기 두 개 전용 메모리</th><td>479.2 MiB</td><td>480.9 MiB</td><td>479.2~480.9 MiB</td></tr>
+<tr><th>수신기 핸들 합계</th><td>152</td><td>152</td><td>152</td></tr>
+<tr><th>Electron 전용 메모리</th><td>544.1 MiB</td><td>457.9 MiB</td><td>404.5~544.1 MiB</td></tr>
+</tbody></table></div>
+<p>자동화 도구가 복원된 화면을 검사하기까지 중앙값은 활성 탭 278ms, 전환 탭 50ms였습니다. 주기적으로 상태를 조회한 시간이 포함되어 실제 복원 완료 시각의 상한입니다. 합성 송신기가 정확한 배경을 다시 보냈으므로 실제 Mac의 자동 화질 복원과 장시간 안정성을 판정할 수 없습니다.</p>
+<p><a href="hold-86.json">예비 수치</a> · <a href="verify-86.mjs">검산 코드</a></p>
+</section></main></body></html>

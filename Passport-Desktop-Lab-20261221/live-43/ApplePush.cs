@@ -16,7 +16,8 @@
         int first=repairStrips.Poll(time.ElapsedMilliseconds,height);
         if(first>=0)Send(StripRequest(width,height,first,repairStrips.Span));
     }
-    static bool PushArm(int round)=>round==3||round==4;
+    static bool NativeChart=>Repeats==1&&NativeWorker!=null&&PaceTrial&&BulkCopy;
+    static bool PushArm(int round)=>round==3||round==4||NativeChart&&round==1;
     volatile bool pushing,pushFallback;
     int pushEnables,pushPixels,pushTickles,controlsInRow;
     long pushLastPixel,pushLastEnable;

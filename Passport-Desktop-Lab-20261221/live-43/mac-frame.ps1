@@ -1,5 +1,8 @@
 # One local, interactive, pinned login. No stored password, screenshot file, clipboard or remote input.
-param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$FourWay,[switch]$MeasureQueue,[switch]$MeasureStages,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$NativeWorker,[switch]$BulkCopy,[switch]$SparseMvs,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+param([ipaddress]$Address,[string]$VerifiedSha256,[string]$Account,[ValidateSet('Tile','Region','SingleDisplay','Live')][string]$Scope='Tile',[switch]$CompileOnly,[switch]$Measure,[switch]$Compare,[switch]$IdleTrial,[switch]$Repair,[switch]$Settle,[switch]$Wide,[switch]$ConsolePrompt,[switch]$Adaptive,[switch]$Track,[switch]$Rgb565,[switch]$Paired,[switch]$Focused,[switch]$Transition,[ValidateSet(0,1,4,8)][int]$Repeat=0,[switch]$Recovery,[switch]$PushCompare,[switch]$MvsCompare,[switch]$MvsPaced,[switch]$MatchedPush,[switch]$ComparePipeline,[switch]$FourWay,[switch]$MeasureQueue,[switch]$MeasureStages,[switch]$FastPixels,[switch]$FastMvs,[switch]$ReadAhead,[switch]$RepairBands,[string]$NativeWorker,[switch]$BulkCopy,[switch]$SparseMvs,[string]$DecoderRoot,[string]$DecoderNode,[switch]$DecoderCheck,[ValidateRange(0,3600)][int]$SoakSeconds=0)
+if($Repeat -eq 1 -and (!$NativeWorker -or !$MvsPaced -or !$BulkCopy -or !$MvsCompare -or (!$MeasureStages -and !$DecoderCheck))){
+    throw 'Single chart requires the native push viewer, bulk copy and stage timing'
+}
 if($SparseMvs -and (!$MvsPaced -or $NativeWorker -or $FastMvs -or !$FastPixels)){throw 'Sparse comparison requires paced MVS and fast pixel conversion only'}
 if($BulkCopy -and !$NativeWorker){throw 'Bulk transfer requires the native engine'}
 if($NativeWorker -and (($ComparePipeline.IsPresent -eq $MvsPaced.IsPresent) -or !$ReadAhead -or !$FastPixels -or !$MeasureQueue -or $FourWay -or $FastMvs -or $DecoderRoot -or $DecoderNode)){throw 'Native trial requires one pipeline or paced comparison without JS options'}
@@ -19,7 +22,7 @@ if($MvsCompare){
 }
 if($DecoderCheck -and !$MvsCompare){throw 'Decoder check requires -MvsCompare'}
 if($PushCompare){
-    if($Repeat -ne 4 -or $Recovery){throw 'Use -PushCompare with -Repeat 4 alone'}
+    if($Repeat -notin 1,4 -or $Recovery){throw 'Use four cycles or a single native chart'}
     $Recovery=$true
 }
 if($Recovery -and !$Repeat){throw 'Recovery comparison requires -Repeat'}

@@ -27,6 +27,7 @@ export async function startFixture({wide=false,load=null}={}){
   const stats={started:0,ended:0,raw:0,zlib:0,mvs:0,fragmented:0,errors:0};
   const server=createServer(socket=>{
     stats.started++;
+    const channel=stats.started;
     sockets.add(socket);
     socket.setNoDelay(true);
     const deflate=createDeflate();
@@ -83,20 +84,29 @@ export async function startFixture({wide=false,load=null}={}){
           frames.push(rect(0,0,w,h,6,await pack(screen)));
           stats.zlib++;
         }
-        const marker=Buffer.alloc(edge*edge*4,Buffer.from([91,i>>>8&255,i&255,0]));
-        if(load&&i>1)frames.push(rect(0,0,w,h,1011,load.packets[(i-2)%3]));
-        else frames.push(rect(0,0,16,8,1011,i===1?base:i%2?restore:refine));
-        stats.mvs++;
+        const marker=Buffer.alloc(edge*edge*4,Buffer.from([91+(load?.restore?channel:0),i>>>8&255,i&255,0]));
+        if(load?.restore&&i>1&&(i-1)%50===0){
+          frames.push(rect(0,0,960,640,0,load.restore));stats.raw++;
+        }else{
+          if(load?.restore&&i>1){
+            const shift=(i-2)%50>=25?96:0;
+            frames.push(rect(shift,0,864,640,1011,load.packets[(i+channel)%3]));
+          }else if(load&&i>1)frames.push(rect(0,0,w,h,1011,load.packets[(i-2)%3]));
+          else frames.push(rect(0,0,16,8,1011,i===1?base:i%2?restore:refine));
+          stats.mvs++;
+        }
         if(i%2){frames.push(rect(w-edge,h-edge,edge,edge,0,marker));stats.raw++;}
         else {frames.push(rect(w-edge,h-edge,edge,edge,6,await pack(marker)));stats.zlib++;}
         const packet=Buffer.concat([Buffer.from([0,0,0,frames.length]),...frames]);
         if(load&&i>1){
-          if(i===2)load.start=Date.now()+300;
+          if(i===2&&!load.restore)load.start=Date.now()+300;
           const due=load.start+(i-2)*1000/load.hz;
           if(due>Date.now())await delay(Math.ceil(due-Date.now()));
           load.due[i]=due;
-          load.sent[i]=Date.now();
+          if(load.restore)load.sent[channel][i]=Date.now();
+          else load.sent[i]=Date.now();
           socket.write(packet);
+          if(load.restore&&(i-1)%50===0&&i<=load.count)await load.pause(channel,i);
           continue;
         }
         if(i===1||i%7===0){

@@ -1,6 +1,8 @@
 # 43차 · Windows Home에서 실제 호스트 연결 확인
 
-**최신 진행 상황** · [84-1~84-4차 부분 전송과 수신 대기](offline-74/regions.html) · [사전 조사](offline-74/regions-research.md) · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
+**최신 진행 상황** · [85차 Mac 실기 및 86차 예비 결과](offline-74/live-85.html) · [84-1~84-4차 부분 전송과 수신 대기](offline-74/regions.html) · [사전 조사](offline-74/regions-research.md) · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
+
+85차에 양쪽 자동 전송으로 실기 4회를 진행했습니다. 192개 표식을 모두 표시했지만 이동 중 중앙값은 개선된 탭 409ms, 독립 뷰어 651.5ms였습니다. 탭의 앱 내부 절감률은 1.8%입니다. 86차의 5분 예비 검사는 합성 화면 두 탭에서 120회 복원 대조를 통과했습니다. 실제 장시간 연결은 미검증입니다.
 
 84-1~84-4차의 Windows 합성 시험 18회에서 최종 후보의 앱 내부 전송량이 33.9% 줄었습니다. 초당 30회 이동 시 96개 모두 표시했고 중앙값은 기준과 같은 30ms였습니다. 큰 면적을 초당 50회 바꾸면 41개만 따로 보였습니다. 과부하 지연과 실기 검증이 남아 새 옵션은 꺼 두었습니다.
 

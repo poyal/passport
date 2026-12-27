@@ -47,6 +47,27 @@ export function batchQueue(timeline,serial){
   return {known,maximum,firstLowerMs:Number.isFinite(age)&&age>=0?age:null,
     priorDecodeOverlapMs:Number.isFinite(previous?.done)?Math.max(0,previous.done-timeline[first].begin):null};
 }
+// Clip earlier receiver work to [chart submission, first update in the batch).
+// Decode is serial in this worker. These intervals include waits inside submit,
+// so coverage is neither CPU usage nor proof of why a packet arrived late.
+export function priorActivity(timeline,serial,issued){
+  const batch=batchWindow(timeline,serial);
+  if(!batch||!Number.isFinite(issued))return null;
+  const first=serial-batch.count+1,end=timeline[first].begin;
+  if(end<issued)return null;
+  let busy=0,count=0,boundary=Infinity;
+  for(let i=first-1;i>0;i--){
+    const part=timeline[i];
+    if(!Number.isFinite(part?.start)||!Number.isFinite(part.done)||
+       part.start>part.done||part.done>boundary)return null;
+    if(part.done<=issued)break;
+    const overlap=Math.min(part.done,end)-Math.max(part.start,issued);
+    if(overlap>0){busy+=overlap;count++;}
+    boundary=part.start;
+    if(boundary<=issued)break;
+  }
+  return {intervalMs:round(end-issued),priorSubmitMs:round(busy),count};
+}
 export function batchWindow(timeline,serial){
   const last=timeline[serial];
   if(!Number.isSafeInteger(serial)||serial<1||serial>4096||
@@ -226,7 +247,8 @@ export async function measure(page,source,app,trace){
           ready:stage.packed-stage.done,toApp:stage.output-stage.packed,paint:round(hit.when-stage.output),
           merged:hit.serial-stage.prior-1,queueLowerMs:stage.queued};
         line.batch=batchWindow(timeline,hit.serial);
-          line.queue=batchQueue(timeline,hit.serial);
+        line.queue=batchQueue(timeline,hit.serial);
+        line.activity=priorActivity(timeline,hit.serial,t+offset);
         line.joined=joinedTiming(line.timing);
       }
       return line;

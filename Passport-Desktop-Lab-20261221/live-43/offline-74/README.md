@@ -1,6 +1,31 @@
-# 74~84-4차 · 병렬 수신과 Passport 실험용 탭
+# 74~86차 예비 검사 · 병렬 수신과 Passport 실험용 탭
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
+
+## 85차 · Mac mini 직접 연결 비교
+
+[실기 결과](live-85.html) · [수치](live-85.json) · [검증](verify-85.mjs)
+
+실제 사용자가 Windows Home의 로컬 로그인 창에서 직접 네 번 인증했습니다. Mac 설정을 바꾸거나 Windows Pro에 접속하지 않았습니다. 판정과 제한은 보고서를 참고합니다.
+
+1. 79~80차와 동일한 로컬 대상 확인, 저장된 SSH 호스트 지문과 화면 공유 공개키 지문 확인을 매 연결마다 수행합니다. 2560×1440 표시, 5120×2880 전송, 모니터 한 대라는 전제를 확인합니다. 사전에 사용자와 시험 시간을 맞춥니다. SSH는 자동으로 닫히는 시험 창과 시간 비교에만 씁니다.
+2. 84-1~84-4차 격리 탭에서 `node ./stream/preview.mjs --live --show --measure --stages --compact --regions --pipeline --stable`을 사용합니다. 시험 문자 마스크는 79~80차와 같습니다. 별도의 정상 빌드에는 측정 기능을 넣지 않습니다.
+3. 독립 뷰어는 `live-43` 내부의 전용 빈 경로에서 `./offline-64/build.ps1 -OutputDirectory $native`로 빌드합니다. 아래 설정으로 외부 연결이 없는 검사를 먼저 실행합니다.
+
+```powershell
+$flags = @('-Scope','Live','-Repeat','1','-MvsCompare','-MvsPaced','-BulkCopy','-FastPixels','-ReadAhead','-MeasureQueue','-NativeWorker',"$native/worker.exe")
+pwsh -NoProfile -STA -File ./mac-frame.ps1 @flags -DecoderCheck
+```
+
+4. 실기 시 `-DecoderCheck`를 빼고 `-MeasureStages`와 검증한 주소·계정·공개키 지문을 지정합니다. `-Repeat 1`은 독립 뷰어에서 시작부터 자동 전송만 사용하는 단일 시험입니다. 기존 `-Repeat 4`는 그대로 유지됩니다. 탭 → 독립 → 독립 → 탭 순서로 각각 새 연결을 만들며 매번 Mac 시험 창과 작업자 종료를 확인합니다. 직접 로그인한 비밀번호와 화면을 파일로 저장하지 않습니다.
+5. 독립 뷰어의 숫자 기록은 `offline-62/compare.mjs`의 `collect(input,'singlePush')`로 검사합니다. 결과에는 탭의 `measured`, `traffic`, `localTransfer`, `previewReport` 및 독립 뷰어의 숫자 결과만 남깁니다. `live-43`에서 `node --permission --allow-fs-read=. ./offline-74/verify-85.mjs`로 구간 합계와 표시, 글자 품질, 연결 종료 및 손상 자료 거부를 재검산합니다. 배열 값은 표본 수, 150ms 이내 수, 중앙값, P95, 최댓값 순입니다. 이전 결과의 `timely`와 `withinSlot`은 150ms 기준이 아닙니다.
+6. 다음 탭 측정에는 `activity`를 추가했습니다. 표식 제출부터 표시 묶음의 첫 처리 시작까지를 이전 수신기 작업 구간과 겹치는 시간으로 분석합니다. 작업 구간은 수신기 내부 대기를 포함하며 누락 또는 잘못된 시각은 null로 구분합니다. 85차 수치에는 소급하지 않습니다.
+
+## 86차 예비 검사 · 합성 화면 두 탭
+
+[검사 코드](app/hold.mjs) · [수치](hold-86.json) · [재계산](verify-86.mjs)
+
+84-1~84-4차 빌드의 `regions.bin`을 사용해 임시 앱에서 `node ./stream/hold.mjs 60`을 실행합니다. 로컬 루프백만 사용하며 실제 계정 로그인과 외부 접속은 없습니다. 한 주기는 5초입니다. 각 탭에 초당 10회씩 MVS 이동, 원시 데이터와 Zlib 표식을 보내고 50번째 갱신마다 원시 데이터로 배경을 복원합니다. 활성 탭을 확인하고 다른 탭으로 전환해 전체 픽셀과 탭 식별 표식을 대조합니다. 두 연결에서 모두 확인한 뒤 다음 주기로 넘어갑니다. 메모리 측정은 약 30초 간격입니다. `checks`는 순서대로 활성 탭의 로컬 전송 시작부터 검사 시점, 다른 탭의 전환 명령부터 검사 시점까지 걸린 ms입니다. 자동화 폴링을 포함하므로 정확한 화면 복원 시각은 이 값보다 빠를 수 있습니다. 실제 Mac의 장시간 연결과 자동 화질 복원은 별도 검증 대상입니다.
 
 ## 84-1~84-4 · 부분 화면 전송과 수신 대기
 
