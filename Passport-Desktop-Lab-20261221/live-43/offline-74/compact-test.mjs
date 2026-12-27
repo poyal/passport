@@ -36,6 +36,8 @@ function start(compact){
     PASSPORT_LAB_LEAN:String(+(compact&&process.argv.includes('--lean'))),
     PASSPORT_LAB_PRIORITY:String(+(compact&&process.argv.includes('--priority'))),
     PASSPORT_LAB_GROUP:String(+(compact&&group)),
+    PASSPORT_LAB_PACKED:String(+(compact&&process.argv.includes('--packed'))),
+    PASSPORT_LAB_SPARSE:String(+(compact&&process.argv.includes('--sparse'))),
     PASSPORT_LAB_COMPACT:String(+compact),PASSPORT_LAB_REGIONS:String(+(compact&&regions)),
     PASSPORT_LAB_PIPELINE:String(+(compact&&regions)),PASSPORT_LAB_STABLE:String(+(compact&&stable))}});
   const close=once(p,'close');

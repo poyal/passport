@@ -1,8 +1,24 @@
 #pragma once
 #include "stream.hpp"
 #include <vector>
+#ifdef MVS_TRIAL_PROFILE
+#include <chrono>
+#endif
 
 namespace mvs {
+#ifdef MVS_TRIAL_PROFILE
+// Sample at a prime stride to avoid locking to short repeating patterns.
+struct Cost {
+    using Timer=std::chrono::steady_clock;
+    using Time=Timer::time_point;
+    static std::int64_t elapsed(Time from){
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(Timer::now()-from).count();
+    }
+    std::int64_t ops=0,samples=0,bits=0,refs=0,space=0,join=0;
+    bool sample(){return ++ops%61==1;}
+};
+inline thread_local Cost cost;
+#endif
 struct Rect{
     int x=0,y=0,w=0,h=0;
     bool operator==(const Rect&)const=default;
@@ -46,6 +62,7 @@ class Decoder {
     bool failed=false;
     TileSink* team=nullptr;
     TileSink* active=nullptr;
+    const bool packed,sparse;
     void enqueue(Rect t,const Tile& coefficients,bool repeat=false){
         active->push(kernel,coefficients,&fb[4*(t.y*width+t.x)],4*width,t.w,t.h,repeat);
     }
@@ -152,6 +169,10 @@ class Decoder {
                             if(active){enqueue(t,prediction,true);write=false;}
                             else pixels=previousDct;
                         }else{
+#ifdef MVS_TRIAL_PROFILE
+                            const bool timed=cost.sample();
+                            auto stamp=timed?Cost::Timer::now():Cost::Time{};
+#endif
                             const bool keep=bits.get()!=0;
                             ref.threshold=payload[bits.get()?2:1];
 #ifdef MVS_FAST_LUMA
@@ -164,11 +185,20 @@ class Decoder {
                             Tile c{};
 #endif
                             auto dc=[&](){return quick?bits.shortDC():bits.dc();};
-                            for(int k:{64,128})
-                                c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-dc())*2);
-                            c[0]=std::int16_t(prediction[0]-dc());
-                            if constexpr(quick)bits.shortLuma(c,ref.threshold);
-                            else bits.luma(c,ref.threshold);
+                            bool read=false;
+                            if constexpr(quick)read=packed&&!keep&&bits.unitDC(prediction,c);
+                            if(!read){
+                                for(int k:{64,128})
+                                    c[k]=keep?prediction[k]:std::int16_t((prediction[k]/2-dc())*2);
+                                c[0]=std::int16_t(prediction[0]-dc());
+                            }
+                            if constexpr(quick){
+                                if(packed)bits.shortLuma<true>(c,ref.threshold);
+                                else bits.shortLuma(c,ref.threshold);
+                            }else bits.luma(c,ref.threshold);
+#ifdef MVS_TRIAL_PROFILE
+                            if(timed){cost.samples++;cost.bits+=Cost::elapsed(stamp);stamp=Cost::Timer::now();}
+#endif
 #if defined(__AVX2__) && !defined(MVS_SCALAR)
                             if(narrow){
                                 // The reference stores the low byte, including negative
@@ -185,6 +215,9 @@ class Decoder {
 #endif
                             for(int k=0;k<64;k++)ref.y[k]=std::int8_t(c[k]);
                             ref.cb=std::int8_t(c[64]);ref.cr=std::int8_t(c[128]);ref.valid=1;
+#ifdef MVS_TRIAL_PROFILE
+                            if(timed)cost.refs+=Cost::elapsed(stamp);
+#endif
 #ifndef MVS_FAST_LUMA
                             prediction=c;
 #endif
@@ -208,6 +241,10 @@ class Decoder {
         return b.get()?-1:1;
     }
     void refine(Rect t,const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
+#ifdef MVS_TRIAL_PROFILE
+        const bool timed=cost.sample();
+        auto stamp=timed?Cost::Timer::now():Cost::Time{};
+#endif
         require(ref.valid!=0,"missing baseline");
         Tile c{};
         c[0]=ref.y[0];
@@ -230,12 +267,26 @@ class Decoder {
         bits.chroma(&c[128],crCount);
         c[64]=std::int8_t(step(bits,ref.cb));
         bits.chroma(&c[64],cbCount);
+#ifdef MVS_TRIAL_PROFILE
+        if(timed){cost.samples++;cost.bits+=Cost::elapsed(stamp);}
+#endif
         if(active)enqueue(t,c);else kernel.render(c,px);
+#ifdef MVS_TRIAL_PROFILE
+        if(timed)stamp=Cost::Timer::now();
+#endif
         if(threshold==0){
             for(int j=63;j>=1;j--)c[j]=c[j-1];
             c[0]=ref.y[0];
         }
-        store(c);
+        if(sparse&&threshold!=0&&!last&&!crCount&&!cbCount){
+            if(++latest==slots)latest=1;
+            ++inserted;
+            auto& e=cache[latest];
+            e.fill(0);e[0]=std::int8_t(c[0]);e[64]=std::int8_t(c[128]);e[79]=std::int8_t(c[64]);
+        }else store(c);
+#ifdef MVS_TRIAL_PROFILE
+        if(timed)cost.refs+=Cost::elapsed(stamp);
+#endif
     }
     Rect partial(Rect area,Bytes payload){
         require(payload.size()>=6,"short partial");
@@ -244,6 +295,7 @@ class Decoder {
         const int n=((area.w+7)/8)*((area.h+7)/8);
         Pixels pixels{};
         for(int i=0;i<n;i++){
+            if(sparse&&n-i>=4&&bits.skipFour()){i+=3;continue;}
             int type=bits.get(2);
             if(!type)continue;
             Rect t=tile(area,i);
@@ -262,7 +314,8 @@ class Decoder {
         return damage;
     }
 public:
-    Decoder(int w,int h,TileSink* workers=nullptr):width(w),height(h),stride((w+7)/8),team(workers){
+    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false):
+        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty){
         require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
         fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
         constexpr byte defaults[64]={
@@ -361,7 +414,10 @@ public:
             active=area.w*area.h>=512*512?team:nullptr;
 #endif
             try{
-                if(active)active->fullUpdate(payload[0]==0);
+                // A refinement with both chroma limits zero has no chroma AC.
+                // enqueue() copies all 64 luma coefficients before cache remapping.
+                const bool dcChroma=sparse&&payload.size()>=6&&payload[0]==1&&!payload[1]&&!payload[2];
+                if(active)active->fullUpdate(payload[0]==0||dcChroma);
                 if(payload[0]==0){
                     if(active&&active->shortCodes())full<true>(area,payload);
                     else full<false>(area,payload);
@@ -408,7 +464,7 @@ public:
     }
     // The owner must finish copying before decoding another rectangle.
     Bytes frame() const {require(!failed,"session invalid");return fb;}
-#ifdef MVS_TEST
+#if defined(MVS_TEST) || defined(MVS_STATE_CHECK)
     Bytes pixels()const{return fb;}
     const auto& descriptors()const{return refs;}
     const auto& entries()const{return cache;}

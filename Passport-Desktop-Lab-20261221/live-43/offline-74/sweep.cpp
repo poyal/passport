@@ -1,5 +1,6 @@
 // Isolated MVS benchmark. Compare every post-warmup shape with a separate
 // synchronous decoder before timing. No network, screen capture or login.
+#define MVS_STATE_CHECK
 #include "tiles.hpp"
 #include <chrono>
 #include <fstream>
@@ -9,6 +10,35 @@ using namespace mvs;
 using Buffer=std::vector<byte>;
 using Clock=std::chrono::steady_clock;
 #include "group-check.hpp"
+#include "single-check.hpp"
+#ifdef MVS_TRIAL_PROFILE
+static void profile(bool fast){
+    _setmode(_fileno(stdin),_O_BINARY);
+    Buffer input[3];
+    for(auto& data:input){
+        std::uint32_t n=0;
+        require(bool(std::cin.read(reinterpret_cast<char*>(&n),4))&&n>=6&&n<4194304,"size");
+        data.resize(n);
+        require(bool(std::cin.read(reinterpret_cast<char*>(data.data()),n)),"body");
+    }
+    require(std::cin.peek()==EOF,"trailing");
+    TileTeam team(3,512,6);
+    Decoder d(5120,2880,&team,fast,fast);
+    std::int64_t timer=0;
+    for(int i=0;i<100000;i++)timer+=Cost::elapsed(Clock::now());
+    std::cout<<"timer="<<timer<<"\n";
+    for(int rep=-1;rep<12;rep++){
+        for(int k=0;k<3;k++){
+            cost={};
+            auto start=Clock::now();
+            d.decode({0,0,5120,2880},input[k]);
+            auto total=Cost::elapsed(start);
+            if(rep>=0)std::cout<<"profile=["<<k<<","<<total<<","<<cost.ops<<","<<cost.samples
+                <<","<<cost.bits<<","<<cost.refs<<","<<cost.space<<","<<cost.join<<"]\n";
+        }
+    }
+}
+#endif
 struct Config{unsigned workers;int jobs;int slim;};
 // Exercise the complete short-code prefix space and unrelated, truncated
 // coefficient streams. Compare values AND the following bits with the scalar parser.
@@ -23,13 +53,15 @@ static void differential(){
         auto compare=[&](bool dc){
             const int threshold=next();
             const auto size=dc?raw.size():1+next()%raw.size();
-            auto run=[&](bool fast,Tile& out){
+            auto run=[&](int fast,Tile& out){
                 Bits b(Bytes(raw.data(),size));
                 try{
                     if(dc)out[0]=std::int16_t(fast?b.shortDC():b.dc());
                     else{
                         b.get(1+(i&7));
-                        if(fast)b.shortLuma(out,threshold);else b.luma(out,threshold);
+                        if(fast==2)b.shortLuma<true>(out,threshold);
+                        else if(fast)b.shortLuma(out,threshold);
+                        else b.luma(out,threshold);
                     }
                     return b.get(16);
                 }catch(const std::runtime_error&){return -1;}
@@ -37,12 +69,24 @@ static void differential(){
             Tile plain{},quick{};
             const int a=run(false,plain),b=run(true,quick);
             require(a==b&&plain==quick,"coefficient mismatch");
+            Tile packed{};
+            require(run(2,packed)==a&&plain==packed,"packed mismatch");
             truncated+=a<0;
         };
         compare(true);compare(false);
+        Bits a(raw),b(raw);
+        Tile prior{},c{},ref{};
+        for(int k:{0,64,128})prior[k]=std::int16_t((i*113+k*7)&65535);
+        auto readDC=[&](Bits& bits,Tile& t){
+            for(int k:{64,128})t[k]=std::int16_t((prior[k]/2-bits.dc())*2);
+            t[0]=std::int16_t(prior[0]-bits.dc());
+        };
+        readDC(a,ref);
+        if(!b.unitDC(prior,c))readDC(b,c);
+        require(ref==c&&a.get(24)==b.get(24),"packed DC mismatch");
     }
     require(truncated>0,"missing truncation");
-    std::cout<<"prefixChecks=131072 truncated="<<truncated<<"\n";
+    std::cout<<"prefixChecks=131072 packed=196608 truncated="<<truncated<<"\n";
 }
 // Exact comparison for row reuse with signed DC/AC extremes, quantization
 // changes and nonsparse fallbacks. The last block is deliberately incomplete.
@@ -77,7 +121,12 @@ static void rowCheck(){
 }
 int main(int argc,char** argv){
     try{
+#ifdef MVS_TRIAL_PROFILE
+        if(argc==2&&std::string_view(argv[1])=="--profile"){profile(false);return 0;}
+        if(argc==2&&std::string_view(argv[1])=="--profile-fast"){profile(true);return 0;}
+#endif
         if(argc==2&&std::string_view(argv[1])=="--groups"){groupCheck();return 0;}
+        if(argc==2&&std::string_view(argv[1])=="--single"){singleCheck();return 0;}
         if(argc==2&&std::string_view(argv[1])=="--check"){differential();return 0;}
         if(argc==2&&std::string_view(argv[1])=="--tile-check"){rowCheck();return 0;}
         require(argc==3||argc==4,"sweep input repeats [compact]");

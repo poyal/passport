@@ -149,7 +149,14 @@ public:
             if(!blocks)start();
             std::unique_lock lock(mu);
             waitingForSpace=true;
+#ifdef MVS_TRIAL_PROFILE
+            const bool empty=available==0;
+            auto blocked=empty?Cost::Timer::now():Cost::Time{};
+#endif
             space.wait(lock,[&]{return available>0;});
+#ifdef MVS_TRIAL_PROFILE
+            if(empty)cost.space+=Cost::elapsed(blocked);
+#endif
             waitingForSpace=false;
             writing=freeList[--available];
             writing->size=0;writing->kernel=&kernel;writing->stride=stride;writing->luma=luma;
@@ -189,7 +196,13 @@ public:
         post();
         std::unique_lock lock(mu);
         waitingForSpace=true;
+#ifdef MVS_TRIAL_PROFILE
+        auto blocked=Cost::Timer::now();
+#endif
         space.wait(lock,[&]{return available==capacity;});
+#ifdef MVS_TRIAL_PROFILE
+        cost.join+=Cost::elapsed(blocked);
+#endif
         waitingForSpace=false;
         posted=false;
     }

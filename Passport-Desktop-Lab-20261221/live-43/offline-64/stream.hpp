@@ -45,6 +45,30 @@ public:
         }
         return (acc>>(n-8))&255;
     }
+    // Return up to 12 lookahead bits, without supplying synthetic padding.
+    int peek12(){
+        while(n<12){
+            if(remaining.empty())return -1;
+            acc=(acc<<8)|remaining.front();
+            remaining=remaining.subspan(1);n+=8;
+        }
+        return (acc>>(n-12))&4095;
+    }
+    // Four two-bit "unchanged" codes. The caller checks the tile bound.
+    bool skipFour(){
+        if(peekByte()!=0)return false;
+        n-=8;return true;
+    }
+    // Three short signed unit deltas. Other codes stay in the regular reader.
+    bool unitDC(const Tile& prior,Tile& c){
+        const int p=peek12();
+        if(p<0||(p&0xdb0)!=0x490)return false;
+        n-=9;
+        c[64]=std::int16_t((prior[64]/2-1+2*((p>>9)&1))*2);
+        c[128]=std::int16_t((prior[128]/2-1+2*((p>>6)&1))*2);
+        c[0]=std::int16_t(prior[0]-1+2*((p>>3)&1));
+        return true;
+    }
     int shortDC(){
         struct Prefix{int value,size;};
         static constexpr auto table=[]{
@@ -106,8 +130,21 @@ public:
             }
         }
     }
-    void shortLuma(Tile& out,int threshold){
+    template<bool packed=false> void shortLuma(Tile& out,int threshold){
         for(int pos=1;pos<64;pos++){
+            if constexpr(packed){
+                // Four consecutive signed unit coefficients at scale 2.
+                // Check the threshold and the last tile slot before consuming.
+                if(threshold>=15&&pos<=60&&pos+3<threshold){
+                    const int v=peek12();
+                    if(v>=0&&(v&0xdb6)==0x492){
+                        n-=12;
+                        for(int j=0;j<4;j++)out[pos+j]=std::int16_t(2-4*((v>>(9-j*3))&1));
+                        pos+=3;
+                        continue;
+                    }
+                }
+            }
             int p=peekByte();
             if(p<0||p>=128||(p>>4)==3){luma(out,threshold,pos);return;}
             if((p>>4)==2){n-=4;return;}

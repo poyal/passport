@@ -20,6 +20,8 @@ const flow=process.argv.includes('--flow'),lean=process.argv.includes('--lean');
 const credits=process.argv.includes('--credits'),guard=process.argv.includes('--guard');
 const priority=process.argv.includes('--priority');
 const shapes=process.argv.includes('--shapes'),group=process.argv.includes('--group');
+const packed=process.argv.includes('--packed'),sparse=process.argv.includes('--sparse');
+assert(!(packed||sparse)||shapes&&!group);
 assert(!shapes||credits&&lean&&!guard);
 assert(!group||shapes);
 assert(!credits||flow&&(!live||timing));
@@ -36,7 +38,8 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(regions?['--regions']:[]),...(pipeline?['--pipeline']:[]),...(stable?['--stable']:[]),...(retry?['--retry']:[]),
   ...(tuned?['--tuned']:[]),...(flow?['--flow']:[]),...(lean?['--lean']:[]),
   ...(credits?['--credits']:[]),...(guard?['--guard']:[]),...(priority?['--priority']:[]),
-  ...(shapes?['--shapes']:[]),...(group?['--group']:[])]);
+  ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
+  ...(packed?['--packed']:[]),...(sparse?['--sparse']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -59,6 +62,8 @@ if(credits)env.PASSPORT_LAB_CREDITS='1';
 if(priority)env.PASSPORT_LAB_PRIORITY='1';
 if(shapes)env.PASSPORT_LAB_SHAPES='1';
 if(group)env.PASSPORT_LAB_GROUP='1';
+if(packed)env.PASSPORT_LAB_PACKED='1';
+if(sparse)env.PASSPORT_LAB_SPARSE='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;

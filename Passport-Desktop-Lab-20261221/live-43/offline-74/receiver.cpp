@@ -70,7 +70,8 @@ int main(){
         const bool credits=timed&&enabled("PASSPORT_LAB_CREDITS");
         const bool inspect=credits&&lean&&enabled("PASSPORT_LAB_SHAPES");
         Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
-                    lean&&enabled("PASSPORT_LAB_GROUP"));
+                    lean&&enabled("PASSPORT_LAB_GROUP"),lean&&enabled("PASSPORT_LAB_PACKED"),
+                    lean&&enabled("PASSPORT_LAB_SPARSE"));
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
         // One epoch anchor for both threads. Intervals use only the steady clock.
         const auto epoch=timed?micros(std::chrono::system_clock::now().time_since_epoch()):0;
