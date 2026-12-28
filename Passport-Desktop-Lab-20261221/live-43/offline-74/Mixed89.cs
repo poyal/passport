@@ -14,16 +14,17 @@
         int count=stream.ReadInt32();
         Require(count>=2&&count<=2048,"fixture_count");
         var events=new (int image,int offset)[count];
+        bool tiny=Environment.GetEnvironmentVariable("PASSPORT_LAB_TINY")=="1";
         for(int i=0;i<count;i++){
             int image=stream.ReadInt32(),at=stream.ReadInt32();
-            Require(image>=0&&image<images.Length&&at>=0&&at<=100000000&&(i==0?image==0&&at==0:at>=events[i-1].offset),"fixture_event");
+            Require(image>=0&&image<(tiny?17:images.Length)&&at>=0&&at<=100000000&&(i==0?image==0&&at==0:at>=events[i-1].offset),"fixture_event");
             events[i]=(image,at);
         }
         Require(stream.BaseStream.Position==stream.BaseStream.Length,"fixture_end");
         using var output=Console.OpenStandardOutput();
         using var writer=new TabWriter(w,h,true,output);
         Require(writer.Timed&&writer.Flow&&writer.Pipeline,"fixture_timing");
-        var marker=new byte[4*w+8];
+        var marker=new byte[4*w+24];
         long Clock()=> (long)(Stopwatch.GetTimestamp()*(1000000.0/Stopwatch.Frequency));
         long start=Clock();
         for(int i=0;i<count;i++){
@@ -31,7 +32,18 @@
             while(Clock()<due)System.Threading.Thread.Sleep(1);
             Console.Error.WriteLine($"due {i+1} {due}");
             writer.BeginUpdate(true,null);
-            writer.Mvs(0,0,w,h,images[events[i].image]);
+            int image=events[i].image;
+            if(image<images.Length)writer.Mvs(0,0,w,h,images[image]);
+            // The tiny fixture ends motion with two independent 2x2 edits.
+            // A subsequent idle update changes only the sequence pixel.
+            if(image==15||image==16){
+                int x=2*(image-14);
+                for(int j=0;j<4;j++){
+                    int p=(j/2)*w*4+4*(x+j%2);
+                    marker[p]=76;marker[p+1]=(byte)((i+1)&255);marker[p+2]=17;
+                }
+                writer.Raw(x,0,2,2,marker);
+            }
             for(int j=0;j<4;j++){
                 int p=(j/2)*w*4+4*(j%2);
                 marker[p]=0;marker[p+1]=(byte)((i+1)&255);marker[p+2]=255;

@@ -13,9 +13,11 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const cycles=Number(process.argv[2]);
 const slot=process.argv[3]==='--slot';
 if(process.argv[3])assert(slot);
-const reopen=process.argv[4]==='--reopen';
+const soak=process.argv[4]==='--soak';
+const reopen=soak||process.argv[4]==='--reopen';
+const rounds=soak?10:reopen?6:1;
 const idle=reopen||process.argv[4]==='--idle';
-if(reopen)assert.equal(cycles,2);
+if(reopen)assert.equal(cycles,soak?12:2);
 if(process.argv[4])assert(slot&&idle);
 assert(process.argv.length<=5);
 assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
@@ -103,6 +105,7 @@ try{
   };
   const canvas=n=>page.locator('canvas[aria-label="원격 화면 '+n+'"]');
   if(idle){await delay(3000);await sample('baseline',0);}
+  const startRun=performance.now();
   async function runPair(offset){
     const before=await state();
     assert.equal(before.alive,0);
@@ -158,7 +161,8 @@ try{
     assert.equal(fixture.stats.errors,0);assert.deepEqual(errors,[]);
     if(idle){
       const closed=Date.now();
-      for(const seconds of [0,10,30]){
+      const last=soak&&offset===2*(rounds-1);
+      for(const seconds of last?[0,10,30,60]:[0,10,30]){
         await delay(Math.max(0,closed+seconds*1000-Date.now()));
         await sample('closed-'+seconds,Date.now()-closed);
       }
@@ -169,10 +173,12 @@ try{
       const after=await state();
       assert.equal(after.started,offset+2);
       assert.equal(after.ended,offset+2);
+      assert.equal(after.hidden.shown+after.hidden.focused,0);
       assert.equal(after.delivered,delivered);
       assert.equal(after.merged,merged);
       assert.equal(after.rejected+after.helpers+after.alive+errors.length+fixture.stats.errors,0);
       console.log('reopen='+JSON.stringify({round:offset/2+1,cycles,elapsedMs:end-load.start,
+        ...(soak?{totalMs:Math.round(performance.now()-startRun)}:{}),
         checks,readings,delivered,merged,ended,alive,helpers:after.helpers,rejected:after.rejected,
         stats:fixture.stats,markers}));
       return;
@@ -180,7 +186,7 @@ try{
     console.log('hold='+JSON.stringify({cycles,...(slot?{slot:true}:{}),elapsedMs:end-load.start,checks,readings,delivered,merged,
       regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive,stats:fixture.stats}));
   }
-  for(let round=0;round<(reopen?6:1);round++)await runPair(round*2);
+  for(let round=0;round<rounds;round++)await runPair(round*2);
 }finally{
   for(const {resolve} of pending.values())resolve();
   try{if(app)await app.close();}finally{await fixture.close();}

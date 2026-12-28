@@ -72,7 +72,8 @@ function shape(w:number,h:number,half:number){
   check(w>0&&h>0&&w<=5120&&h<=2880&&(half===0||half===1));
   return {width:Math.ceil(w/(1+half)),height:Math.ceil(h/(1+half)),limit:w*h*4+1048576+512*24+4};
 }
-type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer,assembledTick?:number)=>Promise<void>};
+type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer,assembledTick?:number)=>Promise<void>,
+  staged?:(at:number)=>void};
 type Box={x:number,y:number,w:number,h:number};
 type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
@@ -216,7 +217,16 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     release.push(()=>{blocked=undefined;unblock?.();});
   }
   let deferUntil=0;
+  // Only the synthetic single-write path can have a fully assembled
+  // lookahead waiting behind exactly one outstanding write. Never wait for
+  // a header, an incomplete body, another socket read or a timer.
+  const policy=mixed&&handoff?process.env.PASSPORT_LAB_READY:undefined;
+  if(policy)check((policy==="observe"||policy==="latest")&&probe&&mapped&&credits&&pipeline&&
+    !schedule&&!reserve&&!ahead&&!adapt&&!postGrant&&process.env.PASSPORT_LAB_MIXED_DEPTH==="1"&&
+    process.env.PASSPORT_LAB_MIXED_PREFETCH!=="1");
+  let stagedAt=0,requestedAt=0;
   const feed:Feed={
+    staged:policy?at=>{check(!stagedAt&&!requestedAt&&at>0);stagedAt=at;}:undefined,
     async start(w,h,half){
       check(!geometry&&!stopped);
       geometry=shape(w,h,half);
@@ -243,6 +253,19 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       history?.record(serial,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
         ...(assembledTick?{assembledTick,packetBytes:b.byteLength}:{})});
       const sent=send(child.stdin,b);
+      if(stagedAt){
+        check(stagedAt===assembledTick);
+        if(requestedAt){
+          const wait=policy==="latest";
+          if(wait){
+            check(credit&&!busy);
+            grant();
+          }
+          history?.record(serial,{readyRequest:requestedAt,readyGrant:grantTick,
+            readyAfter:grantAfter,readyShift:Number(wait)});
+        }
+        stagedAt=requestedAt=0;
+      }
       tryReserve();
       await sent;
       if(handoff)history?.record(serial,{sentTick:tick()});
@@ -378,6 +401,13 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     const until=holds.get(sequence);
     if(until&&incoming<until){deferUntil=until;return;}
     credit=true;
+    if(stagedAt&&incoming>sequence){
+      check(!busy&&!requestedAt);
+      requestedAt=tick();
+      // Withhold this single request only until the already complete
+      // message is enqueued. Stop cancels the outstanding write as usual.
+      if(policy==="latest")return;
+    }
     grant();
   }
   void output().catch(failed);
@@ -462,6 +492,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
     check(length>=4&&length<=limit);
     const packet=await read(length);
     const ready=handoff?tick():0;
+    if(prior)feed.staged?.(ready);
     if(prior)await prior;
     if(pipeline&&depth!=="0"){
       prior=feed.update(packet,ready);

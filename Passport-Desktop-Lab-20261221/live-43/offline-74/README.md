@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-7차 · 이미 받은 갱신과 장시간 반복 연결
+
+[비교 및 검증 결과](ready-89-7.md) · [동시 실행](loaded-89-7.json) · [단독 실행](solo-89-7.json) · [닫기](close-89-7.json) · [장시간 기록](soak-89-7.json) · [표시 검산](verify-89-7.mjs) · [메모리 검산](verify-89-5.mjs)
+
 ## 89-5~6차 · 반복 종료와 같은 화면 순서에서의 지연
 
 [결과와 재현 절차](repeat-89-5.md) · [메모리](reopen-89-5.json) · [화면 순서 고정](fixed-89-6.json) · [메모리 검산](verify-89-5.mjs) · [지연 검산](verify-89-2.mjs)

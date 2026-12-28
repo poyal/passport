@@ -4,6 +4,7 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {_electron as electron,expect} from '@playwright/test';
 import {mixedCases,fixedCases} from './mix-89-2.mjs';
+import {readyCases,inspectReady,expectedBytes} from './ready-89-7.mjs';
 import {targetBytes,sizedFull} from './sized-89-3.mjs';
 import {collectHandoff,handoffSnapshot} from './handoff-89.mjs';
 const root=await realpath(process.cwd());
@@ -11,14 +12,15 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
 assert.deepEqual(process.argv.slice(4),fixed?['--fixed']:action?['--cancel']:[]);
-const sized=['one','two','serial'].includes(mode);
+const ready=['observe','latest'].includes(mode);
+const sized=ready||['one','two','serial'].includes(mode);
 if(fixed)assert(['one','two'].includes(mode)&&['30','36'].includes(order));
 else assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
 const lab=resolve(root,'../../../../Passport-Desktop-Lab-20261221/live-43');
 const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
 const {make,pack}=patterns;
 const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
-const {runs,events,points}=fixed?fixedCases(d,+order):mixedCases(d,order==='44');
+const {runs,events,points}=fixed?fixedCases(d,+order):ready?readyCases(d,+order):mixedCases(d,order==='44');
 const w=5120,h=2880;
 function patch(i){
   const codes=Array(9).fill('00');codes[i]='0100000000';
@@ -42,6 +44,7 @@ for(const opt of ['STAGES','FLOW','COMPACT','REGIONS','PIPELINE','STABLE','TUNED
   'CREDITS','SLOT','PARTIAL_COPIES','HANDOFF','TIMING','DELIVERY'])env['PASSPORT_LAB_'+opt]='1';
 env.PASSPORT_LAB_SOURCE='apple-mixed';
 if(fixed)env.PASSPORT_LAB_MIXED_POINTS=points.join(',');
+if(ready)Object.assign(env,{PASSPORT_LAB_READY:mode,PASSPORT_LAB_TINY:'1'});
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
 const file=join(dir,'mixed-89.bin');
@@ -83,8 +86,15 @@ try{
     assert.deepEqual(errors,[]);
     console.log('cancelled='+JSON.stringify({mode,order:+order,...result}));
   }else{
-    const hashes=[];
-    for(const g of runs)hashes.push(await check(g.end));
+    const inspection=ready?await inspectReady(canvas,runs,id=>expect.poll(
+      ()=>canvas.getAttribute('data-frame',{timeout:1500}),
+      {timeout:2500,intervals:[15,30,45]}).toBe(String(id))):undefined;
+    const hashes=inspection?.hashes??[];
+    if(!ready)for(const g of runs)hashes.push(await check(g.end));
+    if(ready){
+      await page.waitForTimeout(600);
+      assert.equal(await check(events.length),hashes.at(-1),'final image after silence');
+    }
     const [snap]=await app.evaluate(handoffSnapshot,[{pid:info.pid,last:0}]);
     const report=collectHandoff(mode==='two'?2:1).capture(snap,true);
     assert.equal(report.last,events.length);
@@ -93,15 +103,17 @@ try{
       return Array.from({length:t.rows.size},(_,i)=>{
         const r=t.rows.get(i+1);
         return [r.due,r.beginTick,r.doneUs-t.offsetUs,r.mvsUs,r.fullRects,r.partialRects,r.rawRects,
-          r.outputTick??0,r.ackTick??0,r.prior??0,r.packetBytes];
+          r.outputTick??0,r.ackTick??0,r.prior??0,r.packetBytes,
+          r.readyRequest??0,r.readyGrant??0,r.readyAfter??0,r.readyShift??0,r.grantTick??0,r.grantAfter??0];
       });
     });
     const zero=timings[0][0];
     const rows=snap.rows.map(([id,end,writing,flushed,assembled,input,sent,enter],i)=>{
       const [due,start,done,mvs,full,part,raw,out,ack,prior,size]=timings[i];
-      assert.equal(size,images[events[i][0]].length+68);
+      const k=events[i][0];
+      assert.equal(size,expectedBytes(k,images.map(b=>b.length)));
       assert.equal(due-zero,events[i][1]);
-      assert.deepEqual([full,part,raw],events[i][0]<5?[1,0,1]:[0,1,1]);
+      assert.deepEqual([full,part,raw],k<5?[1,0,1]:k<14?[0,1,1]:[0,0,k===14?1:2]);
       assert(start>=due&&end>=start&&done>=enter&&(!out||ack>=out));
       return [start-zero,end-zero,writing-zero,flushed-zero,assembled-zero,input-zero,sent-zero,
         enter-zero,done-zero,mvs,out?out-zero:0,ack?ack-zero:0,prior];
@@ -114,7 +126,10 @@ try{
     assert.equal(s.ended,1);assert.equal(s.delivered+s.merged,rows.length);
     assert.equal(s.delivered,rows.filter(a=>a[10]).length);
     if(fixed)assert.deepEqual(rows.flatMap((r,i)=>r[11]?[i+1]:[]),points);
+    const decisions=timings.flatMap((r,i)=>r[11]?[[i+1,r[11]-zero,r[12]-zero,r[13],r[14]]]:[]);
+    const grants=timings.flatMap((r,i)=>r[7]?[[i+1,r[15]-zero,r[16]]]:[]);
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
+      ...(ready?{decisions,grants,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }
 }finally{

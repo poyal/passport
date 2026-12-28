@@ -2,6 +2,7 @@
 // producing messages. No desktop input, capture, or real connection.
 import assert from 'node:assert/strict';
 import {expect} from '@playwright/test';
+import {expectedBytes} from './ready-89-7.mjs';
 export async function cancelMixed(app,page,canvas,events,images){
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,workers:globalThis.desktopLabWorkers.size,
     maps:globalThis.desktopLabSlotCount(),last:globalThis.desktopLabTrace.summary().last}));
@@ -27,7 +28,8 @@ export async function cancelMixed(app,page,canvas,events,images){
   const sizes=await app.evaluate(()=>[...globalThis.desktopLabTrace.rows].flatMap(
     ([id,r])=>r.packetBytes?[[id,r.packetBytes]]:[]));
   assert(sizes.length>0);
-  for(const [id,size] of sizes)assert.equal(size,images[events[id-1][0]].length+68);
+  const lengths=images.map(b=>b.length);
+  for(const [id,size] of sizes)assert.equal(size,expectedBytes(events[id-1][0],lengths));
   return {before:before.last,last:end.last,checked:sizes.length,closeMs,delivered:end.delivered,
     closedNext:end.closedNext,ended:end.ended,workers:end.workers,helpers:end.helpers,maps:end.maps};
 }
