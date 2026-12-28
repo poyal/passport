@@ -39,11 +39,27 @@ for(const name of ['pipe','slot']){
   assert.deepEqual(stalled(d.history),empty);
   assert.throws(()=>stalled({...d.history,all:{...t,mvsUs:t.mvsUs-1}}),/counter decreased/);
   for(const key of ['late','invalid'])assert.throws(()=>checkpoints()({...d.history,[key]:1}),assert.AssertionError);
-  for(const key of ['missing','incomplete','incompletePresent']){
+  for(const key of ['incomplete','incompletePresent']){
     const s={...d.history,all:{...t,[key]:1}},drain=checkpoints();
     drain(s);
     assert.throws(()=>drain(s,true),assert.AssertionError);
     assert.deepEqual(drain(d.history,true),empty);
   }
 }
+const mutable=new TrialHistory(true),track=checkpoints();
+function record(n){
+  mutable.record(n,{begin:0,input:0,enterUs:1,lockedUs:1,admittedUs:1,doneUs:2,mvsUs:1,rawUs:0});
+}
+record(2);
+const gap=mutable.summary();
+assert.equal(gap.all.missing,1);
+assert.equal(track(gap).submitted,1);
+assert.throws(()=>track(gap,true),assert.AssertionError);
+record(1);
+assert.deepEqual(track(mutable.summary(),true),{...empty,submitted:1,mvsUs:1});
+const lost=checkpoints(),hole=new TrialHistory(true);
+hole.record(2,{input:0});
+lost(hole.summary());
+hole.record(4098,{input:0});
+assert.throws(()=>lost(hole.summary()),/gap outside current history/);
 console.log('checkpoints=ok');

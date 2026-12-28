@@ -11,7 +11,10 @@ export function checkpoints(){
     for(const n of [s.last,s.retained,s.evicted,s.late,s.invalid,t.missing,t.incomplete,t.incompletePresent,...keys.map(k=>t[k])])
       assert(valid(n));
     assert.equal(s.last,t.serials);
-    assert.equal(s.retained+s.evicted,s.last);
+    // Events from the worker, helper and main arrive on separate streams.
+    // A hole can still be filled until the oldest retained ID advances past it.
+    // A permanent gap in an evicted window would be counted twice below.
+    assert.equal(s.retained+s.evicted+t.missing,s.last,'gap outside current history');
     assert.equal(s.first,s.last?s.evicted+1:null);
     // A whole interval slipping out of the ring cannot be reported as complete.
     assert(s.evicted<=previous.serials,'unobserved history evicted');

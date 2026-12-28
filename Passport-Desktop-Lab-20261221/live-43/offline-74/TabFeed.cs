@@ -18,6 +18,7 @@
         internal readonly bool Timed=Environment.GetEnvironmentVariable("PASSPORT_LAB_STAGES")=="1";
         internal readonly bool Pipeline=Environment.GetEnvironmentVariable("PASSPORT_LAB_PIPELINE")=="1";
         internal readonly bool Flow=Environment.GetEnvironmentVariable("PASSPORT_LAB_FLOW")=="1";
+        readonly bool handoff=Environment.GetEnvironmentVariable("PASSPORT_LAB_HANDOFF")=="1";
         internal readonly bool FastFeed=Environment.GetEnvironmentVariable("PASSPORT_LAB_FASTFEED")=="1";
         internal ReadAhead Meter;
         static long CounterUs()=>(long)(Stopwatch.GetTimestamp()*(1000000.0/Stopwatch.Frequency));
@@ -133,9 +134,14 @@
                 }
                 Console.Error.WriteLine($"receive {serial} {(firstMs>0?firstMs:end)} {end} {queueAge}");
             }
+            long writing=handoff&&Timed&&Flow?CounterUs():0;
             output.Write(packet,0,cursor);
             output.Flush();
-            if(Chart!=null)Console.Error.WriteLine($"flushed {serial} {published} {CounterUs()}");
+            if(Chart!=null||writing!=0){
+                long finished=CounterUs();
+                if(writing!=0)Console.Error.WriteLine($"writing {serial} {writing}");
+                Console.Error.WriteLine($"flushed {serial} {published} {finished}");
+            }
             committedCount=MvsCount;committedBody=MvsBody;committedSaved=saved;
             Array.Clear(packet,0,cursor);
             cursor=8;count=0;

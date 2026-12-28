@@ -124,12 +124,13 @@ export class TrialHistory {
       else this.invalid++;
       return;
     }
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','flushed','renewed','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','writing','flushed','renewed','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
     if(tag==='finalRead'&&args.length===3&&id>0&&id<=0xffffffff&&a>=0&&b>=a&&b>0&&!this.finalRead){
       this.finalRead=[id,a,b];return;
     }
+    if(tag==='writing'&&args.length===2&&a>0)return this.record(id,{writingTick:a});
     if(tag==='flushed'&&args.length===3&&a>=0&&b>=a&&b>0)
       return this.record(id,{publishedTick:a,flushedTick:b});
     if(tag==='renewed'&&args.length===3&&id>=2&&id<=0xffffffff&&a>=1800&&a>=b&&b>=1000&&

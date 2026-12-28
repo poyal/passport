@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-1차 · 해독과 전달 시간 분리 및 다중 탭 집계
+
+[결과](handoff-89-1.md) · [이전 실기 대조](overlap-89.mjs) · [격리 시험 기록](handoff-89-1.json) · [검산](verify-89-1.mjs)
+
 ## 89차 · 장시간 계측 준비
 
 [구간 집계](app/checkpoint-89.mjs) · [가속 재생 검증](verify-89.mjs) · [계획](plan-86.md)

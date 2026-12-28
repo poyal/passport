@@ -14,6 +14,7 @@ const regions=compact&&process.env.PASSPORT_LAB_REGIONS==="1";
 const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
 const flow=trace&&process.env.PASSPORT_LAB_FLOW==="1";
 const credits=flow&&process.env.PASSPORT_LAB_CREDITS==="1";
+const handoff=flow&&process.env.PASSPORT_LAB_HANDOFF==="1";
 const tick=()=>Number(process.hrtime.bigint()/1000n);
 function meter(pipe:Readable,history:TrialHistory|undefined,source:'worker'|'helper'){
   if(!history){pipe.resume();return;}
@@ -70,7 +71,7 @@ function shape(w:number,h:number,half:number){
   check(w>0&&h>0&&w<=5120&&h<=2880&&(half===0||half===1));
   return {width:Math.ceil(w/(1+half)),height:Math.ceil(h/(1+half)),limit:w*h*4+1048576+512*24+4};
 }
-type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer)=>Promise<void>};
+type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer,assembledTick?:number)=>Promise<void>};
 type Box={x:number,y:number,w:number,h:number};
 type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
@@ -89,7 +90,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const rgb=probe&&process.env.PASSPORT_LAB_OPAQUE_RGB==="1";
   const reuse=rgb&&process.env.PASSPORT_LAB_RGB_REUSE==="1";
   const mapped=process.env.PASSPORT_LAB_SLOT==="1";
-  const preview=!!options.apple&&["apple-short","apple-stall","apple-preview"].includes(process.env.PASSPORT_LAB_SOURCE??"");
+  const preview=!!options.apple&&["apple-short","apple-stall","apple-preview","apple-rollover"].includes(process.env.PASSPORT_LAB_SOURCE??"");
   const postGrant=process.env.PASSPORT_LAB_POST_GRANT==="1";
   check(!postGrant||mapped&&probe&&!preview);
   check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&!rgb&&
@@ -209,15 +210,17 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       }else await send(child.stdin,init);
       if(!stopped)opened();
     },
-    async update(b){
+    async update(b,assembledTick){
       check(!stopped&&geometry&&b.length>=4&&b.length<=geometry.limit);
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
-      history?.record(++incoming,{input:Date.now(),...(flow?{inputTick:tick()}:{})});
+      history?.record(++incoming,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
+        ...(assembledTick?{assembledTick}:{})});
       const sent=send(child.stdin,b);
       tryReserve();
       await sent;
+      if(handoff)history?.record(incoming,{sentTick:tick()});
       if(deferUntil&&incoming>=deferUntil){
         deferUntil=0;
         next();
@@ -407,11 +410,12 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
     }
     check(length>=4&&length<=limit);
     const packet=await read(length);
+    const ready=handoff?tick():0;
     if(prior)await prior;
     if(pipeline){
-      prior=feed.update(packet);
+      prior=feed.update(packet,ready);
       void prior.catch(failed);
-    }else await feed.update(packet);
+    }else await feed.update(packet,ready);
   }
 }
 

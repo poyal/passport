@@ -31,6 +31,8 @@ const slot=process.argv.includes('--slot');
 assert(!slot||partialCopies&&compact&&(!live||timing));
 const resources=process.argv.includes('--resources');
 const recover=process.argv.includes('--recover-chart');
+const handoff=process.argv.includes('--handoff');
+assert(!handoff||flow&&pipeline&&(!live||recover));
 assert(!recover||timing&&partialCopies&&retry);
 assert(!resources||shapes&&(!live||timing));
 assert(!(partialCopies&&batchCopies));
@@ -57,7 +59,8 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
   ...(detail?['--detail']:[]),...(chroma?['--chroma']:[]),...(batchCopies?['--batch-copies']:[]),
-  ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),...(resources?['--resources']:[]),...(recover?['--recover-chart']:[])]);
+  ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
+  ...(handoff?['--handoff']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -89,6 +92,7 @@ if(batchCopies)env.PASSPORT_LAB_BATCH_COPIES='1';
 if(partialCopies)env.PASSPORT_LAB_PARTIAL_COPIES='1';
 if(slot)env.PASSPORT_LAB_SLOT='1';
 if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
+if(handoff)env.PASSPORT_LAB_HANDOFF='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -156,6 +160,22 @@ try{
   assert.equal(s.helpersStarted,1);assert.equal(s.helpers,0);
   if(trace){
     const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
+    if(handoff){
+      const {collectHandoff}=await import('./handoff-89.mjs');
+      const {summary,offset}=await app.evaluate(()=>{
+        const h=globalThis.desktopLabTrace;
+        return {summary:h.summary(),offset:h.offsetUs};
+      });
+      assert.equal(summary.evicted,0,'short recording overflow');
+      assert(Number.isSafeInteger(offset));
+      const rows=Object.entries(timeline).map(([id,r])=>[Number(id),r.endTick,r.writingTick,
+        r.flushedTick,r.assembledTick,r.inputTick,r.sentTick,r.enterUs-offset]);
+      const report=collectHandoff().capture({summary,rows},true);
+      console.log('handoffReport='+JSON.stringify(report));
+      // Index + 1 matches the input serial. No absolute timestamps or contents.
+      if(live)console.log('handoffRows='+JSON.stringify(rows.map(([,end,w,f,a,i,s,e])=>
+        [w-end,f-w,a-w,i-a,s-i,e-i])));
+    }
     if(recover){
       const rows=Object.values(timeline).map(r=>[r.publishedTick,r.endTick,r.flushedTick,r.inputTick,r.outputTick??0]);
       assert(rows.every(a=>a.every(v=>Number.isSafeInteger(v)&&v>=0)));
