@@ -11,6 +11,8 @@ import {startFixture} from './rfb.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const cycles=Number(process.argv[2]);
+const slot=process.argv[3]==='--slot';
+if(process.argv[3])assert(slot);
 assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
 const dir=await mkdtemp(join(root,'run-'));
 const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
@@ -34,6 +36,8 @@ const fixture=await startFixture({wide:true,load});
 Object.assign(env,{PASSPORT_LAB_RFB_PORT:String(fixture.port),PASSPORT_LAB_COMPACT:'1',
   PASSPORT_LAB_REGIONS:'1',PASSPORT_LAB_PIPELINE:'1',PASSPORT_LAB_STABLE:'1'});
 let app;
+if(slot)for(const key of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PARTIAL_COPIES','DELIVERY','SLOT'])
+  env['PASSPORT_LAB_'+key]='1';
 try{
   app=await electron.launch({args:[root],env,timeout:25000});
   console.log('appPid='+app.process().pid+' loopbackPort='+fixture.port+' folder='+dir.split(/[/\\]/).at(-1));
@@ -44,6 +48,7 @@ try{
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     hidden:globalThis.__passportE2EWindowAudit}));
   const inspect=async cycle=>{
+    if(slot)assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),2);
     const stats=await app.evaluate(({app})=>({
       pids:[...globalThis.desktopLabWorkers.values()].map(s=>s.child.pid),
       electronKiB:app.getAppMetrics().reduce((n,p)=>n+p.memory.privateBytes,0)
@@ -101,13 +106,14 @@ try{
   await expect.poll(async()=>(await state()).alive).toBe(0);
   await expect.poll(()=>fixture.stats.ended).toBe(2);
   const s=await state();
+  if(slot)assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),0);
   assert.equal(s.hidden.shown+s.hidden.focused,0);
   assert.equal(s.started,2);assert.equal(s.ended,2);assert.equal(s.peak,2);
   assert.equal(s.delivered+s.merged,2*(1+load.count));
   assert(s.regionDeltas>0&&s.regionSkip>0&&s.regionRaw>0);
   assert.equal(fixture.stats.errors,0);assert.deepEqual(errors,[]);
   const {delivered,merged,regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive}=s;
-  console.log('hold='+JSON.stringify({cycles,elapsedMs:end-load.start,checks,readings,delivered,merged,
+  console.log('hold='+JSON.stringify({cycles,...(slot?{slot:true}:{}),elapsedMs:end-load.start,checks,readings,delivered,merged,
     regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive,stats:fixture.stats}));
 }finally{
   for(const {resolve} of pending.values())resolve();

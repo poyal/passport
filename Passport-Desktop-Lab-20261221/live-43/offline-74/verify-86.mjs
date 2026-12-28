@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {quant} from './app/bursts-stats.mjs';
-const d=JSON.parse(await readFile(new URL('hold-86.json',import.meta.url),'utf8'));
+const mapped=process.argv[2]==='--slot';
+const d=JSON.parse(await readFile(new URL(mapped?'hold-88-23.json':'hold-86.json',import.meta.url),'utf8'));
+if(mapped)assert(d.slot&&d.cycles===60);
 function verify(d){
   const {cycles,stats,elapsedMs,checks,readings}=d;
   assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);

@@ -12,7 +12,8 @@ const [mode,times]=process.argv.slice(2);
 const cycles=Number(times),on=mode==='partial';
 const faults=process.argv[4]==='--faults';
 const transport=process.argv[5];
-if(transport)assert(faults&&on&&['split','reuse'].includes(transport));
+if(transport)assert(on&&(faults&&['split','reuse','slot'].includes(transport)||
+  process.argv[4]==='--cycles'&&transport==='slot'));
 assert(!faults||cycles===2);
 assert((on||mode==='base')&&Number.isInteger(cycles)&&cycles>=1&&cycles<=12);
 const dir=await mkdtemp(join(root,'run-'));
@@ -26,6 +27,7 @@ if(on)env.PASSPORT_LAB_PARTIAL_COPIES='1';
 if(transport){
   env.PASSPORT_LAB_DELIVERY='1';
   if(transport==='split')env.PASSPORT_LAB_SLICE_KIB='1024';
+  else if(transport==='slot')env.PASSPORT_LAB_SLOT='1';
   else Object.assign(env,{PASSPORT_LAB_OPAQUE_RGB:'1',PASSPORT_LAB_RGB_REUSE:'1'});
 }
 function bits(s){
@@ -168,6 +170,7 @@ try{
     await expect(page.getByRole('button',{name:'시험 화면 열기'})).toBeDisabled();
     await expect(page.locator('[data-lab-count]')).toHaveText('원격 화면 4');
     const live=await state();assert.equal(live.active.length,4);
+    if(transport==='slot')assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),4);
     for(const [pid,...details] of live.active){
       assert.deepEqual(details,[on,false,0,4]);pids.push(pid);
     }
@@ -185,6 +188,7 @@ try{
       }else await click('원격 화면 '+n+' 닫기');
     }
     await expect.poll(async()=>(await state()).active.length).toBe(0);
+    if(transport==='slot')assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),0);
     await expect.poll(()=>fixture.stats.ended).toBe(ids[3]);
     await expect(page.locator('canvas[data-lab-canvas]')).toHaveCount(0);
     await expect(page.locator('[data-lab-count]')).toHaveText(faults&&c===0
@@ -203,7 +207,9 @@ try{
   }
   const paint=await page.evaluate(()=>window.labPaintChecks);
   assert.equal(paint.blank+paint.resizes,0);
-  const summary={mode,cycles,started,ended,delivered,merged,peak,checks,memory,paint,privateKiB,failedStreams,survivors};
+  if(transport==='slot')assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),0);
+  const summary={mode,cycles,started,ended,delivered,merged,peak,checks,memory,paint,privateKiB,failedStreams,survivors,
+    ...(transport==='slot'?{slotCycles:cycles}:{} )};
   assert.equal(fixture.stats.started,started);
   console.log('workers='+pids.join(','));
   console.log('tabs='+JSON.stringify(summary));

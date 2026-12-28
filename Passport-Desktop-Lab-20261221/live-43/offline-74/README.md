@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-23차 · Windows 공유 메모리 전달과 표시 대기
+
+[보고서](slot-88-23.md) · [이전 표식 재계산](latency-88-23.mjs) · [교차 비교](slot-88-23.json) · [전송 직후 요청](post-88-23.json) · [격리와 해제](integrity-88-23.json) · [검산](verify-88-23.mjs) · [후속 계획](plan-86.md)
+
 ## 88-22차 · 같은 표식이 캔버스에 나타나는 시간
 
 [보고서](marks-88-22.md) · [픽셀 확인 및 대조](marks-88-22.json) · [준비 후 시험](warm-88-22.json) · [검산](verify-88-22.mjs) · [후속 계획](plan-86.md)

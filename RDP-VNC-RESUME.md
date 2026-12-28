@@ -1,6 +1,6 @@
 # Passport 호스트 원격 화면 실험 재개 안내
 
-2026-12-28 · 88-22차 표식 대조 완료 · 제품 편입 보류 · 로컬 연구용
+2026-12-28 · 88-23차 격리 실험 완료 · 제품 편입 보류 · 로컬 연구용
 
 이 브랜치는 별도 실험실의 텍스트 파일을 당시 Passport 소스와 함께 보존합니다. 사용자 화면, 덤프, 비공개 자료, 이전 실험의 캡처가 들어 있는 종합 HTML, 설치 도구, 임시 빌드는 포함하지 않았습니다. 작업 공간의 원래 실험실은 그대로 두었습니다. 외부에 게시하지 마세요.
 
@@ -10,11 +10,15 @@
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
 
-## 다음 작업 · 88-23차 화면 선택 대기와 전달 구간 대조
+## 다음 작업 · 88-24차 Mac mini 화면 공유 실기 비교
+
+[88-23차 Windows 전달 경로](Passport-Desktop-Lab-20261221/live-43/offline-74/slot-88-23.md) · [모듈 빌드](Passport-Desktop-Lab-20261221/live-43/offline-74/build-slot-88-23.ps1) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-88-23.mjs) · [후속 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
+
+Windows 격리 시험에서 공유 메모리를 사용하니 150ms 이내 반영된 표식이 44/96 → 56/96개로 늘었습니다. 실제 Mac mini에서 화면을 받아 비교하려면 Windows의 로컬 로그인 창에서 사용자가 직접 암호를 입력해야 합니다. 기존 Q를 비교 기준으로 두고 후보에는 `--slot`만 추가합니다. 제품 편입과 기본값 변경은 보류합니다.
 
 [88-22차 표식 대조](Passport-Desktop-Lab-20261221/live-43/offline-74/marks-88-22.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-88-22.mjs) · [후속 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 
-같은 표식 288개가 모두 캔버스에 반영됐습니다. 준비 후 150ms 안에 반영된 표식은 기존 27/48개, RGB 25/48개였으므로 기존 Q를 유지합니다. 화면을 선택하기까지의 대기와 본문이 준비된 뒤의 전달 시간을 기존 기록으로 나눠 확인합니다.
+같은 표식 288개가 모두 캔버스에 반영됐습니다. 준비 후 150ms 안에 반영된 표식은 기존 27/48개, RGB 25/48개였으므로 기존 Q를 유지합니다.
 
 [88-21차 전송 검증](Passport-Desktop-Lab-20261221/live-43/offline-74/delivery-88-21.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-88-21.mjs) · [후속 계획](Passport-Desktop-Lab-20261221/live-43/offline-74/plan-86.md)
 

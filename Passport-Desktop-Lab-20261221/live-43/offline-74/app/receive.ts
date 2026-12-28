@@ -1,6 +1,7 @@
 import {spawn, type ChildProcessWithoutNullStreams} from "node:child_process";
 import type {Readable, Writable} from "node:stream";
 import {createConnection} from "node:net";
+import {randomBytes} from "node:crypto";
 import {createInterface} from "node:readline";
 import {createInflate, constants} from "node:zlib";
 import path from "node:path";
@@ -75,17 +76,34 @@ type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Arr
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
 type Piece={sequence:number,offset:number,total:number,rgba:Uint8Array};
 type Options={port?:number,apple?:string[]};
+type SlotApi={
+  create:(key:string,capacity:number)=>object,
+  read:(slot:object,id:number,size:number)=>ArrayBuffer,
+  close:(slot:object)=>void,
+  count:()=>number
+};
 export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
     fail:()=>void,helperCount:(n:number)=>void,finished:()=>void,part?:(p:Piece)=>void){
   const probe=!!options.port&&flow&&process.env.PASSPORT_LAB_DELIVERY==="1";
   const step=probe?Number(process.env.PASSPORT_LAB_SLICE_KIB??0)*1024:0;
   const rgb=probe&&process.env.PASSPORT_LAB_OPAQUE_RGB==="1";
   const reuse=rgb&&process.env.PASSPORT_LAB_RGB_REUSE==="1";
+  const mapped=process.env.PASSPORT_LAB_SLOT==="1";
+  const preview=!!options.apple&&["apple-short","apple-stall","apple-preview"].includes(process.env.PASSPORT_LAB_SOURCE??"");
+  const postGrant=process.env.PASSPORT_LAB_POST_GRANT==="1";
+  check(!postGrant||mapped&&probe&&!preview);
+  check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&!rgb&&
+    process.env.PASSPORT_LAB_PARTIAL_COPIES==="1"&&
+    !["AHEAD","RESERVE","ADAPT"].some(k=>process.env["PASSPORT_LAB_"+k]==="1"));
+  const api:SlotApi|undefined=mapped?require(path.join(root,"bin","slot.node")):undefined;
+  let slot:object|undefined;
+  if(api)Object.assign(globalThis,{desktopLabSlotCount:()=>api.count()});
   check(!rgb||!step);
   check([0,262144,524288,1048576].includes(step)&&(!step||!!part));
   check(!(step||rgb)||!['AHEAD','ADAPT','RESERVE'].some(k=>process.env['PASSPORT_LAB_'+k]==='1'));
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
+      PASSPORT_LAB_SLOT:mapped?"1":"0",
       PASSPORT_LAB_OPAQUE_RGB:rgb?"1":"0",PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
       PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
       PASSPORT_LAB_SHAPES:credits&&process.env.PASSPORT_LAB_SHAPES==="1"?"1":"0",
@@ -109,6 +127,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const stop=()=>{
     if(stopped)return;
     stopped=true;
+    if(api&&slot){api.close(slot);slot=undefined;}
     for(const fn of release)fn();
     child.stdin.end();
     child.stdout.resume();
@@ -182,7 +201,12 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     async start(w,h,half){
       check(!geometry&&!stopped);
       geometry=shape(w,h,half);
-      await send(child.stdin,words(magic,w,h,half));
+      const init=words(magic,w,h,half);
+      if(api){
+        const key=randomBytes(16).toString("hex");
+        slot=api.create(key,geometry.width*geometry.height*4);
+        await send(child.stdin,Buffer.concat([init,Buffer.from(key,"ascii")]));
+      }else await send(child.stdin,init);
       if(!stopped)opened();
     },
     async update(b){
@@ -210,7 +234,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       check(geometry&&busy&&hdr.readUInt32LE()===magic);
       const next=hdr.readUInt32LE(4),width=hdr.readUInt32LE(8),height=hdr.readUInt32LE(12);
       const count=hdr.readUInt32LE(16),size=hdr.readUInt32LE(20),flags=hdr.readUInt32LE(24);
-      const gap=flags&255,opaque=!!(flags&2048),kind=(flags&~2048)>>>8;
+      const gap=flags&255,opaque=!!(flags&2048),kind=(flags&~(2048|4096))>>>8;
+      check(!!(flags&4096)===mapped);
       check(!opaque||rgb);
       check(!kind||compact&&kind<=(regions?4:2));
       check(width===geometry.width&&height===geometry.height&&next>sequence);
@@ -254,7 +279,17 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
           slicePostUs+=tick()-start;offset+=step;
         }
       }
-      const body=await read(size-offset,bodyMeter);
+      let body:Buffer;
+      if(api){
+        if(stopped)return;
+        check(slot&&offset===0);
+        // The producer publishes before its header. Keep the grant busy
+        // until the main process has a private copy of these exact bytes.
+        if(bodyMeter)bodyMeter.first=tick();
+        body=Buffer.from(api.read(slot,next,size));
+        check(body.length===size);
+        if(bodyMeter)bodyMeter.copy=tick()-bodyMeter.first;
+      }else body=await read(size-offset,bodyMeter);
       history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence,
         ...(credits?{grantTick,grantAfter}:{})});
       if(stopped)return;
@@ -291,6 +326,12 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         else if(history)history.withheld++;
       }
       pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse}:{})});
+      // Allow at most one extra picture after IPC accepted the private
+      // copy, and only if another complete input has already arrived.
+      if(postGrant&&visible&&!extra&&size>=1048576&&incoming>sequence&&!stopped){
+        grant();
+        if(history)history.pregrants++;
+      }
     }
   }
   function grant(){

@@ -7,6 +7,9 @@ let port:MessagePort|undefined;
 let visibility:MutationObserver|undefined;
 let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
+// A queued paint callback can run between the local stop and the
+// main-process close notification. Revoke requests at stop time.
+const requestable=new Set<string>();
 const latest=new Map<string,number>();
 type Box={x:number,y:number,w:number,h:number};
 type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number,
@@ -60,6 +63,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port=event.ports[0];
   port.onmessage=event=>{
     const data=event.data;
+    if(data.type==="opened"&&valid(data.id))requestable.add(data.id);
     if(data.type==="watchVisibility"){
       if(visibility)return;
       visibility=new MutationObserver(records=>{
@@ -84,6 +88,8 @@ ipcRenderer.once("desktop-lab:port",event=>{
       }
       catch{
         if(!valid(data.id))return;
+        requestable.delete(data.id);
+        waiting.delete(data.id);
         assemblies.forget(data.id);
         latest.delete(data.id);
         frames.forget(data.id);
@@ -93,6 +99,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
       return;
     }
     if(data.type==="closed"||data.type==="failed"){
+      requestable.delete(data.id);
       assemblies.forget(data.id);
       latest.delete(data.id);
       frames.forget(data.id);
@@ -103,7 +110,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port.onmessageerror=()=>{
     visibility?.disconnect();visibility=undefined;
     port?.close();port=undefined;
-    waiting.clear();latest.clear();frames.clear();assemblies.clear();
+    requestable.clear();waiting.clear();latest.clear();frames.clear();assemblies.clear();
     receive?.({type:"disconnected"});
   };
   receive?.({type:"ready"});
@@ -116,9 +123,13 @@ contextBridge.exposeInMainWorld("desktopLab",{
   },
   open(){port?.postMessage("open");},
   next(id:string){
-    if(!valid(id)||waiting.has(id)||!port)return;
+    if(!valid(id)||!requestable.has(id)||waiting.has(id)||!port)return;
     waiting.add(id);
     port.postMessage("next:"+id);
   },
-  stop(id:string){if(valid(id))port?.postMessage("stop:"+id);}
+  stop(id:string){
+    if(!valid(id))return;
+    requestable.delete(id);
+    port?.postMessage("stop:"+id);
+  }
 });

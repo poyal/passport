@@ -23,6 +23,10 @@ assert(!profile||!soak);
 const stream=process.argv.includes('--stream');
 const apple=process.argv.includes('--apple-fixture');
 const wide=process.argv.includes('--wide');
+const slot=process.argv.includes('--slot');
+const race=process.argv.includes('--close-race');
+if(race)assert(slot);
+if(slot)assert(stream&&!apple&&!process.argv.includes('--ahead')&&!soak&&!profile);
 const rfb=stream&&!apple?await (await import('./stream/rfb.mjs')).startFixture({wide}):null;
 let samples=0;
 async function runSuite(){
@@ -34,10 +38,13 @@ try {
   // Offline tests can never inherit a live target or credentials.
   for(const key of Object.keys(env))if(key.startsWith('PASSPORT_LAB_'))delete env[key];
   if(rfb)env.PASSPORT_LAB_RFB_PORT=String(rfb.port);
+  if(slot)for(const key of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PIPELINE','COMPACT',
+    'REGIONS','STABLE','PARTIAL_COPIES','DELIVERY','SLOT'])env['PASSPORT_LAB_'+key]='1';
   if(stream&&apple)env.PASSPORT_LAB_SOURCE='apple-fixture';
   if(stream&&process.argv.includes('--ahead'))env.PASSPORT_LAB_AHEAD='1';
   app=await electron.launch({args:[root,'--disable-frame-rate-limit','--disable-gpu-vsync'],env,timeout:25000});
   console.log('appPid='+app.process().pid+' loopbackPort='+server.port);
+  if(slot)console.log('profile='+path.basename(dir)+' port='+rfb.port);
   const page=await app.firstWindow({timeout:15000});
   page.setDefaultTimeout(8000);
   page.on('pageerror',error=>errors.push(error.message.slice(0,120)));
@@ -49,6 +56,7 @@ try {
   const count=async n=>{
     await expect(page.locator('[data-lab-count]')).toHaveAttribute('data-lab-count',String(n));
     await expect.poll(async()=>(await audit()).alive).toBe(n);
+    if(slot)await expect.poll(()=>app.evaluate(()=>globalThis.desktopLabSlotCount())).toBe(n);
   };
   await click('호스트');
   await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});
@@ -136,6 +144,7 @@ try {
   await other.evaluate(id=>window.desktopLab.stop(id),ownerId);
   await expect.poll(async()=>(await audit()).rejected).toBe(2);
   assert.equal((await audit()).alive,5);
+  if(slot)await expect.poll(()=>app.evaluate(()=>globalThis.desktopLabSlotCount())).toBe(5);
   await app.evaluate(({BrowserWindow},id)=>BrowserWindow.fromId(id).close(),otherId);
   await count(4);
   let switches=0;
@@ -244,8 +253,25 @@ try {
   await expect(action('원격 화면 2')).toHaveCount(0);
   await click('원격 화면 3');
   await sample(1);
-  await click('원격 화면 3 닫기');
+  if(race){
+    // Stop on a paint boundary while the component can still schedule
+    // the next request. Drain the port before checking the counts.
+    await canvases.nth(1).evaluate(el=>new Promise((resolve,reject)=>{
+      const id=el.dataset.labCanvas;
+      const timeout=setTimeout(()=>{observer.disconnect();reject(Error('paint timeout'));},6000);
+      const observer=new MutationObserver(()=>{
+        observer.disconnect();clearTimeout(timeout);
+        window.desktopLab.stop(id);
+        queueMicrotask(()=>{window.desktopLab.next(id);resolve();});
+      });
+      observer.observe(el,{attributes:true,attributeFilter:['data-frame']});
+    }));
+  }else await click('원격 화면 3 닫기');
   await count(2);
+  if(race){
+    const check=await audit();
+    assert.equal(check.closedNext,0);
+  }
   await sample(1);
   await click('시험 화면 열기');
   await count(3);
@@ -283,6 +309,11 @@ try {
   await count(0);
   if(stream)await expect.poll(async()=>(await audit()).helpers).toBe(0);
   const state=await audit();
+  if(slot){
+    assert.equal(state.limit,1);
+    assert.equal(state.foreignStop,1);
+    assert.equal(state.invalidCommand+state.unknownNext+state.closedNext+state.closedStop,0);
+  }
   assert.equal(state.hidden.shown,0);
   assert.equal(state.hidden.focused,0);
   assert.equal(state.ended,rapid?8:7);
@@ -300,6 +331,8 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log('tabsReport='+JSON.stringify({...state,switches,sshSessions:server.shells.length,
+    ...(race?{race}:{}),
+    ...(slot?{slotsAfterClose:await app.evaluate(()=>globalThis.desktopLabSlotCount())}:{}),
     fileRevisits:12+minuteChecks,sftpListings:14+minuteChecks,crossWindowRejected:1,crash:1,reload:1,
     minuteChecks:profile?0:minuteChecks,profileRounds:profile?minuteChecks:0,holdMs,elapsedMs:Date.now()-start,
     ...(stream?{samples,apple,wide,rfb:rfb?.stats,memoryKiB}:{})}));

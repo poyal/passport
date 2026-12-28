@@ -3,6 +3,7 @@
 #ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
+#include "slot-88-23.hpp"
 #endif
 #include "latest.hpp"
 #include "compact.hpp"
@@ -117,6 +118,18 @@ int main(){
         const bool stable=regions&&enabled("PASSPORT_LAB_STABLE");
         const bool rgb=enabled("PASSPORT_LAB_OPAQUE_RGB");
         require(!rgb||(compact&&credits&&partialCopies),"isolated RGB comparison only");
+        const bool mapped=enabled("PASSPORT_LAB_SLOT");
+        require(!mapped||(!rgb&&compact&&credits&&partialCopies),"isolated slot comparison only");
+#ifdef _WIN32
+        picture::Slot slot;
+        if(mapped){
+            char key[32];
+            read(key,sizeof(key));
+            require(slot.open(key,((w+half)/(1+half))*((h+half)/(1+half))*4,false),"open slot");
+        }
+#else
+        require(!mapped,"Windows trial only");
+#endif
         U32 serial=0;
         std::atomic_bool failed=false;
         std::thread display([&]{
@@ -129,13 +142,16 @@ int main(){
                     const bool reduced=rgb&&opaque.pack(body,(kind==2||kind==4)?out.bytes.size()/128:0);
                     const auto packed=timed?Clock::now():Clock::time_point{};
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
-                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)|(reduced?2048u:0u)};
+                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)|(reduced?2048u:0u)|(mapped?4096u:0u)};
+#ifdef _WIN32
+                    if(mapped)require(slot.publish(out.serial,body.data(),body.size()),"publish slot");
+#endif
                     write(header.data(),sizeof(header));
                     for(const auto& b:out.boxes){
                         std::array<U32,4> rect{U32(b.x),U32(b.y),U32(b.w),U32(b.h)};
                         write(rect.data(),sizeof(rect));
                     }
-                    write(body.data(),body.size());
+                    if(!mapped)write(body.data(),body.size());
                     require(!std::fflush(stdout),"flush");
                     if(timed){
                         const auto flushed=Clock::now();

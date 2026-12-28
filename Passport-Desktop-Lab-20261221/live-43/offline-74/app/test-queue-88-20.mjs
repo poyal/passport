@@ -17,6 +17,10 @@ const option=process.argv[4],compare=!!option,ahead=option==='ahead';
 const reuse=process.argv[5]==='reuse',rgb=reuse||process.argv[5]==='rgb';
 const split=process.argv[5]===undefined?undefined:rgb?0:Number(process.argv[5]);
 const strip=process.argv[6];
+const mapped=process.argv[7]==='slot';
+const postGrant=process.argv[8]==='post';
+if(process.argv[8])assert(mapped&&postGrant);
+if(process.argv[7])assert(mapped&&strip&&!rgb);
 if(strip)assert(['read','skip','warm'].includes(strip)&&option==='normal'&&split===0&&!reuse);
 if(split!==undefined)assert(option==='normal'&&[0,256,512,1024].includes(split));
 assert(!option||['normal','ahead'].includes(option));
@@ -31,6 +35,8 @@ delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
 for(const opt of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PIPELINE','COMPACT','REGIONS','STABLE','PARTIAL_COPIES','TIMING'])
   env['PASSPORT_LAB_'+opt]='1';
 if(ahead)env.PASSPORT_LAB_AHEAD='1';
+if(mapped)env.PASSPORT_LAB_SLOT='1';
+if(postGrant)env.PASSPORT_LAB_POST_GRANT='1';
 if(split!==undefined){
   env.PASSPORT_LAB_DELIVERY='1';env.PASSPORT_LAB_SLICE_KIB=String(split);
   if(rgb)env.PASSPORT_LAB_OPAQUE_RGB='1';
@@ -166,6 +172,7 @@ try{
   for(const n of [1,2]){
     await click('시험 화면 열기');
     await displayed(n,streams[n-1].prefix);
+    if(mapped)assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),n);
     if(strip==='warm'){
       // Use only the synthetic prefix. Keep both reads outside motion.
       const times=await canvas(n).evaluate(el=>{
@@ -219,7 +226,7 @@ try{
       assert.deepEqual(paints.map(p=>p[0]),record.outputs.map(o=>o[0]));
       assert(paints.every(p=>p.every(x=>Number.isSafeInteger(x)&&x>=0)));
       if(strip&&strip!=='skip')for(const p of paints)assert.equal(p[4],s.marks.filter(m=>m<=p[0]).length);
-      assert(ahead?trace.early>0:trace.early===0);
+      assert(ahead||postGrant?trace.early>0:trace.early===0);
       Object.assign(record,{paints,early:trace.early});
     }
   }
@@ -231,6 +238,7 @@ try{
     await click('원격 화면 '+n+' 닫기');
     await expect(canvas(n)).toHaveCount(0);
     await expect.poll(async()=>(await state()).active,{timeout:8000}).toBe(2-n);
+    if(mapped)assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),2-n);
   }
   await expect(page.locator('[data-lab-count]')).toHaveText('원격 화면 0');
   await expect.poll(()=>fixture.stats.ended).toBe(2);
@@ -238,7 +246,7 @@ try{
   assert.deepEqual([started,ended,rejected,helpersStarted,peak,fixture.stats.errors,errors.length],[2,2,0,0,2,0,0]);
   assert.equal(delivered,cases.reduce((s,c)=>s+c.outputs.length,0));
   assert.equal(delivered+merged,cases.reduce((s,c)=>s+c.inputs.length,0));
-  console.log('trial='+JSON.stringify({mode,option,split,...(strip?{strip}:{}),...(warm.length?{warm}:{}),
+  console.log('trial='+JSON.stringify({mode,option,split,...(mapped?{mapped}:{}),...(postGrant?{postGrant}:{}),...(strip?{strip}:{}),...(warm.length?{warm}:{}),
     ...(rgb?{rgb}:{}),...(reuse?{reuse}:{}),started,ended,delivered,merged,cases}));
 }finally{
   closing=true;

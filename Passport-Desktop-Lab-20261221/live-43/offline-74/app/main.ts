@@ -6,6 +6,7 @@ import {receive} from "./receive";
 type Session=ReturnType<typeof receive>;
 const workers=new Map<string,Session>();
 const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersStarted:0,
+  limit:0,invalidCommand:0,foreignStop:0,unknownNext:0,closedNext:0,closedStop:0,
   merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0,deltas:0,plainBytes:0,regionDeltas:0,regionRaw:0,regionSkip:0};
 Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 
@@ -50,12 +51,15 @@ export function attachDesktopLab(win:BrowserWindow){
     if(web.getURL()!=="passport://app/index.html")return;
     const {port1,port2}=new MessageChannelMain();
     const owned=new Map<string,Session>();
-    const speculative=['AHEAD','ADAPT','RESERVE'].some(k=>process.env['PASSPORT_LAB_'+k]==='1');
+    const closed=new Set<string>();
+    const speculative=['AHEAD','ADAPT','RESERVE','POST_GRANT'].some(k=>process.env['PASSPORT_LAB_'+k]==='1');
     let live=true;
     function remove(id:string,failed=false){
       const s=owned.get(id);
       if(!s)return;
       owned.delete(id);
+      if(closed.size>=16)closed.delete(closed.values().next().value!);
+      closed.add(id);
       s.stop();
       if(live)port1.postMessage({type:failed?"failed":"closed",id});
     }
@@ -68,7 +72,7 @@ export function attachDesktopLab(win:BrowserWindow){
     port1.on("close",release);
     function open(){
       if(owned.size>=4||workers.size>=8||previewStarted){
-        audit.rejected++;
+        audit.rejected++;audit.limit++;
         port1.postMessage({type:"limit"});
         return;
       }
@@ -133,10 +137,17 @@ export function attachDesktopLab(win:BrowserWindow){
         owned.get(id)?.setVisible(cmd==="show");
         return;
       }
-      if(typeof data!=="string"||!/^(next|stop):[a-f0-9-]{36}$/.test(data)){audit.rejected++;return;}
+      if(typeof data!=="string"||!/^(next|stop):[a-f0-9-]{36}$/.test(data)){
+        audit.rejected++;audit.invalidCommand++;return;
+      }
       const [cmd,id]=data.split(":");
       const s=owned.get(id);
-      if(!s){audit.rejected++;return;}
+      if(!s){
+        audit.rejected++;
+        if(closed.has(id))cmd==="next"?audit.closedNext++:audit.closedStop++;
+        else cmd==="next"?audit.unknownNext++:audit.foreignStop++;
+        return;
+      }
       if(cmd==="stop")return remove(id);
       s.next();
     });
