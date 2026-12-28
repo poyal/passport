@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous)
+if($Continuous -and (!$Replay -or $PathCounts)){throw 'Continuous replay requires plain replay mode'}
 if($DetailCounts -and (!$PathCounts -or $Replay -or $Sweep -or $CheckOnly -or $TabOnly)){throw 'Detail counts require the isolated path receiver'}
 $ErrorActionPreference='Stop'
 if($TileTeam -and !$StreamOnly -and !$CheckOnly){throw 'Tile team requires the stream receiver or differential check'}
@@ -26,7 +27,7 @@ try{
     }
     if($Replay){
         if(!$StreamOnly -or !$TileTeam -or !$FastLuma -or $Sweep -or $ProfileStages -or $CheckOnly -or $TabOnly){throw 'Replay requires the fast stream team alone'}
-        $targets=@('replay-88-10')
+        $targets=if($Continuous){@('continuous-89-11')}else{@('replay-88-10')}
     }
     foreach($target in $targets){
         $file=if($target -eq 'worker'){'worker'}else{'check'}
