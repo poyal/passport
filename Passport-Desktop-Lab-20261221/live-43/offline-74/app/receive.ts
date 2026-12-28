@@ -113,6 +113,17 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   if(history)Object.assign(globalThis,{desktopLabTimes:history.rows,desktopLabTrace:history});
   meter(child.stderr,history,'worker');
   let incoming=0;
+  const recovery=process.env.PASSPORT_LAB_CHART_RENEW==="1"&&flow&&!!options.apple;
+  let notify:((serial:number)=>boolean)|undefined;
+  let requested=0,attempts=0;
+  // Accessible only from the trial controller in the main process. Reject
+  // old canvases and outstanding decodes even with confirmed source changes.
+  function renew(serial:number){
+    if(!notify||stopped||!Number.isSafeInteger(serial)||serial<2||serial!==incoming||
+       serial!==sequence||serial<=requested||attempts>=2||!history?.rows.get(serial)?.flushedTick)return false;
+    if(!notify(serial))return false;
+    requested=serial;attempts++;return true;
+  }
   let grantTick=0,grantAfter=0;
   // Permit just one unsolicited snapshot after a paid display if new
   // updates pile up before the next renderer acknowledgement. No timer.
@@ -245,16 +256,18 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   // Defer the start until caller has associated the worker with its window.
   void Promise.resolve().then(async()=>{
     if(stopped)return;
-    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished,history);
+    if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished,history,
+      recovery?fn=>{notify=fn}:undefined);
     else await loopback(options.port!,feed,release,failed);
   }).catch(failed);
-  return {child,next,stop,history};
+  return {child,next,stop,history,renew};
 }
 
 // The helper owns the pinned encrypted connection and local credential UI.
 // Only framed binary pixels and codec bodies go through its stdout pipe.
 async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,
-    helperCount:(n:number)=>void,finished:()=>void,history:TrialHistory|undefined){
+    helperCount:(n:number)=>void,finished:()=>void,history:TrialHistory|undefined,
+    enable?: (fn:(serial:number)=>boolean)=>void){
   check(process.platform==="win32");
   const script=path.resolve(root,"../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1");
   const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
@@ -268,7 +281,15 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   helper.once("close",()=>helperCount(-1));
   helper.once("error",failed);
   helper.stdin.on("error",failed);
-  helper.stdin.end();
+  if(enable){
+    enable(serial=>{
+        if(helper.stdin.destroyed||!helper.stdin.writable)return false;
+      const note=Buffer.alloc(12);
+      note.writeInt32LE(serial);note.writeBigInt64LE(BigInt(Date.now()),4);
+      helper.stdin.write(note);
+        return true;
+    });
+  }else helper.stdin.end();
   helper.stdout.on("error",failed);
   meter(helper.stderr,history,'helper');
   const read=reader(helper.stdout);

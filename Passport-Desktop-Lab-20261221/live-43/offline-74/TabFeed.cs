@@ -29,6 +29,9 @@
         }
         long firstMs,queueAge;
         int serial;
+        internal int Serial=>serial;
+        internal bool AtBoundary=>cursor==8&&count==0;
+        internal ChartRenewal Chart;
         internal bool HasDelta=>serial>1;
         long retryMs=-1,retryBytes=-1;
         internal void NoteRetry(long now,ReadAhead reader){
@@ -45,6 +48,10 @@
         internal void StartWatch(){if(Timed)origin=previous=Environment.TickCount64;}
         internal void ReportWatch(int enables,int tickles){
             if(!Timed)return;
+            if(Chart!=null&&Meter!=null){
+                long published=Meter.LastPublishedUs;
+                Console.Error.WriteLine($"finalRead {serial} {published} {CounterUs()}");
+            }
             long tail=Environment.TickCount64-previous;
             Console.Error.WriteLine($"watch {reads} {serial-1} {enables} {tickles} {firstDelta} {Math.Max(longest,tail)} {tail}");
         }
@@ -110,6 +117,7 @@
             if(count==0)return false;
             Put(packet,0,cursor-4);Put(packet,4,count);
             ++serial;
+            long published=Chart!=null&&Meter!=null?Meter.LastPublishedUs:0;
             if(Timed){
                 if(serial>1){
                     long now=Environment.TickCount64;
@@ -127,6 +135,7 @@
             }
             output.Write(packet,0,cursor);
             output.Flush();
+            if(Chart!=null)Console.Error.WriteLine($"flushed {serial} {published} {CounterUs()}");
             committedCount=MvsCount;committedBody=MvsBody;committedSaved=saved;
             Array.Clear(packet,0,cursor);
             cursor=8;count=0;
@@ -177,6 +186,8 @@
             Require(w==width&&h==height,"tab_shape");
             using var output=Console.OpenStandardOutput();
             using var channel=new TabWriter(w,h,true,output);
+            if(channel.Timed&&channel.Flow&&Environment.GetEnvironmentVariable("PASSPORT_LAB_CHART_RENEW")=="1")
+                channel.Chart=new ChartRenewal(Console.OpenStandardInput());
             tabFeed=channel;
             var scratch=new byte[262144];
             using var z=new ZReader(Data);
@@ -406,7 +417,7 @@
         Require(reader.Stopped&&reader.Cleared,"reader_cleanup");
         Console.Error.WriteLine("boundary 10");
     }
-    public static void TabFixture(int frames,bool stall=false,bool ignore=false){
+    public static void TabFixture(int frames,bool stall=false,bool ignore=false,string midstream=null){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=8200,"fixture_mode");
         const int w=321,h=181;
         using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
@@ -414,6 +425,14 @@
         using var output=Console.OpenStandardOutput();
         using var writer=new TabWriter(w,h,false,output);
         test.tabFeed=writer;
+        var source=midstream!=null?new ChartPipe(0):null;
+        using var idle=source!=null?new ReadAhead(source,256,true):null;
+        if(idle!=null){
+            test.wire=idle;
+            writer.Meter=idle;
+            test.pushEnables=1;
+            writer.Chart=new ChartRenewal(Console.OpenStandardInput());
+        }
         using var z=new ZReader(test.Data);
         using var stream=new MemoryStream();
         using var deflate=new System.IO.Compression.ZLibStream(stream,System.IO.Compression.CompressionLevel.Fastest,true);
@@ -450,7 +469,16 @@
                 }
                 string size=enc==6?marker.Length.ToString("x8"):"";
                 string body=$"000000020000000000100008000003f3{m.Length/2:x8}{m}014000b400010001{enc:x8}{size}"+Convert.ToHexString(marker);
-                test.pending=Hex(body);test.at=0;
+                var next=Hex(body);
+                if(idle!=null){
+                    int first=i==3&&midstream=="Fragment"?1:0;
+                    if(first!=0)source.Publish(next.AsSpan(0,first));
+                    if(i==3&&!test.ChartFixtureWait(midstream)){Array.Clear(next);break;}
+                    source.Publish(next.AsSpan(first));
+                    Array.Clear(next);
+                    idle.ReadExactly(next);
+                }
+                test.pending=next;test.at=0;
                 test.Delta(raw,z,scratch);
                 Require(test.at==test.pending.Length&&test.sent==0,"tab_boundary");
                 Array.Clear(test.pending);
@@ -458,6 +486,7 @@
                 else if(i%16==0)System.Threading.Thread.Sleep(9);
             }
             if(frames>4096)System.Threading.Thread.Sleep(5000);
+            if(idle!=null)System.Threading.Thread.Sleep(750);
             writer.ReportWatch(test.pushEnables,test.pushTickles);
             if(stall)Console.Error.WriteLine($"recovery {test.pushEnables} {(writer.HasDelta?1:0)}");
             writer.Complete();

@@ -28,6 +28,8 @@ const chroma=process.argv.includes('--chroma');
 const batchCopies=process.argv.includes('--batch-copies');
 const partialCopies=process.argv.includes('--partial-copies');
 const resources=process.argv.includes('--resources');
+const recover=process.argv.includes('--recover-chart');
+assert(!recover||timing&&partialCopies&&retry);
 assert(!resources||shapes&&(!live||timing));
 assert(!(partialCopies&&batchCopies));
 assert(!(batchCopies||partialCopies)||shapes&&!group&&!packed&&!sparse&&!paths&&!priority&&!chroma);
@@ -53,7 +55,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
   ...(detail?['--detail']:[]),...(chroma?['--chroma']:[]),...(batchCopies?['--batch-copies']:[]),
-  ...(partialCopies?['--partial-copies']:[]),...(resources?['--resources']:[])]);
+  ...(partialCopies?['--partial-copies']:[]),...(resources?['--resources']:[]),...(recover?['--recover-chart']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -83,6 +85,7 @@ if(detail)env.PASSPORT_LAB_DETAIL='1';
 if(chroma)env.PASSPORT_LAB_CHROMA='1';
 if(batchCopies)env.PASSPORT_LAB_BATCH_COPIES='1';
 if(partialCopies)env.PASSPORT_LAB_PARTIAL_COPIES='1';
+if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -127,7 +130,7 @@ try{
   if(timing){
     await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('data-frame',/^[1-9]/,{timeout:5000});
     console.log('firstCanvas=1');
-    const result=await observer.measure(page,source,app,trace,paths?t=>{checkpoint=t}:undefined);
+    const result=await observer.measure(page,source,app,trace,paths?t=>{checkpoint=t}:undefined,recover);
     measured=result;
     console.log('measured='+JSON.stringify(result));
     if(monitor)await monitor.stop();
@@ -143,6 +146,15 @@ try{
   assert.equal(s.helpersStarted,1);assert.equal(s.helpers,0);
   if(trace){
     const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
+    if(recover){
+      const rows=Object.values(timeline).map(r=>[r.publishedTick,r.endTick,r.flushedTick,r.inputTick,r.outputTick??0]);
+      assert(rows.every(a=>a.every(v=>Number.isSafeInteger(v)&&v>=0)));
+      const finalRead=await app.evaluate(()=>globalThis.desktopLabTrace.finalRead);
+      assert(finalRead&&finalRead[0]===rows.length);
+      console.log('finalRead='+JSON.stringify(finalRead));
+      console.log('progressRows='+JSON.stringify(rows));
+      console.log('renewals='+JSON.stringify(await app.evaluate(()=>globalThis.desktopLabTrace.renewals)));
+    }
     if(flow){
       const {clockCheck,finalPressure}=await import('./flow.mjs');
       const counters=clockCheck(timeline);

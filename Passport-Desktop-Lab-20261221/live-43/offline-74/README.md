@@ -2,6 +2,16 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-19차 · 표시 횟수와 다음 입력 처리
+
+[보고서](bursts-88-19.md) · [묶음 시험](bursts-88-19.json) · [동시 처리 시험](overlap-88-19.json) · [검산 부하 제외](light-88-19.json) · [검산](verify-88-19.mjs) · [후속 계획](plan-86.md)
+
+## 88-18차 · 갱신 중단과 마지막 표식 지연
+
+[보고서](recovery-88-18.md) · [격리 수치](recovery-88-18.json) · [검산](verify-88-18.mjs) · [실기 기록 재분석](tail-88-18.mjs) · [후속 계획](plan-86.md)
+
+시험 창에서 송신과 표시가 다르다고 확인된 경우에만 구독을 제한적으로 다시 요청했습니다. 정상 정지, 일부 수신, 무응답과 탭 종료도 검사했습니다. 일반 화면에서 자동으로 적용하지 않습니다.
+
 ## 88-17차 · Mac mini 부분 갱신 실기 교차 비교
 
 [보고서](live-88-17.md) · [실기 수치 5회](live-88-17.json) · [검산](verify-live-88-17.mjs) · [자원 측정](app/resources-88-17.mjs) · [후속 계획](plan-86.md)

@@ -97,12 +97,15 @@ export function batchWindow(timeline,serial){
 // Each submit is serial. Only intersect its own phases with the requested
 // interval. MVS can be interleaved with raw rectangles, so its duration is
 // bounded when a boundary cuts through the work. Do not guess the order.
-export function priorSplit(timeline,serial,issued){
+export function priorSplit(timeline,serial,issued,byShape=false){
   const batch=batchWindow(timeline,serial);
   if(!batch||!Number.isFinite(issued))return null;
   const first=serial-batch.count+1,lo=Math.round(issued*1000),hi=timeline[first].begin*1000;
   if(!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||hi<lo)return null;
   const clip=(a,b)=>Math.max(0,Math.min(hi,b)-Math.max(lo,a));
+  // Only assign a duration when the submit has a single known MVS shape.
+  // Other/mixed submits retain their own bounds. No pro-rata estimates.
+  const shapes=byShape?{large:[0,0],small:[0,0],partial:[0,0],other:[0,0]}:null;
   let lock=0,gate=0,work=0,mvsMin=0,mvsMax=0,limit=timeline[first].enterUs;
   if(!Number.isSafeInteger(limit))return null;
   for(let n=first-1;n>0;n--){
@@ -112,12 +115,22 @@ export function priorSplit(timeline,serial,issued){
     if(d<=lo)break;
     const w=clip(c,d);
     lock+=clip(a,b);gate+=clip(b,c);work+=w;
-    mvsMin+=Math.max(0,m-(d-c-w));mvsMax+=Math.min(w,m);
+    const lower=Math.max(0,m-(d-c-w)),upper=Math.min(w,m);
+    mvsMin+=lower;mvsMax+=upper;
+    if(shapes&&upper){
+      const {fullRects:f,smallRects:s,partialRects:p,quantRects:q,rawRects:r}=row;
+      let kind='other';
+      if(q===0&&r===0){
+        if(f===1&&p===0&&(s===1||s===0))kind=s?'small':'large';
+        if(f===0&&s===0&&p===1)kind='partial';
+      }
+      shapes[kind][0]+=lower;shapes[kind][1]+=upper;
+    }
     limit=a;
     if(a<=lo)break;
   }
   return {intervalUs:hi-lo,lockUs:lock,gateUs:gate,workUs:work,mvsMinUs:mvsMin,mvsMaxUs:mvsMax,
-    outsideSubmitUs:hi-lo-lock-gate-work};
+    outsideSubmitUs:hi-lo-lock-gate-work,...(shapes?{shapes}:{})};
 }
 function validSubmit(row){
   if(!row)return false;
@@ -170,6 +183,10 @@ export async function chartSource(){
 // Executed inside a freshly created, isolated Passport test page only.
 // Sample only the synthetic marker and aligned text strip while the chart runs.
 export function observe(mask){
+  const capture=typeof mask==='object'&&mask!==null;
+  if(capture)mask=mask.mask;
+  const paints=[];
+  let omitted=0;
   const canvas=document.querySelector('canvas[data-lab-canvas]');
   if(!canvas||canvas.width!==2560||canvas.height!==1440)throw Error('unexpected canvas geometry');
   const ctx=canvas.getContext('2d');
@@ -196,6 +213,12 @@ export function observe(mask){
   const observer=new MutationObserver(()=>{
     const when=performance.timeOrigin+performance.now();
     const drawn=Date.now(); // Match the two Date.now() samples made by main and preload.
+    if(capture){
+      const posted=Number(canvas.dataset.posted),serial=Number(canvas.dataset.frame);
+      if(paints.length<8192&&Number.isSafeInteger(serial)&&serial>0&&
+         Number.isSafeInteger(posted)&&posted>0&&drawn>=posted)paints.push([serial,drawn-posted]);
+      else omitted++;
+    }
     current=0;
     if(last){checks++;unreadable++;}
     const pixels=ctx.getImageData(768,715,1024,11).data;
@@ -224,9 +247,12 @@ export function observe(mask){
       received:Number(canvas.dataset.received),glyph:glyph()});
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
+  window.passportLabProgress=()=>({last,serial:Number(canvas.dataset.frame),
+    visible:last>0&&current===last&&canvas.isConnected&&!canvas.closest('[hidden]')});
   window.finishPassportChart=()=>{
+    delete window.passportLabProgress;
     observer.disconnect();delete window.finishPassportChart;
-    return {marks,quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
+    return {marks,...(capture?{paints,omitted}:{}),quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
   };
 }
 
@@ -237,7 +263,7 @@ export function joinedTiming(t){
     splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
 }
 
-export async function measure(page,source,app,trace,onTimeline){
+export async function measure(page,source,app,trace,onTimeline,recover=false){
   const cmd='/usr/bin/python3 -IBu -c \'import sys; data=sys.stdin.buffer.read('+Buffer.byteLength(source)+'); exec(compile(data,"<passport-chart>","exec"))\'';
   // Wait for the chart and verify its PID is gone in the
   // same remote shell. No remote path, background job or settings change.
@@ -267,7 +293,7 @@ export async function measure(page,source,app,trace,onTimeline){
     }
     return best;
   }
-  let attached=false;
+  let attached=false,watch;
   try{
     p.stdin.write(source);
     const [shell]=await read(10000),[child]=await read();
@@ -275,7 +301,9 @@ export async function measure(page,source,app,trace,onTimeline){
     console.log(shell+' '+child);
     const [ready,pid]=await read(10000);
     assert(ready==='ready'&&child==='chart='+pid);
-    await page.evaluate(observe,process.env.PASSPORT_LAB_MASK);attached=true;
+    const mask=process.env.PASSPORT_LAB_MASK;
+    await page.evaluate(observe,recover?{mask}:mask);attached=true;
+    if(recover)watch=(await import('./recovery-88-18.mjs')).watchChart(page,app);
     const first=await sync();
     const rows=[];
     p.stdin.write('start\n');
@@ -285,12 +313,18 @@ export async function measure(page,source,app,trace,onTimeline){
       const [sample,which,a,,,b]=await read();
       assert(sample==='seen'&&which===id);
       rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id});
+      if(watch&&rows.at(-1).source)watch.confirm(+id);
       if(rows.length%12===0)console.log('sentMarkers='+rows.length);
     }
     assert.equal((await read())[0],'end');
+    if(watch){
+      console.log('renewRequests='+JSON.stringify(await watch.finish(true)));
+      watch=undefined;
+    }
     const last=await sync();
-    const {marks,quality}=await page.evaluate(()=>window.finishPassportChart());
+    const {marks,quality,paints,omitted}=await page.evaluate(()=>window.finishPassportChart());
     attached=false;
+    if(recover)console.log('canvasRows='+JSON.stringify({paints,omitted}));
     p.stdin.end('close\n');
     assert.equal((await read(5500))[0],'cleaned='+pid);
     const [status]=await finished;assert.equal(status,0);
@@ -314,7 +348,7 @@ export async function measure(page,source,app,trace,onTimeline){
         if(requests)line.credit=requests.creditRow(timeline,hit.serial);
         line.queue=batchQueue(timeline,hit.serial);
         line.activity=priorActivity(timeline,hit.serial,t+offset);
-        line.priorSplit=priorSplit(timeline,hit.serial,t+offset);
+        line.priorSplit=priorSplit(timeline,hit.serial,t+offset,recover);
         line.stages=stageBreakdown(timeline,hit.serial);
         line.delivery=hit.posted>0&&hit.received>=hit.posted&&hit.drawn>=hit.received?
           {ipcMs:hit.received-hit.posted,drawMs:hit.drawn-hit.received}:null;
@@ -337,6 +371,7 @@ export async function measure(page,source,app,trace,onTimeline){
     onTimeline?.(timeline);
     return {clock,valid,rows:result,summary:report(result),quality,coverage};
   }finally{
+    if(watch)await watch.finish(false);
     if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
     p.stdin.end();
     if(p.exitCode===null){

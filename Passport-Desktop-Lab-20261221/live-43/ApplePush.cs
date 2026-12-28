@@ -45,8 +45,9 @@
         pushing=true;
         Note("pushStart=1 bootstrapFull=1");
     }
-    void EnablePush(){
-        Send(Subscription(width,height,PacedUpdates?RequestedInterval:0));
+    void EnablePush(Action<byte[]> fixture=null){
+        byte[] packet=Subscription(width,height,PacedUpdates?RequestedInterval:0);
+        if(fixture==null)Send(packet);else fixture(packet);
         pushLastEnable=time.ElapsedMilliseconds;
         pushEnables++;
     }
@@ -67,7 +68,7 @@
             if(action>0){
                 if(action==2)tabFeed.NoteRetry(now,wire as ReadAhead);
                 EnablePush();
-            }
+            }else if(!tickle)RenewChart(now);
             return;
         }
         switch(PushAction(time.ElapsedMilliseconds,pushLastPixel,pushLastEnable,tickle)){

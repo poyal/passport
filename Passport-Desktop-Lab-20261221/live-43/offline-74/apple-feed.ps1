@@ -5,6 +5,7 @@ param(
   [Parameter(ParameterSetName='Motion')][switch]$Regions,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
   [Parameter(ParameterSetName='Fixture')][ValidateSet('Silent','Ignored')][string]$Startup,
+  [Parameter(ParameterSetName='Fixture')][ValidateSet('Check','Wait','Resume','Ignore','Fragment')][string]$Midstream,
   [Parameter(ParameterSetName='Fixture')][ValidateRange(1,8200)][int]$Frames=2048,
   [Parameter(Mandatory,ParameterSetName='Live')][ipaddress]$Address,
   [Parameter(Mandatory,ParameterSetName='Live')][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$VerifiedSha256,
@@ -32,6 +33,13 @@ if($PSCmdlet.ParameterSetName -eq 'Motion'){
 }
 if($PSCmdlet.ParameterSetName -eq 'Fixture'){
     if(!$Fixture){throw 'Fixture required'}
+    if($Midstream){
+        if($Startup){throw 'Choose a single interruption'}
+        if($Midstream -eq 'Check'){[DisplayProbe]::CheckRenewalBoundaries();return}
+        if($Midstream -eq 'Wait'){[DisplayProbe]::CheckChartWait();return}
+        [DisplayProbe]::TabFixture($Frames,$false,$false,$Midstream)
+        return
+    }
     if($Startup -eq 'Ignored'){[DisplayProbe]::CheckStartupFixture()}
     [DisplayProbe]::TabFixture($Frames,[bool]$Startup,($Startup -eq 'Ignored'))
     return

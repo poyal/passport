@@ -18,6 +18,8 @@
         public int Peak {get;private set;}
         public int Pauses {get;private set;}
         long filled;
+        long lastPublished;
+        public long LastPublishedUs {get{lock(gate)return Micros(lastPublished);}}
         // Single reader and writer. Split a full-ring wait at the actual read
         // that frees space, not when the pump eventually acquires the monitor.
         long waitStart,spaceAt,blockedTicks,resumeTicks,maxBlockedTicks;
@@ -70,8 +72,10 @@
                     if(got==0)return;
                     lock(gate){
                         if(closed)return;
-                        if(published!=null)Array.Fill(published,System.Diagnostics.Stopwatch.GetTimestamp(),
-                            tail/256,(tail+got-1)/256-tail/256+1);
+                        if(published!=null){
+                            lastPublished=System.Diagnostics.Stopwatch.GetTimestamp();
+                            Array.Fill(published,lastPublished,tail/256,(tail+got-1)/256-tail/256+1);
+                        }
                         used+=got;filled+=got;Peak=Math.Max(Peak,used);
                         System.Threading.Monitor.PulseAll(gate);
                     }

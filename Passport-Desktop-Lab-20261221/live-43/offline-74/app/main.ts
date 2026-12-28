@@ -12,6 +12,10 @@ Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 // The renderer can open only the endpoint selected at isolated app launch.
 // A real attempt is explicitly gated, single-use, read-only and time limited.
 function source(){
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-fragment")
+    return {apple:["-Fixture","-Frames","4","-Midstream","Fragment"]};
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-interrupt"||process.env.PASSPORT_LAB_SOURCE==="apple-ignore")
+    return {apple:["-Fixture","-Frames","4","-Midstream",process.env.PASSPORT_LAB_SOURCE==="apple-ignore"?"Ignore":"Resume"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-motion")return {apple:["-Motion"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-regions")return {apple:["-Motion","-Regions"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fixture")return {apple:["-Fixture"]};

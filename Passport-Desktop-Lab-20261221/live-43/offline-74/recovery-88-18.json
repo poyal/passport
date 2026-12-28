@@ -1,0 +1,474 @@
+{
+  "waits": [[[0,21957,0,0],[1,1816,1,1809],[2,21957,1,1809]],[[0,21957,0,0],[1,1819,1,1805],[2,21957,1,1805]]],
+  "repeat": [
+    {"mode":"resume","started":1,"ended":1,"delivered":4,"merged":0,"requests":[[2,2]],"resumedMs":1847,"paints":[[1,4],[2,0],[3,1],[4,1]],"renewals":[[2,1801,1724]],"watch":{"reads":4,"deltas":3,"enables":2,"tickles":0,"firstMs":44,"longestMs":1725,"tailMs":788},"finalRead":[4,1798333,2585968],"invalid":0,"partial":true,"progress":[[1,7371,8800,9023,10048],[42348,43612,43674,43993,44509],[1768945,1769033,1769093,1769461,1769970],[1798333,1798473,1798526,1798852,1799522]]},
+    {"mode":"fragment","started":1,"ended":1,"delivered":4,"merged":0,"requests":[[2,2]],"resumedMs":2858,"paints":[[1,3],[2,1],[3,2],[4,1]],"renewals":[],"watch":{"reads":4,"deltas":3,"enables":1,"tickles":0,"firstMs":48,"longestMs":2484,"tailMs":795},"finalRead":[4,2561131,3356334],"invalid":0,"partial":true,"progress":[[1,6899,8158,8399,9626],[47242,47947,47997,48308,48619],[2530682,2531027,2531155,2531566,2532696],[2561131,2561291,2561366,2561733,2562423]]},
+    {"mode":"quiet","started":1,"ended":1,"delivered":2,"merged":0,"requests":[],"resumedMs":0,"paints":[[1,3],[2,0]],"renewals":[],"watch":{"reads":2,"deltas":1,"enables":1,"tickles":0,"firstMs":52,"longestMs":5014,"tailMs":5014},"finalRead":[2,49610,5064960],"invalid":0,"partial":true,"progress":[[1,6998,8363,8601,10490],[49610,50799,50879,51528,52038]]},
+    {"mode":"ignore","started":1,"ended":1,"delivered":2,"merged":0,"requests":[[2,2]],"resumedMs":0,"paints":[[1,3],[2,1]],"renewals":[[2,1800,1727]],"watch":{"reads":2,"deltas":1,"enables":2,"tickles":0,"firstMs":46,"longestMs":4990,"tailMs":4990},"finalRead":[2,43754,5035791],"invalid":0,"partial":true,"progress":[[1,8148,9456,9796,11235],[43754,45120,45223,45720,46227]]},
+    {"mode":"stop","started":1,"ended":1,"delivered":2,"merged":0,"requests":[],"resumedMs":0,"paints":[[1,4],[2,1]],"renewals":[],"watch":null,"finalRead":null,"invalid":0,"partial":true,"progress":[[1,8242,9822,10082,11387],[44821,45552,45597,45904,46242]]},
+    {"mode":"base","started":1,"ended":1,"delivered":2,"merged":0,"requests":[],"resumedMs":0,"paints":[[1,3],[2,1]],"renewals":[],"watch":{"reads":2,"deltas":1,"enables":1,"tickles":0,"firstMs":48,"longestMs":4985,"tailMs":4985},"finalRead":[2,46771,5033138],"invalid":0,"partial":true,"progress":[[1,7128,8488,8806,10349],[46771,47586,47631,47833,48324]]},
+    {"mode":"resume","started":1,"ended":1,"delivered":4,"merged":0,"requests":[[2,2]],"resumedMs":1884,"paints":[[1,2],[2,1],[3,1],[4,1]],"renewals":[[2,1813,1735]],"watch":{"reads":4,"deltas":3,"enables":2,"tickles":0,"firstMs":49,"longestMs":1735,"tailMs":793},"finalRead":[4,1818880,2611841],"invalid":0,"partial":true,"progress":[[1,8334,9613,10008,11275],[48587,49299,49342,49552,50076],[1784401,1784444,1784523,1784765,1785127],[1818880,1819002,1819065,1819297,1819831]]}
+  ],
+  "bounds": [
+    39,
+    60001
+  ],
+  "runs": [
+    {
+      "mode": "fragment",
+      "started": 1,
+      "ended": 1,
+      "delivered": 4,
+      "merged": 0,
+      "requests": [
+        [
+          2,
+          2
+        ]
+      ],
+      "resumedMs": 2378,
+      "paints": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ]
+      ],
+      "renewals": [],
+      "watch": {
+        "reads": 4,
+        "deltas": 3,
+        "enables": 1,
+        "tickles": 0,
+        "firstMs": 64,
+        "longestMs": 2487,
+        "tailMs": 795
+      },
+      "finalRead": [
+        4,
+        2581231,
+        3377009
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          7342,
+          9126,
+          9481,
+          11310
+        ],
+        [
+          45730,
+          64128,
+          64175,
+          64394,
+          64759
+        ],
+        [
+          2550957,
+          2551413,
+          2551581,
+          2552136,
+          2552858
+        ],
+        [
+          2581231,
+          2581368,
+          2581428,
+          2581731,
+          2582433
+        ]
+      ]
+    },
+    {
+      "mode": "resume",
+      "started": 1,
+      "ended": 1,
+      "delivered": 4,
+      "merged": 0,
+      "requests": [
+        [
+          2,
+          2
+        ]
+      ],
+      "resumedMs": 1851,
+      "paints": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          1
+        ]
+      ],
+      "renewals": [
+        [
+          2,
+          1816,
+          1748
+        ]
+      ],
+      "watch": {
+        "reads": 4,
+        "deltas": 3,
+        "enables": 2,
+        "tickles": 0,
+        "firstMs": 41,
+        "longestMs": 1748,
+        "tailMs": 781
+      },
+      "finalRead": [
+        4,
+        1819885,
+        2601358
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          6552,
+          7672,
+          7988,
+          10010
+        ],
+        [
+          39557,
+          40673,
+          40734,
+          41055,
+          41493
+        ],
+        [
+          1788971,
+          1789017,
+          1789127,
+          1789338,
+          1789725
+        ],
+        [
+          1819885,
+          1820001,
+          1820050,
+          1820226,
+          1820578
+        ]
+      ]
+    },
+    {
+      "mode": "base",
+      "started": 1,
+      "ended": 1,
+      "delivered": 2,
+      "merged": 0,
+      "requests": [],
+      "resumedMs": 0,
+      "paints": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "renewals": [],
+      "watch": {
+        "reads": 2,
+        "deltas": 1,
+        "enables": 1,
+        "tickles": 0,
+        "firstMs": 51,
+        "longestMs": 5007,
+        "tailMs": 5007
+      },
+      "finalRead": [
+        2,
+        51272,
+        5058945
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          9176,
+          10591,
+          10859,
+          12313
+        ],
+        [
+          51272,
+          51997,
+          52041,
+          52220,
+          52571
+        ]
+      ]
+    },
+    {
+      "mode": "quiet",
+      "started": 1,
+      "ended": 1,
+      "delivered": 2,
+      "merged": 0,
+      "requests": [],
+      "resumedMs": 0,
+      "paints": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          2
+        ]
+      ],
+      "renewals": [],
+      "watch": {
+        "reads": 2,
+        "deltas": 1,
+        "enables": 1,
+        "tickles": 0,
+        "firstMs": 51,
+        "longestMs": 5000,
+        "tailMs": 5000
+      },
+      "finalRead": [
+        2,
+        48697,
+        5050364
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          7792,
+          9008,
+          9237,
+          10651
+        ],
+        [
+          48697,
+          49483,
+          49529,
+          49863,
+          50185
+        ]
+      ]
+    },
+    {
+      "mode": "ignore",
+      "started": 1,
+      "ended": 1,
+      "delivered": 2,
+      "merged": 0,
+      "requests": [
+        [
+          2,
+          2
+        ]
+      ],
+      "resumedMs": 0,
+      "paints": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "renewals": [
+        [
+          2,
+          1815,
+          1742
+        ]
+      ],
+      "watch": {
+        "reads": 2,
+        "deltas": 1,
+        "enables": 2,
+        "tickles": 0,
+        "firstMs": 45,
+        "longestMs": 5007,
+        "tailMs": 5007
+      },
+      "finalRead": [
+        2,
+        43654,
+        5051199
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          7287,
+          8734,
+          9037,
+          10128
+        ],
+        [
+          43654,
+          44348,
+          44394,
+          44601,
+          44959
+        ]
+      ]
+    },
+    {
+      "mode": "stop",
+      "started": 1,
+      "ended": 1,
+      "delivered": 2,
+      "merged": 0,
+      "requests": [],
+      "resumedMs": 0,
+      "paints": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "renewals": [],
+      "watch": null,
+      "finalRead": null,
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          7070,
+          8675,
+          8961,
+          10089
+        ],
+        [
+          38669,
+          39372,
+          39417,
+          39593,
+          39943
+        ]
+      ]
+    },
+    {
+      "mode": "resume",
+      "started": 1,
+      "ended": 1,
+      "delivered": 4,
+      "merged": 0,
+      "requests": [
+        [
+          2,
+          2
+        ]
+      ],
+      "resumedMs": 1875,
+      "paints": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ]
+      ],
+      "renewals": [
+        [
+          2,
+          1808,
+          1729
+        ]
+      ],
+      "watch": {
+        "reads": 4,
+        "deltas": 3,
+        "enables": 2,
+        "tickles": 0,
+        "firstMs": 47,
+        "longestMs": 1729,
+        "tailMs": 787
+      },
+      "finalRead": [
+        4,
+        1805561,
+        2593315
+      ],
+      "invalid": 0,
+      "partial": true,
+      "progress": [
+        [
+          1,
+          8642,
+          10777,
+          11318,
+          12838
+        ],
+        [
+          45372,
+          46103,
+          46147,
+          46348,
+          46769
+        ],
+        [
+          1775265,
+          1775321,
+          1775594,
+          1775911,
+          1776604
+        ],
+        [
+          1805561,
+          1805870,
+          1805924,
+          1806322,
+          1806842
+        ]
+      ]
+    }
+  ]
+}
