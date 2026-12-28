@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {phase,sum,median,pct95} from '../offline-61/replay.mjs';
-import {verify} from './verify-88-24.mjs';
+import {verify as verifySlot} from './verify-88-24.mjs';
 import {collectHandoff} from './app/handoff-89.mjs';
 
 const round=v=>Number(v.toFixed(2));
@@ -13,12 +13,12 @@ const stats=rows=>{
   return [times.filter(t=>t<=150).length,times.length,...q(times)];
 };
 const motion=d=>d.rows.filter(r=>phase(r.id)==='sustained');
-function check(d,i){
+export function verify(d,i){
   const {inputSizes:sizes,handoffRows:deltas,history,progressRows:progress,blocks}=d;
   const indexed=i===2||i===3;
   assert.equal(d.round,i);
   assert.equal(d.mode,Number(indexed));
-  const summary=verify(d,true);
+  const summary=verifySlot(d,true);
   assert.equal(summary.unshown,0);
   assert.equal(sizes.length,history.last);
   assert.equal(sizes[0],5120*2880*4+28);
@@ -96,10 +96,12 @@ function delays(group){
     }));
   }
 }
+if(import.meta.main)await replay();
+async function replay(){
 const runs=[];
 for(let i=1;i<=4;i++){
   const d=JSON.parse(await readFile(new URL('./live-89-9-'+i+'.json',import.meta.url)));
-  const result=check(d,i);
+  const result=verify(d,i);
   runs.push(d);
   console.log('run',i,JSON.stringify(result));
 }
@@ -124,6 +126,7 @@ const mutations=[
 for(const mutate of mutations){
   const bad=structuredClone(runs[1]);
   mutate(bad);
-  assert.throws(()=>check(bad,2),assert.AssertionError);
+  assert.throws(()=>verify(bad,2),assert.AssertionError);
 }
 console.log('rejected',mutations.length);
+}

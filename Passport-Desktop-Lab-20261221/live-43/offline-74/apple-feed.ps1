@@ -29,7 +29,8 @@ if($PSCmdlet.ParameterSetName -eq 'Mixed'){
     $dir=Get-Item -LiteralPath $env:TEMP -Force
     if($dir.LinkType -or $dir.Parent.FullName -ne $PWD.Path -or $dir.Name -cnotmatch '^run-[a-zA-Z0-9_-]{6}$'){throw 'Bad trial root'}
     $file=Get-Item -LiteralPath (Join-Path $dir.FullName 'mixed-89.bin') -Force
-    if($file.LinkType -or $file.Length -gt 12582912){throw 'Bad synthetic input'}
+    $limit=if($env:PASSPORT_LAB_TRACE_REPLAY -eq '1'){38010000}else{12582912}
+    if($file.LinkType -or $file.Length -gt $limit){throw 'Bad synthetic input'}
     [DisplayProbe]::Mixed89($file.FullName)
     return
 }

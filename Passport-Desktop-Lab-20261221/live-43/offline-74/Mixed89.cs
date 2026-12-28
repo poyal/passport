@@ -4,19 +4,32 @@
         Require(TabOutput&&Environment.GetEnvironmentVariable("PASSPORT_LAB_SOURCE")=="apple-mixed","offline_only");
         const int w=5120,h=2880;
         using var stream=new BinaryReader(File.OpenRead(path));
-        var images=new byte[14][];
+        bool replay=Environment.GetEnvironmentVariable("PASSPORT_LAB_TRACE_REPLAY")=="1";
+        var images=new byte[replay?493:14][];
+        var dims=new (int width,int height)[images.Length];
         for(int k=0;k<images.Length;k++){
+            int rw=replay?stream.ReadInt32():w,rh=replay?stream.ReadInt32():h;
             int length=stream.ReadInt32();
+            if(replay&&k>0&&k%41==0){
+                Require(rw==0&&rh==0&&length==0,"fixture_idle");
+                images[k]=Array.Empty<byte>();continue;
+            }
+            Require(rw>=8&&rh>=8&&rw<=w&&rh<=h&&rw%8==0&&rh%8==0,"fixture_bounds");
+            dims[k]=(rw,rh);
+            if(replay)Require(length<=300000,"fixture_limit");
             Require(length>0&&length<=2097152,"fixture_body");
             var a=images[k]=stream.ReadBytes(length);
-            Require(a.Length==length&&a[0]==(k<5?0:1),"fixture_image");
+            Require(a.Length==length&&(replay?a[0]<=1:a[0]==(k<5?0:1)),"fixture_image");
         }
         int count=stream.ReadInt32();
         Require(count>=2&&count<=2048,"fixture_count");
+        if(replay)Require(count==images.Length,"fixture_rows");
         var events=new (int image,int offset)[count];
         bool tiny=Environment.GetEnvironmentVariable("PASSPORT_LAB_TINY")=="1";
         for(int i=0;i<count;i++){
             int image=stream.ReadInt32(),at=stream.ReadInt32();
+            if(replay)Require((i>0&&i%41==0)?image==14:
+                (image==0||image==1||image==5)&&images[i][0]==(image==5?1:0),"fixture_type");
             Require(image>=0&&image<(tiny?17:images.Length)&&at>=0&&at<=100000000&&(i==0?image==0&&at==0:at>=events[i-1].offset),"fixture_event");
             events[i]=(image,at);
         }
@@ -33,7 +46,10 @@
             Console.Error.WriteLine($"due {i+1} {due}");
             writer.BeginUpdate(true,null);
             int image=events[i].image;
-            if(image<images.Length)writer.Mvs(0,0,w,h,images[image]);
+            if(image<14){
+                int index=replay?i:image;
+                writer.Mvs(0,0,dims[index].width,dims[index].height,images[index]);
+            }
             // The tiny fixture ends motion with two independent 2x2 edits.
             // A subsequent idle update changes only the sequence pixel.
             if(image==15||image==16){

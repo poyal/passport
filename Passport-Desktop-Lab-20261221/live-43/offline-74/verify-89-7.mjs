@@ -33,14 +33,14 @@ function transport(t,shown){
   }
 }
 const sizes=[...targetBytes(source),...Array(9).fill(82566)];
-function verify(t,ref){
+export function verify(t,ref,plan){
   const {mode,order,rows,grants,decisions,hashes,bodies,edits,report}=t;
   assert(levels.includes(mode));
   assert.equal(order,ref.order);
   assert.equal(t.ended,1);assert.equal(t.maps,0);assert.equal(t.alive,0);
-  const {runs,events}=readyCases(source,order);
-  assert.equal(runs.length,12);assert.equal(rows.length,375);assert.equal(rows.length,events.length);
-  assert.deepEqual(t.sizes,sizes);
+  const {runs,events}=plan??readyCases(source,order);
+  assert.equal(runs.length,12);assert.equal(rows.length,plan?493:375);assert.equal(rows.length,events.length);
+  assert.deepEqual(t.sizes,plan?.sizes??sizes);
   assert.deepEqual(edits,runs.flatMap(g=>g.tiny?[3,3]:[1,1]));
   for(const k of ['hashes','bodies']){
     assert(t[k].length===24&&t[k].every(v=>/^[0-9a-f]{64}$/.test(v)));
@@ -57,7 +57,7 @@ function verify(t,ref){
     const [start,end,written,flushed,read,input,sent,enter,done,mvs,out,ack,prior]=row;
     const [kind,due]=events[i];
     assert(start>=due&&start<=end&&done>=enter+mvs&&enter>=completed);
-    assert(expectedBytes(kind,sizes)<=1048576);
+    assert((plan?plan.sizes[i]+68:expectedBytes(kind,sizes))<=1048576);
     if(kind>=14)assert.equal(mvs,0);
     if(i)assert(start>=rows[i-1][3]&&input>=rows[i-1][6]);
     completed=done;
@@ -77,7 +77,7 @@ function verify(t,ref){
     transfer.push([i+1,end,written,flushed,read,input,sent,enter]);
   }
   assert.equal(grants.length,shown.length);
-  if(blocks)transport(t,shown);
+  if(blocks||plan)transport(t,shown);
   assert.equal(prev,events.length);
   const n=rows.length;
   const summary={last:n,retained:n,first:1,evicted:0,late:0,invalid:0,
@@ -186,6 +186,8 @@ function delivery(data){
       post:q(large.map(r=>r[8]-r[7])),expand:q(large.map(r=>r[5])),draw:q(large.map(r=>r[6]))}));
   }
 }
+if(import.meta.main)await replay();
+async function replay(){
 const {closed,normal}=await read(blocks?'close-89-8.json':'close-89-7.json');
 assert.deepEqual(closed.map(r=>r.order),[44,10]);
 for(const r of closed){
@@ -251,3 +253,4 @@ if(process.argv.length===2||blocks){
   console.log('sessions',loaded.length+solo.length,'inputs',sum([...loaded,...solo].map(r=>r.rows.length)),
     'stops',2*all.length,'hashes',4*all.length);
 }else assert.deepEqual(process.argv.slice(2),['--loaded']);
+}

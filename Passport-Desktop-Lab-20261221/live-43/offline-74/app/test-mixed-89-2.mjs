@@ -6,22 +6,26 @@ import {_electron as electron,expect} from '@playwright/test';
 import {mixedCases,fixedCases} from './mix-89-2.mjs';
 import {readyCases,inspectReady,expectedBytes} from './ready-89-7.mjs';
 import {targetBytes,sizedFull} from './sized-89-3.mjs';
+import {traces,materialize} from './trace-89-10.mjs';
 import {collectHandoff,handoffSnapshot} from './handoff-89.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-assert.deepEqual(process.argv.slice(4),fixed?['--fixed']:action?['--cancel']:[]);
+const burst=action==='--burst',replay=burst||action==='--trace';
+assert.deepEqual(process.argv.slice(4),replay?[action]:fixed?['--fixed']:action?['--cancel']:[]);
 const blocks=mode==='blocks';
 const ready=blocks||['observe','latest'].includes(mode);
 const sized=ready||['one','two','serial'].includes(mode);
-if(fixed)assert(['one','two'].includes(mode)&&['30','36'].includes(order));
+if(replay)assert(['observe','latest'].includes(mode)&&['1','2','3','4'].includes(order));
+else if(fixed)assert(['one','two'].includes(mode)&&['30','36'].includes(order));
 else assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
 const lab=resolve(root,'../../../../Passport-Desktop-Lab-20261221/live-43');
 const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
 const {make,pack}=patterns;
 const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
-const {runs,events,points}=fixed?fixedCases(d,+order):ready?readyCases(d,+order):mixedCases(d,order==='44');
+const plan=replay?traces(JSON.parse(await readFile(join(lab,'offline-74/live-89-9-'+order+'.json'))),burst):null;
+const {runs,events,points}=plan??(fixed?fixedCases(d,+order):ready?readyCases(d,+order):mixedCases(d,order==='44'));
 const w=5120,h=2880;
 function patch(i){
   const codes=Array(9).fill('00');codes[i]='0100000000';
@@ -29,12 +33,15 @@ function patch(i){
   const bits='00'.repeat(keep)+codes.join('').repeat((w*h/64-keep)/9);
   return Buffer.concat([Buffer.from([1,0,0]),pack(bits+'011011010111011001110011')]);
 }
-const full=sized?targetBytes(d).map((n,i)=>sizedFull(patterns,w,h,n,8919+i)):
+const generated=plan?materialize(patterns,plan):null;
+const full=generated?[]:sized?targetBytes(d).map((n,i)=>sizedFull(patterns,w,h,n,8919+i)):
   Array.from({length:5},(_,i)=>make('texture',w,h,8919+i));
-const images=[...full,
+const images=generated?.images??[...full,
   ...Array.from({length:9},(_,i)=>patch(i))];
 const word=x=>{const b=Buffer.alloc(4);b.writeUInt32LE(x);return b};
-const source=Buffer.concat([...images.flatMap(b=>[word(b.length),b]),word(events.length),...events.flat().map(word)]);
+const source=Buffer.concat([...images.flatMap((b,i)=>[
+  ...(generated?generated.dimensions[i].map(word):[]),word(b.length),b]),
+  word(events.length),...events.flat().map(word)]);
 const dir=await mkdtemp(join(root,'run-'));
 console.log('profile='+dir.split(/[/\\]/).at(-1));
 const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
@@ -47,6 +54,7 @@ env.PASSPORT_LAB_SOURCE='apple-mixed';
 if(fixed)env.PASSPORT_LAB_MIXED_POINTS=points.join(',');
 if(ready)Object.assign(env,{PASSPORT_LAB_READY:blocks?'latest':mode,PASSPORT_LAB_TINY:'1'});
 if(blocks)env.PASSPORT_LAB_BLOCKS='1';
+if(replay)env.PASSPORT_LAB_TRACE_REPLAY='1';
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
 const file=join(dir,'mixed-89.bin');
@@ -114,7 +122,7 @@ try{
     const rows=snap.rows.map(([id,end,writing,flushed,assembled,input,sent,enter],i)=>{
       const [due,start,done,mvs,full,part,raw,out,ack,prior,size]=timings[i];
       const k=events[i][0];
-      assert.equal(size,expectedBytes(k,images.map(b=>b.length)));
+      assert.equal(size,replay?(k===14?44:images[i].length+68):expectedBytes(k,images.map(b=>b.length)));
       assert.equal(due-zero,events[i][1]);
       assert.deepEqual([full,part,raw],k<5?[1,0,1]:k<14?[0,1,1]:[0,0,k===14?1:2]);
       assert(start>=due&&end>=start&&done>=enter&&(!out||ack>=out));
@@ -133,6 +141,7 @@ try{
     const grants=timings.flatMap((r,i)=>r[7]?[[i+1,r[15]-zero,r[16]]]:[]);
     const transport=timings.flatMap((r,i)=>r[7]?[[i+1,...r.slice(17,23),r[23]-zero,r[24]-zero]]:[]);
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
+      ...(burst?{burst:true}:{}),
       ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }
