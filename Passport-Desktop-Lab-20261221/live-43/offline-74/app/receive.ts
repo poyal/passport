@@ -262,6 +262,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
     windowsHide:true,stdio:"pipe",cwd:root,env:{...process.env,POWERSHELL_TELEMETRY_OPTOUT:"1"}
   });
   release.push(()=>{if(helper.exitCode===null)helper.kill()});
+  if(history)history.helperPid=helper.pid;
   helperCount(1);
   const ended=new Promise<number|null>(done=>helper.once("exit",done));
   helper.once("close",()=>helperCount(-1));

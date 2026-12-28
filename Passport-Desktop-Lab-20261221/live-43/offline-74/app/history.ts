@@ -45,6 +45,7 @@ export class TrialHistory {
   chroma=false;
   batchCopies=false;
   partialCopies=false;
+  helperPid?:number;
   offsetUs:number|null=null;
   lean=false;
   // All three Windows processes read the performance counter. The worker

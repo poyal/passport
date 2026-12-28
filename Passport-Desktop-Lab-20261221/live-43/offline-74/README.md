@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-17차 · Mac mini 부분 갱신 실기 교차 비교
+
+[보고서](live-88-17.md) · [실기 수치 5회](live-88-17.json) · [검산](verify-live-88-17.mjs) · [자원 측정](app/resources-88-17.mjs) · [후속 계획](plan-86.md)
+
 ## 88-16차 · 격리 수신기와 네 탭의 부분 갱신
 
 [보고서](partial-88-16.md) · [수치](partial-88-16.json) · [검산](verify-88-16.mjs) · [수신기 시험](test-partial-88-16.mjs) · [네 탭 시험](app/partial-88-16.mjs) · [후속 계획](plan-86.md)

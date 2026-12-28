@@ -27,6 +27,8 @@ assert(!detail||paths&&!priority);
 const chroma=process.argv.includes('--chroma');
 const batchCopies=process.argv.includes('--batch-copies');
 const partialCopies=process.argv.includes('--partial-copies');
+const resources=process.argv.includes('--resources');
+assert(!resources||shapes&&(!live||timing));
 assert(!(partialCopies&&batchCopies));
 assert(!(batchCopies||partialCopies)||shapes&&!group&&!packed&&!sparse&&!paths&&!priority&&!chroma);
 assert(!chroma||shapes&&!group&&!packed&&!sparse&&!paths&&!priority);
@@ -51,7 +53,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
   ...(detail?['--detail']:[]),...(chroma?['--chroma']:[]),...(batchCopies?['--batch-copies']:[]),
-  ...(partialCopies?['--partial-copies']:[])]);
+  ...(partialCopies?['--partial-copies']:[]),...(resources?['--resources']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -94,7 +96,7 @@ const dir=await mkdtemp(join(root,'run-'));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
   PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',PASSPORT_LAB_SOURCE:live?'apple-preview':retry?'apple-stall':'apple-short'});
 const app=await electron.launch({args:[root],env,timeout:25000});
-let measured,checkpoint;
+let measured,checkpoint,monitor;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
@@ -118,17 +120,23 @@ try{
     return s.delivered>0||s.ended>0;
   },{timeout:live?150000:17000}).toBe(true);
   assert((await state()).delivered>0,'No valid display received');
+  if(resources){
+    const {startMonitor}=await import('./resources-88-17.mjs');
+    monitor=await startMonitor(app,dir);
+  }
   if(timing){
     await expect(page.locator('canvas[data-lab-canvas]')).toHaveAttribute('data-frame',/^[1-9]/,{timeout:5000});
     console.log('firstCanvas=1');
     const result=await observer.measure(page,source,app,trace,paths?t=>{checkpoint=t}:undefined);
     measured=result;
     console.log('measured='+JSON.stringify(result));
+    if(monitor)await monitor.stop();
   }
   await expect.poll(async()=>{
     const s=await state();return s.alive+s.helpers;
   },{timeout:live?75000:10000}).toBe(0);
   if(shapes)console.log('discardedAtDeadline='+await app.evaluate(()=>globalThis.desktopLabTrace.discardedAtDeadline));
+  if(monitor)await monitor.stop();
   await expect(page.locator('[data-lab-count]')).toHaveText('원격 화면 0');
   const s=await state();
   assert.equal(s.started,1);assert.equal(s.ended,1);
@@ -229,5 +237,5 @@ try{
   }
   throw error;
 }finally{
-  await app.close();
+  try{if(monitor)await monitor.stop();}finally{await app.close();}
 }
