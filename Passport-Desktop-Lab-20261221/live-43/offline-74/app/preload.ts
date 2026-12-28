@@ -1,5 +1,5 @@
 import {contextBridge,ipcRenderer} from "electron";
-import {Baselines,Assemblies,unpackRgb} from "./desktop-compact";
+import {Baselines,Assemblies,unpackRgb,expandBlocks} from "./desktop-compact";
 const frames=new Baselines();
 const assemblies=new Assemblies();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
@@ -13,7 +13,7 @@ const requestable=new Set<string>();
 const latest=new Map<string,number>();
 type Box={x:number,y:number,w:number,h:number};
 type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number,
-  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
+  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean};
 const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
 
 // Keep the pixel payload inside this isolated world. Only a small completion
@@ -33,12 +33,16 @@ function draw(patch:Patch){
      !Number.isInteger(kind)||kind<0||kind>4||(!prev&&kind>1)||
      (!prev||kind===1||kind===2)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
      boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
-     (!kind&&!patch.opaque&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
+     (!kind&&!patch.opaque&&!patch.indexed&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
   const before=patch.probe?performance.now():0;
   const bytes=patch.opaque?boxes.reduce((sum,r)=>sum+r.w*r.h*4,0):0;
   if(patch.opaque&&(!patch.probe||bytes>width*height*4))throw Error("Invalid RGB area");
   const target=patch.opaque&&patch.reuse?frames.destination(id,kind,bytes):undefined;
-  const original=patch.opaque?unpackRgb(payload,bytes,kind===2||kind===4,target):payload;
+  if(patch.indexed&&patch.opaque)throw Error("Invalid block mode");
+  const original=patch.indexed?expandBlocks(payload,width*height*4):
+    patch.opaque?unpackRgb(payload,bytes,kind===2||kind===4,target):payload;
+  if(patch.indexed&&!kind&&boxes.reduce((n,r)=>n+4*r.w*r.h,0)!==original.byteLength)
+    throw Error("Invalid decoded length");
   const rgba=frames.expand(id,kind,original,width*height*4,boxes,width);
   const expanded=patch.probe?performance.now():0;
   if(!prev){canvas.width=width;canvas.height=height;}

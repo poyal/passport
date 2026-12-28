@@ -76,7 +76,7 @@ type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer
   staged?:(at:number)=>void};
 type Box={x:number,y:number,w:number,h:number};
 type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
-  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
+  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean};
 type Piece={sequence:number,offset:number,total:number,rgba:Uint8Array};
 type Options={port?:number,apple?:string[]};
 type SlotApi={
@@ -93,6 +93,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const reuse=rgb&&process.env.PASSPORT_LAB_RGB_REUSE==="1";
   const mapped=process.env.PASSPORT_LAB_SLOT==="1";
   const preview=!!options.apple&&["apple-short","apple-stall","apple-preview","apple-rollover"].includes(process.env.PASSPORT_LAB_SOURCE??"");
+  const blocks=process.env.PASSPORT_LAB_BLOCKS==="1";
+  check(!blocks||mapped&&((mixed&&handoff||!!options.port)&&probe||preview&&!probe));
   const postGrant=process.env.PASSPORT_LAB_POST_GRANT==="1";
   check(!postGrant||mapped&&probe&&!preview);
   check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&!rgb&&
@@ -107,6 +109,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_SLOT:mapped?"1":"0",
+      PASSPORT_LAB_BLOCKS:blocks?"1":"0",
       PASSPORT_LAB_OPAQUE_RGB:rgb?"1":"0",PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
       PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
       PASSPORT_LAB_SHAPES:credits&&process.env.PASSPORT_LAB_SHAPES==="1"?"1":"0",
@@ -217,11 +220,12 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     release.push(()=>{blocked=undefined;unblock?.();});
   }
   let deferUntil=0;
-  // Only the synthetic single-write path can have a fully assembled
-  // lookahead waiting behind exactly one outstanding write. Never wait for
-  // a header, an incomplete body, another socket read or a timer.
-  const policy=mixed&&handoff?process.env.PASSPORT_LAB_READY:undefined;
-  if(policy)check((policy==="observe"||policy==="latest")&&probe&&mapped&&credits&&pipeline&&
+  // In previews only count requests that find a fully assembled message.
+  // The policy which moves a grant stays confined to the mixed fixture.
+  const observe=preview&&handoff&&mapped&&process.env.PASSPORT_LAB_READY==="observe";
+  const policy=observe?"observe":mixed&&handoff?process.env.PASSPORT_LAB_READY:undefined;
+  if(observe)check(credits&&pipeline&&!reserve&&!ahead&&!adapt&&!postGrant);
+  else if(policy)check((policy==="observe"||policy==="latest")&&probe&&mapped&&credits&&pipeline&&
     !schedule&&!reserve&&!ahead&&!adapt&&!postGrant&&process.env.PASSPORT_LAB_MIXED_DEPTH==="1"&&
     process.env.PASSPORT_LAB_MIXED_PREFETCH!=="1");
   let stagedAt=0,requestedAt=0;
@@ -285,7 +289,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       check(geometry&&busy&&hdr.readUInt32LE()===magic);
       const next=hdr.readUInt32LE(4),width=hdr.readUInt32LE(8),height=hdr.readUInt32LE(12);
       const count=hdr.readUInt32LE(16),size=hdr.readUInt32LE(20),flags=hdr.readUInt32LE(24);
-      const gap=flags&255,opaque=!!(flags&2048),kind=(flags&~(2048|4096))>>>8;
+      const gap=flags&255,opaque=!!(flags&2048),indexed=!!(flags&8192),kind=(flags&~(2048|4096|8192))>>>8;
+      check(!indexed||blocks&&!opaque&&size>=24&&size%4===0);
       check(!!(flags&4096)===mapped);
       check(!opaque||rgb);
       check(!kind||compact&&kind<=(regions?4:2));
@@ -305,10 +310,13 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(kind>=3)check(sequence>0&&count>0&&(kind===3||bytes>=32768));
       const delta=kind===2||kind===4,mask=delta?bytes/128:0;
       if(opaque)check(size>mask&&(size-mask)%12===0);
-      const original=opaque?mask+(size-mask)/3*4:size;
-      if(opaque)check(original>=1048576);
-      if(delta)check(sequence>0&&bytes%512===0&&original>=mask&&original<bytes&&(original-mask)%16===0);
-      else check(bytes===original);
+      let original=opaque?mask+(size-mask)/3*4:size;
+      const validateLength=()=>{
+        if(opaque||indexed)check(original>=1048576);
+        if(delta)check(sequence>0&&bytes%512===0&&original>=mask&&original<bytes&&(original-mask)%16===0);
+        else check(bytes===original);
+      };
+      if(!indexed)validateLength();
       const bodyTick=probe?tick():0;
       const bodyMeter=probe?{first:0,wait:0,copy:0,chunks:0}:undefined;
       let offset=0,slicePostUs=0,isolateUs=0;
@@ -341,6 +349,14 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         check(body.length===size);
         if(bodyMeter)bodyMeter.copy=tick()-bodyMeter.first;
       }else body=await read(size-offset,bodyMeter);
+      if(indexed){
+        original=body.readUInt32LE(0);
+        const entries=body.readUInt32LE(4);
+        const prefix=original%32;
+        check(original%4===0&&entries>0&&entries<=Math.min((original-prefix)/64,32768)&&
+          size===8+prefix+(original-prefix)/8+16*entries);
+        validateLength();
+      }
       history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence,
         ...(credits?{grantTick,grantAfter}:{})});
       if(stopped)return;
@@ -349,7 +365,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(meter&&bodyMeter)history?.record(next,{firstTick:meter.first,headerTick,bodyTick,
         bodyFirstTick:bodyMeter.first||bodyTick,awaitUs:bodyMeter.wait,assembleUs:bodyMeter.copy,
         reads:bodyMeter.chunks,isolateUs,slicePostUs,parts:offset?offset/step:0,payloadBytes:size,
-        codec:kind,originalBytes:original,opaque:Number(opaque)});
+        codec:kind,originalBytes:original,opaque:Number(opaque),indexed:Number(indexed)});
       busy=false;
       sequence=next;
       const extra=!credit;
@@ -376,7 +392,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         if(allow){grant();if(history)history.pregrants++;}
         else if(history)history.withheld++;
       }
-      pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse}:{})});
+      if(blocks&&!probe)history?.record(next,{indexed:Number(indexed),originalBytes:original,payloadBytes:size});
+      pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse,indexed}:
+        indexed?{indexed:true}:{})});
       if(schedule){
         check(blocked&&unblock&&sequence===incoming);
         blocked=undefined;unblock();unblock=undefined;

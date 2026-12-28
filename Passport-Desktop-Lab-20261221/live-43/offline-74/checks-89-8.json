@@ -1,0 +1,148 @@
+{
+  "preview": [
+    {
+      "readyObserved": 0,
+      "offlineHash": "c3714479127a9963630ee3bc5cd6673fc9408ea6a31f7671427ac79db4e686c9",
+      "timedFrames": 72,
+      "localTransfer": {
+        "rawBytes": 2678784,
+        "pipeBytes": 0,
+        "mappedBytes": 2678784,
+        "deltas": 0,
+        "regionDeltas": 0,
+        "regionRaw": 71,
+        "regionSkip": 0,
+        "full": 1,
+        "sparse": 71,
+        "empty": 0
+      },
+      "previewReport": {
+        "live": false,
+        "delivered": 72,
+        "ended": 1,
+        "helpers": 0,
+        "alive": 0
+      }
+    },
+    {
+      "readyObserved": 0,
+      "blocks": {
+        "frames": 72,
+        "indexed": 1,
+        "original": 2678784,
+        "sent": 843832
+      },
+      "offlineHash": "c3714479127a9963630ee3bc5cd6673fc9408ea6a31f7671427ac79db4e686c9",
+      "timedFrames": 72,
+      "localTransfer": {
+        "rawBytes": 2678784,
+        "pipeBytes": 0,
+        "mappedBytes": 843832,
+        "deltas": 0,
+        "regionDeltas": 0,
+        "regionRaw": 71,
+        "regionSkip": 0,
+        "full": 1,
+        "sparse": 71,
+        "empty": 0
+      },
+      "previewReport": {
+        "live": false,
+        "delivered": 72,
+        "ended": 1,
+        "helpers": 0,
+        "alive": 0
+      }
+    },
+    {
+      "blocks": {
+        "frames": 72,
+        "indexed": 0,
+        "original": 529184,
+        "sent": 529184
+      },
+      "timedFrames": 72,
+      "localTransfer": {
+        "rawBytes": 529184,
+        "pipeBytes": 0,
+        "mappedBytes": 529184,
+        "deltas": 0,
+        "regionDeltas": 0,
+        "regionRaw": 0,
+        "regionSkip": 71,
+        "full": 1,
+        "sparse": 71,
+        "empty": 0
+      },
+      "previewReport": {
+        "live": false,
+        "delivered": 72,
+        "ended": 1,
+        "helpers": 0,
+        "alive": 0
+      }
+    }
+  ],
+  "frames": [
+    [
+      "solid",
+      1,
+      1,
+      3145728,
+      393240
+    ],
+    [
+      "tiles",
+      1,
+      1,
+      3145728,
+      395272
+    ],
+    [
+      "striped delta",
+      2,
+      1,
+      1597440,
+      200728
+    ],
+    [
+      "one pixel",
+      3,
+      0,
+      4096,
+      4096
+    ],
+    [
+      "noise",
+      1,
+      0,
+      3145728,
+      3145728
+    ],
+    [
+      "repeated header then noise",
+      1,
+      0,
+      3145728,
+      3145728
+    ],
+    [
+      "tiles after fallback",
+      1,
+      1,
+      3145728,
+      395272
+    ],
+    [
+      "unchanged RGB",
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "checks": [
+    "validPrefixes=8 rejected=20 active=0",
+    "slotRejected=335 cycles=32 active=0"
+  ]
+}

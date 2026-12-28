@@ -28,6 +28,9 @@ const chroma=process.argv.includes('--chroma');
 const batchCopies=process.argv.includes('--batch-copies');
 const partialCopies=process.argv.includes('--partial-copies');
 const slot=process.argv.includes('--slot');
+const blocks=process.argv.includes('--blocks'),largeFixture=process.argv.includes('--large-fixture');
+assert(!blocks||slot);
+assert(!largeFixture||!live&&slot);
 assert(!slot||partialCopies&&compact&&(!live||timing));
 const resources=process.argv.includes('--resources');
 const recover=process.argv.includes('--recover-chart');
@@ -59,7 +62,9 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
   ...(detail?['--detail']:[]),...(chroma?['--chroma']:[]),...(batchCopies?['--batch-copies']:[]),
-  ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
+  ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),
+  ...(blocks?['--blocks']:[]),...(largeFixture?['--large-fixture']:[]),
+  ...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
   ...(handoff?['--handoff']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
@@ -91,8 +96,11 @@ if(chroma)env.PASSPORT_LAB_CHROMA='1';
 if(batchCopies)env.PASSPORT_LAB_BATCH_COPIES='1';
 if(partialCopies)env.PASSPORT_LAB_PARTIAL_COPIES='1';
 if(slot)env.PASSPORT_LAB_SLOT='1';
+if(blocks)env.PASSPORT_LAB_BLOCKS='1';
+if(largeFixture)env.PASSPORT_LAB_LARGE_FIXTURE='1';
 if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
 if(handoff)env.PASSPORT_LAB_HANDOFF='1';
+if(handoff&&slot)env.PASSPORT_LAB_READY='observe';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -111,17 +119,24 @@ let measured,checkpoint,monitor;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
-  if(trace&&!live)await page.evaluate(()=>{
+  if(trace&&!live)await page.evaluate(large=>{
     window.labTimedDraws=0;
     const watcher=new MutationObserver(records=>{
       for(const {target} of records){
         const {posted,received}=target.dataset;
         if(Number(posted)>0&&Number(received)>=Number(posted)&&Date.now()>=Number(received))
           window.labTimedDraws++;
+        if(large&&target.dataset.frame==='72'&&!window.labFinalHash){
+          if(target.width!==1024||target.height!==512)throw Error('Wrong fixture size');
+          const pixels=target.getContext('2d').getImageData(0,0,1024,512).data;
+          window.labFinalHash=crypto.subtle.digest('SHA-256',pixels).then(value=>
+            Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join(''));
+          pixels.fill(0);
+        }
       }
     });
     watcher.observe(document,{subtree:true,attributes:true,attributeFilter:['data-frame']});
-  });
+  },largeFixture);
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     view:globalThis.__passportE2EWindowAudit}));
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:10000});
@@ -207,6 +222,28 @@ try{
     const emitted=Object.keys(timeline).filter(n=>['begin','received','input','start','done','packed','output','prior']
       .every(k=>Number.isFinite(timeline[n][k]))).map(Number);
     const count=emitted.length;
+    if(handoff&&slot){
+      const ready=Object.values(timeline).filter(r=>r.readyRequest);
+      assert(ready.every(r=>r.readyShift===0&&r.readyGrant>=r.readyRequest));
+      console.log('readyObserved='+ready.length);
+    }
+    if(blocks){
+      const sent=emitted.map(i=>timeline[i]);
+      const indexed=sent.filter(r=>r.indexed===1);
+      const bytes=k=>sent.reduce((total,r)=>total+r[k],0);
+      assert(sent.every(r=>[0,1].includes(r.indexed)&&Number.isSafeInteger(r.payloadBytes)&&
+        Number.isSafeInteger(r.originalBytes)&&r.payloadBytes>=0&&
+        (r.indexed?r.originalBytes>r.payloadBytes:r.originalBytes===r.payloadBytes)));
+      assert.equal(bytes('payloadBytes'),s.bytes);
+      if(largeFixture)assert(indexed.length>0);
+      console.log('blocks='+JSON.stringify({frames:count,indexed:indexed.length,
+        original:bytes('originalBytes'),sent:bytes('payloadBytes')}));
+    }
+    if(largeFixture){
+      const hash=await page.evaluate(()=>window.labFinalHash);
+      assert.match(hash,/^[0-9a-f]{64}$/);
+      console.log('offlineHash='+hash);
+    }
     console.log('timedFrames='+count);
     assert(live?count>0:count===72);
     if(credits){

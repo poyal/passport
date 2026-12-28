@@ -7,6 +7,7 @@
 #endif
 #include "latest.hpp"
 #include "compact.hpp"
+#include "blocks-89-8.hpp"
 #include <cstdio>
 #include <atomic>
 #include <cstdlib>
@@ -119,6 +120,8 @@ int main(){
         const bool rgb=enabled("PASSPORT_LAB_OPAQUE_RGB");
         require(!rgb||(compact&&credits&&partialCopies),"isolated RGB comparison only");
         const bool mapped=enabled("PASSPORT_LAB_SLOT");
+        const bool blocks=enabled("PASSPORT_LAB_BLOCKS");
+        require(!blocks||mapped,"blocks require mapped output");
         require(!mapped||(!rgb&&compact&&credits&&partialCopies),"isolated slot comparison only");
 #ifdef _WIN32
         picture::Slot slot;
@@ -136,13 +139,15 @@ int main(){
             try{
                 Compact encoder;
                 OpaqueRgb opaque;
+                BlockTable table;
                 core.serve([&](Output& out){
                     auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half),regions,stable):0u;
                     auto body=encoder.data(out,kind);
                     const bool reduced=rgb&&opaque.pack(body,(kind==2||kind==4)?out.bytes.size()/128:0);
+                    const bool indexed=blocks&&table.encode(body);
                     const auto packed=timed?Clock::now():Clock::time_point{};
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
-                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)|(reduced?2048u:0u)|(mapped?4096u:0u)};
+                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)|(reduced?2048u:0u)|(mapped?4096u:0u)|(indexed?8192u:0u)};
 #ifdef _WIN32
                     if(mapped)require(slot.publish(out.serial,body.data(),body.size()),"publish slot");
 #endif

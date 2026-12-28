@@ -14,11 +14,12 @@ const cycles=Number(process.argv[2]);
 const slot=process.argv[3]==='--slot';
 if(process.argv[3])assert(slot);
 const soak=process.argv[4]==='--soak';
+const blocks=process.argv[4]==='--blocks';
 const reopen=soak||process.argv[4]==='--reopen';
 const rounds=soak?10:reopen?6:1;
 const idle=reopen||process.argv[4]==='--idle';
 if(reopen)assert.equal(cycles,soak?12:2);
-if(process.argv[4])assert(slot&&idle);
+if(process.argv[4])assert(slot&&(idle||blocks));
 assert(process.argv.length<=5);
 assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
 const dir=await mkdtemp(join(root,'run-'));
@@ -43,6 +44,7 @@ const fixture=await startFixture({wide:true,load});
 Object.assign(env,{PASSPORT_LAB_RFB_PORT:String(fixture.port),PASSPORT_LAB_COMPACT:'1',
   PASSPORT_LAB_REGIONS:'1',PASSPORT_LAB_PIPELINE:'1',PASSPORT_LAB_STABLE:'1'});
 let app;
+if(blocks)env.PASSPORT_LAB_BLOCKS='1';
 if(slot)for(const key of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PARTIAL_COPIES','DELIVERY','SLOT'])
   env['PASSPORT_LAB_'+key]='1';
 try{
@@ -157,6 +159,7 @@ try{
     assert.equal(s.hidden.shown+s.hidden.focused,0);
     assert.equal(s.started,offset+2);assert.equal(s.ended,offset+2);assert.equal(s.peak,2);
     assert.equal(s.delivered+s.merged,(offset+2)*(1+load.count));
+    if(blocks)assert(s.indexed>=2);
     assert(s.regionDeltas>before.regionDeltas&&s.regionSkip>before.regionSkip&&s.regionRaw>before.regionRaw);
     assert.equal(fixture.stats.errors,0);assert.deepEqual(errors,[]);
     if(idle){
@@ -183,7 +186,8 @@ try{
         stats:fixture.stats,markers}));
       return;
     }
-    console.log('hold='+JSON.stringify({cycles,...(slot?{slot:true}:{}),elapsedMs:end-load.start,checks,readings,delivered,merged,
+    console.log('hold='+JSON.stringify({cycles,...(slot?{slot:true}:{}),...(blocks?{indexed:s.indexed}:{}),
+      elapsedMs:end-load.start,checks,readings,delivered,merged,
       regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive,stats:fixture.stats}));
   }
   for(let round=0;round<rounds;round++)await runPair(round*2);

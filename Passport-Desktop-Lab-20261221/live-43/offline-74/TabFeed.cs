@@ -425,7 +425,10 @@
     }
     public static void TabFixture(int frames,bool stall=false,bool ignore=false,string midstream=null){
         Require(TabOutput&&PushCompare&&MvsTrial&&Rgb565&&frames>=1&&frames<=8200,"fixture_mode");
-        const int w=321,h=181;
+        // Optional offline exercise of the large-packet transport. The
+        // marker stays at (320,180) in both sizes. Live geometry is separate.
+        bool large=Environment.GetEnvironmentVariable("PASSPORT_LAB_LARGE_FIXTURE")=="1";
+        int w=large?1024:321,h=large?512:181;
         using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
             mvsArmed=true,pushing=true};
         using var output=Console.OpenStandardOutput();

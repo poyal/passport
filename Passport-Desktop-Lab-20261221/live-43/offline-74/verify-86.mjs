@@ -3,10 +3,15 @@ import {readFile} from 'node:fs/promises';
 import {quant} from './app/bursts-stats.mjs';
 const long=process.argv[2]==='--slot-long';
 const idle=process.argv[2]==='--idle';
-const mapped=idle||long||process.argv[2]==='--slot';
+const background=process.argv[2]==='--background';
+const blocks=process.argv[2]==='--blocks';
+const mapped=blocks||background||idle||long||process.argv[2]==='--slot';
 if(process.argv[2])assert(mapped);
-const d=JSON.parse(await readFile(new URL(idle?'idle-89-4.json':long?'hold-89-3.json':mapped?'hold-88-23.json':'hold-86.json',import.meta.url),'utf8'));
-if(mapped)assert(d.slot&&d.cycles===(idle?36:long?180:60));
+const name=blocks?'tabs-89-8.json':background?'hold-89-8.json':idle?'idle-89-4.json':
+  long?'hold-89-3.json':mapped?'hold-88-23.json':'hold-86.json';
+const d=JSON.parse(await readFile(new URL(name,import.meta.url),'utf8'));
+if(mapped)assert(d.slot&&d.cycles===(blocks?24:background?66:idle?36:long?180:60));
+if(blocks)assert(Number.isInteger(d.indexed)&&d.indexed>=2&&d.indexed<=d.delivered);
 function verify(d){
   const {cycles,stats,elapsedMs,checks,readings}=d;
   assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);

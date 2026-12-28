@@ -12,7 +12,8 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
 assert.deepEqual(process.argv.slice(4),fixed?['--fixed']:action?['--cancel']:[]);
-const ready=['observe','latest'].includes(mode);
+const blocks=mode==='blocks';
+const ready=blocks||['observe','latest'].includes(mode);
 const sized=ready||['one','two','serial'].includes(mode);
 if(fixed)assert(['one','two'].includes(mode)&&['30','36'].includes(order));
 else assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
@@ -44,7 +45,8 @@ for(const opt of ['STAGES','FLOW','COMPACT','REGIONS','PIPELINE','STABLE','TUNED
   'CREDITS','SLOT','PARTIAL_COPIES','HANDOFF','TIMING','DELIVERY'])env['PASSPORT_LAB_'+opt]='1';
 env.PASSPORT_LAB_SOURCE='apple-mixed';
 if(fixed)env.PASSPORT_LAB_MIXED_POINTS=points.join(',');
-if(ready)Object.assign(env,{PASSPORT_LAB_READY:mode,PASSPORT_LAB_TINY:'1'});
+if(ready)Object.assign(env,{PASSPORT_LAB_READY:blocks?'latest':mode,PASSPORT_LAB_TINY:'1'});
+if(blocks)env.PASSPORT_LAB_BLOCKS='1';
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
 const file=join(dir,'mixed-89.bin');
@@ -104,7 +106,8 @@ try{
         const r=t.rows.get(i+1);
         return [r.due,r.beginTick,r.doneUs-t.offsetUs,r.mvsUs,r.fullRects,r.partialRects,r.rawRects,
           r.outputTick??0,r.ackTick??0,r.prior??0,r.packetBytes,
-          r.readyRequest??0,r.readyGrant??0,r.readyAfter??0,r.readyShift??0,r.grantTick??0,r.grantAfter??0];
+          r.readyRequest??0,r.readyGrant??0,r.readyAfter??0,r.readyShift??0,r.grantTick??0,r.grantAfter??0,
+          r.indexed,r.originalBytes,r.payloadBytes,r.codec,r.expandUs,r.drawUs,r.postTick,r.postEndTick];
       });
     });
     const zero=timings[0][0];
@@ -128,8 +131,9 @@ try{
     if(fixed)assert.deepEqual(rows.flatMap((r,i)=>r[11]?[i+1]:[]),points);
     const decisions=timings.flatMap((r,i)=>r[11]?[[i+1,r[11]-zero,r[12]-zero,r[13],r[14]]]:[]);
     const grants=timings.flatMap((r,i)=>r[7]?[[i+1,r[15]-zero,r[16]]]:[]);
+    const transport=timings.flatMap((r,i)=>r[7]?[[i+1,...r.slice(17,23),r[23]-zero,r[24]-zero]]:[]);
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
-      ...(ready?{decisions,grants,bodies:inspection.bodies,edits:inspection.edits}:{}),
+      ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }
 }finally{

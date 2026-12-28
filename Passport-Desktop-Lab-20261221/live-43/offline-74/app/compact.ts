@@ -66,6 +66,27 @@ export class Assemblies {
     return {data:a.data,joinUs:Math.round(a.joinUs+(performance.now()-start)*1000)};
   }
 }
+// Independent of the retained delta reference. Validate the complete index
+// stream as it is expanded and reject any truncated or oversized packet.
+export function expandBlocks(data:Uint8Array,max:number){
+  if(data.byteOffset%4||data.byteLength<24||data.byteLength%4||!Number.isSafeInteger(max)||
+     max>5120*2880*4)throw Error('Invalid block payload');
+  const header=new Uint32Array(data.buffer,data.byteOffset,2);
+  const bytes=header[0],entries=header[1],prefix=bytes%32,n=(bytes-prefix)/16,offset=8+prefix+n*2;
+  if(bytes<1048576||bytes>max||bytes%4||!entries||entries>Math.min(n/4,32768)||
+     offset+entries*16!==data.byteLength)throw Error('Invalid block table');
+  const codes=new Uint16Array(data.buffer,data.byteOffset+8+prefix,n);
+  const words=new Uint32Array(data.buffer,data.byteOffset+offset,entries*4);
+  const dst=new Uint32Array(bytes/4);
+  if(prefix)new Uint8Array(dst.buffer,0,prefix).set(data.subarray(8,8+prefix));
+  for(let i=0;i<n;i++){
+    const code=codes[i];
+    if(code>=entries)throw Error('Invalid block index');
+    const a=code*4,b=i*4+prefix/4;
+    dst[b]=words[a];dst[b+1]=words[a+1];dst[b+2]=words[a+2];dst[b+3]=words[a+3];
+  }
+  return new Uint8Array(dst.buffer);
+}
 export class Baselines {
   private readonly frames=new Map<string,Uint8Array>();
   // Overwrite only a complete replacement. No speculative credits.

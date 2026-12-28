@@ -7,7 +7,7 @@ type Session=ReturnType<typeof receive>;
 const workers=new Map<string,Session>();
 const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersStarted:0,
   limit:0,invalidCommand:0,foreignStop:0,unknownNext:0,closedNext:0,closedStop:0,
-  merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0,deltas:0,plainBytes:0,regionDeltas:0,regionRaw:0,regionSkip:0};
+  indexed:0,merged:0,full:0,sparse:0,empty:0,bytes:0,fullBytes:0,deltas:0,plainBytes:0,regionDeltas:0,regionRaw:0,regionSkip:0};
 Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 
 // The renderer can open only the endpoint selected at isolated app launch.
@@ -89,8 +89,9 @@ export function attachDesktopLab(win:BrowserWindow){
         last=patch.sequence;
         const length=patch.total??patch.rgba.byteLength;
         audit.bytes+=length;
+        if(patch.indexed)audit.indexed++;
         audit.fullBytes+=size;
-        const plain=patch.kind===2?size:patch.kind===4||patch.opaque?
+        const plain=patch.kind===2?size:patch.kind===4||patch.opaque||patch.indexed?
           patch.boxes.reduce((n,b)=>n+4*b.w*b.h,0):length;
         if(patch.kind===2||patch.kind===4)audit.deltas++;
         if(patch.kind===4)audit.regionDeltas++;
