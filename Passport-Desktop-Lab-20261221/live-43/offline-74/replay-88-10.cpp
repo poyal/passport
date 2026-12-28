@@ -140,6 +140,7 @@ static void timing(const std::vector<Sample>& seq,int mode){
     std::cout<<"]"<<std::endl;
 }
 #include "batch-88-12.hpp"
+#include "partial-88-14.hpp"
 #endif
 #include "dense-88-13.hpp"
 int main(int argc,char** argv){
@@ -147,6 +148,9 @@ int main(int argc,char** argv){
         require(argc==3,"mode seed");
         const auto seed=unsigned(std::stoul(argv[2]));
         const std::string_view cmd=argv[1];
+#ifndef MVS_PATH_COUNTS
+        if(cmd=="partialSources")return partialSources();
+#endif
         if(cmd=="denseLeft"||cmd=="denseUp")return dense(cmd=="denseUp",seed);
         const bool matrix=cmd.size()>2&&cmd[0]=='m'&&cmd[1]>='0'&&cmd[1]<='5';
         const int cell=matrix?cmd[1]-'0':0;
