@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-9차 · Mac mini 실기 교차 비교
+
+[표시 지연과 압축 효과](live-89-9.md) · [검산](verify-live-89-9.mjs) · [기존 1](live-89-9-1.json) · [개선 2](live-89-9-2.json) · [개선 3](live-89-9-3.json) · [기존 4](live-89-9-4.json)
+
 ## 89-8차 · 반복 픽셀 무손실 전달
 
 [측정과 재현 절차](blocks-89-8.md) · [동시 비교](loaded-89-8.json) · [단독 비교](solo-89-8.json) · [탭 전환](tabs-89-8.json) · [뷰어와 예외 검사](checks-89-8.json)

@@ -5,7 +5,7 @@ import {phase,sum,median,pct95} from '../offline-61/replay.mjs';
 import {shapeSummary} from './app/load-stats.mjs';
 import {validate,deliveries} from './verify-live-88-4.mjs';
 const round=v=>Number(v.toFixed(2));
-function verify(d,slot){
+export function verify(d,slot){
   assert.equal(d.complete,true);
   // The 88-4 checker accepts scalar stage totals. Check the 88-18
   // rectangle breakdown against those totals before projecting it out.
@@ -89,6 +89,8 @@ function verify(d,slot){
     peakMiB:round(Math.max(...resources.map(a=>a[2]+a[4]+a[6]))/1024),glyph:d.quality.finalGlyph};
 }
 const validBytes=n=>Number.isSafeInteger(n)&&n>=0;
+if(import.meta.main)await replay();
+async function replay(){
 const read=async name=>JSON.parse(await readFile(new URL('./'+name+'-88-24.json',import.meta.url)));
 const pipe=await read('pipe');
 const {failed,fixture}=await read('status');
@@ -143,3 +145,4 @@ console.log('paired',JSON.stringify(compare(pipe,slot)));
 console.log('previousQ',JSON.stringify(baseline.map(d=>compare(d,slot))));
 console.log('stages',JSON.stringify({pipe:breakdown(motion(pipe)),slot:breakdown(motion(slot)),
   late:breakdown(late),lateIds:late.map(r=>r.id),early:breakdown(motion(slot).filter(r=>r.ms<=150))}));
+}
