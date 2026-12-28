@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-20차 · 해독 대기, 출력 겹침과 숨김 탭
+
+[보고서](queue-88-20.md) · [기본 8회](queue-88-20.json) · [선행 요청 비교](paint-88-20.json) · [숨김 탭 수정 후](visibility-88-20.json) · [검산](verify-88-20.mjs) · [후속 계획](plan-86.md)
+
 ## 88-19차 · 표시 횟수와 다음 입력 처리
 
 [보고서](bursts-88-19.md) · [묶음 시험](bursts-88-19.json) · [동시 처리 시험](overlap-88-19.json) · [검산 부하 제외](light-88-19.json) · [검산](verify-88-19.mjs) · [후속 계획](plan-86.md)

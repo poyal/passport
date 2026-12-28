@@ -3,6 +3,7 @@ import {Baselines} from "./desktop-compact";
 const frames=new Baselines();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
 let port:MessagePort|undefined;
+let visibility:MutationObserver|undefined;
 let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
 const latest=new Map<string,number>();
@@ -48,6 +49,20 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port=event.ports[0];
   port.onmessage=event=>{
     const data=event.data;
+    if(data.type==="watchVisibility"){
+      if(visibility)return;
+      visibility=new MutationObserver(records=>{
+        for(const {target} of records){
+          if(!(target instanceof HTMLElement)||!target.classList.contains("view"))continue;
+          const canvas=target.querySelector<HTMLCanvasElement>("canvas[data-lab-canvas]");
+          const id=canvas?.dataset.labCanvas;
+          if(canvas&&canvas.isConnected&&id&&valid(id))
+            port?.postMessage((canvas.closest("[hidden]")?"hide:":"show:")+id);
+        }
+      });
+      visibility.observe(document,{subtree:true,attributes:true,attributeFilter:["hidden"]});
+      return;
+    }
     if(data.type==="pixels"){
       try{draw(data);}
       catch{
@@ -67,6 +82,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
     receive?.(data);
   };
   port.onmessageerror=()=>{
+    visibility?.disconnect();visibility=undefined;
     port?.close();port=undefined;
     waiting.clear();latest.clear();frames.clear();
     receive?.({type:"disconnected"});

@@ -133,8 +133,12 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const joint=guarded&&process.env.PASSPORT_LAB_JOINT==="1";
   let lastOutput=0;
   let mayReserve=false;
+  // An already granted output must still reach the canvas to keep its
+  // incremental baseline. Only speculative grants are gated on visibility.
+  let visible=true;
+  function setVisible(value:boolean){visible=value;}
   function tryReserve(){
-    if(!reserve||!mayReserve||busy||credit||stopped||incoming-sequence<3)return;
+    if(!visible||!reserve||!mayReserve||busy||credit||stopped||incoming-sequence<3)return;
     // A healthy UI normally acknowledges a delivery within one refresh.
     // Give it a chance to do so before spending the single reserve.
     if(late&&tick()-lastOutput<20000)return;
@@ -219,7 +223,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       // Overlap one large IPC copy with the next decode. A prefetch without a
       // fresh UI credit cannot generate another prefetch. A hidden canvas must
       // still apply the final in-flight patch to retain the correct base.
-      if((ahead||adapt)&&!extra&&size>=1048576){
+      if(visible&&(ahead||adapt)&&!extra&&size>=1048576){
         let allow=true;
         if(adapt){
           const now=tick(),sample=history?.rows.get(next);
@@ -260,7 +264,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       recovery?fn=>{notify=fn}:undefined);
     else await loopback(options.port!,feed,release,failed);
   }).catch(failed);
-  return {child,next,stop,history,renew};
+  return {child,next,stop,history,renew,setVisible};
 }
 
 // The helper owns the pinned encrypted connection and local credential UI.

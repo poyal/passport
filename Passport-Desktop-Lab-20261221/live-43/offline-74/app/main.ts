@@ -50,6 +50,7 @@ export function attachDesktopLab(win:BrowserWindow){
     if(web.getURL()!=="passport://app/index.html")return;
     const {port1,port2}=new MessageChannelMain();
     const owned=new Map<string,Session>();
+    const speculative=['AHEAD','ADAPT','RESERVE'].some(k=>process.env['PASSPORT_LAB_'+k]==='1');
     let live=true;
     function remove(id:string,failed=false){
       const s=owned.get(id);
@@ -113,6 +114,12 @@ export function attachDesktopLab(win:BrowserWindow){
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
+      if(speculative&&typeof data==="string"&&/^(hide|show):[a-f0-9-]{36}$/.test(data)){
+        const [cmd,id]=data.split(":");
+        // A view may have closed while its visibility notice was queued.
+        owned.get(id)?.setVisible(cmd==="show");
+        return;
+      }
       if(typeof data!=="string"||!/^(next|stop):[a-f0-9-]{36}$/.test(data)){audit.rejected++;return;}
       const [cmd,id]=data.split(":");
       const s=owned.get(id);
@@ -121,6 +128,7 @@ export function attachDesktopLab(win:BrowserWindow){
       s.next();
     });
     port1.start();
+    if(speculative)port1.postMessage({type:"watchVisibility"});
     web.postMessage("desktop-lab:port",null,[port2]);
   });
 }
