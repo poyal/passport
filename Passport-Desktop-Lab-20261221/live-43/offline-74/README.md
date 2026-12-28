@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-15차 · 부분 갱신의 복사 순서와 해독 시간
+
+[보고서](partial-88-15.md) · [합성 수치](partial-88-15.json) · [검산](verify-88-15.mjs) · [경계 시험](check-88-15.hpp) · [후속 계획](plan-86.md)
+
 ## 88-14차 · 일괄 복사 실기 교차 비교
 
 [보고서](live-88-14.md) · [실기 수치](live-88-14.json) · [부분 갱신 검사](partial-88-14.json) · [검산](verify-live-88-14.mjs) · [후속 계획](plan-86.md)

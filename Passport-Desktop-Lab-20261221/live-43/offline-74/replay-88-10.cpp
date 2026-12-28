@@ -16,7 +16,8 @@ static unsigned threads(){return std::min(3u,TileTeam::defaultThreads());}
 struct Arm {
     TileTeam team{threads(),512,6};
     Decoder decoder;
-    explicit Arm(int mode):decoder(width,height,&team,mode&1,mode&2,mode&4,mode&8){}
+    explicit Arm(int mode):decoder(width,height,&team,mode&1,mode&2,mode&4,mode&8,
+        mode&32?PartialCopies::Ordered:mode&16?PartialCopies::Disjoint:PartialCopies::Immediate){}
 };
 static unsigned current=0;
 #ifndef MVS_PATH_COUNTS
@@ -47,25 +48,32 @@ static void testChroma(){
     require(truncated>0,"short input");
     std::cout<<"symbols=196608 rejected="<<truncated<<std::endl;
 }
+static void cursors(Decoder& reference,Decoder& d){
+    require(reference.writes()==d.writes()&&reference.lastWrite()==d.lastWrite()&&
+        reference.lastRead()==d.lastRead(),"cache state");
+}
 static void compare(Decoder& reference,Decoder& d,Rect box){
     const auto a=reference.frame(),b=d.frame();
+    require(a.size()==4*width*height&&b.size()==a.size(),"unexpected comparison size");
     // Check the entire input rectangle even if the decoder reports no damage.
     for(int j=box.y;j<box.y+box.h;j++){
         const int offset=4*(j*width+box.x);
         require(std::memcmp(&a[offset],&b[offset],4*box.w)==0,"different pixels");
     }
-    require(reference.writes()==d.writes()&&reference.lastWrite()==d.lastWrite()&&
-        reference.lastRead()==d.lastRead(),"cache state");
+    cursors(reference,d);
 }
 static void state(Decoder& a,Decoder& b){
     require(a.entries()==b.entries(),"cache");
     const auto& x=a.descriptors();const auto& y=b.descriptors();
+    require(x.size()==y.size(),"descriptor count");
     for(std::size_t j=0;j<x.size();j++){
         const auto& l=x[j];const auto& r=y[j];
         require(l.generation==r.generation&&l.source==r.source&&l.sx==r.sx&&l.sy==r.sy&&
             l.cb==r.cb&&l.cr==r.cr&&l.valid==r.valid&&l.threshold==r.threshold&&l.y==r.y,"descriptor");
     }
-    compare(a,b,{0,0,width,height});
+    cursors(a,b);
+    const auto left=a.frame(),right=b.frame();
+    require(std::equal(left.begin(),left.end(),right.begin(),right.end()),"different frame");
 }
 #else
 static void inspect(const std::vector<Sample>& seq,bool batch=false,bool matrix=false){
@@ -143,13 +151,18 @@ static void timing(const std::vector<Sample>& seq,int mode){
 #include "partial-88-14.hpp"
 #endif
 #include "dense-88-13.hpp"
+#include "check-88-15.hpp"
+#include "replay-88-15.hpp"
 int main(int argc,char** argv){
     try{
         require(argc==3,"mode seed");
         const auto seed=unsigned(std::stoul(argv[2]));
         const std::string_view cmd=argv[1];
+        if(cmd.size()==3&&(cmd[0]=='p'||cmd[0]=='q')&&cmd[1]>='0'&&cmd[1]<='3'&&(cmd[2]=='a'||cmd[2]=='b'))
+            return partial15Run(cmd[1]-'0',seed,cmd[2]=='b',cmd[0]=='p'?16:32);
 #ifndef MVS_PATH_COUNTS
         if(cmd=="partialSources")return partialSources();
+        if(cmd=="partialEdges"){edge15(16);edge15(32);barrier15();return 0;}
 #endif
         if(cmd=="denseLeft"||cmd=="denseUp")return dense(cmd=="denseUp",seed);
         const bool matrix=cmd.size()>2&&cmd[0]=='m'&&cmd[1]>='0'&&cmd[1]<='5';

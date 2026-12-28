@@ -1,9 +1,9 @@
-// Differential check only. No changes to either decoder's copy policy.
+// Differential check with either the 88-14 full mode or the 88-15 partial mode.
 // Put a copy before a refinement, then model incorrectly postponing the
 // copy until after the refinement. A previous full update can store an
 // unaligned source. That source need not line up with the partial grid.
 #pragma once
-static int partialSources(){
+static int partialSources(PartialCopies policy=PartialCopies::Immediate){
     constexpr int side=528;
     constexpr Rect full{0,0,side,side},update{0,8,512,512};
     Writer tags,bits;
@@ -22,7 +22,7 @@ static int partialSources(){
     };
     const auto both=patch(true,true),copy=patch(true,false),refine=patch(false,true);
     TileTeam workers(threads(),512,6);
-    Decoder ordered(side,side),parallel(side,side,&workers,false,false,false,true),later(side,side);
+    Decoder ordered(side,side),parallel(side,side,&workers,false,false,false,policy==PartialCopies::Immediate,policy),later(side,side);
     Buffer clear(side*side*4);
     int hazards=0,worst=0,mismatch=0;
     for(int dy=0;dy<8;dy++)for(int dx=0;dx<8;dx++){

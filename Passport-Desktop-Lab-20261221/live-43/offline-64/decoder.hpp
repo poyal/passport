@@ -49,6 +49,7 @@ struct TileSink {
 protected:
     ~TileSink()=default;
 };
+enum class PartialCopies { Immediate, Disjoint, Ordered };
 class Decoder {
     static constexpr int slots=65000;
     Kernel kernel;
@@ -63,6 +64,7 @@ class Decoder {
     TileSink* team=nullptr;
     TileSink* active=nullptr;
     const bool packed,sparse,quickChroma,batchCopies;
+    const PartialCopies partialCopies;
     struct PendingCopy {std::uint16_t x,y,sx,sy;byte w,h;};
     static constexpr int copyLimit=4096;
     std::vector<PendingCopy> copies;
@@ -369,7 +371,16 @@ class Decoder {
             auto& ref=refs[index(t)];
             if(type==2){
                 if(ref.source<0||ref.generation!=refs[ref.source].generation)continue;
-                copy(t,ref.sx,ref.sy);
+                // The previous full update can have a different pixel grid.
+                // All later writes are to the right in this row or below it.
+                // An earlier source is safe. Ordered also permits the source
+                // to meet its OWN tile: that tile is written only by this copy,
+                // with the original row order and memmove inside copyPixels.
+                // Neither mode may cross a later write. Chained reads use FIFO.
+                const bool past=partialCopies!=PartialCopies::Immediate&&
+                    (ref.sy+t.h<=t.y||(ref.sy<=t.y&&
+                        (partialCopies==PartialCopies::Ordered?ref.sx<=t.x:ref.sx+t.w<=t.x)));
+                copy(t,ref.sx,ref.sy,past);
             }else{
                 if(type==1)refine(t,ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels);
                 else load(bits.get()?cursor+1:bits.get(16),pixels);
@@ -378,11 +389,14 @@ class Decoder {
             damage.include(t);
         }
         require(bits.get(24)==0x6d7673,"partial marker");
+        if(!copies.empty())drainCopies();
         return damage;
     }
 public:
-    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,bool batch=false):
-        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma),batchCopies(batch){
+    Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,
+            bool batch=false,PartialCopies partial=PartialCopies::Immediate):
+        width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma),
+        batchCopies(batch),partialCopies(partial){
         require(w>0&&h>0&&w<=5120&&h<=2880,"frame size");
         fb.resize(std::size_t(w)*h*4);refs.resize(stride*((h+7)/8));cache.resize(slots);
         constexpr byte defaults[64]={
