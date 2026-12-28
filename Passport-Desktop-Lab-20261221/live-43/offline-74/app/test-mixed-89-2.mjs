@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,realpath,writeFile,unlink} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {_electron as electron,expect} from '@playwright/test';
+import {mixedCases} from './mix-89-2.mjs';
+import {targetBytes,sizedFull} from './sized-89-3.mjs';
+import {collectHandoff,handoffSnapshot} from './handoff-89.mjs';
+const root=await realpath(process.cwd());
+assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
+const [mode,order,action]=process.argv.slice(2);
+assert.deepEqual(process.argv.slice(4),action?['--cancel']:[]);
+const sized=['one','two','serial'].includes(mode);
+assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
+const lab=resolve(root,'../../../../Passport-Desktop-Lab-20261221/live-43');
+const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
+const {make,pack}=patterns;
+const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
+const {runs,events}=mixedCases(d,order==='44');
+const w=5120,h=2880;
+function patch(i){
+  const codes=Array(9).fill('00');codes[i]='0100000000';
+  const keep=w/8*9;
+  const bits='00'.repeat(keep)+codes.join('').repeat((w*h/64-keep)/9);
+  return Buffer.concat([Buffer.from([1,0,0]),pack(bits+'011011010111011001110011')]);
+}
+const full=sized?targetBytes(d).map((n,i)=>sizedFull(patterns,w,h,n,8919+i)):
+  Array.from({length:5},(_,i)=>make('texture',w,h,8919+i));
+const images=[...full,
+  ...Array.from({length:9},(_,i)=>patch(i))];
+const word=x=>{const b=Buffer.alloc(4);b.writeUInt32LE(x);return b};
+const source=Buffer.concat([...images.flatMap(b=>[word(b.length),b]),word(events.length),...events.flat().map(word)]);
+const dir=await mkdtemp(join(root,'run-'));
+console.log('profile='+dir.split(/[/\\]/).at(-1));
+const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
+  PASSPORT_E2E_WINDOW_MODE:'hidden',PASSPORT_DISABLE_UPDATE_CHECK:'1'};
+for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
+delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
+for(const opt of ['STAGES','FLOW','COMPACT','REGIONS','PIPELINE','STABLE','TUNED','LEAN','SHAPES',
+  'CREDITS','SLOT','PARTIAL_COPIES','HANDOFF','TIMING','DELIVERY'])env['PASSPORT_LAB_'+opt]='1';
+env.PASSPORT_LAB_SOURCE='apple-mixed';
+if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
+if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
+const file=join(dir,'mixed-89.bin');
+await writeFile(file,source,{flag:'wx'});
+let app;
+try{
+  app=await electron.launch({args:[root],env,timeout:25000});
+  console.log('appPid='+app.process().pid);
+  const page=await app.firstWindow({timeout:15000}),errors=[];
+  page.on('pageerror',e=>errors.push(e.name));
+  await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:8000});
+  const canvas=page.locator('canvas[data-lab-canvas]');
+  await expect(canvas).toHaveAttribute('data-frame','1',{timeout:17000});
+  const info=await app.evaluate(()=>{
+    const [s]=globalThis.desktopLabWorkers.values();
+    return {pid:s.child.pid,helper:s.history.helperPid,count:globalThis.desktopLabSlotCount()};
+  });
+  console.log('worker='+info.pid+' helper='+info.helper);
+  assert.equal(info.count,1);
+  // Warm up canvas readback outside a measured group. End hashes compare
+  // the entire synthetic canvas, including the synthetic sequence pixel.
+  const check=async id=>{
+    await expect(canvas).toHaveAttribute('data-frame',String(id),{timeout:4000});
+    const [pixel,hash]=await canvas.evaluate(async el=>{
+      if(el.width!==2560||el.height!==1440)throw Error('size');
+      const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+      try{
+        const digest=await crypto.subtle.digest('SHA-256',data);
+        return [data[1],Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')];
+      }finally{data.fill(0)}
+    });
+    assert.equal(pixel,id&255);
+    return hash;
+  };
+  await check(1);
+  if(action){
+    const {cancelMixed}=await import('./cancel-89-3.mjs');
+    const result=await cancelMixed(app,page,canvas,events,images);
+    assert.deepEqual(errors,[]);
+    console.log('cancelled='+JSON.stringify({mode,order:+order,...result}));
+  }else{
+    const hashes=[];
+    for(const g of runs)hashes.push(await check(g.end));
+    const [snap]=await app.evaluate(handoffSnapshot,[{pid:info.pid,last:0}]);
+    const report=collectHandoff(mode==='two'?2:1).capture(snap,true);
+    assert.equal(report.last,events.length);
+    const timings=await app.evaluate(()=>{
+      const t=globalThis.desktopLabTrace;
+      return Array.from({length:t.rows.size},(_,i)=>{
+        const r=t.rows.get(i+1);
+        return [r.due,r.beginTick,r.doneUs-t.offsetUs,r.mvsUs,r.fullRects,r.partialRects,r.rawRects,
+          r.outputTick??0,r.ackTick??0,r.prior??0,r.packetBytes];
+      });
+    });
+    const zero=timings[0][0];
+    const rows=snap.rows.map(([id,end,writing,flushed,assembled,input,sent,enter],i)=>{
+      const [due,start,done,mvs,full,part,raw,out,ack,prior,size]=timings[i];
+      assert.equal(size,images[events[i][0]].length+68);
+      assert.equal(due-zero,events[i][1]);
+      assert.deepEqual([full,part,raw],events[i][0]<5?[1,0,1]:[0,1,1]);
+      assert(start>=due&&end>=start&&done>=enter&&(!out||ack>=out));
+      return [start-zero,end-zero,writing-zero,flushed-zero,assembled-zero,input-zero,sent-zero,
+        enter-zero,done-zero,mvs,out?out-zero:0,ack?ack-zero:0,prior];
+    });
+    const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,workers:globalThis.desktopLabWorkers.size,
+      hidden:globalThis.__passportE2EWindowAudit,maps:globalThis.desktopLabSlotCount()}));
+    await expect.poll(async()=>{const s=await state();return s.workers+s.helpers},{timeout:9000}).toBe(0);
+    const s=await state();
+    assert.equal(s.hidden.shown+s.hidden.focused+errors.length+s.maps+s.rejected,0);
+    assert.equal(s.ended,1);assert.equal(s.delivered+s.merged,rows.length);
+    assert.equal(s.delivered,rows.filter(a=>a[10]).length);
+    console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
+      ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
+  }
+}finally{
+  try{if(app)await app.close()}finally{await unlink(file)}
+}

@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-2~3차 · 5K 합성 갱신과 입력 전달
+
+[비교 보고서](mixed-89-2.md) · [대용량 입력](mixed-89-2.json) · [전송량 대조](sized-89-3.json) · [닫기](close-89-3.json) · [전달 검산](verify-89-2.mjs) · [종료 검산](verify-89-3.mjs) · [계획](plan-86.md)
+
 ## 89-1차 · 해독과 전달 시간 분리 및 다중 탭 집계
 
 [결과](handoff-89-1.md) · [이전 실기 대조](overlap-89.mjs) · [격리 시험 기록](handoff-89-1.json) · [검산](verify-89-1.mjs)

@@ -15,6 +15,7 @@ const pipeline=process.env.PASSPORT_LAB_PIPELINE==="1";
 const flow=trace&&process.env.PASSPORT_LAB_FLOW==="1";
 const credits=flow&&process.env.PASSPORT_LAB_CREDITS==="1";
 const handoff=flow&&process.env.PASSPORT_LAB_HANDOFF==="1";
+const mixed=process.env.PASSPORT_LAB_SOURCE==="apple-mixed";
 const tick=()=>Number(process.hrtime.bigint()/1000n);
 function meter(pipe:Readable,history:TrialHistory|undefined,source:'worker'|'helper'){
   if(!history){pipe.resume();return;}
@@ -85,7 +86,7 @@ type SlotApi={
 };
 export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
     fail:()=>void,helperCount:(n:number)=>void,finished:()=>void,part?:(p:Piece)=>void){
-  const probe=!!options.port&&flow&&process.env.PASSPORT_LAB_DELIVERY==="1";
+  const probe=(!!options.port||mixed)&&flow&&process.env.PASSPORT_LAB_DELIVERY==="1";
   const step=probe?Number(process.env.PASSPORT_LAB_SLICE_KIB??0)*1024:0;
   const rgb=probe&&process.env.PASSPORT_LAB_OPAQUE_RGB==="1";
   const reuse=rgb&&process.env.PASSPORT_LAB_RGB_REUSE==="1";
@@ -215,12 +216,13 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
-      history?.record(++incoming,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
-        ...(assembledTick?{assembledTick}:{})});
+      const serial=++incoming;
+      history?.record(serial,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
+        ...(assembledTick?{assembledTick,packetBytes:b.byteLength}:{})});
       const sent=send(child.stdin,b);
       tryReserve();
       await sent;
-      if(handoff)history?.record(incoming,{sentTick:tick()});
+      if(handoff)history?.record(serial,{sentTick:tick()});
       if(deferUntil&&incoming>=deferUntil){
         deferUntil=0;
         next();
@@ -397,12 +399,34 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   const w=head.readUInt32LE(4),h=head.readUInt32LE(8),half=head.readUInt32LE(12);
   const {limit}=shape(w,h,half);
   await feed.start(w,h,half);
+  // The two-write variant is confined to the short synthetic fixture.
+  // A write contains all rectangles, so requests never split a message.
+  const depth=mixed&&handoff?process.env.PASSPORT_LAB_MIXED_DEPTH:undefined;
+  if(depth==="2"){
+    const pending:Promise<void>[]=[];
+    for(;;){
+      const length=(await read(4)).readUInt32LE();
+      if(!length){
+        await Promise.all(pending);
+        check(await ended===0);
+        finished();
+        return;
+      }
+      check(length>=4&&length<=Math.min(limit,1048576));
+      const packet=await read(length),ready=tick();
+      if(pending.length===2)await pending.shift();
+      const sent=feed.update(packet,ready);
+      void sent.catch(failed);
+      pending.push(sent);
+    }
+  }
   // One complete native write and at most one additional small message.
   // A failed write must also interrupt a blocked read from the helper.
   let prior:Promise<void>|undefined;
+  const windowBytes=mixed&&handoff&&process.env.PASSPORT_LAB_MIXED_PREFETCH==="1"?2097152:1048576;
   for(;;){
     const length=(await read(4)).readUInt32LE();
-    if(prior&&(!length||length>1048576)){await prior;prior=undefined;}
+    if(prior&&(!length||length>windowBytes)){await prior;prior=undefined;}
     if(length===0){
       check(await ended===0);
       finished();
@@ -412,7 +436,7 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
     const packet=await read(length);
     const ready=handoff?tick():0;
     if(prior)await prior;
-    if(pipeline){
+    if(pipeline&&depth!=="0"){
       prior=feed.update(packet,ready);
       void prior.catch(failed);
     }else await feed.update(packet,ready);

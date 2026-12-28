@@ -171,6 +171,12 @@ try{
       const rows=Object.entries(timeline).map(([id,r])=>[Number(id),r.endTick,r.writingTick,
         r.flushedTick,r.assembledTick,r.inputTick,r.sentTick,r.enterUs-offset]);
       const report=collectHandoff().capture({summary,rows},true);
+      // Size at the exact read-ahead decision, including rectangle headers.
+      // The socket byte count can include parts of later messages.
+      const sizes=Object.values(timeline).map(r=>r.packetBytes);
+      assert.equal(sizes.length,report.last);
+      assert(sizes.every(n=>Number.isSafeInteger(n)&&n>=4&&n<=5120*2880*4+1048576+512*24+4));
+      console.log('inputSizes='+JSON.stringify(sizes));
       console.log('handoffReport='+JSON.stringify(report));
       // Index + 1 matches the input serial. No absolute timestamps or contents.
       if(live)console.log('handoffRows='+JSON.stringify(rows.map(([,end,w,f,a,i,s,e])=>

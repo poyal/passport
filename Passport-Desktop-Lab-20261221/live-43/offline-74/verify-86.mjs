@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {quant} from './app/bursts-stats.mjs';
-const mapped=process.argv[2]==='--slot';
-const d=JSON.parse(await readFile(new URL(mapped?'hold-88-23.json':'hold-86.json',import.meta.url),'utf8'));
-if(mapped)assert(d.slot&&d.cycles===60);
+const long=process.argv[2]==='--slot-long';
+const mapped=long||process.argv[2]==='--slot';
+const d=JSON.parse(await readFile(new URL(long?'hold-89-3.json':mapped?'hold-88-23.json':'hold-86.json',import.meta.url),'utf8'));
+if(mapped)assert(d.slot&&d.cycles===(long?180:60));
 function verify(d){
   const {cycles,stats,elapsedMs,checks,readings}=d;
   assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
@@ -34,3 +35,10 @@ for(const mutate of [r=>r.checks.pop(),r=>r.readings[0].native.pop(),r=>r.stats.
   const bad=structuredClone(d);mutate(bad);assert.throws(()=>verify(bad));
 }
 console.log(JSON.stringify(verify(d)));
+if(long){
+  const samples=d.readings.slice(1);
+  assert.equal(samples.length,30);
+  const means=Array.from({length:3},(_,i)=>samples.slice(i*10,i*10+10)
+    .reduce((total,r)=>total+r.electronKiB,0)/10240);
+  console.log('fiveMinuteMeanMiB='+means.map(v=>v.toFixed(2)).join(','));
+}

@@ -1,6 +1,7 @@
 # Binary stdout only. A fixture never reaches the login routine.
 [CmdletBinding(DefaultParameterSetName='Fixture')]
 param(
+  [Parameter(Mandatory,ParameterSetName='Mixed')][switch]$Mixed,
   [Parameter(Mandatory,ParameterSetName='Motion')][switch]$Motion,
   [Parameter(ParameterSetName='Motion')][switch]$Regions,
   [Parameter(Mandatory,ParameterSetName='Fixture')][switch]$Fixture,
@@ -23,6 +24,15 @@ if(!$IsWindows -or ![Console]::IsOutputRedirected){throw 'Private Windows pipe r
 [DisplayProbe]::MatchedPush=$true
 [DisplayProbe]::Rgb565=$true
 [DisplayProbe]::FastPixels=$true
+if($PSCmdlet.ParameterSetName -eq 'Mixed'){
+    if(!$Mixed -or $env:PASSPORT_LAB_SOURCE -ne 'apple-mixed' -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){throw 'Isolated mixed fixture required'}
+    $dir=Get-Item -LiteralPath $env:TEMP -Force
+    if($dir.LinkType -or $dir.Parent.FullName -ne $PWD.Path -or $dir.Name -cnotmatch '^run-[a-zA-Z0-9_-]{6}$'){throw 'Bad trial root'}
+    $file=Get-Item -LiteralPath (Join-Path $dir.FullName 'mixed-89.bin') -Force
+    if($file.LinkType -or $file.Length -gt 12582912){throw 'Bad synthetic input'}
+    [DisplayProbe]::Mixed89($file.FullName)
+    return
+}
 if($PSCmdlet.ParameterSetName -eq 'Motion'){
     if(!$Motion -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){throw 'Isolated motion fixture required'}
     $small=$Regions -and $env:PASSPORT_LAB_SMALL -eq '1'

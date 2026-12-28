@@ -13,6 +13,7 @@ Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 // The renderer can open only the endpoint selected at isolated app launch.
 // A real attempt is explicitly gated, single-use, read-only and time limited.
 function source(){
+  if(process.env.PASSPORT_LAB_SOURCE==="apple-mixed")return {apple:["-Mixed"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fragment")
     return {apple:["-Fixture","-Frames","4","-Midstream","Fragment"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-interrupt"||process.env.PASSPORT_LAB_SOURCE==="apple-ignore")
@@ -123,7 +124,7 @@ export function attachDesktopLab(win:BrowserWindow){
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
-      if(data?.type==="drawn"&&options.port&&process.env.PASSPORT_LAB_DELIVERY==="1"){
+      if(data?.type==="drawn"&&(options.port||process.env.PASSPORT_LAB_SOURCE==="apple-mixed")&&process.env.PASSPORT_LAB_DELIVERY==="1"){
         const {id,sequence,joinUs,expandUs,drawUs}=data;
         const h=owned.get(id)?.history;
         if(h?.rows.get(sequence)?.postTick&&[joinUs,expandUs,drawUs].every(x=>Number.isSafeInteger(x)&&x>=0))

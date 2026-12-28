@@ -25,6 +25,9 @@ function Add-LiveSource([string]$source) {
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/PixelRows.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-68/NativeLive.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/TabFeed.cs")
+    if($env:PASSPORT_LAB_SOURCE -eq 'apple-mixed'){
+        $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/Mixed89.cs")
+    }
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/ChartRenewal.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-64/Bridge.cs")
     $source="using System.IO.MemoryMappedFiles;"+[Environment]::NewLine+$source
