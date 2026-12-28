@@ -13,6 +13,9 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const cycles=Number(process.argv[2]);
 const slot=process.argv[3]==='--slot';
 if(process.argv[3])assert(slot);
+const idle=process.argv[4]==='--idle';
+if(process.argv[4])assert(slot&&idle);
+assert(process.argv.length<=5);
 assert(Number.isInteger(cycles)&&cycles>=2&&cycles<=1200);
 const dir=await mkdtemp(join(root,'run-'));
 const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),
@@ -47,8 +50,29 @@ try{
   page.on('pageerror',e=>errors.push(e.name));
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     hidden:globalThis.__passportE2EWindowAudit}));
+  const markers=[];
+  const sample=async (phase,ms)=>{
+    const m=await app.evaluate(({app,BrowserWindow})=>{
+      const renderer=BrowserWindow.getAllWindows()[0].webContents.getOSProcessId();
+      const mem={main:0,renderer:0,gpu:0,other:0};
+      for(const p of app.getAppMetrics()){
+        const key=p.pid===process.pid?'main':p.pid===renderer?'renderer':p.type==='GPU'?'gpu':'other';
+        mem[key]+=p.memory.privateBytes;
+      }
+      const {heapUsed,external,arrayBuffers}=process.memoryUsage();
+      return {...mem,heapUsed,external,arrayBuffers,workers:globalThis.desktopLabWorkers.size,
+        slots:globalThis.desktopLabSlotCount?.()??null};
+    });
+    const active=phase.startsWith('run-')?2:0;
+    assert.equal(m.workers,active);
+    if(phase==='baseline')assert(m.slots===null||m.slots===0);
+    else assert.equal(m.slots,active);
+    markers.push({phase,ms,...m});
+    console.log('memoryKiB='+[phase,m.main,m.renderer,m.gpu,m.other].join(','));
+  };
   const inspect=async cycle=>{
     if(slot)assert.equal(await app.evaluate(()=>globalThis.desktopLabSlotCount()),2);
+    if(idle)await sample('run-'+cycle,Date.now()-load.start);
     const stats=await app.evaluate(({app})=>({
       pids:[...globalThis.desktopLabWorkers.values()].map(s=>s.child.pid),
       electronKiB:app.getAppMetrics().reduce((n,p)=>n+p.memory.privateBytes,0)
@@ -66,6 +90,7 @@ try{
     console.log('cycle='+cycle+' privateKiB='+electronKiB);
   };
   const canvas=n=>page.locator('canvas[aria-label="원격 화면 '+n+'"]');
+  if(idle){await delay(3000);await sample('baseline',0);}
   load.start=Date.now()+2300;
   for(let n=1;n<=2;n++){
     await click('시험 화면 열기');
@@ -112,6 +137,14 @@ try{
   assert.equal(s.delivered+s.merged,2*(1+load.count));
   assert(s.regionDeltas>0&&s.regionSkip>0&&s.regionRaw>0);
   assert.equal(fixture.stats.errors,0);assert.deepEqual(errors,[]);
+  if(idle){
+    const closed=Date.now();
+    for(const seconds of [0,10,30]){
+      await delay(Math.max(0,closed+seconds*1000-Date.now()));
+      await sample('closed-'+seconds,Date.now()-closed);
+    }
+    console.log('idle='+JSON.stringify(markers));
+  }
   const {delivered,merged,regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive}=s;
   console.log('hold='+JSON.stringify({cycles,...(slot?{slot:true}:{}),elapsedMs:end-load.start,checks,readings,delivered,merged,
     regionDeltas,regionRaw,regionSkip,plainBytes,bytes,ended,alive,stats:fixture.stats}));
