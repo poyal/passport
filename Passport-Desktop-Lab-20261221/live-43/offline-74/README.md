@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-13차 · Mac mini 복사 비용 실측과 방향별 합성 비교
+
+[보고서](live-88-13.md) · [실기 수치](live-88-13.json) · [실기 검산](verify-live-88-13.mjs) · [합성 수치](dense-88-13.json) · [합성 검산](verify-dense-88-13.mjs) · [후속 계획](plan-86.md)
+
 ## 88-12차 · 타일 복사 순서와 색차 부호 길이 합성 대조
 
 [보고서](copies-88-12.md) · [기본 24회](copies-88-12.json) · [역순 8회와 진단 검사](confirm-88-12.json) · [검산](verify-88-12.mjs) · [전용 수신기 검사](test-detail-88-12.mjs) · [후속 계획](plan-86.md)

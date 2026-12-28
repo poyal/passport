@@ -25,6 +25,8 @@ const paths=process.argv.includes('--paths');
 const detail=process.argv.includes('--detail');
 assert(!detail||paths&&!priority);
 const chroma=process.argv.includes('--chroma');
+const batchCopies=process.argv.includes('--batch-copies');
+assert(!batchCopies||shapes&&!group&&!packed&&!sparse&&!paths&&!priority&&!chroma);
 assert(!chroma||shapes&&!group&&!packed&&!sparse&&!paths&&!priority);
 assert(!paths||packed&&sparse);
 assert(!(packed||sparse)||shapes&&!group);
@@ -46,7 +48,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(credits?['--credits']:[]),...(guard?['--guard']:[]),...(priority?['--priority']:[]),
   ...(shapes?['--shapes']:[]),...(group?['--group']:[]),
   ...(packed?['--packed']:[]),...(sparse?['--sparse']:[]),...(paths?['--paths']:[]),
-  ...(detail?['--detail']:[]),...(chroma?['--chroma']:[])]);
+  ...(detail?['--detail']:[]),...(chroma?['--chroma']:[]),...(batchCopies?['--batch-copies']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -74,6 +76,7 @@ if(sparse)env.PASSPORT_LAB_SPARSE='1';
 if(paths)env.PASSPORT_LAB_PATHS='1';
 if(detail)env.PASSPORT_LAB_DETAIL='1';
 if(chroma)env.PASSPORT_LAB_CHROMA='1';
+if(batchCopies)env.PASSPORT_LAB_BATCH_COPIES='1';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user}=process.env;
@@ -194,6 +197,8 @@ try{
     assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.tuned),tuned);
     assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.chroma),chroma);
     if(chroma)console.log('chroma=1');
+    assert.equal(await app.evaluate(()=>globalThis.desktopLabTrace.batchCopies),batchCopies);
+    if(batchCopies)console.log('batchCopies=1');
     console.log('watch='+JSON.stringify(watch));
     if(!live)assert.equal(watch?.deltas,71);
     if(!live&&retry)assert.equal(watch.enables,2);

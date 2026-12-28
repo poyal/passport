@@ -74,6 +74,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       PASSPORT_LAB_PACKED:credits&&process.env.PASSPORT_LAB_PACKED==="1"?"1":"0",
       PASSPORT_LAB_SPARSE:credits&&process.env.PASSPORT_LAB_SPARSE==="1"?"1":"0",
       PASSPORT_LAB_CHROMA:credits&&process.env.PASSPORT_LAB_CHROMA==="1"?"1":"0",
+      PASSPORT_LAB_BATCH_COPIES:credits&&process.env.PASSPORT_LAB_BATCH_COPIES==="1"?"1":"0",
       PASSPORT_LAB_CREDITS:credits?"1":"0",PASSPORT_LAB_PRIORITY:credits&&process.env.PASSPORT_LAB_PRIORITY==="1"?"1":"0",
       PASSPORT_LAB_FLOW:flow?"1":"0",PASSPORT_LAB_LEAN:process.env.PASSPORT_LAB_LEAN==="1"?"1":"0",
       PASSPORT_LAB_STAGES:trace?"1":"0",PASSPORT_LAB_COMPACT:compact?"1":"0",

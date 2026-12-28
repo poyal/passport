@@ -43,6 +43,7 @@ export class TrialHistory {
   reader:Row|null=null;
   tuned=false;
   chroma=false;
+  batchCopies=false;
   offsetUs:number|null=null;
   lean=false;
   // All three Windows processes read the performance counter. The worker
@@ -104,6 +105,7 @@ export class TrialHistory {
   line(line:string,source:'helper'|'worker'){
     if(source==='worker'&&line==='tuned 1'){this.tuned=true;return;}
     if(source==='worker'&&line==='chroma 1'){this.chroma=true;return;}
+    if(source==='worker'&&line==='batchCopies 1'){this.batchCopies=true;return;}
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
