@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-5~6차 · 반복 종료와 같은 화면 순서에서의 지연
+
+[결과와 재현 절차](repeat-89-5.md) · [메모리](reopen-89-5.json) · [화면 순서 고정](fixed-89-6.json) · [메모리 검산](verify-89-5.mjs) · [지연 검산](verify-89-2.mjs)
+
 ## 89-2~4차 · 5K 합성 갱신과 입력 전달
 
 [비교 보고서](mixed-89-2.md) · [대용량 입력](mixed-89-2.json) · [전송량 대조](sized-89-3.json) · [닫기](close-89-3.json) · [전달 검산](verify-89-2.mjs) · [종료 검산](verify-89-3.mjs) · [계획](plan-86.md)

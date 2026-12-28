@@ -198,6 +198,23 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       start+=n+2;
     }
   }
+  // Offline matched-output comparison only. Hold credit up to each chosen
+  // serial, then pause further writes until its pixels are posted. Decoding
+  // can still overlap the previous renderer acknowledgement.
+  const schedule=mixed&&handoff?process.env.PASSPORT_LAB_MIXED_POINTS:undefined;
+  let blocked:Promise<void>|undefined,unblock:(()=>void)|undefined;
+  if(schedule){
+    check(probe&&mapped&&credits&&!reserve&&!ahead&&!adapt&&!postGrant);
+    const points=schedule.split(",").map(Number);
+    check(points.length===49&&points[0]===1&&points.at(-1)===297);
+    let prior=0;
+    for(const n of points){
+      check(Number.isSafeInteger(n)&&n>prior);
+      holds.set(prior,n);
+      prior=n;
+    }
+    release.push(()=>{blocked=undefined;unblock?.();});
+  }
   let deferUntil=0;
   const feed:Feed={
     async start(w,h,half){
@@ -212,11 +229,17 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(!stopped)opened();
     },
     async update(b,assembledTick){
+      while(blocked)await blocked;
       check(!stopped&&geometry&&b.length>=4&&b.length<=geometry.limit);
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
       const serial=++incoming;
+      if(schedule){
+        const target=holds.get(sequence);
+        check(target&&serial<=target);
+        if(serial===target)blocked=new Promise<void>(resolve=>{unblock=resolve;});
+      }
       history?.record(serial,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
         ...(assembledTick?{assembledTick,packetBytes:b.byteLength}:{})});
       const sent=send(child.stdin,b);
@@ -331,6 +354,10 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         else if(history)history.withheld++;
       }
       pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse}:{})});
+      if(schedule){
+        check(blocked&&unblock&&sequence===incoming);
+        blocked=undefined;unblock();unblock=undefined;
+      }
       // Allow at most one extra picture after IPC accepted the private
       // copy, and only if another complete input has already arrived.
       if(postGrant&&visible&&!extra&&size>=1048576&&incoming>sequence&&!stopped){

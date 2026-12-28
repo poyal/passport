@@ -3,20 +3,22 @@ import {mkdtemp,readFile,realpath,writeFile,unlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {_electron as electron,expect} from '@playwright/test';
-import {mixedCases} from './mix-89-2.mjs';
+import {mixedCases,fixedCases} from './mix-89-2.mjs';
 import {targetBytes,sizedFull} from './sized-89-3.mjs';
 import {collectHandoff,handoffSnapshot} from './handoff-89.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
-assert.deepEqual(process.argv.slice(4),action?['--cancel']:[]);
+const fixed=action==='--fixed';
+assert.deepEqual(process.argv.slice(4),fixed?['--fixed']:action?['--cancel']:[]);
 const sized=['one','two','serial'].includes(mode);
-assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
+if(fixed)assert(['one','two'].includes(mode)&&['30','36'].includes(order));
+else assert((sized||['base','wide'].includes(mode))&&['10','44'].includes(order));
 const lab=resolve(root,'../../../../Passport-Desktop-Lab-20261221/live-43');
 const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
 const {make,pack}=patterns;
 const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
-const {runs,events}=mixedCases(d,order==='44');
+const {runs,events,points}=fixed?fixedCases(d,+order):mixedCases(d,order==='44');
 const w=5120,h=2880;
 function patch(i){
   const codes=Array(9).fill('00');codes[i]='0100000000';
@@ -39,6 +41,7 @@ delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
 for(const opt of ['STAGES','FLOW','COMPACT','REGIONS','PIPELINE','STABLE','TUNED','LEAN','SHAPES',
   'CREDITS','SLOT','PARTIAL_COPIES','HANDOFF','TIMING','DELIVERY'])env['PASSPORT_LAB_'+opt]='1';
 env.PASSPORT_LAB_SOURCE='apple-mixed';
+if(fixed)env.PASSPORT_LAB_MIXED_POINTS=points.join(',');
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
 const file=join(dir,'mixed-89.bin');
@@ -74,7 +77,7 @@ try{
     return hash;
   };
   await check(1);
-  if(action){
+  if(action==='--cancel'){
     const {cancelMixed}=await import('./cancel-89-3.mjs');
     const result=await cancelMixed(app,page,canvas,events,images);
     assert.deepEqual(errors,[]);
@@ -110,6 +113,7 @@ try{
     assert.equal(s.hidden.shown+s.hidden.focused+errors.length+s.maps+s.rejected,0);
     assert.equal(s.ended,1);assert.equal(s.delivered+s.merged,rows.length);
     assert.equal(s.delivered,rows.filter(a=>a[10]).length);
+    if(fixed)assert.deepEqual(rows.flatMap((r,i)=>r[11]?[i+1]:[]),points);
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }

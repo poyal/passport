@@ -24,3 +24,22 @@ export function mixedCases(d,reverse=false){
   }
   return {events,runs};
 }
+
+// Same 37 inputs and deadlines in each block. Only the penultimate
+// display changes. Interleave both variants and reverse the order in pairs.
+export function fixedCases(d,first){
+  assert(first===30||first===36);
+  const source=mixedCases(d,true),g=source.runs[0];
+  assert(g.id===44&&g.paced&&g.end-g.begin===37);
+  const block=source.events.slice(g.begin,g.end);
+  const events=[[0,0]],runs=[],points=[1];
+  for(const previous of [first,66-first,66-first,first,66-first,first,first,66-first]){
+    const begin=events.length;
+    const due=1000000+runs.length*1250000;
+    for(const [k,t] of block)events.push([k,due+t-block[0][1]]);
+    const display=[1,2,7,18,previous,37].map(n=>begin+n);
+    points.push(...display);
+    runs.push({id:44,paced:true,begin,end:events.length,previous,display});
+  }
+  return {events,runs,points};
+}
