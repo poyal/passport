@@ -149,13 +149,14 @@ class Latest {
     bool ready()const {return want&&seq!=seen&&Clock::now()>=due;}
 public:
     Latest(int width,int height,bool reduced,bool narrow=false,bool trace=false,bool tuned=false,bool lean=false,bool prefer=false,bool group=false,
-           bool packed=false,bool sparse=false,bool chroma=false,bool batchCopies=false):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
+           bool packed=false,bool sparse=false,bool chroma=false,bool batchCopies=false,
+           PartialCopies partial=PartialCopies::Immediate):w(width),h(height),nx((w+31)/32),ny((h+31)/32),
         half(reduced),
 #ifdef MVS_TILE_TEAM
         team(tuned?std::min(3u,TileTeam::defaultThreads()):TileTeam::defaultThreads(),512,tuned?(lean?6:3):0),
-        decoder(w,h,&team,packed,sparse,chroma,batchCopies),
+        decoder(w,h,&team,packed,sparse,chroma,batchCopies,partial),
 #else
-        decoder(w,h,nullptr,packed,sparse,chroma,batchCopies),
+        decoder(w,h,nullptr,packed,sparse,chroma,batchCopies,partial),
 #endif
         dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),grouped(group),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;

@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-16차 · 격리 수신기와 네 탭의 부분 갱신
+
+[보고서](partial-88-16.md) · [수치](partial-88-16.json) · [검산](verify-88-16.mjs) · [수신기 시험](test-partial-88-16.mjs) · [네 탭 시험](app/partial-88-16.mjs) · [후속 계획](plan-86.md)
+
 ## 88-15차 · 부분 갱신의 복사 순서와 해독 시간
 
 [보고서](partial-88-15.md) · [합성 수치](partial-88-15.json) · [검산](verify-88-15.mjs) · [경계 시험](check-88-15.hpp) · [후속 계획](plan-86.md)

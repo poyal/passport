@@ -77,12 +77,22 @@ int main(){
 #endif
         const bool chroma=enabled("PASSPORT_LAB_CHROMA");
         const bool batchCopies=enabled("PASSPORT_LAB_BATCH_COPIES");
-        require(!batchCopies||(inspect&&!chroma&&!tracePaths&&!enabled("PASSPORT_LAB_PRIORITY")&&
+        const bool partialCopies=enabled("PASSPORT_LAB_PARTIAL_COPIES");
+        require(!(batchCopies&&partialCopies),"one copy mode at a time");
+#ifdef MVS_DETAIL_COUNTS
+        // Synthetic pipe only. Count the ordinary decoder without also
+        // enabling packed, sparse or short chroma in the diagnostic build.
+        const bool countPartial=enabled("PASSPORT_LAB_COUNT_PARTIAL");
+#else
+        constexpr bool countPartial=false;
+#endif
+        require(!(batchCopies||partialCopies||countPartial)||(inspect&&!chroma&&
+            (!tracePaths||(countPartial&&!batchCopies))&&!enabled("PASSPORT_LAB_PRIORITY")&&
             !enabled("PASSPORT_LAB_GROUP")&&!enabled("PASSPORT_LAB_PACKED")&&!enabled("PASSPORT_LAB_SPARSE")),
             "isolated copy comparison only");
         const bool detail=enabled("PASSPORT_LAB_DETAIL");
 #ifdef MVS_DETAIL_COUNTS
-        require(detail&&tracePaths&&enabled("PASSPORT_LAB_PACKED")&&enabled("PASSPORT_LAB_SPARSE")&&
+        require(detail&&tracePaths&&(countPartial||(enabled("PASSPORT_LAB_PACKED")&&enabled("PASSPORT_LAB_SPARSE")))&&
             !enabled("PASSPORT_LAB_GROUP")&&!enabled("PASSPORT_LAB_PRIORITY"),"isolated detail trace required");
 #else
         require(!detail,"detail counting build required");
@@ -91,7 +101,9 @@ int main(){
             !enabled("PASSPORT_LAB_PACKED")&&!enabled("PASSPORT_LAB_SPARSE")),"single chroma comparison only");
         Latest core(int(w),int(h),half!=0,pipeline,timed,tuned,lean,enabled("PASSPORT_LAB_PRIORITY"),
                     lean&&enabled("PASSPORT_LAB_GROUP"),lean&&enabled("PASSPORT_LAB_PACKED"),
-                    lean&&enabled("PASSPORT_LAB_SPARSE"),chroma||detail,batchCopies);
+                    lean&&enabled("PASSPORT_LAB_SPARSE"),chroma||(detail&&!countPartial),batchCopies,
+                    partialCopies?PartialCopies::Ordered:PartialCopies::Immediate);
+        if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
         if(batchCopies)std::fprintf(stderr,"batchCopies 1\n");
         if(chroma)std::fprintf(stderr,"chroma 1\n");
         if(timed&&tuned)std::fprintf(stderr,"tuned 1\n");
@@ -203,6 +215,7 @@ int main(){
                             static_cast<long long>(cost.space/1000),static_cast<long long>(cost.join/1000));
 #ifdef MVS_DETAIL_COUNTS
                         const auto& d=details;
+                        if(countPartial)std::fprintf(stderr,"deferred %u %lld %lld\n",serial,d.deferred,d.peak);
                         std::fprintf(stderr,"detail %u %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\n",
                             serial,d.copies,d.copyDrains,d.copyFinishNs,d.copyInlineFlushes,d.copyInlineNs,
                             d.copyJoinNs,d.symbols,d.hits,d.endings,d.shortBits,d.longBits);

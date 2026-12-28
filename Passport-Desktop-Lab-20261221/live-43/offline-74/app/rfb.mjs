@@ -21,7 +21,8 @@ function rect(x,y,w,h,encoding,body){
   header.writeUInt32BE(encoding,8);
   return Buffer.concat(encoding?[header,u32(body.length),body]:[header,body]);
 }
-export async function startFixture({wide=false,load=null}={}){
+export async function startFixture({wide=false,load=null,step=null}={}){
+  assert(!step||wide&&!load);
   const w=wide?5120:321,h=wide?2880:181,edge=wide?2:1;
   const sockets=new Set();
   const stats={started:0,ended:0,raw:0,zlib:0,mvs:0,fragmented:0,errors:0};
@@ -73,6 +74,13 @@ export async function startFixture({wide=false,load=null}={}){
       const req=Buffer.concat([hex('030000000000'),wh]);
       for(let i=1;!socket.destroyed;i++){
         await expect(req);req[1]=1;
+        if(step){
+          const parts=await step(channel,i,rect);
+          if(socket.destroyed||!parts)return;
+          assert(parts.length>0&&parts.length<=16);
+          socket.write(Buffer.concat([Buffer.from([0,0,0,parts.length]),...parts]));
+          continue;
+        }
         if(load&&i>load.count+1){
           // The last subscription should stay idle, without another request.
           await once(socket,'close');
