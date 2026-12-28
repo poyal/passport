@@ -1,0 +1,27 @@
+{
+  "failed": {
+    "waitMs": 150000,
+    "request": true,
+    "firstCanvas": false,
+    "startedChart": false,
+    "complete": false,
+    "timeout": true,
+    "stagesLogged": false
+  },
+  "fixture": [
+    {
+      "live": false,
+      "delivered": 72,
+      "ended": 1,
+      "helpers": 0,
+      "alive": 0
+    },
+    {
+      "live": false,
+      "delivered": 72,
+      "ended": 1,
+      "helpers": 0,
+      "alive": 0
+    }
+  ]
+}

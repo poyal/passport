@@ -55,6 +55,28 @@ if(!$src.Contains('p.Secure();p.ConfirmStream();p.TinyUpdate();')){throw 'Missin
 if($Scope -eq 'Live'){
     . "$PSScriptRoot/live-source.ps1"
     $src=Add-LiveSource $src
+    if($CompileOnly){
+        # The tab helper reserves stdout for pixels. Emit fixed event names
+        # only. Never forward a raw helper line, account or exception.
+        $note='static void Note(string line) { Console.WriteLine(line); Console.Out.Flush(); }'
+        if(!$src.Contains($note)){throw 'Missing lab progress entry'}
+        $src=$src.Replace($note,@'
+static void Note(string line) {
+    if(!TabOutput){Console.WriteLine(line);Console.Out.Flush();return;}
+    string stage=line switch {
+        "prompt=local"=>"prompt",
+        "credentialSubmission=1"=>"submitted",
+        "login=accepted"=>"accepted",
+        "console=shared"=>"shared",
+        "stop=cancelled"=>"cancelled",
+        _ when line.StartsWith("stop=login_rejected_",StringComparison.Ordinal)=>"rejected",
+        _ when line.StartsWith("stop=",StringComparison.Ordinal)=>"stopped",
+        _=>null
+    };
+    if(stage!=null)Console.Error.WriteLine("sessionStage "+stage);
+}
+'@)
+    }
     $src=$src.Replace('p.Secure();p.ConfirmStream();p.TinyUpdate();','p.Secure();p.StreamLive();')
 }else{
     $src=$src.Replace('p.Secure();p.ConfirmStream();p.TinyUpdate();','p.Secure();p.PreviewOnce();')

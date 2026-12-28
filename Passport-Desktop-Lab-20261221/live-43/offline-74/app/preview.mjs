@@ -121,9 +121,14 @@ try{
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     view:globalThis.__passportE2EWindowAudit}));
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:10000});
-  if(live)console.log('localPromptRequested=1');
+  if(live)console.log('connectionRequested=1');
+  let reported=0;
   await expect.poll(async()=>{
     const s=await state();
+    if(live&&trace){
+      const stages=await app.evaluate(()=>globalThis.desktopLabTrace?.sessionStages??[]);
+      for(;reported<stages.length;reported++)console.log('sessionStage='+stages[reported]);
+    }
     return s.delivered>0||s.ended>0;
   },{timeout:live?150000:17000}).toBe(true);
   assert((await state()).delivered>0,'No valid display received');

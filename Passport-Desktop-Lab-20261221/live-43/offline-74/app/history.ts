@@ -1,5 +1,5 @@
 // One timeline per receiver. Arrival order between the helper, parent and
-// receiver is not guaranteed. Only numeric samples are kept in memory.
+// receiver is not guaranteed. Retain numeric samples and fixed stage names only.
 type Row=Record<string,number>;
 const capacity=4096;
 const totals=()=>({serials:0,missing:0,incomplete:0,presented:0,incompletePresent:0,
@@ -46,6 +46,7 @@ export class TrialHistory {
   batchCopies=false;
   partialCopies=false;
   helperPid?:number;
+  readonly sessionStages:string[]=[];
   readonly renewals:number[][]=[];
   finalRead:number[]|null=null;
   offsetUs:number|null=null;
@@ -107,6 +108,10 @@ export class TrialHistory {
     else this.rows.set(id,values);
   }
   line(line:string,source:'helper'|'worker'){
+    if(source==='helper'&&/^sessionStage (prompt|submitted|accepted|shared|cancelled|rejected|stopped)$/.test(line)){
+      if(this.sessionStages.length<8)this.sessionStages.push(line.slice('sessionStage '.length));
+      return;
+    }
     if(source==='worker'&&line==='tuned 1'){this.tuned=true;return;}
     if(source==='worker'&&line==='chroma 1'){this.chroma=true;return;}
     if(source==='worker'&&line==='batchCopies 1'){this.batchCopies=true;return;}
