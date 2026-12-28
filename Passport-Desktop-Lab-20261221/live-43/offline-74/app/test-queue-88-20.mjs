@@ -16,6 +16,8 @@ const [mode,first]=process.argv.slice(2);
 const option=process.argv[4],compare=!!option,ahead=option==='ahead';
 const reuse=process.argv[5]==='reuse',rgb=reuse||process.argv[5]==='rgb';
 const split=process.argv[5]===undefined?undefined:rgb?0:Number(process.argv[5]);
+const strip=process.argv[6];
+if(strip)assert(['read','skip','warm'].includes(strip)&&option==='normal'&&split===0&&!reuse);
 if(split!==undefined)assert(option==='normal'&&[0,256,512,1024].includes(split));
 assert(!option||['normal','ahead'].includes(option));
 const switched=mode==='switch';
@@ -44,11 +46,12 @@ function partial(offset){
 const textures=Array.from({length:5},(_,k)=>make('texture',w,h,8919+k));
 const patches=Array.from({length:9},(_,k)=>partial(k));
 const streams=[+first,72-first].map(marker=>{
-  const {prefix,seq}=windowFor(marker);
+  const {prefix,seq,groups}=windowFor(marker);
   let big=0,part=0;
   const inputs=[...prefix,...seq].map(kind=>kind==='L'?textures[big++%5]:patches[part++%9]);
   const end=inputs.length;
-  return {marker,inputs,end,mid:prefix.length+Math.floor(seq.length/2),prefix:prefix.length,
+  return {marker,inputs,end,marks:groups.map(([id])=>id+prefix.length),
+    mid:prefix.length+Math.floor(seq.length/2),prefix:prefix.length,
     digest:reference.find(r=>r.marker===marker&&r.cap===0).out.at(-1)[3]};
 });
 const gates=new Map();
@@ -62,7 +65,16 @@ async function step(n,id,rect){
     if(!await promise||closing)return null;
   }
   assert(id<=s.end);
-  return [rect(0,0,w,h,1011,s.inputs[id-1])];
+  const parts=[rect(0,0,w,h,1011,s.inputs[id-1])];
+  if(strip){
+    // Repeat the whole strip after each large or partial update. A new
+    // square stays lit even if the worker coalesces several input batches.
+    const count=s.marks.filter(i=>i<=id).length;
+    const row=Buffer.alloc(96*4);
+    for(let x=0;x<count*8;x++)row[x*4+1]=255;
+    parts.push(rect(0,0,96,8,0,Buffer.concat(Array(8).fill(row))));
+  }
+  return parts;
 }
 async function release(n,id){
   await expect.poll(()=>gates.get(n)?.id,{timeout:16000,intervals:[5,15,40]}).toBe(id);
@@ -74,7 +86,7 @@ function timing(record){
   const {offset,rows}=record,start=rows[0].inputTick,inputs=[],outputs=[];
   assert(Number.isSafeInteger(offset)&&start>0);
   for(const [i,r] of rows.entries()){
-    assert(r&&(r.fullRects===1||r.partialRects===1)&&!r.rawRects&&!r.smallRects);
+    assert(r&&(r.fullRects===1||r.partialRects===1)&&r.rawRects===Number(!!strip)&&!r.smallRects);
     const native=keys=>keys.map(k=>r[k]-offset-start);
     const input=[r.inputTick-start,...native(['enterUs','lockedUs','admittedUs','doneUs']),r.mvsUs,r.fullRects];
     assert(input.every(Number.isSafeInteger));inputs.push(input);
@@ -116,17 +128,31 @@ try{
   console.log('pid='+app.process().pid+' port='+fixture.port);
   const page=await app.firstWindow({timeout:15000}),errors=[];
   page.on('pageerror',e=>errors.push(e.name));
-  if(compare)await page.evaluate(()=>{
+  if(compare)await page.evaluate(read=>{
     const paints={};
     window.queuePaints=paints;
     new MutationObserver(records=>{
       for(const {target:t} of records){
         const {labCanvas:id,frame,posted,received}=t.dataset;
-        (paints[id]??=[]).push([Number(frame),Number(received)-Number(posted),
-          Date.now()-Number(received),Number(!!t.closest('[hidden]'))]);
+        const row=[Number(frame),Number(received)-Number(posted),
+          Date.now()-Number(received),Number(!!t.closest('[hidden]'))];
+        if(read){
+          const start=performance.now();
+          const line=t.getContext('2d').getImageData(0,1,48,1).data;
+          let count=0;
+          for(let x=0;x<48;x++){
+            const i=x*4,on=line[i+1]===255;
+            if(line[i]||line[i+2]||line[i+3]!==255||(!on&&line[i+1])||(on&&x!==count))
+              throw Error('invalid test strip');
+            if(on)count++;
+          }
+          if(count%4)throw Error('partial test square');
+          row.push(count/4,Math.round((performance.now()-start)*1000));
+        }
+        (paints[id]??=[]).push(row);
       }
     }).observe(document,{subtree:true,attributes:true,attributeFilter:['data-frame']});
-  });
+  },strip==='read'||strip==='warm');
   const click=name=>page.getByRole('button',{name,exact:true}).click({timeout:7500});
   const canvas=n=>page.locator('canvas[aria-label="원격 화면 '+n+'"]');
   const show=async n=>{await click('원격 화면 '+n);await expect(canvas(n)).toBeVisible()};
@@ -136,10 +162,24 @@ try{
     return !!worker?.history.rows.get(id)?.doneUs;
   },[n,id]),{timeout:16000,intervals:[10,20,50]}).toBe(true);
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,active:globalThis.desktopLabWorkers.size}));
-  const cases=[];
+  const cases=[],warm=[];
   for(const n of [1,2]){
     await click('시험 화면 열기');
     await displayed(n,streams[n-1].prefix);
+    if(strip==='warm'){
+      // Use only the synthetic prefix. Keep both reads outside motion.
+      const times=await canvas(n).evaluate(el=>{
+        const ctx=el.getContext('2d');
+        return [0,1].map(()=>{
+          const start=performance.now();
+          const data=ctx.getImageData(0,1,48,1).data;
+          const us=Math.round((performance.now()-start)*1000);
+          if(!data.every((v,i)=>v===(i%4===3?255:0)))throw Error('unexpected prefix');
+          return us;
+        });
+      });
+      warm.push(times);
+    }
     console.log('opened='+n);
   }
   for(const n of [1,2]){
@@ -160,7 +200,8 @@ try{
     await displayed(n,s.end);
     const a=await canvas(n).evaluate(checkCanvas);
     console.log('marker='+s.marker+' last='+a[0]+' digest='+a[1].slice(0,12));
-    assert.deepEqual(a,[s.end,s.digest]);
+    if(strip)assert.equal(a[0],s.end);
+    else assert.deepEqual(a,[s.end,s.digest]);
     await delay(650);
     const b=await canvas(n).evaluate(checkCanvas);
     assert.deepEqual(a,b);
@@ -177,6 +218,7 @@ try{
       const record=cases.at(-1);
       assert.deepEqual(paints.map(p=>p[0]),record.outputs.map(o=>o[0]));
       assert(paints.every(p=>p.every(x=>Number.isSafeInteger(x)&&x>=0)));
+      if(strip&&strip!=='skip')for(const p of paints)assert.equal(p[4],s.marks.filter(m=>m<=p[0]).length);
       assert(ahead?trace.early>0:trace.early===0);
       Object.assign(record,{paints,early:trace.early});
     }
@@ -184,7 +226,7 @@ try{
   for(const n of [1,2]){
     await show(n);
     const [id,digest]=await canvas(n).evaluate(checkCanvas);
-    assert.deepEqual([id,digest],[streams[n-1].end,streams[n-1].digest]);
+    assert.deepEqual([id,digest],[streams[n-1].end,strip?cases[n-1].checks[0]:streams[n-1].digest]);
     cases[n-1].checks.push(digest);
     await click('원격 화면 '+n+' 닫기');
     await expect(canvas(n)).toHaveCount(0);
@@ -196,7 +238,8 @@ try{
   assert.deepEqual([started,ended,rejected,helpersStarted,peak,fixture.stats.errors,errors.length],[2,2,0,0,2,0,0]);
   assert.equal(delivered,cases.reduce((s,c)=>s+c.outputs.length,0));
   assert.equal(delivered+merged,cases.reduce((s,c)=>s+c.inputs.length,0));
-  console.log('trial='+JSON.stringify({mode,option,split,...(rgb?{rgb}:{}),...(reuse?{reuse}:{}),started,ended,delivered,merged,cases}));
+  console.log('trial='+JSON.stringify({mode,option,split,...(strip?{strip}:{}),...(warm.length?{warm}:{}),
+    ...(rgb?{rgb}:{}),...(reuse?{reuse}:{}),started,ended,delivered,merged,cases}));
 }finally{
   closing=true;
   for(const gate of gates.values())gate.resolve(false);
