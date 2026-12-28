@@ -82,25 +82,30 @@ export function attachDesktopLab(win:BrowserWindow){
         const size=patch.width*patch.height*4;
         audit.merged+=patch.sequence-last-1;
         last=patch.sequence;
-        audit.bytes+=patch.rgba.byteLength;
+        const length=patch.total??patch.rgba.byteLength;
+        audit.bytes+=length;
         audit.fullBytes+=size;
-        const plain=patch.kind===2?size:patch.kind===4?
-          patch.boxes.reduce((n,b)=>n+4*b.w*b.h,0):patch.rgba.length;
+        const plain=patch.kind===2?size:patch.kind===4||patch.opaque?
+          patch.boxes.reduce((n,b)=>n+4*b.w*b.h,0):length;
         if(patch.kind===2||patch.kind===4)audit.deltas++;
         if(patch.kind===4)audit.regionDeltas++;
         if(patch.kind===3)audit.regionRaw++;
         if(!patch.kind&&plain&&plain<size)audit.regionSkip++;
         audit.plainBytes+=plain;
         if(plain===size)audit.full++;
-        else if(patch.rgba.length)audit.sparse++;
+        else if(length)audit.sparse++;
         else audit.empty++;
+        const postTick=patch.probe?Number(process.hrtime.bigint()/1000n):0;
         const posted=process.env.PASSPORT_LAB_TIMING==="1"?Date.now():0;
         port1.postMessage({type:"pixels",id,posted,...patch});
+        if(patch.probe)s.history?.record(patch.sequence,{postTick,postEndTick:Number(process.hrtime.bigint()/1000n)});
         audit.delivered++;
       },()=>remove(id,true),n=>{
         audit.helpers+=n;
         if(n>0)audit.helpersStarted++;
-      },()=>remove(id));
+      },()=>remove(id),piece=>{
+        if(owned.has(id))port1.postMessage({type:"piece",id,...piece});
+      });
       owned.set(id,s);
       workers.set(id,s);
       audit.started++;
@@ -114,6 +119,14 @@ export function attachDesktopLab(win:BrowserWindow){
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
+      if(data?.type==="drawn"&&options.port&&process.env.PASSPORT_LAB_DELIVERY==="1"){
+        const {id,sequence,joinUs,expandUs,drawUs}=data;
+        const h=owned.get(id)?.history;
+        if(h?.rows.get(sequence)?.postTick&&[joinUs,expandUs,drawUs].every(x=>Number.isSafeInteger(x)&&x>=0))
+          h.record(sequence,{ackTick:Number(process.hrtime.bigint()/1000n),sliceJoinUs:joinUs,expandUs,drawUs,
+            reused:Number(data.reused===1)});
+        return;
+      }
       if(speculative&&typeof data==="string"&&/^(hide|show):[a-f0-9-]{36}$/.test(data)){
         const [cmd,id]=data.split(":");
         // A view may have closed while its visibility notice was queued.

@@ -2,6 +2,35 @@
 #include "latest.hpp"
 
 namespace latest {
+// Local display pipe only. Never transform masks or a non-opaque pixel.
+// The compact encoder retains its original RGBA reference.
+class OpaqueRgb {
+    std::vector<byte> storage;
+public:
+    bool pack(Bytes& body,std::size_t prefix){
+        if(body.size()<1048576||prefix>=body.size()||prefix%4||(body.size()-prefix)%16)return false;
+        const auto length=prefix+(body.size()-prefix)/4*3;
+        if(storage.size()<length+4)storage.resize(length+4);
+        if(prefix)std::memcpy(storage.data(),body.data(),prefix);
+        auto dst=storage.data()+prefix;
+        for(std::size_t i=prefix;i<body.size();i+=16,dst+=12){
+#if defined(__AVX2__)
+            const auto p=_mm_loadu_si128(reinterpret_cast<const __m128i*>(body.data()+i));
+            if(!_mm_testc_si128(p,_mm_set1_epi32(-16777216)))return false;
+            const auto select=_mm_setr_epi8(0,1,2,4,5,6,8,9,10,12,13,14,-1,-1,-1,-1);
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst),_mm_shuffle_epi8(p,select));
+#else
+            for(int j=0;j<4;j++){
+                if(body[i+4*j+3]!=255)return false;
+                std::memcpy(dst+3*j,body.data()+i+4*j,3);
+            }
+#endif
+        }
+        body=Bytes{storage.data(),length};
+        return true;
+    }
+};
+
 // Optional local pipe encoding. Each bit addresses one run of four RGBA
 // pixels in output order. Kinds 1..4 commit all their pixels. A kind 0
 // bypass never changes either reference. No dependency on input IDs.

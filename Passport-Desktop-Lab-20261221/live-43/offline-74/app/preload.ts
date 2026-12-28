@@ -1,6 +1,7 @@
 import {contextBridge,ipcRenderer} from "electron";
-import {Baselines} from "./desktop-compact";
+import {Baselines,Assemblies,unpackRgb} from "./desktop-compact";
 const frames=new Baselines();
+const assemblies=new Assemblies();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
 let port:MessagePort|undefined;
 let visibility:MutationObserver|undefined;
@@ -8,16 +9,18 @@ let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
 const latest=new Map<string,number>();
 type Box={x:number,y:number,w:number,h:number};
-type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number};
+type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number,
+  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
 const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
 
 // Keep the pixel payload inside this isolated world. Only a small completion
 // notice crosses the context bridge. The page cannot obtain the IPC port.
 function draw(patch:Patch){
   const received=patch.posted?Date.now():0;
-  const {id,sequence,width,height,rgba:payload,boxes,kind}=patch;
+  const {id,sequence,width,height,boxes,kind}=patch;
   if(!valid(id))return;
   if(!waiting.delete(id)&&!patch.extra)throw Error("Unrequested patch");
+  const {data:payload,joinUs}=assemblies.finish(id,sequence,patch.total??patch.rgba.byteLength,patch.rgba);
   const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
   const prev=latest.get(id)??0;
   if(!canvas||!Number.isSafeInteger(sequence)||sequence<=prev||
@@ -27,8 +30,14 @@ function draw(patch:Patch){
      !Number.isInteger(kind)||kind<0||kind>4||(!prev&&kind>1)||
      (!prev||kind===1||kind===2)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
      boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
-     (!kind&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
-  const rgba=frames.expand(id,kind,payload,width*height*4,boxes,width);
+     (!kind&&!patch.opaque&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
+  const before=patch.probe?performance.now():0;
+  const bytes=patch.opaque?boxes.reduce((sum,r)=>sum+r.w*r.h*4,0):0;
+  if(patch.opaque&&(!patch.probe||bytes>width*height*4))throw Error("Invalid RGB area");
+  const target=patch.opaque&&patch.reuse?frames.destination(id,kind,bytes):undefined;
+  const original=patch.opaque?unpackRgb(payload,bytes,kind===2||kind===4,target):payload;
+  const rgba=frames.expand(id,kind,original,width*height*4,boxes,width);
+  const expanded=patch.probe?performance.now():0;
   if(!prev){canvas.width=width;canvas.height=height;}
   const ctx=canvas.getContext("2d",{alpha:false})!;
   let off=rgba.byteOffset;
@@ -43,6 +52,8 @@ function draw(patch:Patch){
     canvas.dataset.received=String(received);
   }
   canvas.dataset.frame=String(sequence);
+  if(patch.probe)port?.postMessage({type:"drawn",id,sequence,joinUs,reused:Number(!!target),
+    expandUs:Math.round((expanded-before)*1000),drawUs:Math.round((performance.now()-expanded)*1000)});
   receive?.({type:"painted",id});
 }
 ipcRenderer.once("desktop-lab:port",event=>{
@@ -63,10 +74,17 @@ ipcRenderer.once("desktop-lab:port",event=>{
       visibility.observe(document,{subtree:true,attributes:true,attributeFilter:["hidden"]});
       return;
     }
-    if(data.type==="pixels"){
-      try{draw(data);}
+    if(data.type==="pixels"||data.type==="piece"){
+      try{
+        if(data.type==="piece"){
+          if(!valid(data.id)||!waiting.has(data.id)||data.sequence<=(latest.get(data.id)??0))
+            throw Error("Unrequested fragment");
+          assemblies.push(data.id,data);
+        }else draw(data);
+      }
       catch{
         if(!valid(data.id))return;
+        assemblies.forget(data.id);
         latest.delete(data.id);
         frames.forget(data.id);
         port?.postMessage("stop:"+data.id);
@@ -75,6 +93,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
       return;
     }
     if(data.type==="closed"||data.type==="failed"){
+      assemblies.forget(data.id);
       latest.delete(data.id);
       frames.forget(data.id);
       waiting.delete(data.id);
@@ -84,7 +103,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port.onmessageerror=()=>{
     visibility?.disconnect();visibility=undefined;
     port?.close();port=undefined;
-    waiting.clear();latest.clear();frames.clear();
+    waiting.clear();latest.clear();frames.clear();assemblies.clear();
     receive?.({type:"disconnected"});
   };
   receive?.({type:"ready"});

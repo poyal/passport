@@ -14,6 +14,9 @@ const {windowFor}=await import(pathToFileURL(join(lab,'offline-74/bursts-88-19.m
 const reference=JSON.parse(await readFile(join(lab,'offline-74/bursts-88-19.json')));
 const [mode,first]=process.argv.slice(2);
 const option=process.argv[4],compare=!!option,ahead=option==='ahead';
+const reuse=process.argv[5]==='reuse',rgb=reuse||process.argv[5]==='rgb';
+const split=process.argv[5]===undefined?undefined:rgb?0:Number(process.argv[5]);
+if(split!==undefined)assert(option==='normal'&&[0,256,512,1024].includes(split));
 assert(!option||['normal','ahead'].includes(option));
 const switched=mode==='switch';
 assert((mode==='steady'||switched)&&['28','44'].includes(first));
@@ -26,6 +29,11 @@ delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
 for(const opt of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PIPELINE','COMPACT','REGIONS','STABLE','PARTIAL_COPIES','TIMING'])
   env['PASSPORT_LAB_'+opt]='1';
 if(ahead)env.PASSPORT_LAB_AHEAD='1';
+if(split!==undefined){
+  env.PASSPORT_LAB_DELIVERY='1';env.PASSPORT_LAB_SLICE_KIB=String(split);
+  if(rgb)env.PASSPORT_LAB_OPAQUE_RGB='1';
+  if(reuse)env.PASSPORT_LAB_RGB_REUSE='1';
+}
 const w=5120,h=2880;
 function partial(offset){
   const codes=Array(9).fill('00');codes[offset]='0100000000';
@@ -78,7 +86,18 @@ function timing(record){
       outputs.push(output);
     }
   }
-  return {inputs,outputs};
+  if(split===undefined)return {inputs,outputs};
+  const transfer=outputs.map(([id])=>{
+    const r=rows[id-1];
+    const row=[r.payloadBytes,r.codec,r.parts,r.reads,r.awaitUs,r.assembleUs,r.isolateUs,r.slicePostUs,
+      r.sliceJoinUs,r.expandUs,r.drawUs,...['firstTick','headerTick','bodyTick','bodyFirstTick','postTick',
+        'postEndTick','ackTick'].map(k=>r[k]-start)];
+    if(rgb)row.push(r.originalBytes,r.opaque);
+    if(reuse)row.push(r.reused);
+    assert(row.every(Number.isSafeInteger),'delivery sample missing for '+id);
+    return row;
+  });
+  return {inputs,outputs,transfer};
 }
 async function checkCanvas(el){
   const frame=Number(el.dataset.frame);
@@ -177,7 +196,7 @@ try{
   assert.deepEqual([started,ended,rejected,helpersStarted,peak,fixture.stats.errors,errors.length],[2,2,0,0,2,0,0]);
   assert.equal(delivered,cases.reduce((s,c)=>s+c.outputs.length,0));
   assert.equal(delivered+merged,cases.reduce((s,c)=>s+c.inputs.length,0));
-  console.log('trial='+JSON.stringify({mode,option,started,ended,delivered,merged,cases}));
+  console.log('trial='+JSON.stringify({mode,option,split,...(rgb?{rgb}:{}),...(reuse?{reuse}:{}),started,ended,delivered,merged,cases}));
 }finally{
   closing=true;
   for(const gate of gates.values())gate.resolve(false);

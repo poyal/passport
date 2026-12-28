@@ -5,6 +5,7 @@
 #include <psapi.h>
 #endif
 #include "latest.hpp"
+#include "compact.hpp"
 #include <atomic>
 #include <fstream>
 #include <iostream>
@@ -169,8 +170,43 @@ void run(Fixture& source,bool reduced,int seconds){
             <<",\"growthBytes\":"<<last.bytes-first.bytes<<",\"handleDelta\":"<<last.handles-first.handles<<"}\n";
     }catch(...){if(consumer.joinable())finish();throw;}
 }
+static void testOpaque(){
+    OpaqueRgb rgb;
+    constexpr unsigned count=1u<<18;
+    Buffer src(4*count+8192);
+    for(unsigned chunk=0;chunk<64;chunk++){
+        const unsigned prefix=chunk%2?8192:0;
+        for(unsigned i=0;i<prefix;i++)src[i]=byte(i);
+        for(unsigned i=0;i<count;i++){
+            const unsigned value=i+count*chunk;
+            auto p=&src[prefix+4*i];
+            p[0]=byte(value);p[1]=byte(value>>8);p[2]=byte(value>>16);p[3]=255;
+        }
+        Bytes view{src.data(),prefix+4*count};
+        require(rgb.pack(view,prefix)&&view.size()==prefix+3*count,"opaque size");
+        require(!std::memcmp(view.data(),src.data(),prefix),"opaque mask");
+        for(unsigned i=0;i<count;i++){
+            const auto p=view.data()+prefix+3*i;
+            require((unsigned(p[0])|(unsigned(p[1])<<8)|(unsigned(p[2])<<16))==i+count*chunk,"opaque color");
+        }
+    }
+    unsigned cases=0;
+    for(unsigned pos:{3u,7u,11u,15u,524287u,4*count-1}){
+        for(unsigned a:{0u,127u,254u}){
+            auto& alpha=src[8192+pos];
+            alpha=byte(a);Bytes view=src;
+            require(!rgb.pack(view,8192)&&view.data()==src.data()&&view.size()==src.size()&&
+                view[8192+pos]==a,"nonopaque fallback");
+            alpha=255;cases++;
+        }
+    }
+    Bytes small{src.data(),1048560},odd{src.data(),1048577};
+    require(!rgb.pack(small,0)&&!rgb.pack(odd,0),"opaque boundary");
+    std::cout<<"packedColors="<<64*count<<" preservedMasks=32 originalAlpha="<<cases<<" boundary=2\n";
+}
 int main(int argc,char** argv){
     try{
+        if(argc==2&&!std::strcmp(argv[1],"--opaque")){testOpaque();return 0;}
         require(argc==4,"probe file seconds half");
         int seconds=std::stoi(argv[2]);bool half=std::stoi(argv[3])!=0;
         require(seconds>=0&&seconds<=14400,"seconds");

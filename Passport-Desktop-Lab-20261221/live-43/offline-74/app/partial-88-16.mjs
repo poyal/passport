@@ -11,6 +11,8 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,times]=process.argv.slice(2);
 const cycles=Number(times),on=mode==='partial';
 const faults=process.argv[4]==='--faults';
+const transport=process.argv[5];
+if(transport)assert(faults&&on&&['split','reuse'].includes(transport));
 assert(!faults||cycles===2);
 assert((on||mode==='base')&&Number.isInteger(cycles)&&cycles>=1&&cycles<=12);
 const dir=await mkdtemp(join(root,'run-'));
@@ -21,6 +23,11 @@ delete env.ELECTRON_RUN_AS_NODE;delete env.PASSPORT_DEV_URL;
 for(const opt of ['STAGES','FLOW','TUNED','LEAN','CREDITS','SHAPES','PIPELINE','COMPACT','REGIONS','STABLE'])
   env['PASSPORT_LAB_'+opt]='1';
 if(on)env.PASSPORT_LAB_PARTIAL_COPIES='1';
+if(transport){
+  env.PASSPORT_LAB_DELIVERY='1';
+  if(transport==='split')env.PASSPORT_LAB_SLICE_KIB='1024';
+  else Object.assign(env,{PASSPORT_LAB_OPAQUE_RGB:'1',PASSPORT_LAB_RGB_REUSE:'1'});
+}
 function bits(s){
   const b=Buffer.alloc(Math.ceil(s.length/8));
   for(let i=0;i<s.length;i++)if(s[i]==='1')b[i>>3]|=128>>(i&7);

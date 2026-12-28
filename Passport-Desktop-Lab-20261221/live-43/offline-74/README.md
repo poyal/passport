@@ -2,6 +2,10 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 88-21차 · 화면 전달 구간별 지연과 전송량
+
+[보고서](delivery-88-21.md) · [분할 전송](slices-88-21.json) · [RGB와 버퍼 재사용](opaque-88-21.json) · [순서 교차](confirm-88-21.json) · [고정 크기](fixed-88-21.json) · [검산](verify-88-21.mjs) · [후속 계획](plan-86.md)
+
 ## 88-20차 · 해독 대기, 출력 겹침과 숨김 탭
 
 [보고서](queue-88-20.md) · [기본 8회](queue-88-20.json) · [선행 요청 비교](paint-88-20.json) · [숨김 탭 수정 후](visibility-88-20.json) · [검산](verify-88-20.mjs) · [후속 계획](plan-86.md)

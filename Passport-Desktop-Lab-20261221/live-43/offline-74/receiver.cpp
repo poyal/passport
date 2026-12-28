@@ -115,17 +115,21 @@ int main(){
         const auto stamp=[&](Clock::time_point t){return epoch+micros(t-origin);};
         const bool regions=compact&&enabled("PASSPORT_LAB_REGIONS");
         const bool stable=regions&&enabled("PASSPORT_LAB_STABLE");
+        const bool rgb=enabled("PASSPORT_LAB_OPAQUE_RGB");
+        require(!rgb||(compact&&credits&&partialCopies),"isolated RGB comparison only");
         U32 serial=0;
         std::atomic_bool failed=false;
         std::thread display([&]{
             try{
                 Compact encoder;
+                OpaqueRgb opaque;
                 core.serve([&](Output& out){
                     auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half),regions,stable):0u;
                     auto body=encoder.data(out,kind);
+                    const bool reduced=rgb&&opaque.pack(body,(kind==2||kind==4)?out.bytes.size()/128:0);
                     const auto packed=timed?Clock::now():Clock::time_point{};
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),
-                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)};
+                        U32(out.boxes.size()),U32(body.size()),out.gap|(kind<<8)|(reduced?2048u:0u)};
                     write(header.data(),sizeof(header));
                     for(const auto& b:out.boxes){
                         std::array<U32,4> rect{U32(b.x),U32(b.y),U32(b.w),U32(b.h)};

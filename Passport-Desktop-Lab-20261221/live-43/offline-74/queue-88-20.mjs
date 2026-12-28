@@ -49,7 +49,9 @@ export function analyzeCase(c){
     assert(out.length===11&&out.every(Number.isSafeInteger));
     assert(id<=inputs.length&&id>prior&&prior===(prev?.[0]??0));
     assert(ordered([snap,copy,copied,scale,scaled,packed,flush]));
-    assert(inputs[id-1][4]<=snap+1&&packed<=done+1&&grant<=snap+1&&grant>=(prev?.[9]??0));
+    // Zero is the first complete input. The UI may request its initial
+    // picture earlier. All later credits still follow the preceding output.
+    assert(inputs[id-1][4]<=snap+1&&packed<=done+1&&grant<=snap+1&&(!prev||grant>=prev[9]));
     if(id<=prefix)continue;
     assert(prior>=prefix);
     const rows=inputs.slice(prior,id);

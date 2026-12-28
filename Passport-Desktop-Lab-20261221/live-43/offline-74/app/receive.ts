@@ -28,25 +28,36 @@ function words(...fields:number[]){
 }
 // One reader with at most one pending read. The stream pauses when downstream
 // writes block. No concatenation of an ever-growing sequence of chunks.
+type ReadStats={first:number,wait:number,copy:number,chunks:number};
 function reader(source:Readable){
   const it=source[Symbol.asyncIterator]();
   let chunk=Buffer.alloc(0) as Buffer;
-  return async(size:number)=>{
+  return async(size:number,stats?:ReadStats)=>{
     check(Number.isInteger(size)&&size>=0&&size<=62*1024**2);
+    if(stats&&chunk.length&&!stats.first)stats.first=tick();
     if(chunk.length>=size){
       const part=chunk.subarray(0,size);
       chunk=chunk.subarray(size);
       return part;
     }
+    let clock=stats?tick():0;
     const b=Buffer.allocUnsafeSlow(size);
     let n=chunk.copy(b);
+    if(stats)stats.copy+=tick()-clock;
     while(n<size){
+      if(stats)clock=tick();
       const next=await it.next();
+      if(stats){
+        const end=tick();
+        if(!stats.first)stats.first=end;
+        stats.wait+=end-clock;stats.chunks++;clock=end;
+      }
       check(!next.done&&Buffer.isBuffer(next.value));
       chunk=next.value;
       const used=chunk.copy(b,n);
       n+=used;
       chunk=chunk.subarray(used);
+      if(stats)stats.copy+=tick()-clock;
     }
     return b;
   };
@@ -60,13 +71,22 @@ function shape(w:number,h:number,half:number){
 }
 type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer)=>Promise<void>};
 type Box={x:number,y:number,w:number,h:number};
-type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number};
+type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
+  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean};
+type Piece={sequence:number,offset:number,total:number,rgba:Uint8Array};
 type Options={port?:number,apple?:string[]};
 export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Patch)=>void,
-    fail:()=>void,helperCount:(n:number)=>void,finished:()=>void){
+    fail:()=>void,helperCount:(n:number)=>void,finished:()=>void,part?:(p:Piece)=>void){
+  const probe=!!options.port&&flow&&process.env.PASSPORT_LAB_DELIVERY==="1";
+  const step=probe?Number(process.env.PASSPORT_LAB_SLICE_KIB??0)*1024:0;
+  const rgb=probe&&process.env.PASSPORT_LAB_OPAQUE_RGB==="1";
+  const reuse=rgb&&process.env.PASSPORT_LAB_RGB_REUSE==="1";
+  check(!rgb||!step);
+  check([0,262144,524288,1048576].includes(step)&&(!step||!!part));
+  check(!(step||rgb)||!['AHEAD','ADAPT','RESERVE'].some(k=>process.env['PASSPORT_LAB_'+k]==='1'));
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
-      PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
+      PASSPORT_LAB_OPAQUE_RGB:rgb?"1":"0",PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
       PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
       PASSPORT_LAB_SHAPES:credits&&process.env.PASSPORT_LAB_SHAPES==="1"?"1":"0",
       PASSPORT_LAB_PATHS:credits&&process.env.PASSPORT_LAB_PATHS==="1"?"1":"0",
@@ -183,12 +203,15 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   async function output(){
     const read=reader(child.stdout);
     for(;;){
-      const hdr=await read(28);
+      const meter=probe?{first:0,wait:0,copy:0,chunks:0}:undefined;
+      const hdr=await read(28,meter);
+      const headerTick=probe?tick():0;
       if(stopped)return;
       check(geometry&&busy&&hdr.readUInt32LE()===magic);
       const next=hdr.readUInt32LE(4),width=hdr.readUInt32LE(8),height=hdr.readUInt32LE(12);
       const count=hdr.readUInt32LE(16),size=hdr.readUInt32LE(20),flags=hdr.readUInt32LE(24);
-      const gap=flags&255,kind=flags>>>8;
+      const gap=flags&255,opaque=!!(flags&2048),kind=(flags&~2048)>>>8;
+      check(!opaque||rgb);
       check(!kind||compact&&kind<=(regions?4:2));
       check(width===geometry.width&&height===geometry.height&&next>sequence);
       check(count<=512&&size<=width*height*4&&[4,8,16].includes(gap));
@@ -204,15 +227,43 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       check(bytes<=width*height*4);
       if(kind===1||kind===2||!sequence)check(count===1&&bytes===width*height*4);
       if(kind>=3)check(sequence>0&&count>0&&(kind===3||bytes>=32768));
-      if(kind===2||kind===4)check(sequence>0&&bytes%512===0&&size>=bytes/128&&size<bytes&&(size-bytes/128)%16===0);
-      else check(bytes===size);
-      const body=await read(size);
+      const delta=kind===2||kind===4,mask=delta?bytes/128:0;
+      if(opaque)check(size>mask&&(size-mask)%12===0);
+      const original=opaque?mask+(size-mask)/3*4:size;
+      if(opaque)check(original>=1048576);
+      if(delta)check(sequence>0&&bytes%512===0&&original>=mask&&original<bytes&&(original-mask)%16===0);
+      else check(bytes===original);
+      const bodyTick=probe?tick():0;
+      const bodyMeter=probe?{first:0,wait:0,copy:0,chunks:0}:undefined;
+      let offset=0,slicePostUs=0,isolateUs=0;
+      // Each IPC view must own exactly its bytes. Keep one final piece for
+      // the usual ordered display message and never grant per piece.
+      const own=(b:Buffer)=>{
+        const start=probe?tick():0;
+        const view=b.byteOffset===0&&b.buffer.byteLength===b.byteLength
+          ?new Uint8Array(b.buffer):new Uint8Array(b);
+        if(probe)isolateUs+=tick()-start;
+        return view;
+      };
+      if(step&&part&&size>=1048576){
+        while(size-offset>step){
+          const bytes=await read(step,bodyMeter);
+          if(stopped)return;
+          const rgba=own(bytes),start=tick();
+          part({sequence:next,offset,total:size,rgba});
+          slicePostUs+=tick()-start;offset+=step;
+        }
+      }
+      const body=await read(size-offset,bodyMeter);
       history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence,
         ...(credits?{grantTick,grantAfter}:{})});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
-      const rgba=body.byteOffset===0&&body.buffer.byteLength===size
-        ?new Uint8Array(body.buffer):new Uint8Array(body);
+      const rgba=own(body);
+      if(meter&&bodyMeter)history?.record(next,{firstTick:meter.first,headerTick,bodyTick,
+        bodyFirstTick:bodyMeter.first||bodyTick,awaitUs:bodyMeter.wait,assembleUs:bodyMeter.copy,
+        reads:bodyMeter.chunks,isolateUs,slicePostUs,parts:offset?offset/step:0,payloadBytes:size,
+        codec:kind,originalBytes:original,opaque:Number(opaque)});
       busy=false;
       sequence=next;
       const extra=!credit;
@@ -239,7 +290,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         if(allow){grant();if(history)history.pregrants++;}
         else if(history)history.withheld++;
       }
-      pixels({sequence,width,height,boxes,rgba,gap,extra,kind});
+      pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse}:{})});
     }
   }
   function grant(){
