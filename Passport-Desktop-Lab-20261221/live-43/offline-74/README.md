@@ -2,9 +2,13 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
-## 88-24차 · Mac mini 실기와 로그인 대기
+## 89차 · 장시간 계측 준비
 
-[보고서](live-88-24.md) · [기존 Q](pipe-88-24.json) · [대기 종료와 합성 재검사](status-88-24.json) · [검산](verify-88-24.mjs) · [연결 단계 검사](test-stages-88-24.mjs) · [후속 계획](plan-86.md)
+[구간 집계](app/checkpoint-89.mjs) · [가속 재생 검증](verify-89.mjs) · [계획](plan-86.md)
+
+## 88-24차 · Mac mini 실기와 Windows 공유 메모리 비교
+
+[보고서](live-88-24.md) · [기존 Q](pipe-88-24.json) · [공유 메모리](slot-88-24.json) · [대기 종료와 합성 재검사](status-88-24.json) · [검산](verify-88-24.mjs) · [연결 단계 검사](test-stages-88-24.mjs)
 
 ## 88-23차 · Windows 공유 메모리 전달과 표시 대기
 

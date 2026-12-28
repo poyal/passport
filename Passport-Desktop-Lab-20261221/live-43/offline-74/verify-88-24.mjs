@@ -28,7 +28,9 @@ function verify(d,slot){
   assert.equal(d.monitorExit,0);
   assert.equal(d.creditSummary.grants,0);
   assert.deepEqual(d.renewals,[]);assert.deepEqual(d.renewRequests,[]);
-  assert(slot?t.mappedBytes>0&&t.pipeBytes===0&&t.mappedBytes<=t.rawBytes:t.pipeBytes>0&&!t.mappedBytes);
+  assert(validBytes(t.rawBytes)&&validBytes(t.pipeBytes));
+  assert(slot?validBytes(t.mappedBytes)&&t.mappedBytes>0&&t.pipeBytes===0&&t.mappedBytes<=t.rawBytes:
+    t.pipeBytes>0&&!Object.hasOwn(t,'mappedBytes'));
   const shapes=rows.map(a=>{
     assert.equal(a.length,7);
     const [fullRects,smallRects,partialRects,quantRects,rawRects,groupState,mvsUs]=a;
@@ -86,6 +88,7 @@ function verify(d,slot){
     cpu:round(100*sum([1,3,5].map(i=>resources.at(-1)[i]-resources[0][i]))/elapsed),
     peakMiB:round(Math.max(...resources.map(a=>a[2]+a[4]+a[6]))/1024),glyph:d.quality.finalGlyph};
 }
+const validBytes=n=>Number.isSafeInteger(n)&&n>=0;
 const read=async name=>JSON.parse(await readFile(new URL('./'+name+'-88-24.json',import.meta.url)));
 const pipe=await read('pipe');
 const {failed,fixture}=await read('status');
@@ -99,3 +102,44 @@ for(const change of [d=>d.rows[1].ms++,d=>d.shapeRows.pop(),d=>d.progressRows[0]
   const c=structuredClone(pipe);change(c);assert.throws(()=>verify(c,false));
 }
 console.log('invalid=9');
+const slot=await read('slot');
+console.log('slot',JSON.stringify(verify(slot,true)));
+for(const change of [d=>d.transfer.pipeBytes++,d=>d.transfer.mappedBytes=0,
+  d=>d.transfer.mappedBytes=d.transfer.rawBytes+1,d=>d.transfer.mappedBytes=1.25,
+  d=>d.rows[0].id++,d=>d.rows[0].glyph.inkLost++]){
+  const c=structuredClone(slot);change(c);assert.throws(()=>verify(c,true),assert.AssertionError);
+}
+console.log('invalidSlot=6');
+
+// Use the same marker numbers. Input serials need not match between runs.
+const motion=d=>d.rows.filter(r=>phase(r.id)==='sustained');
+function compare(base,test){
+  const a=motion(base),b=motion(test);
+  assert.equal(a.length,12);
+  assert.deepEqual(a.map(r=>r.id),b.map(r=>r.id));
+  const deltas=b.map((r,i)=>round(r.ms-a[i].ms));
+  const med=x=>round(median(x.map(r=>r.ms)));
+  return {baseline:med(a),candidate:med(b),faster:deltas.filter(n=>n<0).length,
+    pairedMedianMs:round(median(deltas)),slower:b.filter((r,i)=>deltas[i]>0).map(r=>r.id),
+    groups:[0,1,2,3].map(i=>[med(a.slice(i*3,i*3+3)),med(b.slice(i*3,i*3+3))])};
+}
+// MVS overlap is reported separately. It occurs within the earlier intervals.
+function breakdown(rows){
+  assert(rows.length>0);
+  const mean=fn=>round(sum(rows.map(fn))/rows.length);
+  const times={ms:mean(r=>r.ms),header:mean(r=>r.timing.toHeader),assembly:mean(r=>r.timing.assembly),
+    toDecoder:mean(r=>r.joined.toDecoder),decode:mean(r=>r.timing.decode),
+    ready:mean(r=>r.timing.ready),toCanvas:mean(r=>r.joined.toCanvas)};
+  assert(Math.abs(sum(Object.values(times))-2*times.ms)<0.15);
+  return {n:rows.length,...times,beforeBatch:mean(r=>r.priorSplit.intervalUs/1000),
+    batchSpan:mean(r=>r.batch.beginSpan),priorMvsLower:mean(r=>r.priorSplit.mvsMinUs/1000),
+    nativeWrite:mean(r=>r.stages.display.writeUs/1000)};
+}
+const late=motion(slot).filter(r=>r.ms>150);
+const previous=JSON.parse(await readFile(new URL('./live-88-17.json',import.meta.url)));
+const baseline=previous.filter(d=>d.complete&&d.partialCopies);
+assert.equal(baseline.length,2);
+console.log('paired',JSON.stringify(compare(pipe,slot)));
+console.log('previousQ',JSON.stringify(baseline.map(d=>compare(d,slot))));
+console.log('stages',JSON.stringify({pipe:breakdown(motion(pipe)),slot:breakdown(motion(slot)),
+  late:breakdown(late),lateIds:late.map(r=>r.id),early:breakdown(motion(slot).filter(r=>r.ms<=150))}));
