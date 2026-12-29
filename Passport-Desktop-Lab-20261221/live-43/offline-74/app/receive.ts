@@ -59,7 +59,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   check(!blocks||mapped&&((mixed&&handoff||!!options.port)&&probe||preview&&!probe));
   const postGrant=process.env.PASSPORT_LAB_POST_GRANT==="1";
   check(!postGrant||mapped&&probe&&!preview);
-  check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&!rgb&&
+  const rapid=!!options.hostSlot&&mixed&&process.env.PASSPORT_LAB_RAPID==="1";
+  const stageHalf=rapid&&process.env.PASSPORT_LAB_HALF_STAGE==="1";
+  check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&(!rgb||stageHalf)&&
     process.env.PASSPORT_LAB_PARTIAL_COPIES==="1"&&
     !["AHEAD","RESERVE","ADAPT"].some(k=>process.env["PASSPORT_LAB_"+k]==="1"));
   // In the dedicated replay worker only the main thread owns the read
@@ -67,7 +69,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const hostSlot=options.hostSlot;
   if(hostSlot!==undefined)check(/^[a-f0-9]{32}$/.test(hostSlot)&&mixed&&mapped&&probe&&handoff&&
     process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&options.apple?.length===1&&options.apple[0]==="-Mixed"&&
-    !postGrant&&!blocks&&!rgb&&!step&&!options.port);
+    !postGrant&&!blocks&&(!rgb||stageHalf)&&!step&&!options.port);
   const api:SlotApi|undefined=mapped&&!hostSlot?require(path.join(root,"bin","slot.node")):undefined;
   let slot:object|undefined;
   if(api)Object.assign(globalThis,{desktopLabSlotCount:()=>api.count()});
@@ -77,6 +79,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_SLOT:mapped?"1":"0",
+      PASSPORT_LAB_RAPID:rapid?"1":"0",PASSPORT_LAB_HALF_STAGE:stageHalf?"1":"0",
+      PASSPORT_LAB_PREFIX:stageHalf&&process.env.PASSPORT_LAB_PREFIX==="1"?"1":"0",
       PASSPORT_LAB_OFFLINE_REPLAY:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"?"1":"0",
       PASSPORT_LAB_RUN_SPANS:mixed&&process.env.PASSPORT_LAB_RUN_SPANS==="1"?"1":"0",
       PASSPORT_LAB_FAST_STAGES:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&process.env.PASSPORT_LAB_FAST_STAGES==="1"?"1":"0",
@@ -290,6 +294,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       if(kind===1||kind===2||!sequence)check(count===1&&bytes===width*height*4);
       if(kind>=3)check(sequence>0&&count>0&&(kind===3||bytes>=32768));
       const delta=kind===2||kind===4,mask=delta?bytes/128:0;
+      if(mapped&&opaque)check(stageHalf&&!delta);
       if(opaque)check(size>mask&&(size-mask)%12===0);
       let original=opaque?mask+(size-mask)/3*4:size;
       const validateLength=()=>{

@@ -108,7 +108,8 @@ int main(){
 #ifdef MVS_TAB_REPLAY
         require(enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&partialCopies&&lean&&timed&&credits,"offline replay only");
         core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"),
-                        enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"));
+                        enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"),
+                        enabled("PASSPORT_LAB_RAPID"),enabled("PASSPORT_LAB_HALF_STAGE"),enabled("PASSPORT_LAB_PREFIX"));
 #endif
         if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
         if(batchCopies)std::fprintf(stderr,"batchCopies 1\n");
@@ -127,7 +128,12 @@ int main(){
         const bool mapped=enabled("PASSPORT_LAB_SLOT");
         const bool blocks=enabled("PASSPORT_LAB_BLOCKS");
         require(!blocks||mapped,"blocks require mapped output");
-        require(!mapped||(!rgb&&compact&&credits&&partialCopies),"isolated slot comparison only");
+#ifdef MVS_TAB_REPLAY
+        const bool replayRgb=enabled("PASSPORT_LAB_HALF_STAGE")&&!blocks;
+#else
+        const bool replayRgb=false;
+#endif
+        require(!mapped||((!rgb||replayRgb)&&compact&&credits&&partialCopies),"isolated slot comparison only");
 #ifdef _WIN32
         picture::Slot slot;
         if(mapped){
@@ -148,7 +154,8 @@ int main(){
                 core.serve([&](Output& out){
                     auto kind=compact?encoder.prepare(out,(w+half)/(1+half),(h+half)/(1+half),regions,stable):0u;
                     auto body=encoder.data(out,kind);
-                    const bool reduced=rgb&&opaque.pack(body,(kind==2||kind==4)?out.bytes.size()/128:0);
+                    const bool delta=kind==2||kind==4;
+                    const bool reduced=rgb&&(!mapped||!delta)&&opaque.pack(body,delta?out.bytes.size()/128:0);
                     const bool indexed=blocks&&table.encode(body);
                     const auto packed=timed?Clock::now():Clock::time_point{};
                     std::array<U32,7> header{magic,out.serial,(w+half)/(1+half),(h+half)/(1+half),

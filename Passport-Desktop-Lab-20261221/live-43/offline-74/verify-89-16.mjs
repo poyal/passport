@@ -10,9 +10,9 @@ const limit=150000;
 const ms=t=>Number((t/1000).toFixed(2));
 const q=v=>[median(v),pct95(v),Math.max(...v)].map(ms);
 const byOrder=(a,b)=>a.order-b.order||a.k-b.k;
-function measure(t){
+export function measure(t){
   const {arm,rows,transport,relay}=t;
-  const separate=arm==='dedicated'||arm==='views';
+  const separate=['dedicated','views','rapid','slim','color','prefix'].includes(arm);
   assert(separate||arm==='fused');
   if(arm==='views'){
     assert.equal(t.views.length,rows.length);
@@ -65,6 +65,7 @@ function stats(a){
     wait:mean('wait'),overlap:mean('overlap'),progress:sum(a.map(g=>g.progress)),
     meanPost:mean('post'),delivery:q(a.flatMap(g=>g.delivery)),copy:q(a.flatMap(g=>g.copy))};
 }
+if(import.meta.main){
 const historical=[...read('first',15),...read('second',15)].filter(t=>t.arm==='fused').flatMap(measure).sort(byOrder);
 assert.equal(historical.length,48);
 const late=historical.map(g=>g.lag>limit);
@@ -174,3 +175,4 @@ const complete=sessions.concat(again);
 console.log('sessions',complete.length,'updates',sum(complete.map(t=>t.rows.length)),
   'hashes',sum(complete.map(t=>t.hashes.length)),'tab checks',sum(tabs.map(t=>t.checks.length)),
   'malformed rejected',13);
+}

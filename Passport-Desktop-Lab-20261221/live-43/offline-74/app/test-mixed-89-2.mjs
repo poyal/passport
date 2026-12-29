@@ -12,9 +12,10 @@ const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused|dedicated|views|tabs|viewtabs)$/.exec(action??'');
+const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused|dedicated|views|tabs|viewtabs|rapid|slim|color|prefix|prefixtabs|slimtabs)$/.exec(action??'');
 const views=tab?.[2]==='views'||tab?.[2]==='viewtabs';
-const dedicated=views||tab?.[2]==='dedicated'||tab?.[2]==='tabs';
+const rapid=['rapid','slim','color','prefix','prefixtabs','slimtabs'].includes(tab?.[2]);
+const dedicated=rapid||views||tab?.[2]==='dedicated'||tab?.[2]==='tabs';
 if(tab)assert.equal(mode,'observe');
 const burst=action==='--burst'||tab?.[1]==='burst',replay=burst||action==='--trace'||!!tab;
 assert.deepEqual(process.argv.slice(4),replay?[action]:fixed?['--fixed']:action?['--cancel']:[]);
@@ -67,6 +68,10 @@ if(tab){
   if(tab[2]==='fast'||tab[2]==='fused'||dedicated)env.PASSPORT_LAB_FAST_STAGES='1';
   if(tab[2]==='fused'||dedicated)env.PASSPORT_LAB_FUSE_ROWS='1';
   if(dedicated)env.PASSPORT_LAB_DEDICATED='1';
+  if(rapid)env.PASSPORT_LAB_RAPID='1';
+  if(rapid&&tab[2]!=='rapid')env.PASSPORT_LAB_HALF_STAGE='1';
+  if(tab[2]==='color')env.PASSPORT_LAB_OPAQUE_RGB='1';
+  if(tab[2]==='prefix'||tab[2]==='prefixtabs')env.PASSPORT_LAB_PREFIX='1';
   if(views)env.PASSPORT_LAB_VIEWS='1';
   if(tab[2]==='control'){
     delete env.PASSPORT_LAB_READY;
@@ -115,7 +120,7 @@ try{
     return hash;
   };
   await check(1);
-  if(tab?.[2]==='tabs'||tab?.[2]==='viewtabs'){
+  if(tab?.[2].endsWith('tabs')){
     const {tabs}=await import('./tabs-89-16.mjs');
     const result=await tabs(app,page,info);
     assert.deepEqual(errors,[]);

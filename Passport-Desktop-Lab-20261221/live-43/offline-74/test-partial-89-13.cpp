@@ -41,8 +41,10 @@ static Sample patch(Rect box,int density,unsigned phase,const Decoder& d){
     s.body.insert(s.body.end(),w.data.begin(),w.data.end());
     return s;
 }
-static void sweep(int round){
+static void sweep(int round,bool rapid,bool reuse){
         Decoder serial(width,height);Arm a(3),b(3);b.d.fastPartial=true;
+        if(rapid){a.d.fastPartial=true;a.d.fastStages(true);b.d.fastStages(true);b.d.rapidMode(true);}
+        if(reuse){a.d.rapidMode(true);b.d.trackPrefixes();}
         int checks=0,group=-1;
         long long before[5]{},after[5]{};
         auto check=[&](const Sample& s){
@@ -70,11 +72,17 @@ static void sweep(int round){
             compareState(serial,a.d);compareState(serial,b.d);
         }
         require(serial.writes()>65000,"cache wrap");
+        // The two planes use different AC counts. Every refined tile
+        // contains at least one chroma AC coefficient, even at 0% luma.
+        if(reuse)require(!b.d.prefixHits(),"unexpected flat chroma");
         for(int i=0;i<5;i++)std::cout<<i<<" "<<before[i]<<" "<<after[i]<<"\n";
         std::cout<<"checks="<<checks<<" states=7 writes="<<serial.writes()<<std::endl;
 }
-int main(){
+int main(int argc,char** argv){
     try{
-        for(int i=0;i<8;i++)sweep(i);
+        const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
+        const bool rapid=reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
+        require(argc==1||rapid,"mode");
+        for(int i=0;i<8;i++)sweep(i,rapid,reuse);
     }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;return 1;}
 }

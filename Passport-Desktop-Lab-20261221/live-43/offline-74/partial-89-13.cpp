@@ -49,7 +49,9 @@ int main(int argc,char** argv){
     int i=0;
     try{
         const bool emit=argc==2&&std::string_view(argv[1])=="--emit";
-        const bool stages=argc==2&&std::string_view(argv[1])=="--stages";
+        const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
+        const bool rapid=reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
+        const bool stages=rapid||(argc==2&&std::string_view(argv[1])=="--stages");
         require(emit||stages||(argc==2&&std::string_view(argv[1])=="--check"),"mode");
         if(emit)_setmode(_fileno(stdout),_O_BINARY);
         int count=0;
@@ -60,6 +62,8 @@ int main(int argc,char** argv){
             a=std::make_unique<Arm>(3);b=std::make_unique<Arm>(3);
             b->d.fastPartial=true;
             if(stages){a->d.fastPartial=true;b->d.fastStages(true);}
+            if(rapid){a->d.fastStages(true);b->d.rapidMode(true);}
+            if(reuse){a->d.rapidMode(true);b->d.trackPrefixes();}
         }
         for(i=0;i<=count;i++){
             int kind=0,n=268460;Layout l{};
@@ -81,6 +85,7 @@ int main(int argc,char** argv){
             }
         }
         require((std::cin>>std::ws).eof(),"trailing input");
+        if(reuse)require(b->d.prefixHits()>0,"no prefix hits");
     }catch(const std::exception& e){
         std::cerr<<"input "<<i<<" "<<e.what()<<std::endl;
         return 1;

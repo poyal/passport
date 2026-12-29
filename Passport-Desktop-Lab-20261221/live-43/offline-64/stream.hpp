@@ -76,6 +76,20 @@ public:
         if(peekByte()!=0)return false;
         n-=8;return true;
     }
+#ifdef MVS_TAB_REPLAY
+    // Probe a whole residual without consuming a partial match or padding.
+    bool zeroRun(int length){
+        if(length<1||length>63||length>n+int(std::min<std::size_t>(remaining.size(),8))*8)return false;
+        auto probe=*this;
+        while(length>24){
+            if(probe.get(24))return false;
+            length-=24;
+        }
+        if(probe.get(length))return false;
+        *this=probe;
+        return true;
+    }
+#endif
     // Three short signed unit deltas. Other codes stay in the regular reader.
     bool unitDC(const Tile& prior,Tile& c){
         const int p=peek12();
@@ -252,6 +266,21 @@ public:
         }
         throw std::runtime_error("invalid AC code");
     }
+#ifdef MVS_TAB_REPLAY
+    // A zero DC step and an immediate end-of-block on each chroma plane.
+    // Test a copy, leaving the normal reader intact on any other prefix.
+    bool sameChroma(){
+        auto probe=*this;
+        for(int i=0;i<2;++i){
+            if(probe.peekByte()<0||probe.get())return false;
+            const int p=probe.peekByte();
+            if(p<0||!lookup[p].width||lookup[p].value)return false;
+            probe.n-=lookup[p].width;
+        }
+        *this=probe;
+        return true;
+    }
+#endif
     template<bool fast=false> void chroma(std::int16_t* channel,int limit){
         int pos=1;
         while(pos<=limit){

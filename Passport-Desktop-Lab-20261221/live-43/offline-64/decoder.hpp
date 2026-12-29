@@ -71,6 +71,18 @@ class Decoder {
     struct PendingCopy {std::uint16_t x,y,sx,sy;byte w,h;};
     static constexpr int copyLimit=4096;
     std::vector<PendingCopy> copies;
+#ifdef MVS_TAB_REPLAY
+    // One byte per aligned tile. A nonzero value identifies an exact
+    // unchanged prefix of the current Ref with both chroma planes constant.
+    std::vector<byte> prefixes;
+    std::uint64_t reused=0;
+    void forget(Rect r){
+        if(prefixes.empty())return;
+        const int first=r.x/8,last=(r.x+r.w+7)/8;
+        for(int j=r.y/8;j<(r.y+r.h+7)/8;++j)
+            std::fill_n(prefixes.data()+j*stride+first,last-first,byte(0));
+    }
+#endif
     void enqueue(Rect t,const Tile& coefficients,bool repeat=false){
         active->push(kernel,coefficients,&fb[4*(t.y*width+t.x)],4*width,t.w,t.h,repeat);
     }
@@ -170,6 +182,9 @@ class Decoder {
     #include "../offline-74/copy-runs-89-12.hpp"
 #endif
     template<bool quick> void full(Rect area,Bytes payload,bool defer=false){
+#ifdef MVS_TAB_REPLAY
+        forget(area);
+#endif
         require(payload.size()>=8,"short full update");
         auto offset=std::size_t(payload[3])*65536+payload[4]*256+payload[5];
         require(offset>6&&offset<payload.size(),"body offset");
@@ -324,7 +339,7 @@ class Decoder {
         if(!b.get())return 0;
         return b.get()?-1:1;
     }
-    void refine(Rect t,const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
+    bool refine(Rect t,const Ref& ref,Bits& bits,int crCount,int cbCount,Pixels& px){
 #ifdef MVS_TRIAL_PROFILE
         const bool timed=cost.sample();
         auto stamp=timed?Cost::Timer::now():Cost::Time{};
@@ -339,6 +354,33 @@ class Decoder {
         const int last=bits.get(6);
         const int threshold=ref.threshold;
         int prev=1;
+#ifdef MVS_TAB_REPLAY
+        const bool unchanged=kernel.rapid&&threshold>=15&&last>=8&&last<threshold&&bits.zeroRun(last);
+        bool flat=false;
+        if(!prefixes.empty()&&((t.x|t.y)&7)==0){
+            auto& prefix=prefixes[index(t)];
+            flat=unchanged&&t.w==8&&t.h==8&&crCount&&cbCount&&bits.sameChroma();
+            if(flat&&prefix==last){
+                // Pixel contents already match. Still perform the complete
+                // cache insertion in wire order, including circular wrap.
+                if(++latest==slots)latest=1;
+                ++inserted;++reused;
+                auto& e=cache[latest];e.fill(0);
+                std::copy_n(ref.y.begin(),last+1,e.begin());
+                e[64]=ref.cr;e[79]=ref.cb;
+                return false;
+            }
+            prefix=flat?byte(last):0;
+        }
+        if(unchanged){
+            int j=0;
+            for(;j+15<=last;j+=16){
+                auto v=_mm_loadu_si128(reinterpret_cast<const __m128i*>(ref.y.data()+j));
+                _mm256_storeu_si256(reinterpret_cast<__m256i*>(c.data()+j),_mm256_cvtepi8_epi16(v));
+            }
+            for(;j<=last;++j)c[j]=ref.y[j];
+        }else
+#endif
         for(int i=threshold==0?0:1;i<=last;i++){
 #ifdef MVS_TAB_REPLAY
             // With threshold >=15, zero is an unchanged residual for both
@@ -361,17 +403,23 @@ class Decoder {
             }
             c[i]=std::int8_t(v);
         }
-        c[128]=std::int8_t(step(bits,ref.cr));
 #ifdef MVS_TAB_REPLAY
-        const bool shortAC=quickChroma||fastPartial;
-#else
-        const bool shortAC=quickChroma;
+        if(flat){c[128]=ref.cr;c[64]=ref.cb;}
+        else
 #endif
-        if(shortAC)bits.chroma<true>(&c[128],crCount);
-        else bits.chroma(&c[128],crCount);
-        c[64]=std::int8_t(step(bits,ref.cb));
-        if(shortAC)bits.chroma<true>(&c[64],cbCount);
-        else bits.chroma(&c[64],cbCount);
+        {
+            c[128]=std::int8_t(step(bits,ref.cr));
+#ifdef MVS_TAB_REPLAY
+            const bool shortAC=quickChroma||fastPartial;
+#else
+            const bool shortAC=quickChroma;
+#endif
+            if(shortAC)bits.chroma<true>(&c[128],crCount);
+            else bits.chroma(&c[128],crCount);
+            c[64]=std::int8_t(step(bits,ref.cb));
+            if(shortAC)bits.chroma<true>(&c[64],cbCount);
+            else bits.chroma(&c[64],cbCount);
+        }
 #ifdef MVS_TRIAL_PROFILE
         if(timed){cost.samples++;cost.bits+=Cost::elapsed(stamp);}
 #endif
@@ -401,16 +449,31 @@ class Decoder {
                 auto v=_mm256_packus_epi16(_mm256_and_si256(x,mask),_mm256_and_si256(y,mask));
                 _mm256_storeu_si256(reinterpret_cast<__m256i*>(e.data()+k),_mm256_permute4x64_epi64(v,0xd8));
             }
-            for(int k=0;k<15;k++)e[64+k]=std::int8_t(c[128+k]);
-            for(int k=0;k<20;k++)e[79+k]=std::int8_t(c[64+k]);
+            if(kernel.rapid){
+                auto save16=[&](int offset,int plane){
+                    const auto v=_mm256_and_si256(mask,_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c.data()+plane)));
+                    const auto packed=_mm_packus_epi16(_mm256_castsi256_si128(v),_mm256_extracti128_si256(v,1));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(e.data()+offset),packed);
+                };
+                save16(64,128);
+                save16(79,64); // Overwrite the sixteenth Cr value with Cb[0].
+                for(int k=16;k<20;k++)e[79+k]=std::int8_t(c[64+k]);
+            }else{
+                for(int k=0;k<15;k++)e[64+k]=std::int8_t(c[128+k]);
+                for(int k=0;k<20;k++)e[79+k]=std::int8_t(c[64+k]);
+            }
         }
 #endif
         else store(c);
 #ifdef MVS_TRIAL_PROFILE
         if(timed)cost.refs+=Cost::elapsed(stamp);
 #endif
+        return true;
     }
     Rect partial(Rect area,Bytes payload){
+#ifdef MVS_TAB_REPLAY
+        if((area.x|area.y)&7)forget(area);
+#endif
         require(payload.size()>=6,"short partial");
         Bits bits(payload.subspan(3));
         Rect damage{};
@@ -430,6 +493,9 @@ class Decoder {
             if(!type)continue;
             Rect t=tile(area,i);
             auto& ref=refs[index(t)];
+#ifdef MVS_TAB_REPLAY
+            if(type!=1&&!prefixes.empty())prefixes[index(t)]=0;
+#endif
             if(type==2){
                 if(ref.source<0||ref.generation!=refs[ref.source].generation)continue;
                 // The previous full update can have a different pixel grid.
@@ -443,9 +509,12 @@ class Decoder {
                         (partialCopies==PartialCopies::Ordered?ref.sx<=t.x:ref.sx+t.w<=t.x)));
                 copy(t,ref.sx,ref.sy,past);
             }else{
-                if(type==1)refine(t,ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels);
-                else load(bits.get()?cursor+1:bits.get(16),pixels);
-                if(type!=1||!active)put(t,pixels);
+                if(type==1){
+                    if(refine(t,ref,bits,std::min<int>(64,payload[1]),std::min<int>(64,payload[2]),pixels)&&!active)put(t,pixels);
+                }else{
+                    load(bits.get()?cursor+1:bits.get(16),pixels);
+                    put(t,pixels);
+                }
             }
             damage.include(t);
         }
@@ -457,6 +526,9 @@ public:
 #ifdef MVS_TAB_REPLAY
     bool fastPartial=false;
     void fastStages(bool enable){kernel.fastStages=enable;}
+    void rapidMode(bool enable){kernel.rapid=enable;}
+    void trackPrefixes(){prefixes.assign(refs.size(),byte(0));}
+    std::uint64_t prefixHits()const{return reused;}
 #endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,
             bool batch=false,PartialCopies partial=PartialCopies::Immediate):
@@ -489,6 +561,9 @@ public:
         failed=true;
         require(r.x>=0&&r.y>=0&&r.w>0&&r.h>0&&r.w<=width-r.x&&r.h<=height-r.y&&
             pixels.size()==std::size_t(r.w)*r.h*4,"pixel input");
+#ifdef MVS_TAB_REPLAY
+        forget(r);
+#endif
         for(int y=0;y<r.h;y++){
             auto* out=&fb[4*((r.y+y)*width+r.x)];
             const auto* in=&pixels[4*y*r.w];
@@ -549,6 +624,9 @@ public:
         Rect damage{};
         if(payload[0]==2){
             require(payload.size()==129,"quantization");
+#ifdef MVS_TAB_REPLAY
+            std::fill(prefixes.begin(),prefixes.end(),byte(0));
+#endif
             std::copy_n(payload.data()+1,64,kernel.luma);
             std::copy_n(payload.data()+65,64,kernel.chroma);
         }else{

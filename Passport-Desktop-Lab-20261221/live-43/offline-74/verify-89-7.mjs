@@ -22,7 +22,9 @@ function transport(t,shown){
     const row=t.rows[id-1];
     assert(row[10]<=start&&start<=end&&end<=row[11]);
     assert(indexed<=1&&codec<=4&&original<=2560*1440*4);
-    if(!indexed)assert.equal(size,original);
+    if(t.arm==='color'&&original>=1048576&&[0,1,3].includes(codec)){
+      assert(!indexed&&original%16===0&&4*size===3*original);
+    }else if(!indexed)assert.equal(size,original);
     else{
       assert.equal(t.mode,'blocks');
       assert(original>=1048576&&original%4===0&&size<original);

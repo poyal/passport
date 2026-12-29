@@ -82,6 +82,7 @@ template<int shift> static void transform(const int *in,int *out) {
 #endif
 #if defined(MVS_TAB_REPLAY) && defined(__AVX2__) && !defined(MVS_SCALAR)
 #include "offline-74/transform-89-15.hpp"
+#include "offline-74/color-89-17.hpp"
 #endif
 int plane(const std::int16_t *c,const byte *quant,byte *samples) {
     // Test all 63 positions. AC at the first or last slot must not be lost.
@@ -139,6 +140,9 @@ void render(const Tile &tile,Pixels &out){
     }
 #if defined(MVS_FAST_LUMA) && defined(__AVX2__) && !defined(MVS_SCALAR)
     else if(b>=0&&r>=0)paintLuma(y,b,r,out);
+#endif
+#if defined(MVS_TAB_REPLAY) && defined(__AVX2__) && !defined(MVS_SCALAR)
+    else if(rapid)paintMixed(y,cb,cr,l,b,r,out);
 #endif
     else for(int i=0;i<64;i++)rgb(out.data()+4*i,l<0?y[i]:l,b<0?cb[i]:b,r<0?cr[i]:r);
 }

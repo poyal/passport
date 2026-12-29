@@ -93,9 +93,13 @@ class Latest {
     }
 #ifdef MVS_TAB_REPLAY
     #include "snapshot-89-15.hpp"
+    #include "half-89-17.hpp"
 #endif
     void snapshot(Output& out){
         auto fb=decoder.frame();
+#ifdef MVS_TAB_REPLAY
+        if(slim){captureHalf(out,fb);return;}
+#endif
         out.boxes.clear();
         bool all=false;
         for(int j=0;j<ny;j++){
@@ -130,6 +134,9 @@ class Latest {
         force=false;touched=0;
     }
     void pack(Output& out){
+#ifdef MVS_TAB_REPLAY
+        if(slim){packHalf(out);return;}
+#endif
         const int div=half?2:1;
         std::size_t size=0,start=0;
         for(auto r:out.boxes)size+=4*((r.w+div-1)/div)*((r.h+div-1)/div);
@@ -177,7 +184,16 @@ public:
     }
 #endif
 #ifdef MVS_TAB_REPLAY
-    void replayMode(bool spans,bool partial,bool fast=false,bool join=false){
+    void replayMode(bool spans,bool partial,bool fast=false,bool join=false,bool rapid=false,bool stageHalf=false,bool reuse=false){
+        require(!seq&&!slim&&(!stageHalf||half),"replay configuration");
+        decoder.rapidMode(rapid);
+        if(reuse){require(rapid,"prefix mode");decoder.trackPrefixes();}
+        slim=stageHalf;
+        if(slim){
+            taken.resize(nx*ny);
+            stage.resize(4*((w+1)/2)*((h+1)/2));
+            std::vector<byte>(stage.size()).swap(shadow);
+        }
         fuse=join&&half;
         decoder.runMode=spans?3:0;
         decoder.fastPartial=partial;
@@ -305,6 +321,9 @@ public:
                 rendering=false;
                 if(!outputSize)stats.unchanged++;else stats.draws++;
                 stats.bytes+=outputSize;
+#ifdef MVS_TAB_REPLAY
+                if(slim)stats.snapshotBytes+=outputSize;
+#endif
             }
         }
     }
