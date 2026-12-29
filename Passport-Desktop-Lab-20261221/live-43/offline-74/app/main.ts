@@ -2,8 +2,9 @@ import {app,BrowserWindow,MessageChannelMain} from "electron";
 import {randomUUID} from "node:crypto";
 import {isIP} from "node:net";
 import {receive} from "./receive";
+import {relay} from "./relay-89-16";
 
-type Session=ReturnType<typeof receive>;
+type Session=ReturnType<typeof receive>|ReturnType<typeof relay>;
 const workers=new Map<string,Session>();
 const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersStarted:0,
   limit:0,invalidCommand:0,foreignStop:0,unknownNext:0,closedNext:0,closedStop:0,
@@ -80,7 +81,8 @@ export function attachDesktopLab(win:BrowserWindow){
       if(preview)previewStarted=true;
       const id=randomUUID();
       let last=0;
-      const s=receive(app.getAppPath(),options,()=>{
+      const start:typeof receive|typeof relay=process.env.PASSPORT_LAB_DEDICATED==="1"?relay:receive;
+      const s=start(app.getAppPath(),options,()=>{
         if(owned.has(id))port1.postMessage({type:"opened",id});
       },patch=>{
         if(!owned.has(id))return;
@@ -116,7 +118,8 @@ export function attachDesktopLab(win:BrowserWindow){
       workers.set(id,s);
       audit.started++;
       audit.peak=Math.max(audit.peak,workers.size);
-      s.child.once("close",()=>{
+      const lifecycle:{once(event:"close",callback:()=>void):unknown}=s.child;
+      lifecycle.once("close",()=>{
         workers.delete(id);
         audit.ended++;
         remove(id,true);

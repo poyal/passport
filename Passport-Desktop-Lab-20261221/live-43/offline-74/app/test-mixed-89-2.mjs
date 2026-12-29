@@ -12,7 +12,9 @@ const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused)$/.exec(action??'');
+const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused|dedicated|views|tabs|viewtabs)$/.exec(action??'');
+const views=tab?.[2]==='views'||tab?.[2]==='viewtabs';
+const dedicated=views||tab?.[2]==='dedicated'||tab?.[2]==='tabs';
 if(tab)assert.equal(mode,'observe');
 const burst=action==='--burst'||tab?.[1]==='burst',replay=burst||action==='--trace'||!!tab;
 assert.deepEqual(process.argv.slice(4),replay?[action]:fixed?['--fixed']:action?['--cancel']:[]);
@@ -61,9 +63,11 @@ if(replay)env.PASSPORT_LAB_TRACE_REPLAY='1';
 if(tab){
   env.PASSPORT_LAB_LONG_REPLAY='1';
   env.PASSPORT_LAB_RUN_SPANS=tab[2]!=='base'?'1':'0';
-  env.PASSPORT_LAB_FAST_PARTIAL=['both','fast','control','fused'].includes(tab[2])?'1':'0';
-  if(tab[2]==='fast'||tab[2]==='fused')env.PASSPORT_LAB_FAST_STAGES='1';
-  if(tab[2]==='fused')env.PASSPORT_LAB_FUSE_ROWS='1';
+  env.PASSPORT_LAB_FAST_PARTIAL=['both','fast','control','fused'].includes(tab[2])||dedicated?'1':'0';
+  if(tab[2]==='fast'||tab[2]==='fused'||dedicated)env.PASSPORT_LAB_FAST_STAGES='1';
+  if(tab[2]==='fused'||dedicated)env.PASSPORT_LAB_FUSE_ROWS='1';
+  if(dedicated)env.PASSPORT_LAB_DEDICATED='1';
+  if(views)env.PASSPORT_LAB_VIEWS='1';
   if(tab[2]==='control'){
     delete env.PASSPORT_LAB_READY;
     env.PASSPORT_LAB_MIXED_POINTS=[1,...runs.flatMap(r=>[r.end,r.idle])].join(',');
@@ -81,7 +85,14 @@ try{
   page.on('pageerror',e=>errors.push(e.name));
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:8000});
   const canvas=page.locator('canvas[data-lab-canvas]');
-  await expect(canvas).toHaveAttribute('data-frame','1',{timeout:17000});
+  try{await expect(canvas).toHaveAttribute('data-frame','1',{timeout:17000});}
+  catch(e){
+    if(dedicated)console.log('startup='+JSON.stringify(await app.evaluate(()=>({
+      error:globalThis.desktopLabRelayError,step:globalThis.desktopLabRelayStep,
+      helpers:globalThis.desktopLabAudit.helpersStarted,workers:globalThis.desktopLabWorkers.size,
+      mappings:globalThis.desktopLabSlotCount?.()}))));
+    throw e;
+  }
   const info=await app.evaluate(()=>{
     const [s]=globalThis.desktopLabWorkers.values();
     return {pid:s.child.pid,helper:s.history.helperPid,count:globalThis.desktopLabSlotCount()};
@@ -104,7 +115,12 @@ try{
     return hash;
   };
   await check(1);
-  if(action==='--cancel'){
+  if(tab?.[2]==='tabs'||tab?.[2]==='viewtabs'){
+    const {tabs}=await import('./tabs-89-16.mjs');
+    const result=await tabs(app,page,info);
+    assert.deepEqual(errors,[]);
+    console.log('tabs='+JSON.stringify(result));
+  }else if(action==='--cancel'){
     const {cancelMixed}=await import('./cancel-89-3.mjs');
     const result=await cancelMixed(app,page,canvas,events,images);
     assert.deepEqual(errors,[]);
@@ -119,6 +135,7 @@ try{
       await page.waitForTimeout(600);
       assert.equal(await check(events.length),hashes.at(-1),'final image after silence');
     }
+    if(dedicated)assert(await app.evaluate(()=>[...globalThis.desktopLabWorkers.values()][0].collect()));
     const [snap]=await app.evaluate(handoffSnapshot,[{pid:info.pid,last:0}]);
     const report=collectHandoff(mode==='two'?2:1).capture(snap,true);
     assert.equal(report.last,events.length);
@@ -131,7 +148,8 @@ try{
           r.readyRequest??0,r.readyGrant??0,r.readyAfter??0,r.readyShift??0,r.grantTick??0,r.grantAfter??0,
           r.indexed,r.originalBytes,r.payloadBytes,r.codec,r.expandUs,r.drawUs,r.postTick,r.postEndTick,
           r.lockedUs-r.enterUs,r.admittedUs-r.lockedUs,r.snapshotUs-t.offsetUs,r.copyUs-t.offsetUs,
-          r.copiedUs-t.offsetUs,r.scaleUs-t.offsetUs,r.scaledUs-t.offsetUs,r.packedUs-t.offsetUs,r.flushedUs-t.offsetUs];
+          r.copiedUs-t.offsetUs,r.scaleUs-t.offsetUs,r.scaledUs-t.offsetUs,r.packedUs-t.offsetUs,r.flushedUs-t.offsetUs,
+          r.descriptorTick,r.relayTick,r.views];
       });
     });
     const zero=timings[0][0];
@@ -156,7 +174,7 @@ try{
     const decisions=timings.flatMap((r,i)=>r[11]?[[i+1,r[11]-zero,r[12]-zero,r[13],r[14]]]:[]);
     const grants=timings.flatMap((r,i)=>r[7]?[[i+1,r[15]-zero,r[16]]]:[]);
     const transport=timings.flatMap((r,i)=>r[7]?[[i+1,...r.slice(17,23),r[23]-zero,r[24]-zero]]:[]);
-    const phases=tab?timings.map(r=>[r[25],r[26],...(r[7]?r.slice(27).map(t=>t-zero):[])]):null;
+    const phases=tab?timings.map(r=>[r[25],r[26],...(r[7]?r.slice(27,34).map(t=>t-zero):[])]):null;
     if(phases){
       assert(phases.every(p=>p.every(n=>Number.isSafeInteger(n)&&n>=0)));
       if(tab[2]==='control')assert.deepEqual(grants.map(g=>g[0]),[1,...runs.flatMap(r=>[r.end,r.idle])]);
@@ -164,6 +182,8 @@ try{
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ...(burst?{burst:true}:{}),
       ...(tab?{arm:tab[2],phases}:{}),
+      ...(dedicated?{relay:timings.flatMap((r,i)=>r[7]?[[i+1,r[34]-zero,r[35]-zero]]:[])}:{}),
+      ...(views?{views:timings.map(r=>r[36])}:{}),
       ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }

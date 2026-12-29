@@ -21,6 +21,8 @@ if(process.argv.includes('--install')){
   await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
   await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
   if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
+  if(stream)for(const name of ['relay-89-16','ingest-89-16','streams-89-16'])
+    await copyFile('stream/'+name+'.ts','src/main/'+name+'.ts');
   if(stream)await copyFile('stream/history.ts','src/main/history.ts');
   if(stream)await copyFile('stream/compact.ts','src/preload/desktop-compact.ts');
   await copyFile(stream?'stream/preload.ts':'preload.ts','src/preload/desktop-lab.ts');
@@ -47,6 +49,8 @@ for(const target of ['main','preload']){
     external:['electron','better-sqlite3','ssh2','basic-ftp','font-list','node-pty']
   });
 }
+if(stream)await build({entryPoints:['src/main/ingest-89-16.ts'],outfile:'dist/main/ingest-89-16.cjs',
+  bundle:true,platform:'node',format:'cjs'});
 await viteBuild({configFile:resolve('vite.config.ts'),logLevel:'error',cacheDir:resolve('vite-cache')});
 await build({entryPoints:['tests/fixtures/ssh-server.ts'],outfile:'fixture.cjs',platform:'node',format:'cjs',bundle:true,packages:'external'});
 console.log('isolatedBuild=ok');

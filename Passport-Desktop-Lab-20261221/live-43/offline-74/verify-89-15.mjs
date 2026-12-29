@@ -13,7 +13,7 @@ const round=n=>Number(n.toFixed(2)),ms=n=>round(n/1000);
 const q=a=>a.length?[median(a),pct95(a),Math.max(...a)].map(ms):[];
 const limit=150000;
 
-function analyze(t){
+export function analyze(t){
   const {order,arm,rows,phases}=t,control=arm==='control';
   const plan=schedule(order,t.burst??false);
   const ref=baseline.find(r=>r.order===order);
@@ -119,6 +119,8 @@ const phase=(data,where)=>{
       counts:[7,8,11,12].map(total),ns:[per(9,8),per(10,8),per(13,12),per(14,12)]}));
   }
 };
+if(import.meta.main)verifyTrials();
+function verifyTrials(){
 for(const name of ['profile','optimized'])phase(read(name),name);
 const edges=read('edges');
 assert.deepEqual(edges,{planes:65536,valid:35812,rejected:50204,snapshots:198,fused:68});
@@ -151,3 +153,4 @@ for(const edit of [
 }
 console.log('sessions',all.length,'updates',sum(all.map(t=>t.rows.length)),
   'hashes',sum(all.map(t=>t.hashes.length)),'malformed rejected',14);
+}

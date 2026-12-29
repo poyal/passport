@@ -1,5 +1,6 @@
 import {spawn, type ChildProcessWithoutNullStreams} from "node:child_process";
-import type {Readable, Writable} from "node:stream";
+import type {Readable} from "node:stream";
+import {reader,send} from "./streams-89-16";
 import {createConnection} from "node:net";
 import {randomBytes} from "node:crypto";
 import {createInterface} from "node:readline";
@@ -29,57 +30,18 @@ function words(...fields:number[]){
   fields.forEach((value,i)=>b.writeUInt32LE(value,4*i));
   return b;
 }
-// One reader with at most one pending read. The stream pauses when downstream
-// writes block. No concatenation of an ever-growing sequence of chunks.
-type ReadStats={first:number,wait:number,copy:number,chunks:number};
-function reader(source:Readable){
-  const it=source[Symbol.asyncIterator]();
-  let chunk=Buffer.alloc(0) as Buffer;
-  return async(size:number,stats?:ReadStats)=>{
-    check(Number.isInteger(size)&&size>=0&&size<=62*1024**2);
-    if(stats&&chunk.length&&!stats.first)stats.first=tick();
-    if(chunk.length>=size){
-      const part=chunk.subarray(0,size);
-      chunk=chunk.subarray(size);
-      return part;
-    }
-    let clock=stats?tick():0;
-    const b=Buffer.allocUnsafeSlow(size);
-    let n=chunk.copy(b);
-    if(stats)stats.copy+=tick()-clock;
-    while(n<size){
-      if(stats)clock=tick();
-      const next=await it.next();
-      if(stats){
-        const end=tick();
-        if(!stats.first)stats.first=end;
-        stats.wait+=end-clock;stats.chunks++;clock=end;
-      }
-      check(!next.done&&Buffer.isBuffer(next.value));
-      chunk=next.value;
-      const used=chunk.copy(b,n);
-      n+=used;
-      chunk=chunk.subarray(used);
-      if(stats)stats.copy+=tick()-clock;
-    }
-    return b;
-  };
-}
-function send(dest:Writable,b:Buffer){
-  return new Promise<void>((resolve,reject)=>dest.write(b,(e)=>e?reject(e):resolve()));
-}
 function shape(w:number,h:number,half:number){
   check(w>0&&h>0&&w<=5120&&h<=2880&&(half===0||half===1));
   return {width:Math.ceil(w/(1+half)),height:Math.ceil(h/(1+half)),limit:w*h*4+1048576+512*24+4};
 }
-type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer,assembledTick?:number)=>Promise<void>,
+type Feed={start:(w:number,h:number,half:number)=>Promise<void>,update:(b:Buffer,assembledTick?:number,tail?:Buffer[])=>Promise<void>,
   staged?:(at:number)=>void};
 type Box={x:number,y:number,w:number,h:number};
-type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
+export type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean};
 type Piece={sequence:number,offset:number,total:number,rgba:Uint8Array};
-type Options={port?:number,apple?:string[]};
-type SlotApi={
+type Options={port?:number,apple?:string[],hostSlot?:string};
+export type SlotApi={
   create:(key:string,capacity:number)=>object,
   read:(slot:object,id:number,size:number)=>ArrayBuffer,
   close:(slot:object)=>void,
@@ -100,7 +62,13 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   check(!mapped||process.platform==="win32"&&(probe||preview)&&credits&&compact&&!step&&!rgb&&
     process.env.PASSPORT_LAB_PARTIAL_COPIES==="1"&&
     !["AHEAD","RESERVE","ADAPT"].some(k=>process.env["PASSPORT_LAB_"+k]==="1"));
-  const api:SlotApi|undefined=mapped?require(path.join(root,"bin","slot.node")):undefined;
+  // In the dedicated replay worker only the main thread owns the read
+  // mapping. One outstanding display credit pins its bytes until draw.
+  const hostSlot=options.hostSlot;
+  if(hostSlot!==undefined)check(/^[a-f0-9]{32}$/.test(hostSlot)&&mixed&&mapped&&probe&&handoff&&
+    process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&options.apple?.length===1&&options.apple[0]==="-Mixed"&&
+    !postGrant&&!blocks&&!rgb&&!step&&!options.port);
+  const api:SlotApi|undefined=mapped&&!hostSlot?require(path.join(root,"bin","slot.node")):undefined;
   let slot:object|undefined;
   if(api)Object.assign(globalThis,{desktopLabSlotCount:()=>api.count()});
   check(!rgb||!step);
@@ -244,16 +212,20 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       check(!geometry&&!stopped);
       geometry=shape(w,h,half);
       const init=words(magic,w,h,half);
-      if(api){
+      if(hostSlot){
+        check(w===5120&&h===2880&&half===1);
+        await send(child.stdin,Buffer.concat([init,Buffer.from(hostSlot,"ascii")]));
+      }else if(api){
         const key=randomBytes(16).toString("hex");
         slot=api.create(key,geometry.width*geometry.height*4);
         await send(child.stdin,Buffer.concat([init,Buffer.from(key,"ascii")]));
       }else await send(child.stdin,init);
       if(!stopped)opened();
     },
-    async update(b,assembledTick){
+    async update(b,assembledTick,tail){
       while(blocked)await blocked;
-      check(!stopped&&geometry&&b.length>=4&&b.length<=geometry.limit);
+      const size=tail?tail.reduce((n,p)=>n+p.length,b.length):b.length;
+      check(!stopped&&geometry&&b.length>=4&&size<=geometry.limit&&(!tail||hostSlot&&tail.length<=15));
       const count=b.readUInt32LE();
       check(count>=1&&count<=512);
       // A credit must never interleave with a rectangle header or body.
@@ -264,8 +236,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         if(serial===target)blocked=new Promise<void>(resolve=>{unblock=resolve;});
       }
       history?.record(serial,{input:Date.now(),...(flow?{inputTick:tick()}:{}),
-        ...(assembledTick?{assembledTick,packetBytes:b.byteLength}:{})});
-      const sent=send(child.stdin,b);
+        ...(assembledTick?{assembledTick,packetBytes:size}:{}),...(tail?{views:tail.length+1}:{})});
+      const sent=send(child.stdin,b,tail);
       if(stagedAt){
         check(stagedAt===assembledTick);
         if(requestedAt){
@@ -348,7 +320,10 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         }
       }
       let body:Buffer;
-      if(api){
+      if(hostSlot){
+        check(!offset&&!indexed);
+        body=Buffer.alloc(0);
+      }else if(api){
         if(stopped)return;
         check(slot&&offset===0);
         // The producer publishes before its header. Keep the grant busy
@@ -366,7 +341,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
           size===8+prefix+(original-prefix)/8+16*entries);
         validateLength();
       }
-      history?.record(next,{output:Date.now(),...(flow?{outputTick:tick()}:{}),prior:sequence,
+      history?.record(next,{...(hostSlot?{descriptorTick:tick()}:{output:Date.now(),...(flow?{outputTick:tick()}:{})}),prior:sequence,
         ...(credits?{grantTick,grantAfter}:{})});
       if(stopped)return;
       // Do not expose an unrelated slice of a pooled ArrayBuffer over IPC.
@@ -507,6 +482,8 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   // One complete native write and at most one additional small message.
   // A failed write must also interrupt a blocked read from the helper.
   let prior:Promise<void>|undefined;
+  const gather=mixed&&handoff&&process.env.PASSPORT_LAB_DEDICATED==="1"&&process.env.PASSPORT_LAB_VIEWS==="1";
+  if(gather)check(depth==="1"&&pipeline&&process.env.PASSPORT_LAB_LONG_REPLAY==="1");
   const windowBytes=mixed&&handoff&&process.env.PASSPORT_LAB_MIXED_PREFETCH==="1"?2097152:1048576;
   for(;;){
     const length=(await read(4)).readUInt32LE();
@@ -517,12 +494,14 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
       return;
     }
     check(length>=4&&length<=limit);
-    const packet=await read(length);
+    const tail=gather?[] as Buffer[]:undefined;
+    const packet=await read(length,undefined,tail);
+    if(tail)check(tail.reduce((n,b)=>n+b.length,packet.length)===length);
     const ready=handoff?tick():0;
     if(prior)feed.staged?.(ready);
     if(prior)await prior;
     if(pipeline&&depth!=="0"){
-      prior=feed.update(packet,ready);
+      prior=feed.update(packet,ready,tail);
       void prior.catch(failed);
     }else await feed.update(packet,ready);
   }
