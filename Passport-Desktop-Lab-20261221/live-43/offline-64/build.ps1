@@ -1,4 +1,6 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns,[switch]$TabReplay,[switch]$RefineCheck)
+if($RefineCheck -and !$TabReplay){throw 'Use the isolated tab replay configuration'}
+if($TabReplay -and (!$StreamOnly -or !$TileTeam -or !$FastLuma -or $Replay -or $Sweep -or $PathCounts -or $CheckOnly -or $TabOnly)){throw 'Use only with the isolated fast stream receiver'}
 if($CopyRuns -and !$Continuous){throw 'Copy runs require continuous replay'}
 if($Continuous -and (!$Replay -or $PathCounts)){throw 'Continuous replay requires plain replay mode'}
 if($DetailCounts -and (!$PathCounts -or $Replay -or $Sweep -or $CheckOnly -or $TabOnly)){throw 'Detail counts require the isolated path receiver'}
@@ -22,6 +24,8 @@ try{
     if(!$CheckOnly){$targets+='worker'}
     if($TabOnly){$targets=@('tab')}
     if($StreamOnly){$targets=@('receiver','probe')}
+    if($TabReplay){$targets+='partial-89-13'}
+    if($RefineCheck){$targets=@('test-partial-89-13')}
     if($Sweep){
         if(!$StreamOnly -or !$TileTeam -or !$FastLuma){throw 'Sweep requires the fast stream team'}
         $targets=@('sweep')
@@ -38,6 +42,8 @@ try{
         $arch=if($target -eq 'scalar'){'/DMVS_SCALAR'}else{'/arch:AVX2'}
         if($TileTeam){$arch=@($arch,'/DMVS_TILE_TEAM')}
         if($FastLuma){$arch+='/DMVS_FAST_LUMA'}
+        if($TabReplay -and $target -ne 'probe'){$arch+='/DMVS_TAB_REPLAY'}
+        if($TabReplay -and $target -eq 'receiver'){$arch+='/DMVS_RUN_REPLAY'}
         if($PathCounts){
             if(!$StreamOnly -or !$FastLuma -or $Sweep){throw 'Use the isolated fast receiver for path counts'}
             if($target -eq 'receiver' -or $Replay){$arch+='/DMVS_PATH_COUNTS'}

@@ -12,7 +12,9 @@ const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-const burst=action==='--burst',replay=burst||action==='--trace';
+const tab=/^--tab-(trace|burst)-(base|spans|both)$/.exec(action??'');
+if(tab)assert.equal(mode,'observe');
+const burst=action==='--burst'||tab?.[1]==='burst',replay=burst||action==='--trace'||!!tab;
 assert.deepEqual(process.argv.slice(4),replay?[action]:fixed?['--fixed']:action?['--cancel']:[]);
 const blocks=mode==='blocks';
 const ready=blocks||['observe','latest'].includes(mode);
@@ -24,7 +26,8 @@ const lab=resolve(root,'../../../../Passport-Desktop-Lab-20261221/live-43');
 const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
 const {make,pack}=patterns;
 const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
-const plan=replay?traces(JSON.parse(await readFile(join(lab,'offline-74/live-89-9-'+order+'.json'))),burst):null;
+const driver=tab?await import(pathToFileURL(join(lab,'offline-74/tab-89-13.mjs'))):null;
+const plan=tab?driver.schedule(+order,burst):replay?traces(JSON.parse(await readFile(join(lab,'offline-74/live-89-9-'+order+'.json'))),burst):null;
 const {runs,events,points}=plan??(fixed?fixedCases(d,+order):ready?readyCases(d,+order):mixedCases(d,order==='44'));
 const w=5120,h=2880;
 function patch(i){
@@ -33,7 +36,7 @@ function patch(i){
   const bits='00'.repeat(keep)+codes.join('').repeat((w*h/64-keep)/9);
   return Buffer.concat([Buffer.from([1,0,0]),pack(bits+'011011010111011001110011')]);
 }
-const generated=plan?materialize(patterns,plan):null;
+const generated=tab?driver.materializeTab(root,plan):plan?materialize(patterns,plan):null;
 const full=generated?[]:sized?targetBytes(d).map((n,i)=>sizedFull(patterns,w,h,n,8919+i)):
   Array.from({length:5},(_,i)=>make('texture',w,h,8919+i));
 const images=generated?.images??[...full,
@@ -55,6 +58,11 @@ if(fixed)env.PASSPORT_LAB_MIXED_POINTS=points.join(',');
 if(ready)Object.assign(env,{PASSPORT_LAB_READY:blocks?'latest':mode,PASSPORT_LAB_TINY:'1'});
 if(blocks)env.PASSPORT_LAB_BLOCKS='1';
 if(replay)env.PASSPORT_LAB_TRACE_REPLAY='1';
+if(tab){
+  env.PASSPORT_LAB_LONG_REPLAY='1';
+  env.PASSPORT_LAB_RUN_SPANS=tab[2]!=='base'?'1':'0';
+  env.PASSPORT_LAB_FAST_PARTIAL=tab[2]==='both'?'1':'0';
+}
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
 const file=join(dir,'mixed-89.bin');
@@ -98,7 +106,7 @@ try{
   }else{
     const inspection=ready?await inspectReady(canvas,runs,id=>expect.poll(
       ()=>canvas.getAttribute('data-frame',{timeout:1500}),
-      {timeout:2500,intervals:[15,30,45]}).toBe(String(id))):undefined;
+      {timeout:tab?9500:2500,intervals:[15,30,45]}).toBe(String(id))):undefined;
     const hashes=inspection?.hashes??[];
     if(!ready)for(const g of runs)hashes.push(await check(g.end));
     if(ready){
@@ -142,6 +150,7 @@ try{
     const transport=timings.flatMap((r,i)=>r[7]?[[i+1,...r.slice(17,23),r[23]-zero,r[24]-zero]]:[]);
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ...(burst?{burst:true}:{}),
+      ...(tab?{arm:tab[2]}:{}),
       ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }

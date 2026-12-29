@@ -39,7 +39,7 @@ export function verify(t,ref,plan){
   assert.equal(order,ref.order);
   assert.equal(t.ended,1);assert.equal(t.maps,0);assert.equal(t.alive,0);
   const {runs,events}=plan??readyCases(source,order);
-  assert.equal(runs.length,12);assert.equal(rows.length,plan?493:375);assert.equal(rows.length,events.length);
+  assert.equal(runs.length,12);assert.equal(rows.length,plan?.items?913:plan?493:375);assert.equal(rows.length,events.length);
   assert.deepEqual(t.sizes,plan?.sizes??sizes);
   assert.deepEqual(edits,runs.flatMap(g=>g.tiny?[3,3]:[1,1]));
   for(const k of ['hashes','bodies']){

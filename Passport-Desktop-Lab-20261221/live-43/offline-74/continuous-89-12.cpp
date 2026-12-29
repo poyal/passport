@@ -71,6 +71,7 @@ static long long timed(Decoder& d,const Sample& s,Rect& damage){
     const auto t=Clock::now();damage=d.decode(s.area,s.body);
     return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-t).count();
 }
+#ifndef MVS_TAB_REPLAY
 static void edges();
 int main(int argc,char** argv){
     int run=0,i=0;
@@ -135,3 +136,4 @@ static void edges(){
     std::cout<<"edges=130 checkpoints=11 joined="<<b.d.joined<<" horizontal="<<b.d.horizontal
         <<" vertical="<<b.d.vertical<<std::endl;
 }
+#endif

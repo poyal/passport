@@ -327,6 +327,16 @@ class Decoder {
         const int threshold=ref.threshold;
         int prev=1;
         for(int i=threshold==0?0:1;i<=last;i++){
+#ifdef MVS_TAB_REPLAY
+            // With threshold >=15, zero is an unchanged residual for both
+            // zero and signed coefficients. Never consume across a boundary.
+            if(fastPartial&&threshold>=15&&i+7<threshold&&i+7<=last&&bits.skipFour()){
+                const auto v=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(ref.y.data()+i));
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(c.data()+i),_mm_cvtepi8_epi16(v));
+                i+=7;prev+=8;
+                continue;
+            }
+#endif
             const int base=prev<64?ref.y[prev]:0;
             ++prev;
             int v;
@@ -339,10 +349,15 @@ class Decoder {
             c[i]=std::int8_t(v);
         }
         c[128]=std::int8_t(step(bits,ref.cr));
-        if(quickChroma)bits.chroma<true>(&c[128],crCount);
+#ifdef MVS_TAB_REPLAY
+        const bool shortAC=quickChroma||fastPartial;
+#else
+        const bool shortAC=quickChroma;
+#endif
+        if(shortAC)bits.chroma<true>(&c[128],crCount);
         else bits.chroma(&c[128],crCount);
         c[64]=std::int8_t(step(bits,ref.cb));
-        if(quickChroma)bits.chroma<true>(&c[64],cbCount);
+        if(shortAC)bits.chroma<true>(&c[64],cbCount);
         else bits.chroma(&c[64],cbCount);
 #ifdef MVS_TRIAL_PROFILE
         if(timed){cost.samples++;cost.bits+=Cost::elapsed(stamp);}
@@ -360,7 +375,24 @@ class Decoder {
             ++inserted;
             auto& e=cache[latest];
             e.fill(0);e[0]=std::int8_t(c[0]);e[64]=std::int8_t(c[128]);e[79]=std::int8_t(c[64]);
-        }else store(c);
+        }
+#ifdef MVS_TAB_REPLAY
+        else if(fastPartial){
+            if(++latest==slots)latest=1;
+            ++inserted;
+            auto& e=cache[latest];
+            const auto mask=_mm256_set1_epi16(255);
+            for(int k=0;k<64;k+=32){
+                auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c.data()+k));
+                auto y=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c.data()+k+16));
+                auto v=_mm256_packus_epi16(_mm256_and_si256(x,mask),_mm256_and_si256(y,mask));
+                _mm256_storeu_si256(reinterpret_cast<__m256i*>(e.data()+k),_mm256_permute4x64_epi64(v,0xd8));
+            }
+            for(int k=0;k<15;k++)e[64+k]=std::int8_t(c[128+k]);
+            for(int k=0;k<20;k++)e[79+k]=std::int8_t(c[64+k]);
+        }
+#endif
+        else store(c);
 #ifdef MVS_TRIAL_PROFILE
         if(timed)cost.refs+=Cost::elapsed(stamp);
 #endif
@@ -409,6 +441,9 @@ class Decoder {
         return damage;
     }
 public:
+#ifdef MVS_TAB_REPLAY
+    bool fastPartial=false;
+#endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,
             bool batch=false,PartialCopies partial=PartialCopies::Immediate):
         width(w),height(h),stride((w+7)/8),team(workers),packed(packCodes),sparse(skipEmpty),quickChroma(fastChroma),

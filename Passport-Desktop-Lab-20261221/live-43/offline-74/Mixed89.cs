@@ -5,12 +5,14 @@
         const int w=5120,h=2880;
         using var stream=new BinaryReader(File.OpenRead(path));
         bool replay=Environment.GetEnvironmentVariable("PASSPORT_LAB_TRACE_REPLAY")=="1";
-        var images=new byte[replay?493:14][];
+        bool longer=replay&&Environment.GetEnvironmentVariable("PASSPORT_LAB_LONG_REPLAY")=="1";
+        int period=longer?76:41;
+        var images=new byte[replay?12*period+1:14][];
         var dims=new (int width,int height)[images.Length];
         for(int k=0;k<images.Length;k++){
             int rw=replay?stream.ReadInt32():w,rh=replay?stream.ReadInt32():h;
             int length=stream.ReadInt32();
-            if(replay&&k>0&&k%41==0){
+            if(replay&&k>0&&k%period==0){
                 Require(rw==0&&rh==0&&length==0,"fixture_idle");
                 images[k]=Array.Empty<byte>();continue;
             }
@@ -28,7 +30,7 @@
         bool tiny=Environment.GetEnvironmentVariable("PASSPORT_LAB_TINY")=="1";
         for(int i=0;i<count;i++){
             int image=stream.ReadInt32(),at=stream.ReadInt32();
-            if(replay)Require((i>0&&i%41==0)?image==14:
+            if(replay)Require((i>0&&i%period==0)?image==14:
                 (image==0||image==1||image==5)&&images[i][0]==(image==5?1:0),"fixture_type");
             Require(image>=0&&image<(tiny?17:images.Length)&&at>=0&&at<=100000000&&(i==0?image==0&&at==0:at>=events[i-1].offset),"fixture_event");
             events[i]=(image,at);

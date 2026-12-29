@@ -160,6 +160,12 @@ public:
 #endif
         dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),grouped(group),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
+#ifdef MVS_TAB_REPLAY
+    void replayMode(bool spans,bool partial){
+        decoder.runMode=spans?3:0;
+        decoder.fastPartial=partial;
+    }
+#endif
     // Called only with *complete* RFB messages. A malformed last rectangle
     // poisons the stream, even if preceding rectangles were already decoded.
     void submit(std::span<const Input> update,SubmitTrace* trace=nullptr){

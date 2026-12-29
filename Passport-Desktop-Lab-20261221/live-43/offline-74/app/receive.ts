@@ -109,6 +109,9 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   const child=spawn(path.join(root,"bin","receiver"),[],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_SLOT:mapped?"1":"0",
+      PASSPORT_LAB_OFFLINE_REPLAY:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"?"1":"0",
+      PASSPORT_LAB_RUN_SPANS:mixed&&process.env.PASSPORT_LAB_RUN_SPANS==="1"?"1":"0",
+      PASSPORT_LAB_FAST_PARTIAL:mixed&&process.env.PASSPORT_LAB_FAST_PARTIAL==="1"?"1":"0",
       PASSPORT_LAB_BLOCKS:blocks?"1":"0",
       PASSPORT_LAB_OPAQUE_RGB:rgb?"1":"0",PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
       PASSPORT_LAB_GROUP:credits&&process.env.PASSPORT_LAB_GROUP==="1"?"1":"0",
