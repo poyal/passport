@@ -28,6 +28,14 @@ class TileTeam final:public TileSink {
         Kernel* kernel;
         int size,stride;
         bool luma,rows;
+#ifdef MVS_TAB_REPLAY
+        void (*stripe)(void*,int,int) noexcept=nullptr;
+        void* context=nullptr;
+#endif
+#ifdef MVS_PHASE_REPLAY
+        // One owner per block. Read only after the whole team has drained.
+        Cost drawTime{};
+#endif
     };
     const unsigned threadCount;
     const int batch;
@@ -83,9 +91,17 @@ class TileTeam final:public TileSink {
         Pixels tile;
         for(int j=0;j<block.size;j++){
             const auto& job=jobs.data[j];
+#ifdef MVS_PHASE_REPLAY
+            auto& c=block.drawTime;
+            const bool timed=c.sample();
+            auto start=timed?Cost::Timer::now():Cost::Time{};
+#endif
             if constexpr(std::is_same_v<T,Short>)renderFull(*block.kernel,job.coefficients,tile,block.rows);
             else if(block.luma)renderFull(*block.kernel,job.coefficients,tile,false);
             else block.kernel->render(job.coefficients,tile);
+#ifdef MVS_PHASE_REPLAY
+            if(timed){c.bits+=Cost::elapsed(start);++c.samples;start=Cost::Timer::now();}
+#endif
             for(int y=0;y<job.h;y++){
                 byte* target=job.target+y*block.stride;
                 auto* row=&tile[32*y];
@@ -93,9 +109,20 @@ class TileTeam final:public TileSink {
                 for(;bytes>=32;bytes-=32,target+=32)std::memcpy(target,row,32);
                 if(bytes)std::memcpy(target,row,bytes);
             }
+#ifdef MVS_PHASE_REPLAY
+            if(timed)c.copies+=Cost::elapsed(start);
+#endif
         }
     }
     static void render(Block& block){
+#ifdef MVS_TAB_REPLAY
+        if(block.stripe){
+            block.stripe(block.context,block.size,block.stride);
+            block.context=nullptr;
+            block.stripe=nullptr;
+            return;
+        }
+#endif
         std::visit([&](const auto& jobs){draw(block,jobs);},block.jobs);
     }
     void run(){
@@ -136,7 +163,45 @@ class TileTeam final:public TileSink {
         ready.notify_one();
     }
 public:
+#ifdef MVS_PHASE_REPLAY
+    Cost collectDraw(){
+        std::lock_guard lock(mu);
+        Cost c;
+        if(blocks){
+            require(available==capacity,"unfinished phase");
+            for(int i=0;i<capacity;++i){
+                auto& d=blocks[i].drawTime;
+                c.ops+=d.ops;c.samples+=d.samples;c.bits+=d.bits;c.copies+=d.copies;
+                d.ops=d.samples=d.bits=d.copies=0;
+            }
+        }
+        return c;
+    }
+#endif
     static unsigned defaultThreads(){return std::clamp(std::thread::hardware_concurrency()/3,1u,4u);}
+#ifdef MVS_TAB_REPLAY
+    // Reuse idle workers while the producer is excluded by the snapshot lock.
+    // No references to the stack callback survive the completion barrier.
+    template<class F> void stripes(F& draw){
+        static_assert(std::is_nothrow_invocable_v<F&,int,int>);
+        if(!blocks){draw(0,1);return;}
+        const int lanes=int(threadCount)+1;
+        {
+            std::lock_guard lock(mu);
+            require(!posted&&!writing&&!count&&available==capacity,"team not idle");
+            for(int i=1;i<lanes;++i){
+                auto b=freeList[--available];
+                b->stripe=[](void* ctx,int lane,int total) noexcept {(*static_cast<F*>(ctx))(lane,total);};
+                b->context=&draw;b->size=i;b->stride=lanes;
+                queue[(read+count)%capacity]=b;++count;
+            }
+            posted=true;
+        }
+        ready.notify_all();
+        draw(0,lanes);
+        finish();
+    }
+#endif
     explicit TileTeam(unsigned threads=defaultThreads(),int jobs=512,int slim=0):
         threadCount(threads),batch(jobs),compact(slim){
         require(threads>=1&&threads<=6&&jobs>=64&&jobs<=512&&slim>=0&&slim<=6,"team limits");

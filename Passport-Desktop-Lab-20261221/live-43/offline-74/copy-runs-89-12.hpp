@@ -23,11 +23,17 @@ private:
     void flushSpans(){
         if(spans.empty())return;
         drainCopies();
+#ifdef MVS_PHASE_REPLAY
+        const auto start=Cost::Timer::now();
+#endif
         for(const auto& s:spans){
             if(s.single)copyPixels(s.to,s.sx,s.sy);
             else paintSpan(s.to,s.to.w,s.above);
         }
         spans.clear();
+#ifdef MVS_PHASE_REPLAY
+        cost.copies+=Cost::elapsed(start);
+#endif
     }
     void queueSpan(PendingSpan span){
         spans.push_back(span);

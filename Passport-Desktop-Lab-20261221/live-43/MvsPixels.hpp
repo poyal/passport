@@ -80,12 +80,18 @@ template<int shift> static void transform(const int *in,int *out) {
     }
 }
 #endif
+#if defined(MVS_TAB_REPLAY) && defined(__AVX2__) && !defined(MVS_SCALAR)
+#include "offline-74/transform-89-15.hpp"
+#endif
 int plane(const std::int16_t *c,const byte *quant,byte *samples) {
     // Test all 63 positions. AC at the first or last slot must not be lost.
 #if defined(__AVX2__) && !defined(MVS_SCALAR)
     __m256i nz=_mm256_setzero_si256();
     for(int k : {1,17,33,48})nz=_mm256_or_si256(nz,_mm256_loadu_si256(reinterpret_cast<const __m256i*>(c+k)));
     if(_mm256_testz_si256(nz,nz))return limit((int(c[0])*quant[0]+4)>>3);
+#ifdef MVS_TAB_REPLAY
+    if(fastStages){fastPlane(c,quant,samples);return -1;}
+#endif
 #elif defined(__aarch64__) && !defined(MVS_SCALAR)
     int16x8_t nz=vld1q_s16(c+1);
     for(int k=8;k<64;k+=8)nz=vorrq_s16(nz,vld1q_s16(c+k));

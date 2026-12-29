@@ -43,12 +43,14 @@ static Sample build(int i,int kind,int n,Layout l,Totals& totals){
     if(kind!=2){s.body[1]=64;s.body[2]=64;}
     return s;
 }
+#ifndef MVS_PHASE_REPLAY
 static void word(int x){std::cout.write(reinterpret_cast<const char*>(&x),4);}
 int main(int argc,char** argv){
     int i=0;
     try{
         const bool emit=argc==2&&std::string_view(argv[1])=="--emit";
-        require(emit||(argc==2&&std::string_view(argv[1])=="--check"),"mode");
+        const bool stages=argc==2&&std::string_view(argv[1])=="--stages";
+        require(emit||stages||(argc==2&&std::string_view(argv[1])=="--check"),"mode");
         if(emit)_setmode(_fileno(stdout),_O_BINARY);
         int count=0;
         require((std::cin>>count)&&count==900,"count");
@@ -57,6 +59,7 @@ int main(int argc,char** argv){
         if(!emit){
             a=std::make_unique<Arm>(3);b=std::make_unique<Arm>(3);
             b->d.fastPartial=true;
+            if(stages){a->d.fastPartial=true;b->d.fastStages(true);}
         }
         for(i=0;i<=count;i++){
             int kind=0,n=268460;Layout l{};
@@ -83,3 +86,4 @@ int main(int argc,char** argv){
         return 1;
     }
 }
+#endif

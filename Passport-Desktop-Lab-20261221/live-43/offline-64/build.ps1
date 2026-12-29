@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns,[switch]$TabReplay,[switch]$RefineCheck)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns,[switch]$TabReplay,[switch]$RefineCheck,[switch]$PhaseReplay)
+if($PhaseReplay -and (!$TabReplay -or $RefineCheck)){throw 'Phase profiling requires the tab replay alone'}
 if($RefineCheck -and !$TabReplay){throw 'Use the isolated tab replay configuration'}
 if($TabReplay -and (!$StreamOnly -or !$TileTeam -or !$FastLuma -or $Replay -or $Sweep -or $PathCounts -or $CheckOnly -or $TabOnly)){throw 'Use only with the isolated fast stream receiver'}
 if($CopyRuns -and !$Continuous){throw 'Copy runs require continuous replay'}
@@ -25,6 +26,7 @@ try{
     if($TabOnly){$targets=@('tab')}
     if($StreamOnly){$targets=@('receiver','probe')}
     if($TabReplay){$targets+='partial-89-13'}
+    if($PhaseReplay){$targets=@('phase-89-15')}
     if($RefineCheck){$targets=@('test-partial-89-13')}
     if($Sweep){
         if(!$StreamOnly -or !$TileTeam -or !$FastLuma){throw 'Sweep requires the fast stream team'}

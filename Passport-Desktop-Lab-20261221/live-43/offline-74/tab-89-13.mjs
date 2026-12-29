@@ -63,9 +63,10 @@ export function verifyDecoder(order,data){
   }
 }
 if(import.meta.main){
-  const [exe,which]=process.argv.slice(2),order=Number(which);
+  const [exe,which,mode='--check']=process.argv.slice(2),order=Number(which);
+  assert(['--check','--stages'].includes(mode));
   const {items}=schedule(order,false);
-  const data=String(generate(exe,items,'--check')).trim().split(/\r?\n/).map(s=>s.split(' ').map(Number));
+  const data=String(generate(exe,items,mode)).trim().split(/\r?\n/).map(s=>s.split(' ').map(Number));
   verifyDecoder(order,data);
   console.log(JSON.stringify(data));
 }

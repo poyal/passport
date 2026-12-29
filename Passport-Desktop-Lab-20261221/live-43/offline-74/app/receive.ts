@@ -111,6 +111,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       PASSPORT_LAB_SLOT:mapped?"1":"0",
       PASSPORT_LAB_OFFLINE_REPLAY:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"?"1":"0",
       PASSPORT_LAB_RUN_SPANS:mixed&&process.env.PASSPORT_LAB_RUN_SPANS==="1"?"1":"0",
+      PASSPORT_LAB_FAST_STAGES:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&process.env.PASSPORT_LAB_FAST_STAGES==="1"?"1":"0",
+      PASSPORT_LAB_FUSE_ROWS:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&process.env.PASSPORT_LAB_FUSE_ROWS==="1"?"1":"0",
       PASSPORT_LAB_FAST_PARTIAL:mixed&&process.env.PASSPORT_LAB_FAST_PARTIAL==="1"?"1":"0",
       PASSPORT_LAB_BLOCKS:blocks?"1":"0",
       PASSPORT_LAB_OPAQUE_RGB:rgb?"1":"0",PASSPORT_LAB_TUNED:process.env.PASSPORT_LAB_TUNED==="1"?"1":"0",
@@ -213,7 +215,11 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   if(schedule){
     check(probe&&mapped&&credits&&!reserve&&!ahead&&!adapt&&!postGrant);
     const points=schedule.split(",").map(Number);
-    check(points.length===49&&points[0]===1&&points.at(-1)===297);
+    if(process.env.PASSPORT_LAB_LONG_REPLAY==="1"){
+      // Synthetic ablation only. Never infer these stops from a live stream.
+      check(points.length===25&&points[0]===1&&points.slice(1).every((n,j)=>
+        n===76*(1+Math.floor(j/2))+j%2));
+    }else check(points.length===49&&points[0]===1&&points.at(-1)===297);
     let prior=0;
     for(const n of points){
       check(Number.isSafeInteger(n)&&n>prior);

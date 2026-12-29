@@ -12,7 +12,7 @@ const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-const tab=/^--tab-(trace|burst)-(base|spans|both)$/.exec(action??'');
+const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused)$/.exec(action??'');
 if(tab)assert.equal(mode,'observe');
 const burst=action==='--burst'||tab?.[1]==='burst',replay=burst||action==='--trace'||!!tab;
 assert.deepEqual(process.argv.slice(4),replay?[action]:fixed?['--fixed']:action?['--cancel']:[]);
@@ -61,7 +61,13 @@ if(replay)env.PASSPORT_LAB_TRACE_REPLAY='1';
 if(tab){
   env.PASSPORT_LAB_LONG_REPLAY='1';
   env.PASSPORT_LAB_RUN_SPANS=tab[2]!=='base'?'1':'0';
-  env.PASSPORT_LAB_FAST_PARTIAL=tab[2]==='both'?'1':'0';
+  env.PASSPORT_LAB_FAST_PARTIAL=['both','fast','control','fused'].includes(tab[2])?'1':'0';
+  if(tab[2]==='fast'||tab[2]==='fused')env.PASSPORT_LAB_FAST_STAGES='1';
+  if(tab[2]==='fused')env.PASSPORT_LAB_FUSE_ROWS='1';
+  if(tab[2]==='control'){
+    delete env.PASSPORT_LAB_READY;
+    env.PASSPORT_LAB_MIXED_POINTS=[1,...runs.flatMap(r=>[r.end,r.idle])].join(',');
+  }
 }
 if(mode==='wide')env.PASSPORT_LAB_MIXED_PREFETCH='1';
 if(sized)env.PASSPORT_LAB_MIXED_DEPTH=mode==='two'?'2':mode==='serial'?'0':'1';
@@ -123,7 +129,9 @@ try{
         return [r.due,r.beginTick,r.doneUs-t.offsetUs,r.mvsUs,r.fullRects,r.partialRects,r.rawRects,
           r.outputTick??0,r.ackTick??0,r.prior??0,r.packetBytes,
           r.readyRequest??0,r.readyGrant??0,r.readyAfter??0,r.readyShift??0,r.grantTick??0,r.grantAfter??0,
-          r.indexed,r.originalBytes,r.payloadBytes,r.codec,r.expandUs,r.drawUs,r.postTick,r.postEndTick];
+          r.indexed,r.originalBytes,r.payloadBytes,r.codec,r.expandUs,r.drawUs,r.postTick,r.postEndTick,
+          r.lockedUs-r.enterUs,r.admittedUs-r.lockedUs,r.snapshotUs-t.offsetUs,r.copyUs-t.offsetUs,
+          r.copiedUs-t.offsetUs,r.scaleUs-t.offsetUs,r.scaledUs-t.offsetUs,r.packedUs-t.offsetUs,r.flushedUs-t.offsetUs];
       });
     });
     const zero=timings[0][0];
@@ -148,9 +156,14 @@ try{
     const decisions=timings.flatMap((r,i)=>r[11]?[[i+1,r[11]-zero,r[12]-zero,r[13],r[14]]]:[]);
     const grants=timings.flatMap((r,i)=>r[7]?[[i+1,r[15]-zero,r[16]]]:[]);
     const transport=timings.flatMap((r,i)=>r[7]?[[i+1,...r.slice(17,23),r[23]-zero,r[24]-zero]]:[]);
+    const phases=tab?timings.map(r=>[r[25],r[26],...(r[7]?r.slice(27).map(t=>t-zero):[])]):null;
+    if(phases){
+      assert(phases.every(p=>p.every(n=>Number.isSafeInteger(n)&&n>=0)));
+      if(tab[2]==='control')assert.deepEqual(grants.map(g=>g[0]),[1,...runs.flatMap(r=>[r.end,r.idle])]);
+    }
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ...(burst?{burst:true}:{}),
-      ...(tab?{arm:tab[2]}:{}),
+      ...(tab?{arm:tab[2],phases}:{}),
       ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),
       ended:s.ended,alive:s.workers+s.helpers,maps:s.maps}));
   }

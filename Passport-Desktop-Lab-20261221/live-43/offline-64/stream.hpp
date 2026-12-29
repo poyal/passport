@@ -147,6 +147,37 @@ public:
             }
         }
     }
+#ifdef MVS_TAB_REPLAY
+    // Decode up to three complete 3-bit AC symbols in a constant scale
+    // region. Unconsumed long codes and short tails go to the normal reader.
+    void groupLuma(Tile& out,int threshold){
+        struct Trio {std::int16_t values[3];byte count;};
+        static constexpr auto lut=[]{
+            std::array<Trio,512> table{};
+            for(int i=0;i<512;++i)for(int j=0;j<3;++j){
+                int code=(i>>(6-3*j))&7;
+                if(code==1||code>3)break;
+                table[i].values[j]=std::int16_t(code==0?0:code==2?2:-2);
+                ++table[i].count;
+            }
+            return table;
+        }();
+        int pos=1;
+        if(threshold>=15)while(pos<=61&&pos+2<threshold){
+            int v=peek12();
+            if(v<0)break;
+            const auto& t=lut[v>>3];
+            if(t.count==0){
+                if((v>>8)==2){n-=4;return;}
+                break;
+            }
+            // Zero-filled tail is overwritten by any following symbols.
+            std::memcpy(out.data()+pos,t.values,6);
+            pos+=t.count;n-=3*t.count;
+        }
+        luma(out,threshold,pos);
+    }
+#endif
     template<bool packed=false> void shortLuma(Tile& out,int threshold){
         for(int pos=1;pos<64;pos++){
             if constexpr(packed){

@@ -107,7 +107,8 @@ int main(){
                     partialCopies?PartialCopies::Ordered:PartialCopies::Immediate);
 #ifdef MVS_TAB_REPLAY
         require(enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&partialCopies&&lean&&timed&&credits,"offline replay only");
-        core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"));
+        core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"),
+                        enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"));
 #endif
         if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
         if(batchCopies)std::fprintf(stderr,"batchCopies 1\n");

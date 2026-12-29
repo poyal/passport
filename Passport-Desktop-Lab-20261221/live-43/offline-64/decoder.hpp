@@ -15,6 +15,9 @@ struct Cost {
         return std::chrono::duration_cast<std::chrono::nanoseconds>(Timer::now()-from).count();
     }
     std::int64_t ops=0,samples=0,bits=0,refs=0,space=0,join=0;
+#ifdef MVS_PHASE_REPLAY
+    std::int64_t copies=0;
+#endif
     bool sample(){return ++ops%61==1;}
 };
 inline thread_local Cost cost;
@@ -109,7 +112,13 @@ class Decoder {
 #endif
         // Producers and workers no longer touch these destinations. A later
         // copy can read an earlier copy, so retain the exact stream order.
+#ifdef MVS_PHASE_REPLAY
+        const auto copyStart=Cost::Timer::now();
+#endif
         for(const auto& c:copies)copyPixels({c.x,c.y,c.w,c.h},c.sx,c.sy);
+#ifdef MVS_PHASE_REPLAY
+        cost.copies+=Cost::elapsed(copyStart);
+#endif
         copies.clear();
     }
     void copy(Rect t,int x,int y,bool interior=false){
@@ -260,6 +269,10 @@ class Decoder {
                                 c[0]=std::int16_t(prediction[0]-dc());
                             }
                             if constexpr(quick){
+#ifdef MVS_TAB_REPLAY
+                                if(kernel.fastStages)bits.groupLuma(c,ref.threshold);
+                                else
+#endif
                                 if(packed)bits.shortLuma<true>(c,ref.threshold);
                                 else bits.shortLuma(c,ref.threshold);
                             }else bits.luma(c,ref.threshold);
@@ -443,6 +456,7 @@ class Decoder {
 public:
 #ifdef MVS_TAB_REPLAY
     bool fastPartial=false;
+    void fastStages(bool enable){kernel.fastStages=enable;}
 #endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,
             bool batch=false,PartialCopies partial=PartialCopies::Immediate):

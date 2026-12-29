@@ -91,6 +91,9 @@ class Latest {
             std::memcpy(shadow.data()+at,fb.data()+at,4*r.w);
         }
     }
+#ifdef MVS_TAB_REPLAY
+    #include "snapshot-89-15.hpp"
+#endif
     void snapshot(Output& out){
         auto fb=decoder.frame();
         out.boxes.clear();
@@ -117,6 +120,10 @@ class Latest {
         }
         if(all)out.boxes.assign(1,{0,0,w,h});
         if(timed)out.trace.copy=Clock::now();
+#ifdef MVS_TAB_REPLAY
+        if(fuse)prepareRows(out,fb);
+        else
+#endif
         for(auto r:out.boxes)save(fb,r);
         if(timed)out.trace.copied=Clock::now();
         std::fill(dirty.begin(),dirty.end(),byte(0));
@@ -160,10 +167,21 @@ public:
 #endif
         dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),grouped(group),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
+#ifdef MVS_PHASE_REPLAY
+    // Differential test only. The standalone driver has no display thread.
+    bool takeForComparison(Output& out){
+        if(!seen)force=true;
+        snapshot(out);seen=seq;
+        if(!prepared)pack(out);
+        return prepared;
+    }
+#endif
 #ifdef MVS_TAB_REPLAY
-    void replayMode(bool spans,bool partial){
+    void replayMode(bool spans,bool partial,bool fast=false,bool join=false){
+        fuse=join&&half;
         decoder.runMode=spans?3:0;
         decoder.fastPartial=partial;
+        decoder.fastStages(fast);
     }
 #endif
     // Called only with *complete* RFB messages. A malformed last rectangle
@@ -275,6 +293,9 @@ public:
                 cv.notify_all();
             }
             if(timed)out.trace.scale=Clock::now();
+#ifdef MVS_TAB_REPLAY
+            if(!prepared)
+#endif
             pack(out);
             if(timed)out.trace.scaled=Clock::now();
             const auto outputSize=out.bytes.size();
