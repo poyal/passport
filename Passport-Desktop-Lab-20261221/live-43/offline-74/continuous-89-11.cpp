@@ -80,6 +80,7 @@ static void compareState(const Decoder& a,const Decoder& b){
     const auto left=a.frame(),right=b.frame();
     require(std::equal(left.begin(),left.end(),right.begin(),right.end()),"frame");
 }
+#ifndef MVS_RUN_REPLAY
 int main(int argc,char** argv){
     int run=0,i=0;
     try{
@@ -119,3 +120,4 @@ int main(int argc,char** argv){
         return 1;
     }
 }
+#endif

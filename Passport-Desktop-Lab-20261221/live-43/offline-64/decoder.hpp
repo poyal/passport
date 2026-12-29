@@ -156,6 +156,10 @@ class Decoder {
         for(int i=0;i<15;i++)e[64+i]=std::int8_t(c[128+i]);
         for(int i=0;i<20;i++)e[79+i]=std::int8_t(c[64+i]);
     }
+#ifdef MVS_RUN_REPLAY
+    // This branch is compiled only into the isolated continuous replay.
+    #include "../offline-74/copy-runs-89-12.hpp"
+#endif
     template<bool quick> void full(Rect area,Bytes payload,bool defer=false){
         require(payload.size()>=8,"short full update");
         auto offset=std::size_t(payload[3])*65536+payload[4]*256+payload[5];
@@ -179,7 +183,16 @@ class Decoder {
             const int type=tags.get(3);
             int run=tags.run();
             require(run<=count-i,"tile count");
+#ifdef MVS_RUN_REPLAY
+            while(run){
+                if(runMode&&active&&!defer&&(type==1||type==2)){
+                    const int used=copySpan(area,type,i,run,prevRef,prediction,previous);
+                    if(used){i+=used;run-=used;continue;}
+                }
+                --run;
+#else
             while(run--){
+#endif
                 Rect t=tile(area,i++);
                 const int at=index(t);
                 Ref& ref=refs[at];
@@ -288,6 +301,9 @@ class Decoder {
             }
         }
         require(tags.get(8)==109&&bits.get(8)==109,"full marker");
+#ifdef MVS_RUN_REPLAY
+        if(runMode==3)flushSpans();
+#endif
         if(defer&&!copies.empty())drainCopies();
     }
     static int step(Bits& b,int base){

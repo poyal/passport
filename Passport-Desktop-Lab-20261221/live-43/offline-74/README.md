@@ -2,6 +2,12 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-12차 · 연속 화면의 타일 복사 최적화
+
+[성능 비교와 재현](continuous-89-12.md) · [실행기](continuous-89-12.mjs) · [검산](verify-89-12.mjs)
+
+합성 입력 8,728건을 두 순서로 비교해 전체 해독 시간이 34.73% 줄었습니다. 실제 150ms 목표는 미확인입니다. 다음에는 부분 갱신과 탭의 대기를 함께 봅니다.
+
 ## 89-11차 · 화면 해독기 연속 재생
 
 [실기와 합성 해독 시간 비교](continuous-89-11.md) · [측정 수치](continuous-89-11.json) · [검산](verify-89-11.mjs)
