@@ -81,12 +81,54 @@
         Console.Error.WriteLine($"chartRefresh {tabFeed.Serial} {now} {now-pushLastPixel} {pump.Levels().bytes}");
         return true;
     }
+    // Instrumented 15-minute chart only. Independent of the network reader:
+    // a partially read message must still produce a sample. These are
+    // lifetime counters, not packet contents. A real sender is unobserved.
+    sealed class ChartPulse:IDisposable {
+        readonly DisplayProbe owner;
+        readonly TabWriter writer;
+        readonly ReadAhead reader;
+        readonly ChartPipe fixture;
+        readonly System.Threading.Timer timer;
+        readonly object gate=new object();
+        bool closed;
+        int sequence;
+        internal ChartPulse(DisplayProbe p,ReadAhead input,ChartPipe synthetic=null){
+            owner=p;writer=p.tabFeed;reader=input;fixture=synthetic;
+            Require(writer.Chart!=null&&reader!=null&&(synthetic!=null||TabMinutes==15),"pulse_mode");
+            timer=new System.Threading.Timer(_=>Take(),null,250,500);
+        }
+        void Take(){
+            lock(gate){
+                if(closed||sequence>=1900)return;
+                var flushed=writer.Flushed;
+                var serial=writer.Serial;
+                var begun=writer.Begun;
+                var ring=reader.Levels();
+                long sent=fixture?.Sent??-1;
+                var now=owner.time.ElapsedMilliseconds;
+                // Never interpret an absent host counter as zero bytes sent.
+                Console.Error.WriteLine($"chartPulse {++sequence} {now} {sent} {ring.bytes} {ring.buffered} {begun} {serial} {flushed} {owner.pushEnables} {owner.pushTickles}");
+            }
+        }
+        public void Dispose(){
+            timer.Dispose();
+            lock(gate){
+                if(closed)return;
+                Take();closed=true;
+            }
+        }
+    }
     // No sockets. Model an idle stream, or a fragment waiting in the ring.
     sealed class ChartPipe:MemoryStream{
         readonly object gate=new object();
         bool stopped;
         internal ChartPipe(int length){SetLength(length);}
-        internal void Publish(ReadOnlySpan<byte> bytes){
+        long sent;
+        internal long Sent=>System.Threading.Interlocked.Read(ref sent);
+        internal void Publish(ReadOnlySpan<byte> bytes,bool suppress=false){
+            System.Threading.Interlocked.Add(ref sent,bytes.Length);
+            if(suppress)return;
             lock(gate){
                 long start=Position;Position=Length;Write(bytes);Position=start;
                 System.Threading.Monitor.PulseAll(gate);
@@ -268,7 +310,7 @@
     }
     // At serial 2 the synthetic sender stops. Only a normal subscription
     // resumes this fixture. Ignore simulates a sender that does not recover.
-    bool ChartFixtureWait(string mode){
+    bool ChartFixtureWait(string mode,ChartPipe sender,byte[] held){
         bool fragment=mode=="Fragment";
         bool redraw=Environment.GetEnvironmentVariable("PASSPORT_LAB_TEST_REFRESH")=="1";
         var finish=time.ElapsedMilliseconds+(fragment?2450:redraw?5150:4200);
@@ -287,6 +329,10 @@
             })){
                 Require(!fragment,"refresh_fragment");
                 if(mode!="Ignore")return true;
+                // A generated update may stop before the transport, in
+                // transit, or in the reader. No network faults are injected.
+                string fault=Environment.GetEnvironmentVariable("PASSPORT_LAB_CHART_FAULT");
+                if(fault=="loss"||fault=="backlog")sender.Publish(held,fault=="loss");
             }
             System.Threading.Thread.Sleep(3);
         }

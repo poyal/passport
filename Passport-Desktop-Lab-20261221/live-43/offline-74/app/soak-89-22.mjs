@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {checkpoints,paintCheckpoints} from './checkpoint-89.mjs';
 import {startMonitor} from './resources-88-17.mjs';
-import {observe,chartOutcome} from './observe.mjs';
+import {observe,chartOutcome,readMarkerStages} from './observe.mjs';
 
-const seconds={fast15:15,fast120:120,wall15:900,cancel:20,drop:20,live15:900,live120:7200};
+const seconds={fast15:15,pulse15:15,fast120:120,wall15:900,wall120:7200,cancel:20,drop:20,live15:900,live120:7200};
 const sum=a=>a.reduce((s,n)=>s+n,0);
 const stamp=()=>Math.round(performance.now());
 export function resourceStats(rows,elapsed,period){
@@ -67,13 +67,16 @@ export function verifySettled(readings){
 export async function runSoak({app,page,dir,state,soak,source,observer}){
   const duration=seconds[soak],live=soak.startsWith('live'),cancel=soak==='cancel',drop=soak==='drop';
   assert(duration&&live===!!source);
+  const pulseTrial=soak==='pulse15',instrumented=soak==='live15'||pulseTrial;
+  let notice=0;
   const started=stamp(),elapsed=()=>stamp()-started;
   const stop=new AbortController(),sample=checkpoints();
-  const samples=[],rounds=[],observations=[],resources=[];
+  const samples=[],rounds=[],observations=[],resources=[],pulses=[],stages=[];
   const canvas=page.locator('canvas[data-lab-canvas]');
   await canvas.waitFor({state:'attached',timeout:5000});
   const monitor=await startMonitor(app,dir,duration);
-  const history=()=>app.evaluate(async()=>{
+  const history=()=>app.evaluate(async (_,cursor)=>{
+    if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid chart cursor');
     // A CDP evaluation may interrupt record() between the cumulative
     // increment and deletion of the old row. Only read on a fresh JS turn.
     await new Promise(resolve=>setTimeout(resolve,0));
@@ -85,9 +88,16 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       info.range=[Math.min(...keys),Math.max(...keys),keys.length,h.rows.size,
         h.past?.missing,info.first,info.windows.reduce((n,v)=>n+v.missing,0)];
     }
-    return {h:info,mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,refresh:h.chartRefresh,deadline:h.discardedAtDeadline,
+    return {h:info,pulses:h.chartPulses.slice(cursor),mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,refresh:h.chartRefresh,deadline:h.discardedAtDeadline,
       error:globalThis.desktopLabRelayError??null,workers:globalThis.desktopLabWorkers.size,
       slots:globalThis.desktopLabSlotCount(),helpers:globalThis.desktopLabAudit.helpers};
+  },pulses.length).then(v=>{
+    for(const pulse of v.pulses){
+      assert.equal(pulse[0],pulses.length+1,'missing chart sample');
+      pulses.push(pulse);
+    }
+    if(instrumented)stages.push([elapsed(),pulses.length,v.h.last,v.h.all.submitted,v.h.all.presented]);
+    return v;
   });
   let lastCheck=0,lastChange=0,previous=0,requested=0,charts,chartError,chartDone=false;
   let points=paintCheckpoints(),fixtureAttached=false;
@@ -121,6 +131,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
           const group={n:rounds.length+1,offset:elapsed(),reason,clock:result.clock,
             reset:result.reset,requested:result.requested,
             sightings:result.rows.map(r=>r.sightings),pipe:result.rows.map(r=>r.pipe),
+            batchSpans:result.rows.map(r=>r.batchSpan),
             splits:result.rows.map(r=>r.split),
             ms:result.rows.map(r=>r.ms),restored:result.restored,glyphs,settled,
             finalText:result.quality.finalGlyph?.diff===0&&result.quality.finalGlyph?.inkLost===0,
@@ -151,6 +162,13 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       assert(now<duration*1000+30000,'soak overrun');
       if(v.error&&!drop)throw Error('receiver failed: '+v.error+' after '+now+'ms at input '+v.h.last);
       if(!v.workers&&!v.helpers)break;
+      if(pulseTrial&&!notice&&now>=1400&&v.h.last===2){
+        // A specific synthetic update is withheld at serial 2, with
+        // the same controller, worker, helper and acknowledgement path.
+        assert.equal(await canvas.getAttribute('data-frame'),'2');
+        assert(await app.evaluate(()=>globalThis.desktopLabWorkers.values().next().value.renew(2)));
+        notice=now;
+      }
       if(cancel&&!requested&&now>3500){
         assert.equal(v.slots,1);
         requested=stamp();
@@ -165,6 +183,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       }
       if(now-lastProgress>=30000){
         console.log('progress='+JSON.stringify([now,v.h.last,v.h.all.presented,v.h.retained]));
+        if(soak==='wall120'&&reading)console.log('wallResources='+JSON.stringify(reading));
         lastProgress=now;
       }
       await delay(duration>=900?500:100);
@@ -185,6 +204,15 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     assert(s.started===1&&s.ended===1&&s.helpersStarted===1&&s.delivered>1);
     assert.equal(s.invalidCommand+s.foreignStop+s.unknownNext,0);
     assert.equal(end.mode,3);
+    let lastBatch=null;
+    if(pulseTrial){
+      assert(notice>=1400&&end.renewals.length===1&&end.refresh?.[0]===2);
+      assert(pulses.length>=25&&pulses.at(-1)[7]===4800);
+      assert(pulses.some(v=>v[2]>v[3]&&v[7]===2));
+      const final=await app.evaluate(readMarkerStages,[4800]);
+      lastBatch=final[4800]?.batch;
+      assert(lastBatch&&lastBatch[0]>=1&&lastBatch[1]>=0);
+    }
     if(drop||cancel){
       assert(end.h.last>0&&end.h.last<6400);
       if(drop)assert.equal(end.error,'receiver');
@@ -199,27 +227,30 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       if(live){
         assert(end.traffic&&end.traffic.ms>=duration*1000-50);
         assert.equal(end.deadline,0,'unfinished final input');
-      }else assert.equal(end.h.last,duration*(soak==='wall15'?40:320));
+      }else assert.equal(end.h.last,duration*(soak==='wall15'?40:soak==='wall120'?144:320));
     }
     const counts=resourceStats(rows,durationMs,duration>=900?5000:1000);
     const result={soak,durationMs,closeMs,inputs:end.h.last,retained:end.h.retained,evicted:end.h.evicted,
       outputs:s.delivered,paintCount:sum(observations.map(a=>a[1])),segments:observations.length,
       checkpoints:samples.length,rounds:rounds.length,counts,
-      ...(live?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals,refresh:end.refresh}:{}),
+      ...(live||pulseTrial?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals,refresh:end.refresh}:{}),
+      ...(pulseTrial?{notice,lastBatch}:{}),
       missingSplits:rounds.reduce((n,t)=>n+t.splits.filter(s=>!s).length,0),
       missingPipe:rounds.reduce((n,t)=>n+t.pipe.filter(s=>!s).length,0),
+      missingBatches:rounds.reduce((n,t)=>n+t.batchSpans.filter(s=>!s).length,0),
       incompleteRounds:rounds.filter(r=>r.reason!=='complete'||!r.glyphs||!r.settled||!r.finalText).length,
       ended:s.ended,alive:s.alive,helpers:s.helpers,slots:end.slots,error:end.error};
     assert(result.paintCount>0);
-    console.log('soakData='+JSON.stringify({samples,observations,resources:rows}));
+    console.log('soakData='+JSON.stringify({samples,observations,resources:rows,...(instrumented?{pulses,stages}:{})}));
     console.log('soakResult='+JSON.stringify(result));
     assert.equal(result.incompleteRounds,0,'incomplete observation; keep as diagnostic only');
     assert.equal(result.missingSplits,0,'incomplete stage timing; keep as diagnostic only');
+    assert.equal(result.missingPipe+result.missingBatches,0,'incomplete handoff or batch timing; keep as diagnostic only');
   }catch(err){
     // Persist numeric progress even when a chart assertion prevents final totals.
-    if(live){
+    if(live||pulseTrial||soak==='wall120'){
       const tail=await history().catch(()=>null);
-      console.log('soakInterrupted='+JSON.stringify({elapsed:elapsed(),samples,observations,resources,
+      console.log('soakInterrupted='+JSON.stringify({elapsed:elapsed(),samples,observations,resources,pulses,stages,
         last:tail?.h.last,outputs:tail?.h.all.presented,renewals:tail?.renewals,refresh:tail?.refresh}));
     }
     throw err;

@@ -16,7 +16,7 @@ export function relay(...args:Parameters<typeof receive>){
   const trial=process.env.PASSPORT_LAB_WINDOW_TRIAL==="1";
   const fixture=trial&&process.env.PASSPORT_LAB_SOURCE==="apple-stall";
   const soak=process.env.PASSPORT_LAB_SOAK;
-  if(soak&&(!trial||!(fixture?["fast15","fast120","wall15","cancel","drop"]:["live15","live120"]).includes(soak)))
+  if(soak&&(!trial||!(fixture?["fast15","pulse15","fast120","wall15","wall120","cancel","drop"]:["live15","live120"]).includes(soak)))
     throw Error("Invalid soak mode");
   const maxSerial=soak?0xffffffff:trial?16384:913;
   if(trial){
@@ -52,7 +52,7 @@ export function relay(...args:Parameters<typeof receive>){
   let traceDone:((ok:boolean)=>void)|undefined;
   let renewal:{serial:number,done:(ok:boolean)=>void}|undefined;
   function renew(serial:number){
-    if(!trial||fixture||stopped||renewal||serial!==shown||serial<2)return false;
+    if(!trial||(fixture&&soak!=="pulse15")||stopped||renewal||serial!==shown||serial<2)return false;
     return new Promise<boolean>(done=>{renewal={serial,done};worker.postMessage(serial);});
   }
   function stop(){
@@ -87,6 +87,8 @@ export function relay(...args:Parameters<typeof receive>){
           renewal.done(msg.ok===true);renewal=undefined;return;
         case "samples":
           if(!trial||!(msg.samples instanceof Map)||msg.samples.size>16384)throw Error("Trial samples");
+          if(!Array.isArray(msg.pulses)||msg.pulses.length>1900||
+             msg.pulses.some((v:number[])=>!history.acceptPulse(v)))throw Error("Chart sample sequence");
           Object.assign(history,msg.meta);
           for(const [id,row] of msg.samples)history.record(id,row);
           return;

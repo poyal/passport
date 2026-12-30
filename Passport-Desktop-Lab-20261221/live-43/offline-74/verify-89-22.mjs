@@ -15,7 +15,7 @@ const stats=ms=>{
 };
 export function verify({result:r,data,rounds},mode){
   assert.equal(r.soak,mode);
-  const duration={fast15:15,fast120:120,wall15:900,drop:20,cancel:20,live15:900,live120:7200}[mode];
+  const duration={fast15:15,pulse15:15,fast120:120,wall15:900,wall120:7200,drop:20,cancel:20,live15:900,live120:7200}[mode];
   assert(duration&&uint(r.durationMs)&&r.durationMs>0&&r.durationMs<duration*1000+30000);
   const live=mode.startsWith('live'),cut=['cancel','drop'].includes(mode);
   assert.deepEqual([r.alive,r.slots,r.helpers,r.ended],[0,0,0,1]);
@@ -54,7 +54,7 @@ export function verify({result:r,data,rounds},mode){
     assert.equal(cursor,r.inputs);assert.equal(submitted,r.inputs);assert.equal(displayed,r.outputs);
     assert.equal(r.evicted+r.retained,r.inputs);
     assert(r.durationMs-prev<3000);
-    if(!live)assert.equal(r.inputs,duration*(mode==='wall15'?40:320));
+    if(!live)assert.equal(r.inputs,duration*(mode==='wall15'?40:mode==='wall120'?144:320));
   }
   assert.deepEqual(resourceStats(resources,r.durationMs,duration>=900?5000:1000),r.counts);
   assert(r.counts.first<1000,'missing first resource sample');

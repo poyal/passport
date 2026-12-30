@@ -32,7 +32,10 @@ const patterns=await import(pathToFileURL(join(lab,'offline-63/patterns.mjs')));
 const {make,pack}=patterns;
 const d=JSON.parse(await readFile(join(lab,'offline-74/slot-88-24.json')));
 const driver=tab?await import(pathToFileURL(join(lab,'offline-74/tab-89-13.mjs'))):null;
-const plan=tab?driver.schedule(+order,burst,measured):replay?traces(JSON.parse(await readFile(join(lab,'offline-74/live-89-9-'+order+'.json'))),burst):null;
+const pattern=process.env.PASSPORT_LAB_CADENCE;
+if(pattern)assert(action==='--tab-burst-band'&&mode==='observe');
+const rate=pattern?await import(pathToFileURL(join(lab,'offline-74/cadence-89-27.mjs'))):null;
+const plan=rate?rate.cadence(+order,pattern):tab?driver.schedule(+order,burst,measured):replay?traces(JSON.parse(await readFile(join(lab,'offline-74/live-89-9-'+order+'.json'))),burst):null;
 const {runs,events,points}=plan??(fixed?fixedCases(d,+order):ready?readyCases(d,+order):mixedCases(d,order==='44'));
 const w=5120,h=2880;
 function patch(i){
@@ -193,7 +196,8 @@ try{
       assert(phases.every(p=>p.every(n=>Number.isSafeInteger(n)&&n>=0)));
       if(tab[2]==='control')assert.deepEqual(grants.map(g=>g[0]),[1,...runs.flatMap(r=>[r.end,r.idle])]);
     }
-    console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
+    if(rate)console.log('cadence='+JSON.stringify(rate.evidence(plan,rows,inspection,report)));
+    else console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ...(burst?{burst:true}:{}),
       ...(tab?{arm:tab[2],phases}:{}),
       ...(ageGate?{receipts:timings.flatMap((r,i)=>r[7]?[[i+1,r[37]-zero]]:[])}:{}),

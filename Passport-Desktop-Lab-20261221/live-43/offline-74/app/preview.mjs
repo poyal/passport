@@ -42,7 +42,7 @@ const bands=trial==='band'||trial==='adaptive';
 const bandFixture=process.argv.includes('--band-fixture');
 const stepFixture=process.argv.includes('--step-fixture');
 if(soakArg){
-  assert((live?['live15','live120']:['fast15','fast120','wall15','cancel','drop']).includes(soak));
+  assert((live?['live15','live120']:['fast15','pulse15','fast120','wall15','wall120','cancel','drop']).includes(soak));
   assert(trial==='band'&&resources&&flow&&pipeline&&credits&&lean&&tuned&&
     (live?timing&&recover:largeFixture&&stepFixture&&bandFixture));
 }
@@ -88,6 +88,8 @@ delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
 if(soak)env.PASSPORT_LAB_SOAK=soak;
+if(soak==='pulse15')Object.assign(env,{PASSPORT_LAB_CHART_RENEW:'1',PASSPORT_LAB_TEST_REFRESH:'1',
+  PASSPORT_LAB_CHART_FAULT:'loss'});
 if(trace){
   env.PASSPORT_LAB_STAGES='1';
   env.PASSPORT_LAB_TIMING='1';

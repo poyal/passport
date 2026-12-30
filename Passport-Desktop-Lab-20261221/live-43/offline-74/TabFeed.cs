@@ -30,7 +30,10 @@
         }
         long firstMs,queueAge;
         int serial;
-        internal int Serial=>serial;
+        internal int Serial=>System.Threading.Volatile.Read(ref serial);
+        int lastFlushed;
+        internal int Flushed=>System.Threading.Volatile.Read(ref lastFlushed);
+        internal int Begun=>System.Threading.Volatile.Read(ref reads);
         internal bool AtBoundary=>cursor==8&&count==0;
         internal ChartRenewal Chart;
         internal bool HasDelta=>serial>1;
@@ -137,6 +140,7 @@
             long writing=handoff&&Timed&&Flow?CounterUs():0;
             output.Write(packet,0,cursor);
             output.Flush();
+            if(Chart!=null)System.Threading.Volatile.Write(ref lastFlushed,serial);
             if(Chart!=null||writing!=0){
                 long finished=CounterUs();
                 if(writing!=0)Console.Error.WriteLine($"writing {serial} {writing}");
@@ -209,6 +213,7 @@
                 Send(request565);
                 pushing=true;
                 ActivateMvs();
+                using var pulse=channel.Chart!=null&&TabMinutes==15?new ChartPulse(this,channel.Meter):null;
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
                 catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){channel.EndAtDeadline();}
                 channel.ReportWatch(pushEnables,pushTickles);
@@ -436,14 +441,15 @@
         bool steps=half&&Environment.GetEnvironmentVariable("PASSPORT_LAB_STEP_FIXTURE")=="1";
         bool bands=steps&&Environment.GetEnvironmentVariable("PASSPORT_LAB_BAND_FIXTURE")=="1";
         string soak=Environment.GetEnvironmentVariable("PASSPORT_LAB_SOAK");
+        bool probe=soak=="pulse15";
         bool replay=!String.IsNullOrEmpty(soak);
-        int rate=soak=="wall15"?40:320;
+        int rate=soak=="wall15"?40:soak=="wall120"?144:320;
         if(replay){
             Require(bands&&stall&&frames==72&&midstream==null&&
                 Environment.GetEnvironmentVariable("PASSPORT_LAB_SOURCE")=="apple-stall"&&
                 Environment.GetEnvironmentVariable("PASSPORT_E2E_WINDOW_MODE")=="hidden","isolated_replay");
             frames=rate*(soak switch{
-                "fast15"=>15,"fast120"=>120,"wall15"=>900,"cancel"=>20,"drop"=>20,
+                "fast15"=>15,"pulse15"=>15,"fast120"=>120,"wall15"=>900,"wall120"=>7200,"cancel"=>20,"drop"=>20,
                 _=>throw new InvalidDataException("invalid_soak")
             });
             // Even in memory, the decoder checks the live deadline. Bound
@@ -453,7 +459,7 @@
         }
         using var writer=new TabWriter(w,h,half,output);
         test.tabFeed=writer;
-        var source=midstream!=null?new ChartPipe(0):null;
+        var source=midstream!=null||probe?new ChartPipe(0):null;
         using var idle=source!=null?new ReadAhead(source,256,true):null;
         if(idle!=null){
             test.wire=idle;
@@ -463,6 +469,8 @@
         }
         using var z=new ZReader(test.Data);
         using var stream=new MemoryStream();
+        using var pulse=idle!=null&&Environment.GetEnvironmentVariable("PASSPORT_LAB_TEST_REFRESH")=="1"?
+            new ChartPulse(test,idle,source):null;
         using var deflate=new System.IO.Compression.ZLibStream(stream,System.IO.Compression.CompressionLevel.Fastest,true);
         var raw=new byte[w*h*4];
         var scratch=new byte[4096];
@@ -501,6 +509,8 @@
                     int pos=(int)stream.Position;
                     deflate.Write(marker);deflate.Flush();
                     marker=stream.GetBuffer().AsSpan(pos,(int)stream.Position-pos).ToArray();
+                    // Keep the compression dictionary, discard consumed output.
+                    if(replay)stream.SetLength(0);
                 }
                 string size=enc==6?marker.Length.ToString("x8"):"";
                 string dimensions=firstBand?"02000200":"00100008";
@@ -509,7 +519,11 @@
                 if(idle!=null){
                     int first=i==3&&midstream=="Fragment"?1:0;
                     if(first!=0)source.Publish(next.AsSpan(0,first));
-                    if(i==3&&!test.ChartFixtureWait(midstream)){Array.Clear(next);break;}
+                    if(i==3&&probe){
+                        // Ignore both requests. The sender resumes on its own
+                        // timer after 5150 ms and drains the original queue.
+                        Require(!test.ChartFixtureWait("Ignore",source,next)&&test.chartRefreshSent,"probe_requests");
+                    }else if(i==3&&!test.ChartFixtureWait(midstream,source,next)){Array.Clear(next);break;}
                     source.Publish(next.AsSpan(first));
                     Array.Clear(next);
                     idle.ReadExactly(next);

@@ -11,7 +11,10 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const args=process.argv.slice(2);
 const refresh=args[0]==='--refresh';
 const boundary=(args[0]==='--boundary'||refresh)&&args.shift();
-for(const mode of args){
+for(const requested of args){
+  const fault=requested==='loss'||requested==='backlog'?requested:null;
+  if(fault)assert(refresh);
+  const mode=fault?'ignore':requested;
   if(boundary)assert(['baseline','resume','ignore','fragment','quiet','stop','neutral'].includes(mode));
   else assert(['base','quiet','resume','ignore','stop','fragment'].includes(mode));
   const dir=await mkdtemp(join(root,'run-'));
@@ -24,10 +27,11 @@ for(const mode of args){
     env['PASSPORT_LAB_'+f]='1';
   if(mode!=='base')env.PASSPORT_LAB_CHART_RENEW='1';
   if(refresh)env.PASSPORT_LAB_TEST_REFRESH='1';
+  if(fault)env.PASSPORT_LAB_CHART_FAULT=fault;
   const app=await electron.launch({args:[root],env,timeout:25000});
   let watch;
   try{
-    console.log('mode='+mode+' pid='+app.process().pid+' profile='+dir.split(/[/\\]/).at(-1));
+    console.log('mode='+requested+' pid='+app.process().pid+' profile='+dir.split(/[/\\]/).at(-1));
     const page=await app.firstWindow({timeout:15000});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.name));
@@ -86,7 +90,7 @@ for(const mode of args){
     assert.deepEqual([started,ended,rejected,delivered+merged,helpersStarted],[1,1,0,total,1]);
     const info=await app.evaluate(()=>{
       const h=globalThis.desktopLabTrace;
-      return {renewals:h.renewals,refresh:h.chartRefresh,watch:h.watch,finalRead:h.finalRead,invalid:h.summary().invalid,partial:h.partialCopies,
+      return {renewals:h.renewals,refresh:h.chartRefresh,pulses:h.chartPulses,watch:h.watch,finalRead:h.finalRead,invalid:h.summary().invalid,partial:h.partialCopies,
         progress:[...h.rows.values()].map(r=>[r.publishedTick,r.endTick,r.flushedTick,r.inputTick,r.outputTick??0])};
     });
     assert.equal(info.invalid,0);assert(info.partial);
@@ -109,7 +113,15 @@ for(const mode of args){
     }else assert.equal(info.refresh,null);
     if(mode!=='stop')assert.equal(info.watch.enables,1+attempt);
     assert.deepEqual(errors,[]);
-    console.log('case='+JSON.stringify({mode,started,ended,delivered,merged,requests,resumedMs,paints,...info}));
+    if(refresh&&mode!=='stop'){
+      assert(info.pulses.length>=2);
+      const last=info.pulses.at(-1);
+      assert.equal(last[7],total);
+      if(fault==='loss')assert(last[2]>last[3]&&last[4]===0);
+      else assert.equal(last[2],last[3]);
+      assert.equal(last[4]>0,fault==='backlog');
+    }
+    console.log('case='+JSON.stringify({mode:requested,started,ended,delivered,merged,requests,resumedMs,paints,...info}));
   }finally{
     try{if(watch)await watch.finish(false);}finally{await app.close();}
   }

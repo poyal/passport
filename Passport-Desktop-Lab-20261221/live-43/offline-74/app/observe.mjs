@@ -338,7 +338,28 @@ export async function readMarkerStages(_electron,ids){
       const timed=[r.queued,r.buffered,r.writingTick,r.flushedTick].every(Number.isSafeInteger);
       const pipe=timed?[r.queued,r.buffered,r.writingTick-r.endTick,r.flushedTick-r.writingTick,
         r.inputTick-r.flushedTick]:null;
-      out[id]={times:fields,pipe};
+      // The displayed serial ends a merged batch. Its header is not
+      // necessarily the header of the first update carrying the marker.
+      // Save durations only. An evicted or unfinished span stays unknown.
+      let batch=null;
+      if(Number.isSafeInteger(r.prior)&&r.prior>=0&&r.prior<id&&id-r.prior<=4096){
+        let first,prev=0,known=0,max=-1,firstAge=-1;
+        for(let n=r.prior+1;n<=id;n++){
+          const v=h.rows.get(n);
+          if(!Number.isSafeInteger(v?.beginTick)||v.beginTick<=0||v.beginTick<prev)break;
+          if(n===r.prior+1)first=v.beginTick;
+          prev=v.beginTick;
+          if(Number.isSafeInteger(v.queued)&&v.queued>=0){
+            if(n===r.prior+1)firstAge=v.queued;
+            known++;max=Math.max(max,v.queued);
+          }
+          if(n===id){
+            const firstMs=Math.floor((first+h.offsetUs)/1000);
+            batch=[id-r.prior,r.begin-firstMs,r.beginTick-first,firstAge,known,max];
+          }
+        }
+      }
+      out[id]={times:fields,pipe,batch};
     }
   }
   return out;
@@ -502,6 +523,7 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
         line.split=markerSplit(stages,hit,t+offset);
         line.sightings=sightings;
         line.pipe=stages[hit?.serial]?.pipe??null;
+        line.batchSpan=stages[hit?.serial]?.batch??null;
       }
       const stage=hit&&timeline[hit.serial];
       if(stage&&['begin','received','input','start','done','packed','output','prior','queued'].every(k=>Number.isFinite(stage[k]))){

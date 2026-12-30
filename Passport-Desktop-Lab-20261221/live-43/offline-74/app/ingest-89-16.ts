@@ -34,12 +34,15 @@ if(trial&&session.history){
   };
   interval=setInterval(flush,40);
 }
+let sentPulses=0;
 function flush(){
   const h=session.history;
   if(!trial||!h)return;
   const {traffic,reader,watch,sessionStages,renewals,discardedAtDeadline,finalRead,
     tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}=h;
-  port!.postMessage({type:"samples",samples,meta:{traffic,reader,watch,sessionStages,renewals,chartRefresh:h.chartRefresh,
+  const pulses=h.chartPulses.slice(sentPulses);
+  sentPulses+=pulses.length;
+  port!.postMessage({type:"samples",samples,pulses,meta:{traffic,reader,watch,sessionStages,renewals,chartRefresh:h.chartRefresh,
     discardedAtDeadline,finalRead,tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}});
   samples.clear();
 }
