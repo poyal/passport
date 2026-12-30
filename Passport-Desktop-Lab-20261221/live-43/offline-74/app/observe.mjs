@@ -190,6 +190,8 @@ export function observe(mask){
   const segmented=capture&&mask.segmented===true;
   const fixture=segmented&&mask.fixture===true;
   const settle=segmented&&mask.settle===true&&!fixture;
+  const boundary=settle&&mask.boundary===true;
+  const inspect=capture&&mask.inspectReset===true;
   if(capture)mask=mask.mask;
   let paints=[],omitted=0,sequence=0,marked=0;
   // Swap the buffer in the renderer in one task. Keep overflow sticky so
@@ -206,6 +208,28 @@ export function observe(mask){
   const canvas=document.querySelector('canvas[data-lab-canvas]');
   if(!canvas||canvas.width!==(fixture?512:2560)||canvas.height!==(fixture?256:1440))throw Error('unexpected canvas geometry');
   const ctx=canvas.getContext('2d');
+  function strip(){
+    const pixels=ctx.getImageData(768,715,1024,11).data;
+    try{
+      let code=0;
+      for(let j=0;j<32;j++){
+        let white=0,black=0;
+        for(let d=-5;d<=5;d+=5){
+          const p=((5+d)*1024+16+32*j+d)*4;
+          const sum=pixels[p]+pixels[p+1]+pixels[p+2];
+          if(sum>=630)white++;
+          if(sum<=120)black++;
+        }
+        if(white!==3&&black!==3)return -1;
+        code=(code<<1)|(white===3?1:0);
+      }
+      const id=code>>>16&255;
+      if(code>>>24!==165||(code&255)!==90||(code>>>8&255)!==255-id)return -1;
+      return id===0||id<=60&&id%16>=1&&id%16<=12?id:-1;
+    }finally{pixels.fill(0);}
+  }
+  const active=()=>canvas.isConnected&&!canvas.closest('[hidden]')&&document.visibilityState!=='hidden';
+  if(inspect)return {id:active()?strip():-1,serial:Number(canvas.dataset.frame)};
   const marks=[],restored=[],pending=[];
   const expected=atob(mask);
   if(expected.length!==7680)throw Error('wrong test pattern');
@@ -236,31 +260,15 @@ export function observe(mask){
       else omitted++;
     }
     if(fixture)return;
-    current=0;
+    current=strip();
     if(last){checks++;unreadable++;}
-    const pixels=ctx.getImageData(768,715,1024,11).data;
-    let code=0;
-    for(let j=0;j<32;j++){
-      let white=0,black=0;
-      for(let d=-5;d<=5;d+=5){
-        const p=((5+d)*1024+16+32*j+d)*4;
-        const sum=pixels[p]+pixels[p+1]+pixels[p+2];
-        if(sum>=630)white++;
-        if(sum<=120)black++;
-      }
-      if(white!==3&&black!==3){pixels.fill(0);return;}
-      code=(code<<1)|(white===3?1:0);
-    }
-    pixels.fill(0);
-    const id=code>>>16&255;
-    if(code>>>24!==165||(code&255)!==90||(code>>>8&255)!==255-id||
-      id===0||id>60||id%16<1||id%16>12)return;
-    current=id;
+    const id=current;
+    if(id<=0)return;
     if(last)unreadable--;
     if(id===last){repeats++;return;}
     if(id<last){backwards++;return;}
     // A new interval may start while the last strip is still being replaced.
-    if(settle&&!last&&id!==1)return;
+    if(settle&&!last&&id!==1&&(!boundary||id===60))return;
     last=id;
     if(settle&&[17,33,49,60].includes(id)){
       const probe=(finish)=>{
@@ -275,8 +283,11 @@ export function observe(mask){
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
   if(segmented)window.takePassportPaints=takePaints;
-  window.passportLabProgress=()=>({last,serial:Number(canvas.dataset.frame),
-    visible:last>0&&current===last&&canvas.isConnected&&!canvas.closest('[hidden]')});
+  window.passportLabProgress=()=>{
+    const reset=boundary&&last===0&&active()&&[0,60].includes(strip());
+    return {last,serial:Number(canvas.dataset.frame),...(boundary?{reset}:{}),
+      visible:reset||last>0&&current===last&&canvas.isConnected&&!canvas.closest('[hidden]')};
+  };
   window.finishPassportChart=()=>{
     delete window.passportLabProgress;
     observer.disconnect();delete window.finishPassportChart;
@@ -386,15 +397,22 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
     const origin=performance.now();
     let result;
     for(let i=0;i<(soak?.cycles??1);i++){
+      let reset=null;
       if(i){
         p.stdin.write('next\n');
-        const [tag,index]=await read();
+        const [tag,index,neutral]=await read();
         assert(tag==='reset'&&+index===i);
+        if(neutral==='0'&&result.quality.finalId===60&&result.rows.at(-1)?.source){
+          const {checkReset}=await import('./recovery-88-18.mjs');
+          reset=await checkReset(app,()=>page.evaluate(observe,{inspectReset:true}),
+            ms=>delay(ms,null,{signal:soak.signal}));
+        }
+        console.log('resetCheck='+JSON.stringify([i,neutral==='0',reset]));
         const wait=origin+i*60000-performance.now();
         assert(wait>0,'chart exceeded minute budget');
         await delay(wait,null,{signal:soak.signal});
       }
-      result=await roundTrip();
+      result=await roundTrip(reset);
       if(soak)await soak.round(result);
     }
     p.stdin.end('close\n');
@@ -415,10 +433,10 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       }
     }
   }
-  async function roundTrip(){
+  async function roundTrip(reset){
     const {stages,collect}=soak?markerCollector(app,soak.paint):{};
     const mask=process.env.PASSPORT_LAB_MASK;
-    await page.evaluate(observe,soak?{mask,segmented:true,settle:true}:recover?{mask}:mask);attached=true;
+    await page.evaluate(observe,soak?{mask,segmented:true,settle:true,boundary:!!reset}:recover?{mask}:mask);attached=true;
     if(recover)watch=(await import('./recovery-88-18.mjs')).watchChart(page,app);
     const first=await sync();
     const rows=[];
@@ -436,8 +454,9 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       }
     }
     assert.equal((await read())[0],'end');
+    let requested=[];
     if(watch){
-      const requested=await watch.finish(true);
+      requested=await watch.finish(true);
       if(!soak||requested.length)console.log('renewRequests='+JSON.stringify(requested));
       watch=undefined;
     }
@@ -488,6 +507,6 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       delivery:result.filter(r=>r.delivery).length
     }:null;
     onTimeline?.(timeline);
-    return {clock,valid,rows:result,summary:report(result),quality,coverage,...(soak?{restored:end.restored}:{})};
+    return {clock,valid,rows:result,summary:report(result),quality,coverage,...(soak?{restored:end.restored,reset,requested}:{})};
   }
 }

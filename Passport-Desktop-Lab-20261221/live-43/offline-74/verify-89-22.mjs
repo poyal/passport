@@ -13,7 +13,7 @@ const stats=ms=>{
   return {expected:ms.length,shown:t.length,within150:t.filter(n=>n<=150).length,within120:t.filter(n=>n<=120).length,
     median:t.length?round(median(t)):null,p95:t.length?pct95(t):null,max:t.length?Math.max(...t):null};
 };
-function verify({result:r,data,rounds},mode){
+export function verify({result:r,data,rounds},mode){
   assert.equal(r.soak,mode);
   const duration={fast15:15,fast120:120,wall15:900,drop:20,cancel:20,live15:900,live120:7200}[mode];
   assert(duration&&uint(r.durationMs)&&r.durationMs>0&&r.durationMs<duration*1000+30000);
@@ -82,27 +82,29 @@ function verify({result:r,data,rounds},mode){
   return r;
 }
 
-const list=load('soak-89-22.json');
-const modes=['fast15','cancel','drop','fast120'];
-assert.equal(list.length,modes.length);
-for(const [i,d] of list.entries()){
-  const r=verify(d,modes[i]);
-  console.log(r.soak,JSON.stringify([r.durationMs,r.inputs,r.outputs,r.evicted,r.segments,r.closeMs]));
-}
-const edits=[
-  r=>r.result.alive++,r=>r.result.slots++,r=>r.data.samples.pop(),
-  r=>r.data.samples[1][1]++,r=>r.data.observations[1][2]=0,
-  r=>r.data.resources.pop(),r=>r.result.inputs++,r=>r.result.durationMs=800,
-  r=>{
-    r.data.resources.shift();
-    r.result.counts=resourceStats(r.data.resources,r.result.durationMs,1000);
+function verifyFixtures(){
+  const list=load('soak-89-22.json');
+  const modes=['fast15','cancel','drop','fast120'];
+  assert.equal(list.length,modes.length);
+  for(const [i,d] of list.entries()){
+    const r=verify(d,modes[i]);
+    console.log(r.soak,JSON.stringify([r.durationMs,r.inputs,r.outputs,r.evicted,r.segments,r.closeMs]));
   }
-];
-for(const edit of edits){
-  const r=structuredClone(list.at(-1));edit(r);
-  assert.throws(()=>verify(r,'fast120'),assert.AssertionError);
+  const edits=[
+    r=>r.result.alive++,r=>r.result.slots++,r=>r.data.samples.pop(),
+    r=>r.data.samples[1][1]++,r=>r.data.observations[1][2]=0,
+    r=>r.data.resources.pop(),r=>r.result.inputs++,r=>r.result.durationMs=800,
+    r=>{
+      r.data.resources.shift();
+      r.result.counts=resourceStats(r.data.resources,r.result.durationMs,1000);
+    }
+  ];
+  for(const edit of edits){
+    const r=structuredClone(list.at(-1));edit(r);
+    assert.throws(()=>verify(r,'fast120'),assert.AssertionError);
+  }
+  console.log('invalid replays rejected',edits.length);
 }
-console.log('invalid replays rejected',edits.length);
 
 function describeReal(d){
   const r=verify(d,'live15');
@@ -176,4 +178,7 @@ function describeReal(d){
     assert.throws(()=>verify(bad,'live15'),assert.AssertionError);
   }
 }
-describeReal(load('live-89-22.json'));
+if(import.meta.main){
+  verifyFixtures();
+  describeReal(load('live-89-22.json'));
+}

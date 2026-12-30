@@ -239,7 +239,7 @@ try:
                     mark(0)
                     submit()
                     pump(.25)
-                    print("reset",iteration,flush=True)
+                    print("reset",iteration,sample_strip()[0],flush=True)
                 run_chart()
             finally:
                 msg(cycle_pool, "drain", None)

@@ -7,8 +7,9 @@ export function tracker(){
       if(Number.isInteger(id)&&id>expected&&id<=60&&id%16>0&&id%16<=12)expected=id;
     },
     pending(last){return expected>last},
-    assess(now,last,painted,visible){
-      if(!visible||!Number.isSafeInteger(last)||last<=0||last%16<1||last%16>12||last>=expected||
+    assess(now,last,painted,visible,reset=false){
+      const atReset=reset===true&&last===0;
+      if(!visible||!Number.isSafeInteger(last)||(!atReset&&(last<=0||last%16<1||last%16>12))||last>=expected||
           !Number.isSafeInteger(painted)||painted<2||painted>0x7fffffff){
         waiting=0;return 0;
       }
@@ -17,6 +18,28 @@ export function tracker(){
     },
     sent(id){submitted=id;requests++;}
   };
+}
+function requestRenewal(app,serial){
+  return app.evaluate((_,n)=>{
+    const sessions=globalThis.desktopLabWorkers;
+    return sessions.size===1&&sessions.values().next().value.renew(n);
+  },serial);
+}
+// The previous chart ended at 60 and the source confirmed a neutral strip.
+// Never treat a merely idle or unrecognized desktop as a missed reset.
+export async function checkReset(app,read,wait,now=()=>performance.now()){
+  const gate=tracker(),start=now();
+  gate.confirm(1);
+  let sent=0,seen=-1;
+  for(let i=0;i<21;i++){
+    const {id,serial}=await read();
+    seen=id;
+    if(id===0)break;
+    const n=gate.assess(now(),0,serial,id===60,true);
+    if(!sent&&n&&await requestRenewal(app,n)){gate.sent(n);sent=n;}
+    if(i!==20)await wait(175);
+  }
+  return [seen,sent,Math.round(now()-start)];
 }
 export function watchChart(page,app){
   const gate=tracker();
@@ -29,12 +52,9 @@ export function watchChart(page,app){
       const info=await page.evaluate(()=>window.passportLabProgress());
       if(stopped)return;
       last=info.last;
-      const serial=gate.assess(performance.now(),last,info.serial,info.visible);
+      const serial=gate.assess(performance.now(),last,info.serial,info.visible,info.reset);
       if(!serial)return;
-      const ok=await app.evaluate((_,n)=>{
-        const sessions=globalThis.desktopLabWorkers;
-        return sessions.size===1&&sessions.values().next().value.renew(n);
-      },serial);
+      const ok=await requestRenewal(app,serial);
       if(ok){gate.sent(serial);checks.push([serial,last]);}
     }catch(e){error=e;}finally{busy=false;}
   };

@@ -88,5 +88,28 @@ try{
     bad(()=>verifySettled(rows));
   }
   assert(!update&&!window.takePassportPaints&&!window.finishPassportChart);
+  // Window already painted the previous final mark. Wait for the next
+  // confirmed source change even if the receiver misses the very first ID.
+  canvas.dataset.frame='22680';
+  assert.deepEqual(observe({inspectReset:true}),{id:60,serial:22680});
+  observe({mask:strip.toString('base64'),segmented:true,settle:true,boundary:true});
+  assert.deepEqual(window.passportLabProgress(),{last:0,serial:22680,reset:true,visible:true});
+  mark=0;
+  assert.equal(observe({inspectReset:true}).id,0);
+  assert(window.passportLabProgress().reset);
+  document.visibilityState='hidden';
+  assert(!window.passportLabProgress().visible);
+  assert.equal(observe({inspectReset:true}).id,-1);
+  document.visibilityState='visible';
+  mark=13;
+  assert(!window.passportLabProgress().visible);
+  mark=2;canvas.dataset.frame='22681';update();
+  const missed=window.finishPassportChart();
+  assert.deepEqual(missed.marks.map(m=>m.id),[2]);
+  assert.deepEqual(missed.marked,[22681]);
+  mark=0;
+  observe({mask:strip.toString('base64'),segmented:true,settle:true});
+  assert(!window.passportLabProgress().visible);
+  window.finishPassportChart();
 }finally{delete globalThis.window;delete globalThis.document;delete globalThis.MutationObserver;}
 console.log('resource limits, interval ordering, rollover and text recovery passed');
