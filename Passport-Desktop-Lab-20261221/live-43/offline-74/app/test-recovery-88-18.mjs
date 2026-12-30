@@ -9,7 +9,8 @@ import {watchChart,checkReset} from './recovery-88-18.mjs';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const args=process.argv.slice(2);
-const boundary=args[0]==='--boundary'&&args.shift();
+const refresh=args[0]==='--refresh';
+const boundary=(args[0]==='--boundary'||refresh)&&args.shift();
 for(const mode of args){
   if(boundary)assert(['baseline','resume','ignore','fragment','quiet','stop','neutral'].includes(mode));
   else assert(['base','quiet','resume','ignore','stop','fragment'].includes(mode));
@@ -22,6 +23,7 @@ for(const mode of args){
   for(const f of ['TIMING','STAGES','TUNED','FLOW','LEAN','CREDITS','SHAPES','PARTIAL_COPIES','PIPELINE','COMPACT','REGIONS','STABLE'])
     env['PASSPORT_LAB_'+f]='1';
   if(mode!=='base')env.PASSPORT_LAB_CHART_RENEW='1';
+  if(refresh)env.PASSPORT_LAB_TEST_REFRESH='1';
   const app=await electron.launch({args:[root],env,timeout:25000});
   let watch;
   try{
@@ -84,7 +86,7 @@ for(const mode of args){
     assert.deepEqual([started,ended,rejected,delivered+merged,helpersStarted],[1,1,0,total,1]);
     const info=await app.evaluate(()=>{
       const h=globalThis.desktopLabTrace;
-      return {renewals:h.renewals,watch:h.watch,finalRead:h.finalRead,invalid:h.summary().invalid,partial:h.partialCopies,
+      return {renewals:h.renewals,refresh:h.chartRefresh,watch:h.watch,finalRead:h.finalRead,invalid:h.summary().invalid,partial:h.partialCopies,
         progress:[...h.rows.values()].map(r=>[r.publishedTick,r.endTick,r.flushedTick,r.inputTick,r.outputTick??0])};
     });
     assert.equal(info.invalid,0);assert(info.partial);
@@ -100,6 +102,11 @@ for(const mode of args){
     assert.deepEqual(requests,attempt||mode==='fragment'?[[2,neutral?60:boundary?0:2]]:[]);
     assert.equal(info.renewals.length,attempt);
     if(attempt)assert.equal(info.renewals[0][0],2);
+    if(refresh&&attempt){
+      assert.equal(info.refresh?.[0],2);
+      assert(info.refresh[1]-info.renewals[0][1]>=1500);
+      assert(info.refresh[2]>=2500);
+    }else assert.equal(info.refresh,null);
     if(mode!=='stop')assert.equal(info.watch.enables,1+attempt);
     assert.deepEqual(errors,[]);
     console.log('case='+JSON.stringify({mode,started,ended,delivered,merged,requests,resumedMs,paints,...info}));

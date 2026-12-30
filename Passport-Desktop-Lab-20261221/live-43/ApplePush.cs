@@ -68,7 +68,7 @@
             if(action>0){
                 if(action==2)tabFeed.NoteRetry(now,wire as ReadAhead);
                 EnablePush();
-            }else if(!tickle)RenewChart(now);
+            }else if(!tickle&&!RenewChart(now)&&TabMinutes==15)RefreshChart(now);
             return;
         }
         switch(PushAction(time.ElapsedMilliseconds,pushLastPixel,pushLastEnable,tickle)){

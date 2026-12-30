@@ -50,6 +50,7 @@ export class TrialHistory {
   helperPid?:number;
   readonly sessionStages:string[]=[];
   readonly renewals:number[][]=[];
+  chartRefresh:number[]|null=null;
   finalRead:number[]|null=null;
   offsetUs:number|null=null;
   lean=false;
@@ -145,9 +146,16 @@ export class TrialHistory {
       else this.invalid++;
       return;
     }
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','writing','flushed','renewed','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','writing','flushed','renewed','chartRefresh','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
+    if(tag==='chartRefresh'){
+      const renew=this.renewals.at(-1);
+      if(!this.chartRefresh&&args.length===4&&renew&&id===renew[0]&&a-renew[1]>=1500&&a>=b&&b>=2500&&c>=0)
+        this.chartRefresh=[id,a,b,c];
+      else this.invalid++;
+      return;
+    }
     if(tag==='finalRead'&&args.length===3&&id>0&&id<=0xffffffff&&a>=0&&b>=a&&b>0&&!this.finalRead){
       this.finalRead=[id,a,b];return;
     }

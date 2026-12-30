@@ -39,7 +39,7 @@ function flush(){
   if(!trial||!h)return;
   const {traffic,reader,watch,sessionStages,renewals,discardedAtDeadline,finalRead,
     tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}=h;
-  port!.postMessage({type:"samples",samples,meta:{traffic,reader,watch,sessionStages,renewals,
+  port!.postMessage({type:"samples",samples,meta:{traffic,reader,watch,sessionStages,renewals,chartRefresh:h.chartRefresh,
     discardedAtDeadline,finalRead,tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}});
   samples.clear();
 }

@@ -85,7 +85,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       info.range=[Math.min(...keys),Math.max(...keys),keys.length,h.rows.size,
         h.past?.missing,info.first,info.windows.reduce((n,v)=>n+v.missing,0)];
     }
-    return {h:info,mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,deadline:h.discardedAtDeadline,
+    return {h:info,mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,refresh:h.chartRefresh,deadline:h.discardedAtDeadline,
       error:globalThis.desktopLabRelayError??null,workers:globalThis.desktopLabWorkers.size,
       slots:globalThis.desktopLabSlotCount(),helpers:globalThis.desktopLabAudit.helpers};
   });
@@ -205,7 +205,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     const result={soak,durationMs,closeMs,inputs:end.h.last,retained:end.h.retained,evicted:end.h.evicted,
       outputs:s.delivered,paintCount:sum(observations.map(a=>a[1])),segments:observations.length,
       checkpoints:samples.length,rounds:rounds.length,counts,
-      ...(live?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals}:{}),
+      ...(live?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals,refresh:end.refresh}:{}),
       missingSplits:rounds.reduce((n,t)=>n+t.splits.filter(s=>!s).length,0),
       missingPipe:rounds.reduce((n,t)=>n+t.pipe.filter(s=>!s).length,0),
       incompleteRounds:rounds.filter(r=>r.reason!=='complete'||!r.glyphs||!r.settled||!r.finalText).length,
@@ -220,7 +220,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     if(live){
       const tail=await history().catch(()=>null);
       console.log('soakInterrupted='+JSON.stringify({elapsed:elapsed(),samples,observations,resources,
-        last:tail?.h.last,outputs:tail?.h.all.presented,renewals:tail?.renewals}));
+        last:tail?.h.last,outputs:tail?.h.all.presented,renewals:tail?.renewals,refresh:tail?.refresh}));
     }
     throw err;
   }finally{

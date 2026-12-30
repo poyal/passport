@@ -52,10 +52,33 @@
         if(closing||pump.DataAvailable||MillisLeft<1500)return false;
         return true;
     }
+    int chartAwaitingRefresh;
+    bool chartRefreshSent;
     bool RenewChart(long now,Action<byte[]> fixture=null){
         if(!TryChartRenewal(now))return false;
         EnablePush(fixture??tabFeed.Chart.Fixture);
+        chartAwaitingRefresh=tabFeed.Serial;
         Console.Error.WriteLine($"renewed {tabFeed.Serial} {now} {now-pushLastPixel}");
+        return true;
+    }
+    // Only the long view-only chart can reach this path on a real link.
+    // Require a previously accepted missing-marker notice and a completed
+    // renewal on this exact serial. Issue at most one redraw per connection.
+    bool RefreshChart(long now,Action<byte[]> fixture=null){
+        if(chartAwaitingRefresh<2||chartRefreshSent||tabFeed?.Chart==null||
+           (fixture==null&&TabMinutes!=15))return false;
+        if(closing||!pushing||!mvsArmed||MillisLeft<4000||tabFeed.Serial!=chartAwaitingRefresh||
+           !tabFeed.AtBoundary||at!=pending.Length||wire is not ReadAhead pump||pump.DataAvailable){
+            chartAwaitingRefresh=0;
+            return false;
+        }
+        if(now-pushLastEnable<1500||now-pushLastPixel<2500)return false;
+        var q=Incremental();
+        q[1]=0; // same full-display request used at MVS startup
+        if(pump.DataAvailable||closing){chartAwaitingRefresh=0;return false;}
+        chartRefreshSent=true;
+        if(fixture==null)Send(q);else fixture(q);
+        Console.Error.WriteLine($"chartRefresh {tabFeed.Serial} {now} {now-pushLastPixel} {pump.Levels().bytes}");
         return true;
     }
     // No sockets. Model an idle stream, or a fragment waiting in the ring.
@@ -142,6 +165,43 @@
         Check(pump.Stopped&&pump.Cleared);
         Console.Error.WriteLine($"chartBoundary {passed} 60001");
     }
+    // No socket, authentication or remote desktop is used in these cases.
+    public static void CheckRefreshBoundaries(){
+        int passed=0,sent=0;
+        void Check(bool ok){Require(ok,"refresh_boundary_"+passed);passed++;}
+        using var output=new MemoryStream();
+        using var writer=new TabWriter(16,16,false,output);
+        var raw=new byte[16*16*4];
+        for(int n=0;n<2;n++){writer.Raw(0,0,16,16,raw);writer.Commit();}
+        var source=new ChartPipe(0);
+        using var pump=new ReadAhead(source,256,true);
+        using var test=new DisplayProbe{time=new Stopwatch(),tabFeed=writer,wire=pump,
+            width=5120,height=2880,pending=Array.Empty<byte>(),mvsArmed=true,pushing=true,
+            pushLastPixel=1000,pushLastEnable=2000};
+        writer.Chart=new ChartRenewal(Stream.Null);
+        void Capture(byte[] q){
+            Check(q.SequenceEqual(Hex("03000000000014000b40")));
+            sent++;
+        }
+        bool Try(long now=3500)=>test.RefreshChart(now,Capture);
+        Check(!Try()); // No prior renewal.
+        test.chartAwaitingRefresh=1;Check(!Try());
+        test.chartAwaitingRefresh=2;Check(!Try(3499));
+        test.pushLastPixel=1001;Check(!Try());test.pushLastPixel=1000;
+        test.closing=true;Check(!Try());test.closing=false;Check(!Try());
+        test.chartAwaitingRefresh=2;test.pushing=false;Check(!Try());test.pushing=true;
+        test.chartAwaitingRefresh=2;test.mvsArmed=false;Check(!Try());test.mvsArmed=true;
+        test.chartAwaitingRefresh=2;test.pending=new byte[1];Check(!Try());test.at=1;
+        test.chartAwaitingRefresh=2;source.Publish(new byte[]{42});
+        Check(System.Threading.SpinWait.SpinUntil(()=>pump.DataAvailable,3000));
+        Check(!Try());Check(pump.ReadByte()==42);Check(!Try());
+        test.chartAwaitingRefresh=2;writer.Raw(0,0,16,16,raw);Check(!Try());writer.Commit();
+        test.chartAwaitingRefresh=2;Check(!Try()); // A new serial supersedes the request.
+        Check(sent==0);
+        test.chartAwaitingRefresh=3;Check(Try());Check(!Try(10000));
+        test.chartAwaitingRefresh=3;Check(!Try(12000));Check(sent==1);
+        Console.Error.WriteLine($"refreshBoundary {passed} {sent}");
+    }
     // Deliver the local notice in two parts. Leave the control stream open
     // until the receiving loop exits, as a real trial controller would.
     sealed class DelayedNotice:MemoryStream {
@@ -210,7 +270,8 @@
     // resumes this fixture. Ignore simulates a sender that does not recover.
     bool ChartFixtureWait(string mode){
         bool fragment=mode=="Fragment";
-        var finish=time.ElapsedMilliseconds+(fragment?2450:4200);
+        bool redraw=Environment.GetEnvironmentVariable("PASSPORT_LAB_TEST_REFRESH")=="1";
+        var finish=time.ElapsedMilliseconds+(fragment?2450:redraw?5150:4200);
         while(time.ElapsedMilliseconds<finish){
             long now=time.ElapsedMilliseconds;
             if(RenewChart(now,message=>{
@@ -218,6 +279,13 @@
                     U16(message,12)==width&&U16(message,14)==height,"chart_subscription");
             })){
                 Require(!fragment,"renewed_fragment");
+                if(!redraw&&mode!="Ignore")return true;
+            }
+            if(redraw&&RefreshChart(now,message=>{
+                Require(message.Length==10&&message[0]==3&&message[1]==0&&
+                  U16(message,2)==0&&U16(message,4)==0&&U16(message,6)==width&&U16(message,8)==height,"chart_full");
+            })){
+                Require(!fragment,"refresh_fragment");
                 if(mode!="Ignore")return true;
             }
             System.Threading.Thread.Sleep(3);
