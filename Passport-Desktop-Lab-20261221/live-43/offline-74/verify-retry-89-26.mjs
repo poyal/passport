@@ -141,7 +141,37 @@ function audit(d){
   aboveTarget(motion);
   aboveTarget(motion.filter(t=>t.id===60));
 }
+function compareEnds(name,d){
+  verify(d,'live15');
+  // Match the fourth mark of each moving period within the same minute.
+  // Only the two most recent trials recorded the per-mark stages.
+  const rounds=d.rounds.filter(t=>t.reason==='complete'&&t.glyphs&&t.finalText&&t.settled);
+  assert(rounds.length>0);
+  const byId=[12,28,44,60].map((id,i)=>{
+    const a=rounds.map(t=>t.ms[i*12+11]);
+    return [id,a.length,a.filter(v=>v>120).length,round(median(a)),pct95(a)];
+  });
+  const rest=rounds.flatMap(t=>t.ms.filter((v,i)=>i%12>=9&&i!==47));
+  const diffs=rounds.map(t=>{
+    const score=i=>[t.ms[i],...(t.splits?.[i]?.slice(0,8)??[])];
+    const prev=[11,23,35].map(score);
+    return score(47).map((z,i)=>z-sum(prev.map(v=>v[i]))/3);
+  });
+  const delta=diffs[0].map((_,i)=>round(sum(diffs.map(v=>v[i]))/diffs.length));
+  return {name,byId,rest:[rest.length,rest.filter(v=>v>120).length],delta,slower:diffs.filter(t=>t[0]>0).length};
+}
+function checkEnds(){
+  const summary=['live-89-22','live-89-25','retry-89-26'].map(name=>compareEnds(name,read(name+'.json')));
+  assert.deepEqual(summary.map(s=>[...s.byId[3].slice(1,3),...s.rest,s.slower]),
+    [[15,5,165,62,2],[14,5,154,21,8],[15,5,165,4,12]]);
+  for(const s of summary){
+    if(s.delta.length>1)assert(Math.abs(s.delta[0]-sum(s.delta.slice(1)))<.11);
+    show('ends of motion',s);
+  }
+}
+
 if(import.meta.main){
   testRecovery();
   audit(read('retry-89-26.json'));
+  checkEnds();
 }
