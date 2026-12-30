@@ -1,0 +1,142 @@
+import {dialog,type BrowserWindow} from "electron";
+import {basename,dirname,join} from "node:path";
+import {command,release,type Input} from "./control-90";
+import {windowsBoard} from "./board-90";
+import {type Contents,type Hooks,Problem,putText,take,upload} from "./transfer-90";
+
+type Probe={
+  owner:number,folder:string,peers:number[],board?:Contents,selected?:string[],
+  cancelFolder?:boolean,steps:number
+};
+type Report={status:string,done:boolean,amount?:number,total?:number};
+const trial=process.env.PASSPORT_LAB_CONTROL_PROBE;
+const developer:Probe|undefined=trial?{owner:0,folder:"",peers:[],steps:0}:undefined;
+if(developer)Object.assign(globalThis,{desktopLabProbe:developer});
+
+// Only a manual control session has this object. A trusted gesture chooses a
+// fixed operation. Paths, clipboard bytes, host and remote commands are never
+// renderer parameters. Each transfer owns the lifetime of its SSH child.
+export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
+                         input:(v:Input)=>boolean,report:(v:Report)=>void){
+  let running:AbortController|undefined;
+  let modal=false,ended=false;
+  function cancel(){running?.abort();}
+  function leave(){if(!modal)cancel();}
+  function close(){ended=true;cancel();}
+  async function execute(name:string,controller:AbortController,text?:string){
+    const signal=controller.signal;
+    const active=()=>!ended&&!signal.aborted&&focused();
+    const guard=()=>{if(!active())throw new Problem("focus");};
+    const probe=developer;
+    if(probe&&(!Number.isSafeInteger(probe.owner)||probe.owner<2||
+      dirname(probe.folder)!==root||!/^control-[A-Za-z0-9_-]{6}$/.test(basename(probe.folder))))
+      throw new Problem("invalid");
+    function chord(key:"c"|"v"){
+      const symbol=key.charCodeAt(0);
+      return active()&&input(release())&&input([-2,command,1])&&
+        input([-2,symbol,1])&&input([-2,symbol,0])&&input([-2,command,0]);
+    }
+    // A native picker owns focus while it is open. Recheck the owning
+    // connection, window and tab once the picker has returned.
+    async function pick<T>(fn:()=>Promise<T>){
+      guard();modal=true;
+      try{
+        const value=await fn();
+        for(let i=0;i<20&&!active()&&!ended&&!signal.aborted;i++)
+          await new Promise(resolve=>setTimeout(resolve,20));
+        guard();
+        return value;
+      }finally{modal=false;}
+    }
+    async function confirm(message:string,detail:string,ok:string){
+      if(probe)return;
+      const response=await pick(()=>dialog.showMessageBox(win,{type:"question",buttons:["취소",ok],
+        title:"Passport Lab · Mac mini",message,detail,cancelId:0,defaultId:0,noLink:true}));
+      if(response.response!==1)throw new Problem("cancelled");
+    }
+    let at=-Infinity;
+    const h:Hooks={root,signal,trial,owner:probe?.owner,active,chord,
+      record:pid=>probe?.peers.push(pid),
+      choose:async(count,size)=>{
+        if(probe)return probe.cancelFolder?undefined:join(probe.folder,"received");
+        const result=await pick(()=>dialog.showOpenDialog(win,{
+          title:"Mac mini 파일 "+count+"개 ("+size.toLocaleString("ko-KR")+" 바이트)를 받을 폴더 선택",
+          properties:["openDirectory","createDirectory","dontAddToRecent"],buttonLabel:"여기에 저장"}));
+        return result.canceled?undefined:result.filePaths[0];
+      },
+      progress:(amount,total)=>{
+        if(performance.now()-at<120&&amount<total)return;
+        at=performance.now();
+        report({status:"progress",done:false,amount,total});
+      }
+    };
+    const deliver=async(paths:string[],clipboard:boolean)=>{
+      await confirm("파일 "+paths.length+"개를 Mac mini에 보낼까요?",
+        "Mac 홈 폴더의 ‘Passport Lab 받은 파일’에 저장합니다. 같은 이름의 파일이 있으면 중단합니다."+
+        (clipboard?" Mac 클립보드에도 파일 목록이 들어갑니다.":""),"보내기");
+      const {count}=await upload(h,paths,clipboard);
+      return {status:clipboard?"filesPasted":"sent",amount:count};
+    };
+    guard();
+    if(name==="local"){
+      if(!chord("v"))throw new Problem("focus");
+      return {status:"local"};
+    }
+    if(name==="send"){
+      const paths=probe?probe.selected:await pick(async()=>{
+        const result=await dialog.showOpenDialog(win,{title:"Mac mini로 보낼 파일 선택",
+          properties:["openFile","multiSelections","dontAddToRecent"],buttonLabel:"선택"});
+        return result.canceled?undefined:result.filePaths;
+      });
+      if(!paths?.length)throw new Problem("cancelled");
+      return deliver(paths,false);
+    }
+    if(name==="paste"||name==="insert"){
+      if(name==="insert"&&(typeof text!=="string"||!text.length||text.length>8192))throw new Problem("empty");
+      const value:Contents|undefined=name==="insert"?{kind:"text",text:text!}:
+        await windowsBoard(root,"read",probe?.board,trial,signal);
+      if(!value)throw new Problem("empty");
+      guard();
+      if(value.kind==="files")return deliver(value.paths,true);
+      if(/[\r\n]/.test(value.text)||value.text.length>2048)
+        await confirm("긴 텍스트나 여러 줄을 Mac에 붙여넣을까요?",
+          "현재 Mac에서 입력하는 위치를 확인하세요. 터미널에서는 명령이 실행될 수 있습니다.","붙여넣기");
+      await putText(h,value.text);
+      return {status:name==="insert"?"inserted":"pasted"};
+    }
+    const value=await take(h,name==="copy");
+    if(name==="receive"){
+      if(value.kind!=="files")throw new Problem("empty");
+      return {status:"received",amount:value.paths.length};
+    }
+    guard();
+    try{
+      const copied=await windowsBoard(root,"write",value,trial,signal);
+      if(probe)probe.board=copied;
+    }catch(e){
+      if(value.kind==="files")return {status:"savedOnly",amount:value.paths.length};
+      throw e;
+    }
+    return value.kind==="files"?{status:"filesCopied",amount:value.paths.length}:{status:"copied"};
+  }
+  async function act(name:string,text?:string){
+    if(ended)return;
+    if(name==="cancel"){cancel();return;}
+    if(running||!["copy","paste","local","send","receive","insert"].includes(name))return;
+    if(!focused())return report({status:"focus",done:true});
+    const controller=new AbortController();
+    running=controller;
+    const timer=setTimeout(cancel,110000);
+    report({status:"busy",done:false});
+    let result:{status:string,amount?:number};
+    try{result=await execute(name,controller,text);}
+    catch(e){
+      const code=(e as NodeJS.ErrnoException)?.code;
+      result={status:controller.signal.aborted?"cancelled":e instanceof Problem?e.code:
+        code==="EEXIST"?"exists":code==="EPERM"||code==="EACCES"?"permission":"connection"};
+    }finally{clearTimeout(timer);running=undefined;}
+    if(developer)developer.steps++;
+    if(!ended)report({...result,done:true});
+  }
+  return {act,cancel,leave,close,busy:()=>!!running};
+}

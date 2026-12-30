@@ -41,7 +41,8 @@ type Box={x:number,y:number,w:number,h:number};
 export type Patch={sequence:number,width:number,height:number,boxes:Box[],rgba:Uint8Array,gap:number,extra:boolean,kind:number,
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean};
 type Piece={sequence:number,offset:number,total:number,rgba:Uint8Array};
-type Options={port?:number,apple?:string[],hostSlot?:string};
+import {type Input,validInput} from "./control-90";
+type Options={port?:number,apple?:string[],hostSlot?:string,control?:boolean};
 export type SlotApi={
   create:(key:string,capacity:number)=>object,
   read:(slot:object,id:number,size:number)=>ArrayBuffer,
@@ -148,6 +149,10 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   let incoming=0;
   const recovery=process.env.PASSPORT_LAB_CHART_RENEW==="1"&&flow&&!!options.apple;
   let notify:((serial:number)=>boolean)|undefined;
+  let forward:((v:Input)=>boolean)|undefined;
+  function input(v:Input){
+    return !!(options.control&&!stopped&&forward&&validInput(v)&&forward(v));
+  }
   let requested=0,attempts=0;
   // Accessible only from the trial controller in the main process. Reject
   // old canvases and outstanding decodes even with confirmed source changes.
@@ -433,26 +438,35 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   void Promise.resolve().then(async()=>{
     if(stopped)return;
     if(options.apple)await appleFeed(root,options.apple,feed,release,failed,helperCount,finished,history,
-      recovery?fn=>{notify=fn}:undefined);
+      recovery?fn=>{notify=fn}:undefined,options.control?fn=>{forward=fn}:undefined);
     else await loopback(options.port!,feed,release,failed);
   }).catch(failed);
-  return {child,next,stop,history,renew,setVisible};
+  return {child,next,stop,history,renew,setVisible,input};
 }
 
 // The helper owns the pinned encrypted connection and local credential UI.
 // Only framed binary pixels and codec bodies go through its stdout pipe.
 async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[],failed:()=>void,
     helperCount:(n:number)=>void,finished:()=>void,history:TrialHistory|undefined,
-    enable?: (fn:(serial:number)=>boolean)=>void){
+    enable?: (fn:(serial:number)=>boolean)=>void,control?:(fn:(v:Input)=>boolean)=>void){
   check(process.platform==="win32");
+  if(control)check(!!enable&&args[0]==="-Address"&&process.env.PASSPORT_LAB_SOURCE==="apple-preview"&&
+    process.env.PASSPORT_LAB_MANUAL==="1"&&process.env.PASSPORT_LAB_CONTROL_OFFER==="1");
   const location="Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1";
   const local=path.resolve(root,"../../../",location);
   const script=existsSync(local)?local:path.resolve(root,"../../../../",location);
   const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
   const helper:ChildProcessWithoutNullStreams=spawn(pwsh,["-NoProfile","-NonInteractive","-File",script,...args],{
-    windowsHide:true,stdio:"pipe",cwd:root,env:{...process.env,POWERSHELL_TELEMETRY_OPTOUT:"1"}
+    windowsHide:true,stdio:"pipe",cwd:root,env:{...process.env,PASSPORT_LAB_INPUT:control?"1":"0",POWERSHELL_TELEMETRY_OPTOUT:"1"}
   });
-  release.push(()=>{if(helper.exitCode===null)helper.kill()});
+  release.push(()=>{
+    if(helper.exitCode!==null)return;
+    if(!control){helper.kill();return;}
+    // EOF gives the sole RFB writer time to release outstanding inputs.
+    helper.stdin.end();helper.stdout.resume();
+    const timer=setTimeout(()=>{if(helper.exitCode===null)helper.kill()},1250);
+    timer.unref();helper.once("close",()=>clearTimeout(timer));
+  });
   if(history)history.helperPid=helper.pid;
   helperCount(1);
   const ended=new Promise<number|null>(done=>helper.once("exit",done));
@@ -460,6 +474,13 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
   helper.once("error",failed);
   helper.stdin.on("error",failed);
   if(enable){
+    control?.(v=>{
+      if(helper.stdin.destroyed||!helper.stdin.writable||helper.stdin.writableLength>12*256)return false;
+      const note=Buffer.alloc(12);
+      v.forEach((n,i)=>note.writeInt32LE(n,4*i));
+      helper.stdin.write(note);
+      return true;
+    });
     enable(serial=>{
         if(helper.stdin.destroyed||!helper.stdin.writable)return false;
       const note=Buffer.alloc(12);

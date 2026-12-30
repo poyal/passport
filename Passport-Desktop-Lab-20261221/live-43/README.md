@@ -1,6 +1,8 @@
 # 43차 · Windows Home에서 실제 호스트 연결 확인
 
-**최신 진행 상황** · [85차 Mac 실기 및 86차 예비 결과](offline-74/live-85.html) · [84-1~84-4차 부분 전송과 수신 대기](offline-74/regions.html) · [사전 조사](offline-74/regions-research.md) · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
+**90차 Mac mini 사용자 시험** · [시험판 실행](offline-74/Mac-mini.cmd) · [보기와 제어](offline-74/mac-preview.md) · [입력 및 파일 시험 결과](offline-74/control-90.md) · [2시간 화면 시험](offline-74/live-89-28.md)
+
+**74~86차 초기 실험** · [85차 Mac 실기 및 86차 예비 결과](offline-74/live-85.html) · [84-1~84-4차 부분 전송과 수신 대기](offline-74/regions.html) · [사전 조사](offline-74/regions-research.md) · [84차 Mac 실기 비교](offline-74/live-84.html) · [81~83차 5K 과부하](offline-74/bursts.html) · [79~80차 실제 탭 측정](offline-74/live.html) · [74~78차 합성 시험](offline-74/index.html) · [실행 방법](offline-74/README.md)
 
 85차에 양쪽 자동 전송으로 실기 4회를 진행했습니다. 192개 표식을 모두 표시했지만 이동 중 중앙값은 개선된 탭 409ms, 독립 뷰어 651.5ms였습니다. 탭의 앱 내부 절감률은 1.8%입니다. 86차의 5분 예비 검사는 합성 화면 두 탭에서 120회 복원 대조를 통과했습니다. 실제 장시간 연결은 미검증입니다.
 

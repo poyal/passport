@@ -3,6 +3,8 @@ import {randomUUID} from "node:crypto";
 import {isIP} from "node:net";
 import {receive} from "./receive";
 import {relay} from "./relay-89-16";
+import {release as releaseKeys,validInput} from "./control-90";
+import {exchange} from "./exchange-90";
 
 type Session=ReturnType<typeof receive>|ReturnType<typeof relay>;
 const workers=new Map<string,Session>();
@@ -40,6 +42,7 @@ let previewStarted=false;
 export function attachDesktopLab(win:BrowserWindow){
   const preview=process.env.PASSPORT_LAB_SOURCE==="apple-preview";
   const manual=process.env.PASSPORT_LAB_MANUAL==="1";
+  const offer=manual&&preview&&process.env.PASSPORT_LAB_CONTROL_OFFER==="1";
   if(manual&&(!preview&&process.env.PASSPORT_LAB_SOURCE!=="apple-stall"||
      process.env.PASSPORT_LAB_WINDOW_TRIAL!=="1"||process.env.PASSPORT_LAB_DEDICATED!=="1"||
      !(preview?["live120"]:["cancel","pulse15"]).includes(process.env.PASSPORT_LAB_SOAK??"")))
@@ -65,6 +68,39 @@ export function attachDesktopLab(win:BrowserWindow){
     }
     const {port1,port2}=new MessageChannelMain();
     const owned=new Map<string,Session>();
+    let controlled="";
+    const focused=()=>!win.isDestroyed()&&win.isVisible()&&win.isFocused()&&!win.isMinimized()&&
+      !web.isDestroyed()&&web.getURL()==="passport://app/index.html";
+    const operations=new Set<Promise<void>>();
+    const lifetimes=new Set<Promise<void>>();
+    let closingAfterTransfer=false;
+    let transfer:ReturnType<typeof exchange>|undefined;
+    let canvasFocus=false,paused=false;
+    const blur=()=>{
+      transfer?.leave();
+      if(controlled)owned.get(controlled)?.input(releaseKeys());
+    };
+    function shortcuts(){
+      if(controlled&&canvasFocus&&!paused)web.setIgnoreMenuShortcuts(true);
+    }
+    function settleBeforeClosing(event:{preventDefault:()=>void,defaultPrevented:boolean}){
+      // The host asks about any other SSH/file tabs first. If it has
+      // deferred this close, wait for its confirmed close event.
+      if(event.defaultPrevented||!operations.size&&!lifetimes.size)return;
+      event.preventDefault();
+      if(closingAfterTransfer)return;
+      closingAfterTransfer=true;
+      for(const id of owned.keys())remove(id);
+      void Promise.allSettled([...operations,...lifetimes]).then(()=>setImmediate(()=>{
+        closingAfterTransfer=false;
+        if(!win.isDestroyed())win.close();
+      }));
+    }
+    if(offer){
+      web.on("before-input-event",shortcuts);
+      win.on("close",settleBeforeClosing);
+    }
+    win.on("blur",blur);
     let lastPost=0;
     let pendingRefresh=false;
     const closed=new Set<string>();
@@ -79,6 +115,11 @@ export function attachDesktopLab(win:BrowserWindow){
       const reason=manual&&failed&&stages?(stages.includes("cancelled")?"cancelled":
         stages.includes("rejected")?"rejected":stages.includes("accepted")?"interrupted":"unavailable"):undefined;
       owned.delete(id);
+      if(controlled===id){
+        transfer?.close();transfer=undefined;
+        canvasFocus=false;paused=false;
+        s.input(releaseKeys());controlled="";
+      }
       if(closed.size>=16)closed.delete(closed.values().next().value!);
       closed.add(id);
       s.stop();
@@ -87,12 +128,16 @@ export function attachDesktopLab(win:BrowserWindow){
     release=()=>{
       if(!live)return;
       live=false;
+      if(!win.isDestroyed())win.off("blur",blur);
+      if(offer&&!web.isDestroyed())web.off("before-input-event",shortcuts);
+      if(offer&&!win.isDestroyed())win.off("close",settleBeforeClosing);
       for(const id of owned.keys())remove(id);
       port1.close();
     };
     port1.on("close",release);
-    function open(){
-      if(owned.size>=4||workers.size>=8||previewStarted||manual&&workers.size){
+    function open(control=false){
+      if(closingAfterTransfer||control&&(!offer||!focused()))return;
+      if(owned.size>=4||workers.size>=8||previewStarted||manual&&(workers.size||operations.size)){
         audit.rejected++;audit.limit++;
         port1.postMessage({type:"limit"});
         return;
@@ -108,8 +153,17 @@ export function attachDesktopLab(win:BrowserWindow){
       const id=randomUUID();
       let last=0;
       const start:typeof receive|typeof relay=process.env.PASSPORT_LAB_DEDICATED==="1"?relay:receive;
-      const s=start(app.getAppPath(),options,()=>{
-        if(owned.has(id))port1.postMessage({type:"opened",id});
+      const s=start(app.getAppPath(),{...options,control},()=>{
+        if(owned.has(id)){
+          if(control){
+            controlled=id;
+            transfer=exchange(win,app.getAppPath(),()=>live&&!paused&&owned.get(id)===s&&focused(),
+              event=>s.input(event),value=>{
+                if(live&&owned.get(id)===s)port1.postMessage({type:"actionReply",id,...value});
+              });
+          }
+          port1.postMessage({type:"opened",id,control});
+        }
       },patch=>{
         if(!owned.has(id))return;
         const size=patch.width*patch.height*4;
@@ -147,16 +201,48 @@ export function attachDesktopLab(win:BrowserWindow){
       audit.started++;
       audit.peak=Math.max(audit.peak,workers.size);
       const lifecycle:{once(event:"close",callback:()=>void):unknown}=s.child;
+      if(offer){
+        const ended=new Promise<void>(resolve=>lifecycle.once("close",resolve));
+        lifetimes.add(ended);
+        void ended.then(()=>lifetimes.delete(ended));
+      }
       lifecycle.once("close",()=>{
         workers.delete(id);
         audit.ended++;
         remove(id,true);
-        if(manual&&live)port1.postMessage({type:"released",id});
+        if(manual&&live)void Promise.allSettled([...operations]).then(()=>{
+          if(live)port1.postMessage({type:"released",id});
+        });
       });
     }
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
+      if(data==="openControl")return open(true);
+      if(data?.type==="capture"){
+        if(!controlled||data.id!==controlled)return;
+        canvasFocus=data.focus===true;
+        if(data.hidden===true)transfer?.cancel();
+        if(typeof data.paused==="boolean"){
+          paused=data.paused;
+          if(paused){transfer?.cancel();owned.get(controlled)?.input(releaseKeys());}
+        }
+        return;
+      }
+      if(data?.type==="input"){
+        if(controlled&&data.id===controlled&&validInput(data.event)&&(data.event[0]===-3||
+           canvasFocus&&!paused&&!transfer?.busy()&&focused()))
+          owned.get(controlled)?.input(data.event);
+        return;
+      }
+      if(data?.type==="action"){
+        if(!closingAfterTransfer&&controlled&&data.id===controlled&&transfer&&typeof data.name==="string"){
+          const task=transfer.act(data.name,data.name==="insert"?data.text:undefined);
+          operations.add(task);
+          void task.then(()=>operations.delete(task),()=>operations.delete(task));
+        }
+        return;
+      }
       // The user sees a stale image. Do not declare a quiet desktop dead:
       // act only on the owning tab's explicit request for its latest serial.
       if(manual&&data?.type==="refresh"){
@@ -206,7 +292,7 @@ export function attachDesktopLab(win:BrowserWindow){
       s.next();
     });
     port1.start();
-    if(manual)port1.postMessage({type:"manual"});
+    if(manual)port1.postMessage({type:"manual",offer});
     if(speculative)port1.postMessage({type:"watchVisibility"});
     web.postMessage("desktop-lab:port",null,[port2]);
   });

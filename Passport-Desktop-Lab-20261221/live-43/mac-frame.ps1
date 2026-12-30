@@ -93,6 +93,7 @@ $message=switch($Scope){
     'SingleDisplay'{'모니터 1대의 전체 화면을 2560×1440 한 장으로 표시합니다'}
     'Live'{
         if($Measure){'Mac mini에 자동 종료 시험 창을 띄워 화면 전송 지연을 측정합니다'}
+        elseif($CompileOnly -and $env:PASSPORT_LAB_INPUT -ceq '1'){'Mac mini 제어 · 키보드와 마우스 · 복사 및 파일 전송'}
         elseif($CompileOnly -and $env:PASSPORT_LAB_SOAK -ceq 'live120'){'보기 전용 · 모니터 1대 · 최대 2시간'}
         elseif($CompileOnly -and $env:PASSPORT_LAB_SOAK -ceq 'live15'){'보기 전용 · 모니터 1대 · 최대 15분'}
         else{'모니터 한 대의 전체 화면을 60초 동안 보기 전용으로 표시합니다'}

@@ -13,7 +13,7 @@ if(!workerData.programFiles||!workerData.systemRoot)throw Error("Missing Windows
 process.env.ProgramFiles=workerData.programFiles;
 process.env.SystemRoot=workerData.systemRoot;
 let stopped=false;
-const session=receive(root,{apple:trial?workerData.apple:["-Mixed"],hostSlot:key},()=>{
+const session=receive(root,{apple:trial?workerData.apple:["-Mixed"],hostSlot:key,control:workerData.control===true},()=>{
   port.postMessage({type:"open",pid:session.child.pid,helper:session.history?.helperPid});
 },patch=>{
   if(patch.rgba.byteLength||patch.extra||!!patch.probe===trial)throw Error("Invalid descriptor");
@@ -66,6 +66,10 @@ port.on("close",()=>end("stop"));
 port.on("message",command=>{
   if(stopped)return;
   if(command==="next")session.next();
+  else if(trial&&workerData.control&&Array.isArray(command)){
+    if(!session.input(command as [number,number,number]))return end("error");
+    port.postMessage({type:"input"});
+  }
   else if(trial&&Number.isSafeInteger(command)&&command>0)
     port.postMessage({type:"renewed",serial:command,ok:session.renew(command)});
   else if(command==="stop")end("stop");

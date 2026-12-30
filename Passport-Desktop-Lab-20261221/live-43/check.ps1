@@ -407,3 +407,5 @@ if($Stages){[DisplayProbe]::CheckStages();return}
 if($PixelCosts){[DisplayProbe]::CheckPixels();return}
 if($Formats){[DisplayProbe]::CompareFormats();return}
 [DisplayProbe]::Verify()
+[DisplayProbe]::CheckControl90()
+"controlledInputPackets=ok"

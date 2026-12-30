@@ -104,6 +104,13 @@
             }
             if(PushArm(cycle)&&!pushing&&!pushFallback)StartPush();
             if(MvsTrial&&PushArm(cycle)&&!mvsArmed)ActivateMvs();
+            // Keep the existing single writer. Drain even when inbound frames
+            // are continuous. EOF revokes control and releases held buttons.
+            if(tabInput!=null&&!tabFeed.Chart.Drain(tabInput)){
+                tabInput.Release();
+                closing=true;
+                return false;
+            }
             if(at!=pending.Length)return true;
             if(wire is ReadAhead rb){if(rb.DataAvailable)return true;}
             else if(!(wire is NetworkStream socket)||socket.DataAvailable)return true;

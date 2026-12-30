@@ -1,5 +1,6 @@
 function Add-LiveSource([string]$source) {
     $replacements=@{
+        'wire.Write(Hex("0A0000000200'='wire.Write(Hex((TabControl?"0A000001":"0A000000")+"0200'
         'elapsed<26000'='elapsed<(liveActive?duration:26000)'
         'return 26000-(int)elapsed;'='return (liveActive?duration:26000)-(int)elapsed;'
         'wire.ReadTimeout=Math.Min(left,4700);'='wire.ReadTimeout=liveActive?Math.Max(1,left):Math.Min(left,enabled?12000:4700);'
@@ -29,6 +30,7 @@ function Add-LiveSource([string]$source) {
         $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/Mixed89.cs")
     }
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/ChartRenewal.cs")
+    $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-74/Control90.cs")
     $live+=[Environment]::NewLine+(Get-Content -Raw "$PSScriptRoot/offline-64/Bridge.cs")
     $source="using System.IO.MemoryMappedFiles;"+[Environment]::NewLine+$source
     $source="using System.Runtime.Intrinsics;using Avx2=System.Runtime.Intrinsics.X86.Avx2;using Sse2=System.Runtime.Intrinsics.X86.Sse2;"+[Environment]::NewLine+$source

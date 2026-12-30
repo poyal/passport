@@ -4,6 +4,7 @@ import {EventEmitter} from "node:events";
 import path from "node:path";
 import {TrialHistory} from "./history";
 import {Lookahead,freshInput} from "./lookahead-89-20";
+import {type Input,validInput} from "./control-90";
 import type {receive,Patch,SlotApi} from "./receive";
 
 const tick=()=>Number(process.hrtime.bigint()/1000n);
@@ -18,13 +19,15 @@ export function relay(...args:Parameters<typeof receive>){
   const soak=process.env.PASSPORT_LAB_SOAK;
   if(soak&&(!trial||!(fixture?["fast15","pulse15","fast120","wall15","wall120","cancel","drop"]:["live15","live120"]).includes(soak)))
     throw Error("Invalid soak mode");
+  if(options.control&&(!trial||fixture||soak!=="live120"||process.env.PASSPORT_LAB_MANUAL!=="1"||
+      process.env.PASSPORT_LAB_CONTROL_OFFER!=="1"))throw Error("Invalid control mode");
   const maxSerial=soak?0xffffffff:trial?16384:913;
   if(trial){
     const {PASSPORT_LAB_SOURCE:source,PASSPORT_E2E_WINDOW_MODE:mode}=process.env;
     if(process.env.PASSPORT_LAB_SLOT!=="1"||process.env.PASSPORT_LAB_HANDOFF!=="1"||options.port||
        (fixture?mode!=="hidden"||options.apple?.[0]!=="-Fixture":
         mode!=="passive"||source!=="apple-preview"||options.apple?.[0]!=="-Address"||
-        process.env.PASSPORT_LAB_CHART_RENEW!=="1"))throw Error("Invalid view-only trial");
+        process.env.PASSPORT_LAB_CHART_RENEW!=="1"))throw Error("Invalid screen trial");
   }else if(process.env.PASSPORT_LAB_SOURCE!=="apple-mixed"||process.env.PASSPORT_LAB_LONG_REPLAY!=="1"||
      process.env.PASSPORT_LAB_SLOT!=="1"||options.apple?.[0]!=="-Mixed"||options.port||
      process.env.PASSPORT_E2E_WINDOW_MODE!=="hidden")throw Error("Hidden synthetic tab only");
@@ -38,7 +41,7 @@ export function relay(...args:Parameters<typeof receive>){
   try{
     // The copied Windows environment in a worker is case-sensitive.
     worker=new Worker(path.join(root,"dist/main/ingest-89-16.cjs"),{workerData:{root,key,
-      ...(trial?{apple:options.apple}:{}),
+      ...(trial?{apple:options.apple,control:options.control===true}:{}),
       programFiles:process.env.ProgramFiles,systemRoot:process.env.SystemRoot}});
   }catch(e){api.close(slot);throw e;}
   Object.assign(globalThis,{desktopLabSlotCount:()=>api.count(),desktopLabTrace:history,desktopLabTimes:history.rows});
@@ -49,6 +52,13 @@ export function relay(...args:Parameters<typeof receive>){
   const queue=new Lookahead<{p:Descriptor,received:number,origin:number}>();
   let inputTick=0,lastReceipt=0;
   let stopped=false,helpers=0,shown=0;
+  let inFlight=0;
+  function input(v:Input){
+    if(!options.control||stopped||!shown||!validInput(v))return false;
+    if(inFlight>=128){failed();return false;}
+    worker.postMessage(v);inFlight++;
+    return true;
+  }
   let traceDone:((ok:boolean)=>void)|undefined;
   let renewal:{serial:number,done:(ok:boolean)=>void}|undefined;
   function renew(serial:number){
@@ -82,6 +92,9 @@ export function relay(...args:Parameters<typeof receive>){
     if(stopped)return;
     try{
       switch(msg.type){
+        case "input":
+          if(!options.control||!inFlight)throw Error("Unexpected input receipt");
+          inFlight--;return;
         case "renewed":
           if(!trial||!renewal||msg.serial!==renewal.serial)throw Error("Unexpected renewal");
           renewal.done(msg.ok===true);renewal=undefined;return;
@@ -158,5 +171,5 @@ export function relay(...args:Parameters<typeof receive>){
     }
     grant();
   }
-  return {history,child,next,stop,collect,renew,received,setVisible:(_visible:boolean)=>{}};
+  return {history,child,next,stop,collect,renew,received,input,setVisible:(_visible:boolean)=>{}};
 }

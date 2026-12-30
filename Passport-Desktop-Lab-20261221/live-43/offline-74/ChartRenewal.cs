@@ -1,6 +1,5 @@
-    // Enabled only in the isolated, instrumented chart. The owner confirms
-    // a missing change and the exact serial it has already painted. No user
-    // input, credentials or pixel values are accepted by this control pipe.
+    // One bounded, local 12-byte stream. Positive serials request refresh.
+    // Only an explicitly controlled tab may also supply negative event codes.
     sealed class ChartRenewal {
         readonly Stream pipe;
         readonly byte[] note=new byte[12];
@@ -20,18 +19,31 @@
                 age>=0&&age<=1500&&quiet>=1000&&sinceEnable>=1800&&left>=1500;
         }
         int previous;
-        internal bool Poll(int serial,long quiet,long sinceEnable,int left,bool boundary){
-            if(read!=null&&read.IsCompleted){
+        internal bool Drain(TabInput input=null){
+            int left=input==null?1:64;
+            while(left-->0&&read!=null&&read.IsCompleted){
                 int n=read.GetAwaiter().GetResult();
                 if(n==0){read=null;requested=0;return false;}
                 offset+=n;
                 if(offset==note.Length){
-                    requested=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(note);
-                    arrival=System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(note.AsSpan(4));
+                    int code=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(note);
+                    if(code>=0){
+                        requested=code;
+                        arrival=System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(note.AsSpan(4));
+                    }else{
+                        Require(input!=null,"unexpected_tab_input");
+                        input.Apply(code,System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(note.AsSpan(4)),
+                            System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(note.AsSpan(8)));
+                    }
+                    Array.Clear(note);
                     offset=0;
                 }
                 read=pipe.ReadAsync(note,offset,note.Length-offset);
             }
+            return read!=null;
+        }
+        internal bool Poll(int serial,long quiet,long sinceEnable,int left,bool boundary,bool drained=false){
+            if(!drained&&!Drain())return false;
             if(requested<=0)return false;
             long stamp=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if(requested!=serial||!boundary||arrival<=0||arrival>stamp||stamp-arrival>1500){
@@ -48,7 +60,7 @@
         if(t?.Chart==null||!pushing||closing||!mvsArmed||at!=pending.Length||
            wire is not ReadAhead pump||pump.DataAvailable)return false;
         long quiet=now-pushLastPixel;
-        if(!t.Chart.Poll(t.Serial,quiet,now-pushLastEnable,MillisLeft,t.AtBoundary))return false;
+        if(!t.Chart.Poll(t.Serial,quiet,now-pushLastEnable,MillisLeft,t.AtBoundary,tabInput!=null))return false;
         if(closing||pump.DataAvailable||MillisLeft<1500)return false;
         return true;
     }

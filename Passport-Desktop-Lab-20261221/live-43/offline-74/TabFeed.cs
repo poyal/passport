@@ -201,6 +201,10 @@
             using var channel=new TabWriter(w,h,true,output);
             if(channel.Timed&&channel.Flow&&Environment.GetEnvironmentVariable("PASSPORT_LAB_CHART_RENEW")=="1")
                 channel.Chart=new ChartRenewal(Console.OpenStandardInput());
+            if(TabControl){
+                Require(channel.Chart!=null&&LongChart&&enabled,"control_mode");
+                tabInput=new TabInput(Send);
+            }
             tabFeed=channel;
             var scratch=new byte[262144];
             using var z=new ZReader(Data);
@@ -225,6 +229,8 @@
                 tabFeed.Complete();
             }finally{
                 closing=true;tabFeed=null;
+                try{tabInput?.Release();}catch(IOException){}catch(ObjectDisposedException){}
+                tabInput=null;
                 Array.Clear(scratch);
                 wire.Dispose();
             }

@@ -1,6 +1,7 @@
-// Isolated user trial. A click in Passport Lab requests one connection.
-// User mode never starts the remote chart. Only the explicit developer
-// motion check can do that. No screenshots, credential logging or input.
+// Isolated user trial. Viewing remains the default. The separate control
+// button requires a trusted click and a new login. The developer check
+// targets an explicitly created Mac test window with a private pasteboard.
+import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {realpath,mkdtemp} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -16,13 +17,16 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[0-9a-f]{8}$/);
 assert.equal(process.platform,'win32');
 const [mode]=process.argv.slice(2);
 assert.deepEqual(process.argv.slice(2),[mode]);
-assert(['--connect','--check','--check-idle','--verify-prompt','--verify-view','--verify-motion','--verify-refresh','--verify-background'].includes(mode));
+assert(['--connect','--check','--check-idle','--verify-prompt','--verify-view','--verify-motion','--verify-refresh','--verify-background',
+  '--verify-control','--verify-control-close'].includes(mode));
+const closeControl=mode==='--verify-control-close';
+const control=mode==='--verify-control'||closeControl;
 const checkPrompt=mode==='--verify-prompt';
 const idle=mode==='--check-idle';
 const hold=mode==='--verify-refresh';
 const background=mode==='--verify-background';
 const motion=mode==='--verify-motion'||hold||background;
-const live=mode==='--connect'||mode==='--verify-view'||motion||checkPrompt;
+const live=mode==='--connect'||mode==='--verify-view'||motion||checkPrompt||control;
 const env={...process.env};
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
@@ -44,6 +48,8 @@ Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSP
   PASSPORT_LAB_SOAK:live?'live120':idle?'pulse15':'cancel',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-stall'});
 if(idle)Object.assign(env,{PASSPORT_LAB_TEST_REFRESH:'1',PASSPORT_LAB_CHART_FAULT:'loss'});
 if(hold)env.PASSPORT_LAB_DEFER_SUBSCRIPTION='1';
+if(mode==='--connect'||control||checkPrompt)env.PASSPORT_LAB_CONTROL_OFFER='1';
+if(control)env.PASSPORT_LAB_CONTROL_PROBE=randomBytes(16).toString('hex');
 
 if(mode==='--connect'){
   const client=spawn(electronPath,[root],{cwd:root,env,stdio:'ignore',windowsHide:true});
@@ -83,13 +89,14 @@ if(mode==='--connect'){
     const expected=live?[2560,1440]:[512,256];
     await expect(btn('Mac mini 연결')).toBeEnabled({timeout:20000});
     assert.equal((await state()).started,0);
-    if(checkPrompt){
+    for(let n=1;checkPrompt&&n<=2;n++){
       const owner=await app.evaluate(({BrowserWindow})=>{
         const win=BrowserWindow.getAllWindows().find(w=>w.isVisible()&&w.isFocusable());
         return win?.getNativeWindowHandle().readBigUInt64LE().toString();
       });
       assert(owner);
-      await click('Mac mini 연결');
+      if(n===1)await click('Mac mini 연결');
+      else await btn('Mac mini 제어').click();
       await expect.poll(async()=>(await state()).stages,{timeout:18000}).toEqual(['prompt']);
       const pwsh=join(process.env.ProgramFiles,'PowerShell','7','pwsh.exe');
       const {stdout}=await promisify(execFile)(pwsh,['-NoProfile','-NonInteractive','-File',
@@ -97,21 +104,33 @@ if(mode==='--connect'){
         '-LauncherId',String(app.process().pid)],
         {cwd:root,windowsHide:true,timeout:20000});
       console.log(stdout.trim());
-      await released(1);
+      await released(n);
       const after=await state();
       assert.deepEqual(after.stages,['prompt','cancelled']);
       assert.equal(after.delivered,0);
       await expect(page.getByRole('alert')).toContainText('로그인을 취소했습니다');
       assert.equal(stdout.trim(),'promptCheck=1,1,1');
     }
-    for(let attempt=0;attempt<(checkPrompt?0:idle||hold||background?1:live?2:4);attempt++){
-      await click(attempt?'Mac mini 다시 연결':'Mac mini 연결');
+    for(let attempt=0;attempt<(checkPrompt?0:idle||hold||background||control?1:live?2:4);attempt++){
+      if(control){
+        await page.bringToFront();
+        await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
+        await btn('Mac mini 제어').click();
+      }else await click(attempt?'Mac mini 다시 연결':'Mac mini 연결');
       await expect(screen).toHaveAttribute('data-frame',/^[1-9]/,{timeout:live?185000:20000});
       const s=await state();
       console.log('helperPid='+s.helper+' receiverPid='+s.receiver);
       for(const stage of s.stages)console.log('sessionStage='+stage);
       assert.deepEqual([s.started,s.alive,s.helpers,s.slots],[attempt+1,1,1,1]);
       await expect(btn('Mac mini 연결됨')).toBeDisabled();
+      if(control){
+        const {verify}=await import('./control-test-90.mjs');
+        await verify({root,app,page,screen,btn,trial:env.PASSPORT_LAB_CONTROL_PROBE,closeControl});
+        if(!closeControl)await released(attempt+1);
+        continue;
+      }
+      await expect(btn('입력 정지')).toHaveCount(0);
+      await expect(screen).not.toHaveAttribute('tabindex','0');
       if(idle){
         const refresh=btn('화면 갱신');
         const stats=()=>app.evaluate(()=>{

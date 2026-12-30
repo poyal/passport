@@ -1,0 +1,153 @@
+{
+  "version": 90,
+  "day": "2026-12-31",
+  "base": "e396316c9e52e73a335ba364c394a2f5890d050b",
+  "sessions": [
+    {
+      "authenticated": 1,
+      "sizes": [
+        [844, 547, 844, 429, 1],
+        [1220, 767, 1220, 649, 1]
+      ],
+      "pointer": [1037, 583],
+      "scrolled": [1280, 720],
+      "events": [2, 2, 1, 1, 2, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+      "editing": [0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 2, 0, 0, 0, 0, 5, 0, 0],
+      "modifiers": [8, 2, 4, 1],
+      "command": [0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 12, 0, 0, 0, 1, 5, 0, 0],
+      "burst": [48, 48, 48],
+      "keyboardReleased": 1,
+      "tabReleased": 1,
+      "input": 1,
+      "textDirections": 2,
+      "composition": 1,
+      "urlText": 1,
+      "transferred": [3, 2097181, 3, 2097183],
+      "pasted": [3, 3],
+      "filePickerFixtures": [3, 2097181, 3, 2097183],
+      "actions": [
+        "pasted",
+        "copied",
+        "pasted",
+        "copied",
+        "filesPasted",
+        "local",
+        "filesCopied",
+        "exists",
+        "exists",
+        "cancelled",
+        "sent",
+        "received",
+        "copied",
+        "pasted"
+      ],
+      "retry": 1,
+      "exchange": 1,
+      "disconnected": 1,
+      "closed": 0,
+      "ended": [
+        [1, 328, 0, 0, 0]
+      ],
+      "target": [1, 1, 1],
+      "exit": 0,
+      "windowsRevisionKept": 1
+    },
+    {
+      "authenticated": 1,
+      "sizes": [
+        [844, 547, 844, 429, 1],
+        [1220, 767, 1220, 649, 1]
+      ],
+      "pointer": [1037, 583],
+      "scrolled": [1280, 720],
+      "events": [2, 2, 1, 1, 2, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+      "editing": [0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 2, 0, 0, 0, 0, 5, 0, 0],
+      "modifiers": [8, 2, 4, 1],
+      "command": [0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 12, 0, 0, 0, 1, 5, 0, 0],
+      "burst": [48, 48, 48],
+      "keyboardReleased": 1,
+      "tabReleased": 1,
+      "input": 1,
+      "textDirections": 2,
+      "composition": 1,
+      "urlText": 1,
+      "transferred": [3, 2097181, 3, 2097183],
+      "pasted": [3, 3],
+      "filePickerFixtures": [3, 2097181, 3, 2097183],
+      "actions": [
+        "pasted",
+        "copied",
+        "pasted",
+        "copied",
+        "filesPasted",
+        "local",
+        "filesCopied",
+        "exists",
+        "exists",
+        "cancelled",
+        "sent",
+        "received",
+        "copied",
+        "pasted"
+      ],
+      "retry": 1,
+      "exchange": 1,
+      "disconnected": 0,
+      "closed": 1,
+      "ended": [],
+      "target": [1, 1, 1],
+      "exit": 0,
+      "windowsRevisionKept": 1
+    }
+  ],
+  "transfer": {
+    "stale": 1,
+    "corrupt": 1,
+    "partialRemoved": 1,
+    "edges": [
+      [1048576, 1],
+      [67108864, 67108864, 1]
+    ],
+    "batch": [3, 2097181, 3, 2097183],
+    "faults": [3, 2],
+    "target": [1, 1, 1],
+    "exit": 0,
+    "local": 1
+  },
+  "local": {
+    "packet": 1,
+    "receiver": 57,
+    "formats": [12, 1],
+    "prompt": [
+      [1, 1, 1],
+      [1, 1, 1]
+    ],
+    "promptEnded": [
+      [1, 0, 0, 0, 0],
+      [2, 0, 0, 0, 0]
+    ],
+    "viewEnded": [
+      [1, 117, 0, 0, 0],
+      [2, 164, 0, 0, 0],
+      [3, 219, 0, 0, 0],
+      [4, 270, 0, 0, 0],
+      [5, 270, 0, 0, 0],
+      [6, 282, 0, 0, 0],
+      [7, 326, 0, 0, 0],
+      [1, 65, 0, 0, 0]
+    ],
+    "refresh": [1, 2],
+    "tabs": [7, 7, 5, 36, 12, 1, 14, 0, 0, 0, 0, 1, 1, 1],
+    "buildRemoved": [1, 1, 1, 1]
+  },
+  "isolated": {
+    "privateWindowsDataObject": true,
+    "privateMacPasteboard": true,
+    "systemClipboardWriteTest": false,
+    "selectionDialogsSimulated": true,
+    "testFilesOnly": true,
+    "authenticationCleared": true,
+    "remoteRechecked": [191, 13],
+    "localBuildCleaned": true
+  }
+}

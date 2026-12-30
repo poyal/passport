@@ -65,6 +65,15 @@ if($env:PASSPORT_LAB_SOAK){
     }
     [DisplayProbe]::TabMinutes=if($env:PASSPORT_LAB_SOAK -ceq 'live15'){15}else{120}
 }
+if($env:PASSPORT_LAB_INPUT -ceq '1'){
+    if($PSCmdlet.ParameterSetName -ne 'Live' -or $env:PASSPORT_LAB_MANUAL -cne '1' -or
+       $env:PASSPORT_LAB_SOAK -cne 'live120' -or $env:PASSPORT_LAB_DEDICATED -cne '1' -or
+       $env:PASSPORT_LAB_DEFER_SUBSCRIPTION -or ![Console]::IsInputRedirected -or
+       $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){
+        throw 'Isolated control tab required'
+    }
+    [DisplayProbe]::TabControl=$true
+}
 if($env:PASSPORT_LAB_DEFER_SUBSCRIPTION -ceq '1'){
     if($env:PASSPORT_LAB_MANUAL -cne '1' -or $env:PASSPORT_LAB_SOAK -cne 'live120' -or
        $env:PASSPORT_LAB_DEDICATED -cne '1' -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){

@@ -1,10 +1,16 @@
 import {contextBridge,ipcRenderer} from "electron";
+import {capture} from "./capture-90";
 import {Baselines,Assemblies,unpackRgb,expandBlocks} from "./desktop-compact";
 const frames=new Baselines();
 const assemblies=new Assemblies();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
 let port:MessagePort|undefined;
 let manual=false;
+let offered=false;
+let control:ReturnType<typeof capture>|undefined;
+function revoke(id?:string){
+  if(control&&(!id||control.id===id)){control.dispose();control=undefined;}
+}
 let visibility:MutationObserver|undefined;
 let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
@@ -19,6 +25,10 @@ const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
 
 // Keep the pixel payload inside this isolated world. Only a small completion
 // notice crosses the context bridge. The page cannot obtain the IPC port.
+window.addEventListener("click",e=>{
+  if(e.isTrusted&&offered&&document.hasFocus()&&e.target instanceof Element&&
+      e.target.closest("button[data-lab-control]:enabled"))port?.postMessage("openControl");
+},true);
 function draw(patch:Patch){
   const received=patch.posted?Date.now():0;
   const {id,sequence,width,height,boxes,kind}=patch;
@@ -70,8 +80,13 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port=event.ports[0];
   port.onmessage=event=>{
     const data=event.data;
-    if(data.type==="manual")manual=true;
-    if(data.type==="opened"&&valid(data.id))requestable.add(data.id);
+    if(data.type==="manual"){manual=true;offered=data.offer===true;}
+    if(data.type==="opened"&&valid(data.id)){
+      requestable.add(data.id);
+      if(data.control===true&&offered&&!control&&port)
+        control=capture(data.id,port,()=>requestable.has(data.id)&&latest.has(data.id));
+    }
+    if(data.type==="actionReply"&&control?.id===data.id&&data.done)control?.finish(data.status);
     if(data.type==="watchVisibility"){
       if(visibility)return;
       visibility=new MutationObserver(records=>{
@@ -96,6 +111,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
       }
       catch{
         if(!valid(data.id))return;
+        revoke(data.id);
         requestable.delete(data.id);
         waiting.delete(data.id);
         assemblies.forget(data.id);
@@ -107,6 +123,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
       return;
     }
     if(data.type==="closed"||data.type==="failed"){
+      revoke(data.id);
       requestable.delete(data.id);
       assemblies.forget(data.id);
       latest.delete(data.id);
@@ -116,6 +133,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
     receive?.(data);
   };
   port.onmessageerror=()=>{
+    revoke();
     visibility?.disconnect();visibility=undefined;
     port?.close();port=undefined;
     requestable.clear();waiting.clear();latest.clear();frames.clear();assemblies.clear();
@@ -127,7 +145,7 @@ contextBridge.exposeInMainWorld("desktopLab",{
   listen(fn:(value:unknown)=>void){
     receive=fn;
     if(port)fn({type:"ready"});
-    if(manual)fn({type:"manual"});
+    if(manual)fn({type:"manual",offer:offered});
     return ()=>{if(receive===fn)receive=undefined;};
   },
   open(){port?.postMessage("open");},
@@ -146,6 +164,7 @@ contextBridge.exposeInMainWorld("desktopLab",{
   },
   stop(id:string){
     if(!valid(id))return;
+    revoke(id);
     requestable.delete(id);
     port?.postMessage("stop:"+id);
   }

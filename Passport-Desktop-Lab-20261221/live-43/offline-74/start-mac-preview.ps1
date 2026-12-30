@@ -1,9 +1,11 @@
 #requires -Version 7.4
-# Double-click Mac-mini.cmd for the visible, view-only trial. With no switch
+# Double-click Mac-mini.cmd to select viewing or control. With no switch
 # this builds an isolated copy and tests it against a hidden local fixture.
 [CmdletBinding(DefaultParameterSetName='Check')]
 param([Parameter(ParameterSetName='Live')][switch]$Connect,
       [Parameter(ParameterSetName='Prompt')][switch]$CheckPrompt,
+      [Parameter(ParameterSetName='Control')][switch]$CheckControl,
+      [Parameter(ParameterSetName='Transfer')][switch]$CheckTransfer,
       [Parameter(ParameterSetName='Tabs')][switch]$CheckTabs)
 $ErrorActionPreference='Stop'
 if(!$IsWindows -or ![System.Runtime.Intrinsics.X86.Avx2]::IsSupported){
@@ -55,18 +57,24 @@ try{
     Copy-Item -LiteralPath "$PSScriptRoot/app" -Destination "$path/stream" -Recurse
     & $node ./build.mjs --install --stream
     if($LASTEXITCODE){throw '격리 앱 빌드에 실패했습니다.'}
-    if(($Connect -or $CheckPrompt) -and !$CheckTabs){
+    if($Connect -or $CheckPrompt -or $CheckControl -or $CheckTransfer){
         Write-Host 'Mac mini의 화면 공유와 표시 설정을 확인합니다.'
         . "$PSScriptRoot/mac-target.ps1"
         $target=Get-LabMacMini
         $env:PASSPORT_LAB_IP=$target.Address
         $env:PASSPORT_LAB_USER=$target.Account
         $env:PASSPORT_LAB_PIN=$target.Pin
-        if($CheckPrompt){
-            Write-Host '로그인 창을 자동으로 취소하는 검사입니다. 암호를 입력하지 마세요.'
+        if($CheckTransfer){
+            Write-Host 'Mac mini의 시험 폴더와 비공개 클립보드에서 전송과 취소를 검사합니다.'
+            & $node ./stream/test-transfer-90.mjs --mac
+        }elseif($CheckControl){
+            Write-Host 'Mac을 잠금 해제하고 두 기기에서 다른 입력을 멈춰 주세요. 전용 창으로만 자동 시험합니다.'
+            & $node ./stream/mac-preview.mjs --verify-control
+        }elseif($CheckPrompt){
+            Write-Host '보기와 제어 로그인 창을 각각 자동으로 취소하는 검사입니다. 암호를 입력하지 마세요.'
             & $node ./stream/mac-preview.mjs --verify-prompt
         }else{
-            Write-Host '왼쪽의 Mac mini 연결을 선택하신 뒤 Mac 로그인 암호를 입력해 주세요.'
+            Write-Host '왼쪽에서 Mac mini 연결(보기 전용) 또는 Mac mini 제어를 선택한 뒤 Mac 로그인 암호를 입력해 주세요.'
             Write-Host '종료하려면 Passport Lab 창을 닫아 주세요. 이 창은 자동으로 정리됩니다.'
             & $node ./stream/mac-preview.mjs --connect
         }
@@ -76,6 +84,8 @@ try{
         if($CheckTabs){
             & $node ./check.mjs --stream --slot --wide --close-race
         }else{
+            & $node ./stream/test-transfer-90.mjs --local
+            if($LASTEXITCODE){throw '텍스트와 파일 형식 검사에 실패했습니다.'}
             & $node ./stream/mac-preview.mjs --check
             if($LASTEXITCODE){throw '개별 연결 시험에 실패했습니다.'}
             & $node ./stream/mac-preview.mjs --check-idle

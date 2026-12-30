@@ -1,8 +1,39 @@
-import { useEffect, useRef, useState } from "react";
-import { Monitor, X, Maximize2, Minimize2 } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Monitor, X, Maximize2, Minimize2, Copy, ClipboardPaste, Upload, Download, Keyboard } from "lucide-react";
 
-type Notice = { type:"ready"|"limit"|"disconnected"|"manual"|"unavailable" } |
-  { type:"opened"|"closed"|"painted"|"connecting"|"released", id:string } |
+type Reply={type:"actionReply",id:string,status:string,done:boolean,amount?:number,total?:number};
+const panel:CSSProperties={
+  ...{"--surface":"#25303b","--hover":"#344352","--line":"#414d5b","--text":"#edf1f5"},
+  height:"100%",display:"flex",minHeight:0,flexDirection:"column",background:"#101316",color:"#edf1f5"
+};
+const tool:CSSProperties={color:"inherit",fontSize:12,padding:"6px 8px",minHeight:30};
+const transferText:Record<string,string>={
+  busy:"Mac mini와 통신 중…",copied:"Mac에서 복사했습니다. Windows에서 Ctrl+V로 붙여넣으세요.",
+  inserted:"작성한 텍스트를 Mac에 보냈습니다.",
+  pasted:"Mac에 붙여넣기 키를 보냈습니다.",local:"Mac 클립보드로 붙여넣기 키를 보냈습니다.",
+  filesCopied:"파일을 저장하고 복사했습니다. 탐색기에서 Ctrl+V로 붙여넣으세요.",
+  filesPasted:"Mac 홈의 ‘Passport Lab 받은 파일’에 저장했습니다. Finder에서 ‘Mac 내부 붙여넣기’를 쓸 수 있습니다.",
+  sent:"Mac 홈의 ‘Passport Lab 받은 파일’에 저장했습니다.",received:"선택한 Windows 폴더에 저장했습니다.",
+  savedOnly:"저장했습니다. Windows 클립보드는 확인해 주세요.",
+  exists:"이름이 겹칩니다. 다른 폴더나 파일 이름을 사용하세요.",
+  unsupported:"일반 텍스트나 로컬 파일을 선택해 주세요.",invalid:"전송 요청을 확인하지 못했습니다.",
+  changed:"전송 중 원본이 바뀌었습니다. 다시 선택해 주세요.",limit:"텍스트 1 MiB, 파일 16개와 합계 64 MiB까지 가능합니다.",
+  empty:"복사한 항목을 찾지 못했습니다.",focus:"시험 창이나 Mac의 입력 위치가 바뀌었습니다. 다시 시도해 주세요.",
+  cancelled:"전송을 취소했습니다.",unsafe:"파일 위치나 이름을 확인해 주세요. 폴더와 링크는 보낼 수 없습니다.",
+  integrity:"파일 내용이 달라 전송을 중단했습니다.",permission:"파일과 폴더의 접근 권한을 확인해 주세요.",
+  clipboard:"클립보드에 접근할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+  unchanged:"선택한 내용이 복사되지 않았습니다. Mac에서 다시 선택해 주세요.",
+  connection:"전송에 실패했습니다. SSH 연결과 대상 폴더를 확인해 주세요."
+};
+function transferLabel(v:Reply|undefined){
+  if(!v)return "화면을 클릭해 입력 · F8로 놓기 · 왼쪽 Ctrl은 ⌘, 오른쪽 Ctrl은 Control";
+  if(v.status==="progress")return (v.total?Math.floor((v.amount??0)*100/v.total):100)+"% · 파일 확인 중";
+  return (v.amount?v.amount+"개 · ":"")+(transferText[v.status]??transferText.connection);
+}
+
+type Notice = { type:"ready"|"limit"|"disconnected"|"unavailable" } |
+  { type:"manual",offer?:boolean } | Reply |
+  { type:"opened"|"closed"|"painted"|"connecting"|"released", id:string,control?:boolean } |
   { type:"failed",id:string,reason?:"cancelled"|"rejected"|"interrupted"|"unavailable" } |
   { type:"refreshReply",id:string,serial:number,ok:boolean } |
   { type:"pixels", id:string, sequence:number, rgba:Uint8Array };
@@ -17,7 +48,7 @@ declare global {
     }
   }
 }
-type Session = { id:string, label:string };
+type Session = { id:string, label:string,control?:boolean };
 const key=(id:string)=>"desktop-lab-"+id;
 const failure={
   cancelled:"로그인을 취소했습니다.",
@@ -30,6 +61,12 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
   const [sessions,setSessions]=useState<Session[]>([]);
   const [ready,setReady]=useState(false);
   const [manual,setManual]=useState(false);
+  const [offer,setOffer]=useState(false);
+  const [paused,setPaused]=useState(false);
+  const [job,setJob]=useState<Reply>();
+  const [editor,setEditor]=useState(false);
+  const [typing,setTyping]=useState(false);
+  const sending=!!job&&!job.done;
   const [opening,setOpening]=useState("");
   const [busy,setBusy]=useState(false);
   const [sent,setSent]=useState(false);
@@ -59,7 +96,7 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
     };
     const unsubscribe=api.listen(event=>{
       switch(event.type){
-        case "manual":isManual.current=true;setManual(true);break;
+        case "manual":isManual.current=true;setManual(true);setOffer(event.offer===true);break;
         case "connecting":setOpening(event.id);setBusy(true);setError("");break;
         case "released":setOpening("");setBusy(false);break;
         case "ready":setReady(true);break;
@@ -76,9 +113,14 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
           setError("");
           setOpening("");setNativeSize(false);
           lastPaint.current=0;setQuiet(0);setRefresh("idle");
-          owned.current.set(id,{id,label:isManual.current?"Mac mini":"원격 화면 "+(++serial.current)});
+          setPaused(false);setJob(undefined);setEditor(false);setTyping(false);
+          owned.current.set(id,{id,label:isManual.current?"Mac mini":"원격 화면 "+(++serial.current),control:event.control});
           setSessions([...owned.current.values()]);
           select(key(id));
+          break;
+        }
+        case "actionReply":{
+          if(owned.current.get(event.id)?.control)setJob(event);
           break;
         }
         case "refreshReply":{
@@ -167,11 +209,16 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
     owns:(id:string)=>sessions.some(s=>key(s.id)===id),
     tabs:<>
       {manual?<button className="app-tab fixed" disabled={!ready||busy||sessions.length>0}
+          title="보기 전용으로 Mac mini 화면을 엽니다."
           onClick={()=>{setError("");setBusy(true);setSent(true);window.desktopLab.open();}}>
         <Monitor size={15}/>{busy?(sessions.length?"Mac mini 연결됨":"연결 중…"):sent?"Mac mini 다시 연결":"Mac mini 연결"}
       </button>:<button className="app-tab fixed" disabled={!ready||sessions.length>=4}
           aria-label="시험 화면 열기" onClick={()=>window.desktopLab.open()}>
         <Monitor size={15}/>시험 화면 열기
+      </button>}
+      {offer&&!sessions.length&&!busy&&<button className="app-tab fixed" disabled={!ready} data-lab-control
+          title="Mac mini에 키보드와 마우스 입력을 보낼 수 있습니다." onClick={()=>setSent(true)}>
+        <Monitor size={15}/>Mac mini 제어
       </button>}
       {manual&&opening&&<button className="app-tab fixed" onClick={()=>window.desktopLab.stop(opening)}>연결 취소</button>}
       {manual&&error&&<p role="alert" style={{margin:"4px 12px",fontSize:12,lineHeight:1.55}}>{error}</p>}
@@ -183,13 +230,20 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
         </button>
       </div>)}
     </>,
-    views:sessions.map(({id,label})=><div key={id} className="view" hidden={active!==key(id)}>
-      {manual?<section style={{height:"100%",display:"flex",minHeight:0,flexDirection:"column",background:"#101316",color:"#edf1f5"}}>
+    views:sessions.map(({id,label,control})=><div key={id} className="view" hidden={active!==key(id)}>
+      {manual?<section style={panel}>
         <header style={{display:"flex",alignItems:"center",gap:12,padding:"8px 14px",background:"#1e242c",flexWrap:"wrap"}}>
           <Monitor size={16} aria-hidden/><strong>Mac mini</strong>
-          <span style={{fontSize:12,color:"#8de3cf"}}>보기 전용</span>
+          <span style={{fontSize:12,minWidth:60,color:control&&!paused?"#ffd18c":"#8de3cf"}}>
+            {control?paused?"입력 정지":typing?"입력 중":"제어 대기":"보기 전용"}</span>
+          {control&&<button className="app-tab fixed" style={{color:"inherit"}} aria-pressed={paused}
+            data-lab-owner={id} data-lab-action="pause" onClick={e=>{
+              if(e.nativeEvent.isTrusted){setPaused(v=>!v);setEditor(false);}
+            }}>
+            {paused?"입력 재개":"입력 정지"}</button>}
           <span style={{fontSize:12,color:"#ccd4de"}}>2560 × 1440</span>
-          <span style={{fontSize:12,color:"#ccd4de"}} data-lab-quiet={quiet}>
+          <span style={{fontSize:12,color:"#ccd4de",flex:"1 1 0%",minWidth:0,overflow:"hidden",
+              whiteSpace:"nowrap",textOverflow:"ellipsis"}} data-lab-quiet={quiet}>
             {quiet<2?"":refresh==="skipped"?"다시 연결해 주세요":refresh==="sent"||refresh==="waiting"?
               quiet>=8?"새 화면이 없으면 다시 연결해 주세요":"새 화면을 기다리고 있습니다":"마지막 갱신 "+quiet+"초 전"}
           </span>
@@ -204,8 +258,40 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
           </button>
           <button className="app-tab fixed" style={{color:"inherit"}} onClick={()=>window.desktopLab.stop(id)}>연결 끊기</button>
         </header>
+        {control&&<div style={{display:"flex",alignItems:"center",gap:6,padding:"5px 12px",background:"#171d23",
+            flexWrap:"wrap",borderTop:"1px solid #333c45"}}>
+          {([["copy","Mac에서 복사","Mac 선택 항목 → Windows 클립보드 · 왼쪽 Ctrl+C",Copy],
+             ["paste","Mac에 붙여넣기","Windows 클립보드 → Mac · 왼쪽 Ctrl+V",ClipboardPaste],
+             ["local","Mac 내부 붙여넣기","Mac 클립보드의 항목을 Mac의 현재 위치에 붙여넣습니다.",ClipboardPaste],
+             ["send","파일 보내기","Windows에서 파일을 골라 Mac 홈의 ‘Passport Lab 받은 파일’에 저장합니다.",Upload],
+             ["receive","파일 받기","Mac 클립보드의 파일을 선택한 Windows 폴더에 저장합니다.",Download]] as const)
+            .map(([action,label,title,Icon])=><button key={action} className="app-tab fixed" disabled={paused||sending}
+                style={tool} data-lab-owner={id} data-lab-action={action} title={title}>
+              <Icon size={14}/>{label}</button>)}
+          {sending?<button className="app-tab fixed" style={{...tool,color:"#ffc998",minWidth:104}} data-lab-owner={id}
+            data-lab-action="cancel">전송 취소</button>:
+            <button className="app-tab fixed" style={{...tool,minWidth:104}} disabled={paused}
+              aria-expanded={editor} onClick={()=>setEditor(v=>!v)}><Keyboard size={14}/>{editor?"입력창 닫기":"한글 입력"}</button>}
+          <span aria-live="polite" data-lab-result={job?.status??"idle"} title={paused?undefined:transferLabel(job)}
+            style={{fontSize:12,lineHeight:1.5,flex:"1 1 100%",padding:"1px 4px",color:paused?"#ffcb91":"#c4d9e8",
+              minWidth:0,overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>
+            {paused?"입력과 복사 기능이 일시 정지됐습니다.":transferLabel(job)}
+          </span>
+        </div>}
+        {control&&editor&&!paused&&active===key(id)&&<div style={{padding:"6px 12px 10px",
+          display:"flex",alignItems:"center",gap:10,background:"#171d23"}}>
+          <textarea rows={2} data-lab-editor={id} aria-label="Mac으로 보낼 텍스트" maxLength={8192}
+            autoFocus autoComplete="off" autoCorrect="off" spellCheck={false} disabled={sending}
+            style={{flex:1,minWidth:100,padding:"6px 10px",resize:"vertical",borderRadius:6,background:"#0e1319",
+              color:"inherit",font:"inherit",border:"1px solid #566673"}}
+            placeholder="여기서 한글을 완성한 뒤 Ctrl+Enter로 보냅니다. Mac 클립보드가 바뀝니다. 암호는 입력하지 마세요."/>
+          <button className="app-tab fixed" style={{color:"inherit"}} disabled={sending}
+            data-lab-owner={id} data-lab-action="insert">텍스트 보내기</button>
+        </div>}
         <div data-lab-viewport style={{flex:"1 1 0%",minHeight:0,overflow:"auto"}}>
-          <canvas aria-label="Mac mini 화면" data-lab-canvas={id} width={16} height={9}
+          <canvas aria-label="Mac mini 화면" data-lab-canvas={id} width={16} height={9} tabIndex={control&&!paused?0:undefined}
+            onFocus={()=>setTyping(true)} onBlur={()=>setTyping(false)}
+            title={control&&!paused?"화면을 클릭해 입력합니다. F8로 키보드와 마우스를 놓습니다.":undefined}
             ref={node=>{if(node)canvases.current.set(id,node);else canvases.current.delete(id);}}
             style={{display:"block",margin:"auto",width:nativeSize?"auto":"100%",height:nativeSize?"auto":"100%",objectFit:"contain"}}/>
         </div>
@@ -217,7 +303,8 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
       </section>}
     </div>),
     status:<span data-lab-count={sessions.length} role="status">{manual?
-      sessions.length?"Mac mini · 보기 전용":busy?"Mac mini에 연결하고 있습니다":error?"연결 종료":"Mac mini · 접속 대기":
+      sessions.length?sessions[0].control?paused?"Mac mini · 입력 정지":typing?"Mac mini · 입력 중 · F8로 놓기":"Mac mini · 화면 클릭 후 입력":"Mac mini · 보기 전용":
+      busy?"Mac mini에 연결하고 있습니다":error?"연결 종료":"Mac mini · 접속 대기":
       "원격 화면 "+sessions.length+" "+error}</span>
   };
 }
