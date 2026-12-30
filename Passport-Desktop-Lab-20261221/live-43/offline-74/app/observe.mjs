@@ -191,11 +191,15 @@ export function observe(mask){
   const fixture=segmented&&mask.fixture===true;
   const settle=segmented&&mask.settle===true&&!fixture;
   if(capture)mask=mask.mask;
-  let paints=[],omitted=0,sequence=0;
+  let paints=[],omitted=0,sequence=0,marked=0;
   // Swap the buffer in the renderer in one task. Keep overflow sticky so
   // an incomplete interval cannot be hidden by a later successful read.
   function takePaints(){
     const part={sequence:++sequence,paints,omitted};
+    if(settle){
+      part.marked=marks.slice(marked).map(m=>m.serial);
+      marked=marks.length;
+    }
     paints=[];
     return part;
   }
@@ -290,6 +294,51 @@ export function joinedTiming(t){
     splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
 }
 
+// Executed in Electron. Restrict the copy to the chart frames in this batch.
+// Use the same clock alignment as the short trace, without copying the ring.
+export async function readMarkerStages(_electron,ids){
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const h=globalThis.desktopLabTrace;
+  if(h?.offsetUs==null)return {};
+  const rows=h.aligned(ids),out={};
+  for(const id of ids){
+    const r=rows[id];
+    if(!r)continue;
+    const fields=[r.begin,r.received,r.input,r.start,r.done,r.packed,r.output];
+    if(fields.every(Number.isSafeInteger)&&[r.beginTick,r.endTick,r.inputTick,r.outputTick].every(Number.isSafeInteger))
+      out[id]=fields;
+  }
+  return out;
+}
+
+export function markerSplit(stages,hit,origin){
+  const times=hit&&stages[hit.serial];
+  if(!times||!Number.isFinite(origin)||!Number.isFinite(hit.when))return null;
+  if(![hit.posted,hit.received,hit.drawn].every(Number.isSafeInteger)||
+    hit.posted<=0||hit.received<hit.posted||hit.drawn<hit.received)return null;
+  // Signed differences retain clock quantization. The last two measurements
+  // are details of the display path, not extra components of the total.
+  const edges=[origin,...times,hit.when];
+  return [...edges.slice(1).map((v,i)=>round(v-edges[i])),hit.received-hit.posted,hit.drawn-hit.received];
+}
+
+export function markerCollector(app,paint){
+  const stages=Object.create(null);
+  let lastMarked=0,total=0;
+  async function collect(batch,final=false){
+    paint(batch,final);
+    total+=batch.marked.length;
+    assert(total<=48);
+    if(!batch.marked.length)return;
+    for(const n of batch.marked){
+      assert(Number.isSafeInteger(n)&&n>lastMarked&&batch.paints.some(([id])=>id===n));
+      lastMarked=n;
+    }
+    Object.assign(stages,await app.evaluate(readMarkerStages,batch.marked));
+  }
+  return {stages,collect};
+}
+
 export async function measure(page,source,app,trace,onTimeline,recover=false,soak=null){
   if(soak){
     assert(recover&&!trace&&[15,120].includes(soak.cycles));
@@ -367,6 +416,7 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
     }
   }
   async function roundTrip(){
+    const {stages,collect}=soak?markerCollector(app,soak.paint):{};
     const mask=process.env.PASSPORT_LAB_MASK;
     await page.evaluate(observe,soak?{mask,segmented:true,settle:true}:recover?{mask}:mask);attached=true;
     if(recover)watch=(await import('./recovery-88-18.mjs')).watchChart(page,app);
@@ -381,7 +431,7 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id});
       if(watch&&rows.at(-1).source)watch.confirm(+id);
       if(rows.length%12===0){
-        if(soak)soak.paint(await page.evaluate(()=>window.takePassportPaints()));
+        if(soak)await collect(await page.evaluate(()=>window.takePassportPaints()));
         else console.log('sentMarkers='+rows.length);
       }
     }
@@ -395,7 +445,7 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
     const end=await page.evaluate(()=>window.finishPassportChart());
     const {marks,quality,paints,omitted}=end;
     attached=false;
-    if(soak)soak.paint(end,true);
+    if(soak)await collect(end,true);
     else if(recover)console.log('canvasRows='+JSON.stringify({paints,omitted}));
     const timeline=trace?await app.evaluate(()=>globalThis.desktopLabTrace.offsetUs!=null?
       globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes)):{};
@@ -405,6 +455,7 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
       const hit=marks.find(m=>m.id===id);
       const line={id,source,ms:hit?round(hit.when-t-offset):null,glyph:hit?.glyph??null};
+      if(soak)line.split=markerSplit(stages,hit,t+offset);
       const stage=hit&&timeline[hit.serial];
       if(stage&&['begin','received','input','start','done','packed','output','prior','queued'].every(k=>Number.isFinite(stage[k]))){
         line.timing={toHeader:round(stage.begin-t-offset),assembly:stage.received-stage.begin,

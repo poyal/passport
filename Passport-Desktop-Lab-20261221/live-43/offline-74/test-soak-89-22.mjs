@@ -73,9 +73,12 @@ try{
     Object.assign(canvas.dataset,{frame:++serial,posted:Date.now(),received:Date.now()});
     update();
     if(serial>2)await new Promise(resolve=>setTimeout(resolve,620));
-    assert.equal(paint(window.takePassportPaints()).length,1);
+    const batch=window.takePassportPaints();
+    assert.deepEqual(batch.marked,serial===1?[]:[serial]);
+    assert.equal(paint(batch).length,1);
   }
   const end=window.finishPassportChart();
+  assert.deepEqual(end.marked,[]);
   assert.equal(paint(end,true).length,0);
   assert.deepEqual(end.marks.map(m=>m.id),[1,17,33,49,60]);
   verifySettled(end.restored);

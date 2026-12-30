@@ -85,7 +85,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       info.range=[Math.min(...keys),Math.max(...keys),keys.length,h.rows.size,
         h.past?.missing,info.first,info.windows.reduce((n,v)=>n+v.missing,0)];
     }
-    return {h:info,mode:h.windowTrial,traffic:h.traffic,deadline:h.discardedAtDeadline,
+    return {h:info,mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,deadline:h.discardedAtDeadline,
       error:globalThis.desktopLabRelayError??null,workers:globalThis.desktopLabWorkers.size,
       slots:globalThis.desktopLabSlotCount(),helpers:globalThis.desktopLabAudit.helpers};
   });
@@ -119,6 +119,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
           let settled=true;
           try{verifySettled(result.restored)}catch{settled=false}
           const group={n:rounds.length+1,offset:elapsed(),reason,clock:result.clock,
+            splits:result.rows.map(r=>r.split),
             ms:result.rows.map(r=>r.ms),restored:result.restored,glyphs,settled,
             finalText:result.quality.finalGlyph?.diff===0&&result.quality.finalGlyph?.inkLost===0,
             confirmed:result.summary.all.confirmed,backwards:result.quality.backwards};
@@ -202,12 +203,15 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     const result={soak,durationMs,closeMs,inputs:end.h.last,retained:end.h.retained,evicted:end.h.evicted,
       outputs:s.delivered,paintCount:sum(observations.map(a=>a[1])),segments:observations.length,
       checkpoints:samples.length,rounds:rounds.length,counts,
+      ...(live?{traffic:end.traffic,reader:end.reader,watch:end.watch}:{}),
+      missingSplits:rounds.reduce((n,t)=>n+t.splits.filter(s=>!s).length,0),
       incompleteRounds:rounds.filter(r=>r.reason!=='complete'||!r.glyphs||!r.settled||!r.finalText).length,
       ended:s.ended,alive:s.alive,helpers:s.helpers,slots:end.slots,error:end.error};
     assert(result.paintCount>0);
     console.log('soakData='+JSON.stringify({samples,observations,resources:rows}));
     console.log('soakResult='+JSON.stringify(result));
     assert.equal(result.incompleteRounds,0,'incomplete observation; keep as diagnostic only');
+    assert.equal(result.missingSplits,0,'incomplete stage timing; keep as diagnostic only');
   }finally{
     stop.abort();
     if(charts)await charts;

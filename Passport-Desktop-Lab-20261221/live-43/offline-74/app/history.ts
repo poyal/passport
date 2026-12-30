@@ -55,12 +55,14 @@ export class TrialHistory {
   lean=false;
   // All three Windows processes read the performance counter. The worker
   // supplies one wall anchor. Keep wall fields for auditing, never clip times.
-  aligned(){
+  aligned(keys:Iterable<number> = this.rows.keys()){
     const offset=this.offsetUs;
     if(offset===null)throw Error('Missing clock anchor');
     const ms=(tick:number)=>Math.floor((tick+offset)/1000);
     const result:Record<number,Row>={};
-    for(const [id,r] of this.rows){
+    for(const id of keys){
+      const r=this.rows.get(id);
+      if(!r)continue;
       const v=result[id]={...r};
       if(r.beginTick!==undefined){
         v.wallBegin=r.begin;v.wallReceived=r.received;
