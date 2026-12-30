@@ -96,7 +96,7 @@ const previousSlim=read('live-89-18-2.json');
 const base=verify(previousSlim,'slim',2);
 console.log('prior slim',JSON.stringify(base));
 const order=['band','slim','band'];
-const count=process.argv[2]??'0';
+const count=process.argv[2]??'3';
 assert(/^[0-3]$/.test(count)&&process.argv.length<=3);
 const current=Array.from({length:Number(count)},(_,i)=>read('live-89-21-'+(i+1)+'.json'));
 const runs=[previousSlim,...current];
@@ -115,6 +115,47 @@ for(const [i,d] of current.entries()){
 for(const arm of ['slim','band']){
   const group=runs.filter(d=>d.arm===arm);
   console.log('screening',JSON.stringify(describe(arm,group)));
+}
+
+// Look at all phase boundaries separately. The historical "timely" field
+// means under 850 ms and must never be used for the 150 ms target.
+for(const [i,d] of runs.entries()){
+  const c=counters(d);
+  console.log('observed',i,JSON.stringify({
+    arm:d.arm,partialUsPerTile:round(c.partialUs/c.refined),
+    groupedPct:round(c.groups*100/c.refined),
+    bandPct:c.attempts?round(100*c.hits/c.attempts):null,
+    transition:stats(d.rows.filter(r=>phase(r.id)==='transition')),
+    motionOver120:motion(d).filter(r=>r.ms>120).map(r=>[r.id,r.ms]),
+    transition33:d.rows.filter(r=>r.id===33).map(r=>({
+      ms:r.ms,toHeader:r.timing.toHeader,beginSpan:r.batch.beginSpan,
+      earlierDecodeMinUs:r.priorSplit?.mvsMinUs,outsideSubmitUs:r.priorSplit?.outsideSubmitUs
+    }))[0],
+    late:d.rows.filter(r=>r.ms>150).map(r=>({
+      id:r.id,ms:r.ms,phase:phase(r.id),
+      parts:[r.timing.toHeader,r.timing.assembly,r.joined.toDecoder,r.timing.decode,r.timing.ready,r.joined.toCanvas],
+      priorUs:r.priorSplit?.mvsMinUs
+    }))
+  }));
+}
+if(current.length===3){
+  // Compare within this batch, with the reference between the two candidates.
+  const [left,reference,right]=current.map(motion);
+  const delta=reference.map((r,i)=>{
+    assert.equal(left[i].id,r.id);
+    assert.equal(right[i].id,r.id);
+    return (left[i].ms+right[i].ms)/2-r.ms;
+  });
+  const perTile=d=>{
+    const c=counters(d);
+    return c.partialUs/c.refined;
+  };
+  const a=counters(current[0]),b=counters(current[2]);
+  const perTileBand=(a.partialUs+b.partialUs)/(a.refined+b.refined);
+  console.log('same batch',JSON.stringify({
+    fasterPairs:delta.filter(t=>t<0).length,medianDifference:round(median(delta)),
+    relativePartialReductionPct:round(100*(1-perTileBand/perTile(current[1])))
+  }));
 }
 
 // The synthetic copy exercises counter checks only. Never include it in screening.

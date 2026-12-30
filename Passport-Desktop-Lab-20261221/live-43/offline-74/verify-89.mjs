@@ -4,8 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {TrialHistory} from './app/history.ts';
 import {checkpoints} from './app/checkpoint-89.mjs';
 const empty={serials:0,submitted:0,presented:0,mvsUs:0,writeUs:0};
-for(const name of ['pipe','slot']){
-  const d=JSON.parse(await readFile(new URL('./'+name+'-88-24.json',import.meta.url)));
+for(const file of ['pipe-88-24','slot-88-24','live-89-21-1','live-89-21-3']){
+  const name=file.replace(/-88-24$/,'');
+  const d=JSON.parse(await readFile(new URL('./'+file+'.json',import.meta.url)));
   const {all:t}=d.history;
   const expected=Object.fromEntries(Object.keys(empty).map(k=>[k,t[k]]));
   assert.deepEqual(checkpoints()(d.history,true),expected);
@@ -30,6 +31,12 @@ for(const name of ['pipe','slot']){
       assert.equal(sum.presented,cycle*t.presented);
       assert.equal(sum.mvsUs,cycle*t.mvsUs);
       console.log(name,cycle,JSON.stringify({inputs:id,outputs:sum.presented,retained:s.retained,evicted:s.evicted}));
+      if(d.canvasRows){
+        // Storage stress only. Repeating a trace is not a timed connection.
+        assert.equal(d.canvasRows.omitted,0);
+        const paints=cycle*d.canvasRows.paints.length;
+        console.log('canvas',name,cycle,JSON.stringify({paints,overLimit:Math.max(0,paints-8192)}));
+      }
     }
   }
   assert.throws(()=>sample(h.summary()),assert.AssertionError);

@@ -3,6 +3,24 @@
 import assert from 'node:assert/strict';
 const keys=['serials','submitted','presented','mvsUs','writeUs'];
 const valid=n=>Number.isSafeInteger(n)&&n>=0;
+// A display may merge inputs. Only interval numbers must be consecutive.
+export function paintCheckpoints(){
+  let sequence=0,previous=0,closed=false;
+  return ({sequence:id,paints,omitted},final=false)=>{
+    assert(!closed&&typeof final==='boolean');
+    assert.equal(id,sequence+1,'missing or repeated paint interval');
+    assert.equal(omitted,0,'incomplete paint interval');
+    assert(Array.isArray(paints)&&paints.length<=8192);
+    let last=previous;
+    for(const pair of paints){
+      assert(Array.isArray(pair)&&pair.length===2);
+      assert(valid(pair[0])&&pair[0]>last&&valid(pair[1]));
+      last=pair[0];
+    }
+    sequence=id;previous=last;closed=final;
+    return paints;
+  };
+}
 export function checkpoints(){
   let previous=Object.fromEntries(keys.map(k=>[k,0])),closed=false;
   return (s,final=false)=>{

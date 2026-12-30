@@ -184,9 +184,16 @@ export async function chartSource(){
 // Sample only the synthetic marker and aligned text strip while the chart runs.
 export function observe(mask){
   const capture=typeof mask==='object'&&mask!==null;
+  const segmented=capture&&mask.segmented===true;
   if(capture)mask=mask.mask;
-  const paints=[];
-  let omitted=0;
+  let paints=[],omitted=0,sequence=0;
+  // Swap the buffer in the renderer in one task. Keep overflow sticky so
+  // an incomplete interval cannot be hidden by a later successful read.
+  function takePaints(){
+    const part={sequence:++sequence,paints,omitted};
+    paints=[];
+    return part;
+  }
   const canvas=document.querySelector('canvas[data-lab-canvas]');
   if(!canvas||canvas.width!==2560||canvas.height!==1440)throw Error('unexpected canvas geometry');
   const ctx=canvas.getContext('2d');
@@ -247,12 +254,15 @@ export function observe(mask){
       received:Number(canvas.dataset.received),glyph:glyph()});
   });
   observer.observe(canvas,{attributes:true,attributeFilter:['data-frame']});
+  if(segmented)window.takePassportPaints=takePaints;
   window.passportLabProgress=()=>({last,serial:Number(canvas.dataset.frame),
     visible:last>0&&current===last&&canvas.isConnected&&!canvas.closest('[hidden]')});
   window.finishPassportChart=()=>{
     delete window.passportLabProgress;
     observer.disconnect();delete window.finishPassportChart;
-    return {marks,...(capture?{paints,omitted}:{}),quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
+    if(segmented)delete window.takePassportPaints;
+    const timing=segmented?takePaints():capture?{paints,omitted}:{};
+    return {marks,...timing,quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
   };
 }
 
