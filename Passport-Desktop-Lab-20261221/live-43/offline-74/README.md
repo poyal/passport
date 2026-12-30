@@ -2,6 +2,12 @@
 
 [결과 보고서](index.html) · [단기 측정](performance.json) · [유지 시험](stability.json) · [직전 실기](../offline-68/index.html)
 
+## 89-25차 · 15분 유지와 원본 확인 누락
+
+[실기 보고서](live-89-25.md) · [수치](live-89-25.json) · [검산](verify-89-25.mjs) · [추가 진단 검사](test-sightings-89-25.mjs)
+
+연결과 14번의 전환이 유지됐고 Windows에 720개 표식이 표시됐습니다. Mac 원본 확인 한 건이 누락되어 최종 검사는 실패했습니다. 연속 이동 P95는 144.5ms, 정지 최대 지연은 540.5ms였습니다.
+
 ## 89-24차 · 새 회차의 첫 표시 전 수신 중단
 
 [중단과 복구 보고서](stall-89-24.md) · [실기 중단 기록](stall-89-24.json) · [모의 복구](reset-89-24.json) · [검산](verify-89-24.mjs)

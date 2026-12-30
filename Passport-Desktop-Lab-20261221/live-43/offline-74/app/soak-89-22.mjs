@@ -120,6 +120,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
           try{verifySettled(result.restored)}catch{settled=false}
           const group={n:rounds.length+1,offset:elapsed(),reason,clock:result.clock,
             reset:result.reset,requested:result.requested,
+            sightings:result.rows.map(r=>r.sightings),pipe:result.rows.map(r=>r.pipe),
             splits:result.rows.map(r=>r.split),
             ms:result.rows.map(r=>r.ms),restored:result.restored,glyphs,settled,
             finalText:result.quality.finalGlyph?.diff===0&&result.quality.finalGlyph?.inkLost===0,
@@ -206,6 +207,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       checkpoints:samples.length,rounds:rounds.length,counts,
       ...(live?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals}:{}),
       missingSplits:rounds.reduce((n,t)=>n+t.splits.filter(s=>!s).length,0),
+      missingPipe:rounds.reduce((n,t)=>n+t.pipe.filter(s=>!s).length,0),
       incompleteRounds:rounds.filter(r=>r.reason!=='complete'||!r.glyphs||!r.settled||!r.finalText).length,
       ended:s.ended,alive:s.alive,helpers:s.helpers,slots:end.slots,error:end.error};
     assert(result.paintCount>0);

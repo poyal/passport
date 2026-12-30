@@ -305,6 +305,22 @@ export function joinedTiming(t){
     splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
 }
 
+// Both votes are already sent by the synthetic chart. Keep only its numeric
+// codes and relative microseconds so one bad vote can be traced to an ID.
+export function chartSightings(id,ts,done,seen){
+  assert(seen.length===8&&seen[0]==='seen'&&seen[1]===id);
+  const [,,a,first,firstEnd,b,second,secondEnd]=seen;
+  assert([a,b].every(n=>/^-?\d{1,2}$/.test(n)&&+n>=-5&&+n<=82));
+  const times=[ts,done,first,firstEnd,second,secondEnd];
+  assert(times.every(n=>/^\d{1,20}$/.test(n)));
+  const ticks=times.map(n=>BigInt(n));
+  assert(ticks.every((t,i)=>!i||t>=ticks[i-1]));
+  const us=(i,j)=>Number((ticks[i]-ticks[j])/1000n);
+  const values=[us(1,0),+a,us(2,0),us(3,2),+b,us(4,0),us(5,4)];
+  assert(values.every(Number.isSafeInteger));
+  return values;
+}
+
 // Executed in Electron. Restrict the copy to the chart frames in this batch.
 // Use the same clock alignment as the short trace, without copying the ring.
 export async function readMarkerStages(_electron,ids){
@@ -316,14 +332,20 @@ export async function readMarkerStages(_electron,ids){
     const r=rows[id];
     if(!r)continue;
     const fields=[r.begin,r.received,r.input,r.start,r.done,r.packed,r.output];
-    if(fields.every(Number.isSafeInteger)&&[r.beginTick,r.endTick,r.inputTick,r.outputTick].every(Number.isSafeInteger))
-      out[id]=fields;
+    if(fields.every(Number.isSafeInteger)&&[r.beginTick,r.endTick,r.inputTick,r.outputTick].every(Number.isSafeInteger)){
+      // Both writers use the Windows performance counter. Input may be
+      // observed before the writer returns, so preserve the signed tail.
+      const timed=[r.queued,r.buffered,r.writingTick,r.flushedTick].every(Number.isSafeInteger);
+      const pipe=timed?[r.queued,r.buffered,r.writingTick-r.endTick,r.flushedTick-r.writingTick,
+        r.inputTick-r.flushedTick]:null;
+      out[id]={times:fields,pipe};
+    }
   }
   return out;
 }
 
 export function markerSplit(stages,hit,origin){
-  const times=hit&&stages[hit.serial];
+  const times=hit&&stages[hit.serial]?.times;
   if(!times||!Number.isFinite(origin)||!Number.isFinite(hit.when))return null;
   if(![hit.posted,hit.received,hit.drawn].every(Number.isSafeInteger)||
     hit.posted<=0||hit.received<hit.posted||hit.drawn<hit.received)return null;
@@ -444,9 +466,11 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
     for(let k=0;k<48;k++){
       const [tag,id,ts,done]=await read();
       assert(tag==='stamp'&&Number(id)===number(k)&&Number(done)>=Number(ts));
-      const [sample,which,a,,,b]=await read();
+      const seen=await read();
+      const [sample,which,a,,,b]=seen;
       assert(sample==='seen'&&which===id);
-      rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id});
+      rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id,
+        sightings:soak?chartSightings(id,ts,done,seen):null});
       if(watch&&rows.at(-1).source)watch.confirm(+id);
       if(rows.length%12===0){
         if(soak)await collect(await page.evaluate(()=>window.takePassportPaints()));
@@ -470,11 +494,15 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
       globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes)):{};
     const meter=trace&&Object.values(timeline).some(v=>v.beginTick)?await import('./flow.mjs'):null;
     const requests=meter&&Object.values(timeline).some(v=>v.grantTick)?await import('./credit-stats.mjs'):null;
-    const result=rows.map(({id,t,source})=>{
+    const result=rows.map(({id,t,source,sightings})=>{
       const offset=first.offset+(last.offset-first.offset)*(t-first.time)/(last.time-first.time);
       const hit=marks.find(m=>m.id===id);
       const line={id,source,ms:hit?round(hit.when-t-offset):null,glyph:hit?.glyph??null};
-      if(soak)line.split=markerSplit(stages,hit,t+offset);
+      if(soak){
+        line.split=markerSplit(stages,hit,t+offset);
+        line.sightings=sightings;
+        line.pipe=stages[hit?.serial]?.pipe??null;
+      }
       const stage=hit&&timeline[hit.serial];
       if(stage&&['begin','received','input','start','done','packed','output','prior','queued'].every(k=>Number.isFinite(stage[k]))){
         line.timing={toHeader:round(stage.begin-t-offset),assembly:stage.received-stage.begin,
