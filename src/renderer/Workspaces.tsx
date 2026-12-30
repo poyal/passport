@@ -664,6 +664,7 @@ function Leaf({
             });
           }}
         />
+        <TerminalInputProgress id={pane.id} />
         {fileHover && (
           <div className="file-drop-overlay" role="status">
             {dropError ? (
@@ -681,7 +682,6 @@ function Leaf({
           </div>
         )}
       </div>
-      <TerminalInputProgress id={pane.id} />
       {app.sessionStates[pane.id]?.resumeMessage && (
         <div className="connection-banner" role="status">
           <span>{app.sessionStates[pane.id]?.resumeMessage}</span>

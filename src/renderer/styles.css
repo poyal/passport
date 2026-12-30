@@ -1164,6 +1164,18 @@ summary {
   font-size: 11px;
   padding: 4px 9px;
 }
+/* A transient resize during paste can displace a TUI's next cursor update. */
+.terminal-input-progress {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  z-index: 3;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}
 .drop-zone {
   position: absolute;
   z-index: 4;

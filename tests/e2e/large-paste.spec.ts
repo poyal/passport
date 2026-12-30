@@ -285,16 +285,25 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
       .toBe(Buffer.byteLength(framed) * 2);
     expect(digest(Buffer.concat(data))).toBe(digest(framed + framed));
     data.length = 0;
-    stream.pause();
-    await send();
-    await send();
     await suite.page
       .getByRole("button", { name: "paste SSH", exact: true })
       .click();
-    const progress = suite.page.locator(
-      `[data-pane-id="${paneId}"] .terminal-input-progress`,
-    );
+    const pane = suite.page.locator(`[data-pane-id="${paneId}"]`);
+    const progress = pane.locator(".terminal-input-progress");
+    const grid = () =>
+      pane.locator(".terminal-surface").evaluate((surface) => ({
+        height: surface.clientHeight,
+        rows: surface.querySelectorAll(".xterm-rows > div").length,
+      }));
+    await expect(pane.locator(".xterm-rows")).toBeVisible();
+    const beforePaste = await grid();
+    expect(beforePaste.rows).toBeGreaterThan(0);
+    // Hold the write so even a fast machine paints the progress indicator.
+    stream.pause();
+    await send();
+    await send();
     await expect(progress).toBeVisible();
+    expect(await grid()).toEqual(beforePaste);
     await suite.page.evaluate(
       (id) => window.passport.call("session.input", { id, data: "\x03" }),
       paneId,
@@ -311,6 +320,7 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
       Buffer.byteLength(framed) * 2,
     );
     await expect(progress).toHaveCount(0);
+    expect(await grid()).toEqual(beforePaste);
 
     // Close with an unfinished write, then reuse the pane on a new SSH channel.
     stream.pause();
