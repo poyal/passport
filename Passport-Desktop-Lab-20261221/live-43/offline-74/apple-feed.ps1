@@ -57,4 +57,12 @@ if($PSCmdlet.ParameterSetName -eq 'Fixture'){
     [DisplayProbe]::TabFixture($Frames,[bool]$Startup,($Startup -eq 'Ignored'))
     return
 }
+if($env:PASSPORT_LAB_SOAK){
+    if($PSCmdlet.ParameterSetName -ne 'Live' -or $env:PASSPORT_LAB_SOURCE -cne 'apple-preview' -or
+       $env:PASSPORT_LAB_WINDOW_TRIAL -cne '1' -or $env:PASSPORT_LAB_CHART_RENEW -cne '1' -or
+       $env:PASSPORT_E2E_WINDOW_MODE -cne 'passive' -or $env:PASSPORT_LAB_SOAK -cnotin @('live15','live120')){
+        throw 'Unexpected long connection'
+    }
+    [DisplayProbe]::TabMinutes=if($env:PASSPORT_LAB_SOAK -ceq 'live15'){15}else{120}
+}
 if(![DisplayProbe]::Run($Address.ToString(),$VerifiedSha256,$Account,$true)){exit 2}

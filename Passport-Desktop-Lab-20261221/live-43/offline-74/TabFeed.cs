@@ -435,6 +435,22 @@
         bool half=large&&Environment.GetEnvironmentVariable("PASSPORT_LAB_WINDOW_TRIAL")=="1";
         bool steps=half&&Environment.GetEnvironmentVariable("PASSPORT_LAB_STEP_FIXTURE")=="1";
         bool bands=steps&&Environment.GetEnvironmentVariable("PASSPORT_LAB_BAND_FIXTURE")=="1";
+        string soak=Environment.GetEnvironmentVariable("PASSPORT_LAB_SOAK");
+        bool replay=!String.IsNullOrEmpty(soak);
+        int rate=soak=="wall15"?40:320;
+        if(replay){
+            Require(bands&&stall&&frames==72&&midstream==null&&
+                Environment.GetEnvironmentVariable("PASSPORT_LAB_SOURCE")=="apple-stall"&&
+                Environment.GetEnvironmentVariable("PASSPORT_E2E_WINDOW_MODE")=="hidden","isolated_replay");
+            frames=rate*(soak switch{
+                "fast15"=>15,"fast120"=>120,"wall15"=>900,"cancel"=>20,"drop"=>20,
+                _=>throw new InvalidDataException("invalid_soak")
+            });
+            // Even in memory, the decoder checks the live deadline. Bound
+            // only this synthetic stream to its playback schedule plus drain.
+            fixtureBudget=frames/rate*1000+15000;
+            test.liveActive=true;
+        }
         using var writer=new TabWriter(w,h,half,output);
         test.tabFeed=writer;
         var source=midstream!=null?new ChartPipe(0):null;
@@ -454,6 +470,7 @@
             for(int i=0;i<raw.Length;i+=4){raw[i]=30;raw[i+1]=57;raw[i+2]=83;raw[i+3]=255;}
             writer.Raw(0,0,w,h,raw);
             writer.StartWatch();
+            var pacing=Stopwatch.StartNew();
             for(int i=1;i<=frames;i++){
                 if(i==2&&stall){
                     // Model a server waiting for a subscription. Exercise the
@@ -501,13 +518,18 @@
                 test.Delta(raw,z,scratch);
                 Require(test.at==test.pending.Length&&test.sent==0,"tab_boundary");
                 Array.Clear(test.pending);
-                if(frames<=4096)System.Threading.Thread.Sleep(27);
+                if(replay){
+                    if(soak=="drop"&&i==rate*4)throw new EndOfStreamException("synthetic_disconnect");
+                    long remaining=i*1000L/rate-pacing.ElapsedMilliseconds;
+                    if(remaining>0)System.Threading.Thread.Sleep((int)remaining);
+                }else if(frames<=4096)System.Threading.Thread.Sleep(27);
                 else if(i%16==0)System.Threading.Thread.Sleep(9);
             }
-            if(frames>4096)System.Threading.Thread.Sleep(5000);
+            if(replay)System.Threading.Thread.Sleep(750);
+            else if(frames>4096)System.Threading.Thread.Sleep(5000);
             if(idle!=null)System.Threading.Thread.Sleep(750);
             writer.ReportWatch(test.pushEnables,test.pushTickles);
             if(stall)Console.Error.WriteLine($"recovery {test.pushEnables} {(writer.HasDelta?1:0)}");
             writer.Complete();
-        }finally{Array.Clear(raw);Array.Clear(scratch);}
+        }finally{if(replay)fixtureBudget=0;Array.Clear(raw);Array.Clear(scratch);}
     }

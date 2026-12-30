@@ -90,7 +90,7 @@ export class TrialHistory {
     }
     if(id<=this.past.serials){this.late++;return;}
     if(id>this.last){
-      const limit=id-(process.env.PASSPORT_LAB_WINDOW_TRIAL==="1"?16384:capacity);
+      const limit=id-(process.env.PASSPORT_LAB_WINDOW_TRIAL==="1"&&!process.env.PASSPORT_LAB_SOAK?16384:capacity);
       while(this.past.serials<limit&&this.past.serials<this.last){
         const n=this.past.serials+1;
         accumulate(this.past,this.rows.get(n),this.helper);

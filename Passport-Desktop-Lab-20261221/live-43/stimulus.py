@@ -12,7 +12,10 @@ import time
 
 if platform.machine() != "arm64" or os.stat("/dev/console").st_uid != os.getuid():
     raise SystemExit("no active arm64 console")
-signal.alarm(54)
+chart_cycles = 1
+if chart_cycles not in (1, 15, 120):
+    raise SystemExit("unexpected chart duration")
+signal.alarm(54 if chart_cycles == 1 else 60*chart_cycles+15)
 compare = False
 idle_trial = False
 paired = False
@@ -104,6 +107,9 @@ def mark(i):
 
 def handshake(command):
     while True:
+        if chart_cycles > 1 and not select.select([sys.stdin], [], [], .05)[0]:
+            pump(.02)
+            continue
         request = sys.stdin.readline().strip()
         stamp = time.monotonic_ns()
         if request == command:
@@ -171,52 +177,72 @@ try:
         print("stripPid",os.getpid(),"correct",sum(a==b for a,b in zip(seen,(1,2,17,34,60))),"faults",[a for a in seen if a<0])
         raise SystemExit()
     print("ready",os.getpid(),flush=True)
-    handshake("start")
-    base = time.monotonic()
-    number = 0
-    phases = [(10,.85,False),(12,1.,True),(60,.20,True)]
-    if compare:
-        phases = [(10,.85,False),(12,.85,True),(10,.85,False),(10,.85,True)]
-    if idle_trial:
-        phases = [(42,.85,False)]
-    if paired:
-        phases = [(8,.85,False),(4,.85,True)]*4
-    for count, period, moving in phases:
-        for k in range(count):
-            number += 1
-            if paired and number%16==13:
-                number+=4
-            start()
-            mark(number)
-            t0 = time.monotonic_ns()
-            submit()
-            if idle_trial and number>=33:
-                msg(window,"display",None)
-            print("stamp", number, t0, time.monotonic_ns(),flush=True)
-            end = time.monotonic()+period
-            samples = []
-            while time.monotonic()<end:
-                if select.select([sys.stdin],[],[],0)[0]:
-                    raise SystemExit()
-                if paired and len(samples)<2 and time.monotonic_ns()-t0>=(160000000,610000000)[len(samples)]:
-                    samples.append(sample_strip())
-                if moving:
-                    phase = (time.monotonic()-base)*2.8
+    def run_chart():
+        handshake("start")
+        base = time.monotonic()
+        number = 0
+        phases = [(10,.85,False),(12,1.,True),(60,.20,True)]
+        if compare:
+            phases = [(10,.85,False),(12,.85,True),(10,.85,False),(10,.85,True)]
+        if idle_trial:
+            phases = [(42,.85,False)]
+        if paired:
+            phases = [(8,.85,False),(4,.85,True)]*4
+        for count, period, moving in phases:
+            for k in range(count):
+                number += 1
+                if paired and number%16==13:
+                    number+=4
+                start()
+                mark(number)
+                t0 = time.monotonic_ns()
+                submit()
+                if idle_trial and number>=33:
+                    msg(window,"display",None)
+                print("stamp", number, t0, time.monotonic_ns(),flush=True)
+                end = time.monotonic()+period
+                samples = []
+                while time.monotonic()<end:
+                    if select.select([sys.stdin],[],[],0)[0]:
+                        raise SystemExit()
+                    if paired and len(samples)<2 and time.monotonic_ns()-t0>=(160000000,610000000)[len(samples)]:
+                        samples.append(sample_strip())
+                    if moving:
+                        phase = (time.monotonic()-base)*2.8
+                        start()
+                        if compare:
+                            msg(panel,"setFrame:",None,(Rect,),Rect(round(218+200*math.sin(phase)),44,1100,744))
+                        for j,t in enumerate(blocks):
+                            x = 325+270*math.sin(phase+j*.47)
+                            y = 16+(j%23)*14+(478 if j>=23 else 0)
+                            msg(t,"setFrame:",None,(Rect,),Rect(x,y,450+(j*71)%371,10))
+                        submit()
+                    pump(min(.035,max(.001,end-time.monotonic())))
+                if paired:
+                    if len(samples)!=2:
+                        raise RuntimeError("incomplete source samples")
+                    print("seen",number,*samples[0],*samples[1],flush=True)
+        pump(.85)
+        print("end",flush=True)
+
+    for iteration in range(chart_cycles):
+        # Drain temporary AppKit objects once per round, keeping a single
+        # window alive. Closing the control pipe still stops the chart.
+        if chart_cycles == 1:
+            run_chart()
+        else:
+            cycle_pool = msg(cls("NSAutoreleasePool"), "new")
+            try:
+                if iteration:
+                    handshake("next")
                     start()
-                    if compare:
-                        msg(panel,"setFrame:",None,(Rect,),Rect(round(218+200*math.sin(phase)),44,1100,744))
-                    for j,t in enumerate(blocks):
-                        x = 325+270*math.sin(phase+j*.47)
-                        y = 16+(j%23)*14+(478 if j>=23 else 0)
-                        msg(t,"setFrame:",None,(Rect,),Rect(x,y,450+(j*71)%371,10))
+                    mark(0)
                     submit()
-                pump(min(.035,max(.001,end-time.monotonic())))
-            if paired:
-                if len(samples)!=2:
-                    raise RuntimeError("incomplete source samples")
-                print("seen",number,*samples[0],*samples[1],flush=True)
-    pump(.85)
-    print("end",flush=True)
+                    pump(.25)
+                    print("reset",iteration,flush=True)
+                run_chart()
+            finally:
+                msg(cycle_pool, "drain", None)
     handshake("close")
 finally:
     msg(window,"orderOut:",None,(P,),None)

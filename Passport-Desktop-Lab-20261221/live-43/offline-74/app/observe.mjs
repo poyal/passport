@@ -164,7 +164,8 @@ export function checkTarget(config,ip,user){
     throw Error('Chart host differs from the verified display target');
 }
 
-export async function chartSource(){
+export async function chartSource(cycles=1){
+  assert([1,15,120].includes(cycles));
   const {stdout}=await promisify(execFile)(sshPath(),['-G',...sshArgs],{windowsHide:true,timeout:6000});
   checkTarget(stdout,process.env.PASSPORT_LAB_IP,process.env.PASSPORT_LAB_USER);
   const dir=resolve('../../../../Passport-Desktop-Lab-20261221/live-43');
@@ -172,11 +173,13 @@ export async function chartSource(){
   const mask=process.env.PASSPORT_LAB_MASK;
   assert(mask&&Buffer.from(mask,'base64').length===7680);
   const text=(await read('text-chart.py')).replace('MASK64',mask);
-  const py=(await read('stimulus.py')).replace('compare = False','compare = True')
+  const py=(await read('stimulus.py')).replaceAll('\r\n','\n').replace('compare = False','compare = True')
+    .replace('chart_cycles = 1\n','chart_cycles = '+cycles+'\n')
     .replace('paired = False','paired = True')
     .replace('# INSERT_OWN_WINDOW_SAMPLER',await read('window-sample.py'))
     .replace('    mark(0)',text+'\n    mark(0)');
   assert(py.includes('paired = True')&&py.includes('compare = True')&&py.includes('add_text_target()'));
+  if(cycles!==1)assert(py.includes('chart_cycles = '+cycles+'\n'));
   return py;
 }
 
@@ -185,6 +188,8 @@ export async function chartSource(){
 export function observe(mask){
   const capture=typeof mask==='object'&&mask!==null;
   const segmented=capture&&mask.segmented===true;
+  const fixture=segmented&&mask.fixture===true;
+  const settle=segmented&&mask.settle===true&&!fixture;
   if(capture)mask=mask.mask;
   let paints=[],omitted=0,sequence=0;
   // Swap the buffer in the renderer in one task. Keep overflow sticky so
@@ -195,9 +200,9 @@ export function observe(mask){
     return part;
   }
   const canvas=document.querySelector('canvas[data-lab-canvas]');
-  if(!canvas||canvas.width!==2560||canvas.height!==1440)throw Error('unexpected canvas geometry');
+  if(!canvas||canvas.width!==(fixture?512:2560)||canvas.height!==(fixture?256:1440))throw Error('unexpected canvas geometry');
   const ctx=canvas.getContext('2d');
-  const marks=[];
+  const marks=[],restored=[],pending=[];
   const expected=atob(mask);
   if(expected.length!==7680)throw Error('wrong test pattern');
   // Compare only the generated text chart after recognizing its marker.
@@ -226,6 +231,7 @@ export function observe(mask){
          Number.isSafeInteger(posted)&&posted>0&&drawn>=posted)paints.push([serial,drawn-posted]);
       else omitted++;
     }
+    if(fixture)return;
     current=0;
     if(last){checks++;unreadable++;}
     const pixels=ctx.getImageData(768,715,1024,11).data;
@@ -249,7 +255,17 @@ export function observe(mask){
     if(last)unreadable--;
     if(id===last){repeats++;return;}
     if(id<last){backwards++;return;}
+    // A new interval may start while the last strip is still being replaced.
+    if(settle&&!last&&id!==1)return;
     last=id;
+    if(settle&&[17,33,49,60].includes(id)){
+      const probe=(finish)=>{
+        if(current!==id||!canvas.isConnected)return;
+        const g=glyph();
+        if(g)restored.push([id,Math.round(performance.timeOrigin+performance.now()-when),g.diff,g.inkLost,g.error,finish]);
+      };
+      for(const t of [100,300,550])pending.push(setTimeout(()=>probe(t),t));
+    }
     marks.push({id,when,drawn,serial:Number(canvas.dataset.frame),posted:Number(canvas.dataset.posted),
       received:Number(canvas.dataset.received),glyph:glyph()});
   });
@@ -261,8 +277,9 @@ export function observe(mask){
     delete window.passportLabProgress;
     observer.disconnect();delete window.finishPassportChart;
     if(segmented)delete window.takePassportPaints;
+    for(const t of pending)clearTimeout(t);
     const timing=segmented?takePaints():capture?{paints,omitted}:{};
-    return {marks,...timing,quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
+    return {marks,...timing,...(settle?{restored}:{}),quality:{checks,unreadable,backwards,repeats,finalId:current,finalGlyph:current===60?glyph():null}};
   };
 }
 
@@ -273,7 +290,11 @@ export function joinedTiming(t){
     splitReversed:[t.toMain,t.toWorker,t.toApp,t.paint].some(v=>v<0)};
 }
 
-export async function measure(page,source,app,trace,onTimeline,recover=false){
+export async function measure(page,source,app,trace,onTimeline,recover=false,soak=null){
+  if(soak){
+    assert(recover&&!trace&&[15,120].includes(soak.cycles));
+    soak.signal.throwIfAborted();
+  }
   const cmd='/usr/bin/python3 -IBu -c \'import sys; data=sys.stdin.buffer.read('+Buffer.byteLength(source)+'); exec(compile(data,"<passport-chart>","exec"))\'';
   // Wait for the chart and verify its PID is gone in the
   // same remote shell. No remote path, background job or settings change.
@@ -282,6 +303,8 @@ export async function measure(page,source,app,trace,onTimeline,recover=false){
   console.log('sshPid='+p.pid);
   p.stderr.resume();
   p.stdin.on('error',()=>{});
+  const abort=()=>p.stdin.end();
+  soak?.signal.addEventListener('abort',abort,{once:true});
   const finished=once(p,'close');
   const lines=createInterface({input:p.stdout})[Symbol.asyncIterator]();
   async function read(ms=3300){
@@ -311,8 +334,41 @@ export async function measure(page,source,app,trace,onTimeline,recover=false){
     console.log(shell+' '+child);
     const [ready,pid]=await read(10000);
     assert(ready==='ready'&&child==='chart='+pid);
+    const origin=performance.now();
+    let result;
+    for(let i=0;i<(soak?.cycles??1);i++){
+      if(i){
+        p.stdin.write('next\n');
+        const [tag,index]=await read();
+        assert(tag==='reset'&&+index===i);
+        const wait=origin+i*60000-performance.now();
+        assert(wait>0,'chart exceeded minute budget');
+        await delay(wait,null,{signal:soak.signal});
+      }
+      result=await roundTrip();
+      if(soak)await soak.round(result);
+    }
+    p.stdin.end('close\n');
+    assert.equal((await read(5500))[0],'cleaned='+pid);
+    const [status]=await finished;assert.equal(status,0);
+    console.log('chartClosed='+pid);
+    return result;
+  }finally{
+    soak?.signal.removeEventListener('abort',abort);
+    p.stdin.end();
+    try{
+      if(watch)await watch.finish(false);
+      if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
+    }finally{
+      if(p.exitCode===null){
+        await Promise.race([finished,delay(4500,null,{ref:false})]);
+        if(p.exitCode===null){p.kill();await finished;}
+      }
+    }
+  }
+  async function roundTrip(){
     const mask=process.env.PASSPORT_LAB_MASK;
-    await page.evaluate(observe,recover?{mask}:mask);attached=true;
+    await page.evaluate(observe,soak?{mask,segmented:true,settle:true}:recover?{mask}:mask);attached=true;
     if(recover)watch=(await import('./recovery-88-18.mjs')).watchChart(page,app);
     const first=await sync();
     const rows=[];
@@ -324,21 +380,23 @@ export async function measure(page,source,app,trace,onTimeline,recover=false){
       assert(sample==='seen'&&which===id);
       rows.push({id:+id,t:Number(ts)/1e6,source:+a===+id&&+b===+id});
       if(watch&&rows.at(-1).source)watch.confirm(+id);
-      if(rows.length%12===0)console.log('sentMarkers='+rows.length);
+      if(rows.length%12===0){
+        if(soak)soak.paint(await page.evaluate(()=>window.takePassportPaints()));
+        else console.log('sentMarkers='+rows.length);
+      }
     }
     assert.equal((await read())[0],'end');
     if(watch){
-      console.log('renewRequests='+JSON.stringify(await watch.finish(true)));
+      const requested=await watch.finish(true);
+      if(!soak||requested.length)console.log('renewRequests='+JSON.stringify(requested));
       watch=undefined;
     }
     const last=await sync();
-    const {marks,quality,paints,omitted}=await page.evaluate(()=>window.finishPassportChart());
+    const end=await page.evaluate(()=>window.finishPassportChart());
+    const {marks,quality,paints,omitted}=end;
     attached=false;
-    if(recover)console.log('canvasRows='+JSON.stringify({paints,omitted}));
-    p.stdin.end('close\n');
-    assert.equal((await read(5500))[0],'cleaned='+pid);
-    const [status]=await finished;assert.equal(status,0);
-    console.log('chartClosed='+pid);
+    if(soak)soak.paint(end,true);
+    else if(recover)console.log('canvasRows='+JSON.stringify({paints,omitted}));
     const timeline=trace?await app.evaluate(()=>globalThis.desktopLabTrace.offsetUs!=null?
       globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes)):{};
     const meter=trace&&Object.values(timeline).some(v=>v.beginTick)?await import('./flow.mjs'):null;
@@ -379,14 +437,6 @@ export async function measure(page,source,app,trace,onTimeline,recover=false){
       delivery:result.filter(r=>r.delivery).length
     }:null;
     onTimeline?.(timeline);
-    return {clock,valid,rows:result,summary:report(result),quality,coverage};
-  }finally{
-    if(watch)await watch.finish(false);
-    if(attached)await page.evaluate(()=>window.finishPassportChart?.()).catch(()=>{});
-    p.stdin.end();
-    if(p.exitCode===null){
-      await Promise.race([finished,delay(4500,null,{ref:false})]);
-      if(p.exitCode===null)p.kill();
-    }
+    return {clock,valid,rows:result,summary:report(result),quality,coverage,...(soak?{restored:end.restored}:{})};
   }
 }

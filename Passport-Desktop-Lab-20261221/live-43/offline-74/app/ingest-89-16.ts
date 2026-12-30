@@ -50,7 +50,10 @@ function end(type:string){
   if(trial&&type!=="stop"){
     flush();
     const status=session.history?.summary();
-    if(!status||status.invalid||status.late||status.evicted)type="error";
+    // Only the parent knows when a descriptor reached the display.
+    const rolling=!!process.env.PASSPORT_LAB_SOAK;
+    if(!status||status.invalid||status.late||(rolling?
+       status.all.missing||status.all.incomplete:status.evicted))type="error";
   }
   session.stop();
   port!.postMessage({type,step:session.history?.helperPid?session.history.rows.size: -1});

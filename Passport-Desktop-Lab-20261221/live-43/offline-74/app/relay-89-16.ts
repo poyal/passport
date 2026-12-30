@@ -15,6 +15,10 @@ export function relay(...args:Parameters<typeof receive>){
   const [root,options,opened,pixels,fail,helperCount,finished]=args;
   const trial=process.env.PASSPORT_LAB_WINDOW_TRIAL==="1";
   const fixture=trial&&process.env.PASSPORT_LAB_SOURCE==="apple-stall";
+  const soak=process.env.PASSPORT_LAB_SOAK;
+  if(soak&&(!trial||!(fixture?["fast15","fast120","wall15","cancel","drop"]:["live15","live120"]).includes(soak)))
+    throw Error("Invalid soak mode");
+  const maxSerial=soak?0xffffffff:trial?16384:913;
   if(trial){
     const {PASSPORT_LAB_SOURCE:source,PASSPORT_E2E_WINDOW_MODE:mode}=process.env;
     if(process.env.PASSPORT_LAB_SLOT!=="1"||process.env.PASSPORT_LAB_HANDOFF!=="1"||options.port||
@@ -104,7 +108,7 @@ export function relay(...args:Parameters<typeof receive>){
           const received=tick();
           const p:Omit<Patch,"rgba">=msg.descriptor;
           if(p.extra||p.width!==width||p.height!==height||!Number.isSafeInteger(p.sequence)||
-             p.sequence<=shown||p.sequence>(trial?16384:913)||p.total===undefined||!Number.isSafeInteger(p.total)||
+             p.sequence<=shown||p.sequence>maxSerial||p.total===undefined||!Number.isSafeInteger(p.total)||
              p.total<0||p.total>capacity||p.boxes.length>512||"rgba" in p)throw Error("Invalid display");
           if(ageGate&&(!Number.isSafeInteger(msg.origin)||msg.origin<=0||msg.origin>received))throw Error("Input tick");
           queue.ready({p:{...p,total:p.total},received,origin:ageGate?msg.origin:0});

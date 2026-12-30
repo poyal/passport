@@ -8,6 +8,8 @@ import {isIP} from 'node:net';
 import {_electron as electron,expect} from '@playwright/test';
 
 const live=process.argv.includes('--live');
+const soakArg=process.argv.slice(2).find(s=>s.startsWith('--soak-'));
+const soak=soakArg?.slice(7);
 const timing=live&&process.argv.includes('--measure');
 const trace=process.argv.includes('--stages');
 const compact=process.argv.includes('--compact');
@@ -39,6 +41,11 @@ const trial=['prefix','slim','vector','band','adaptive'].find(name=>process.argv
 const bands=trial==='band'||trial==='adaptive';
 const bandFixture=process.argv.includes('--band-fixture');
 const stepFixture=process.argv.includes('--step-fixture');
+if(soakArg){
+  assert((live?['live15','live120']:['fast15','fast120','wall15','cancel','drop']).includes(soak));
+  assert(trial==='band'&&resources&&flow&&pipeline&&credits&&lean&&tuned&&
+    (live?timing&&recover:largeFixture&&stepFixture&&bandFixture));
+}
 if(stepFixture)assert(!live&&largeFixture&&trial&&trial!=='prefix');
 if(bandFixture)assert(stepFixture&&(bands||trial==='vector'));
 if(trial)assert(slot&&handoff&&retry&&stable&&shapes&&!blocks&&(live?recover:largeFixture));
@@ -73,13 +80,14 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(blocks?['--blocks']:[]),...(largeFixture?['--large-fixture']:[]),
   ...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
   ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[]),...(stepFixture?['--step-fixture']:[]),
-  ...(bandFixture?['--band-fixture']:[])]);
+  ...(bandFixture?['--band-fixture']:[]),...(soakArg?[soakArg]:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.PASSPORT_DEV_URL;
 for(const k of Object.keys(env))if(k.startsWith('PASSPORT_LAB_'))delete env[k];
+if(soak)env.PASSPORT_LAB_SOAK=soak;
 if(trace){
   env.PASSPORT_LAB_STAGES='1';
   env.PASSPORT_LAB_TIMING='1';
@@ -123,7 +131,7 @@ if(live){
   Object.assign(env,{PASSPORT_LAB_IP:ip,PASSPORT_LAB_PIN:pin,PASSPORT_LAB_USER:user});
 }
 const observer=timing?await import('./observe.mjs'):null;
-const source=timing?await observer.chartSource():null;
+const source=timing?await observer.chartSource(soak==='live15'?15:soak==='live120'?120:1):null;
 const dir=await mkdtemp(join(root,'run-'));
 console.log('profile='+dir.split(/[/\\]/).at(-1));
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
@@ -133,7 +141,7 @@ let measured,checkpoint,monitor;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
-  if(trace&&!live)await page.evaluate(({large,half})=>{
+  if(trace&&!live&&!soak)await page.evaluate(({large,half})=>{
     window.labTimedDraws=0;
     const watcher=new MutationObserver(records=>{
       for(const {target} of records){
@@ -186,6 +194,13 @@ try{
     if(!win.isFocusable()||win.isAlwaysOnTop())throw Error("Preview focus state");
   });
   assert((await state()).delivered>0,'No valid display received');
+  if(soak){
+    const {runSoak}=await import('./soak-89-22.mjs');
+    await runSoak({app,page,dir,state,soak,source,observer});
+  }else{
+    await shortTrial();
+  }
+  async function shortTrial(){
   if(resources){
     const {startMonitor}=await import('./resources-88-17.mjs');
     monitor=await startMonitor(app,dir);
@@ -378,6 +393,7 @@ try{
     const outcome=observer.chartOutcome(measured,s.delivered);
     console.log('chartOutcome='+outcome);
     assert.equal(outcome,'complete','Incomplete live chart. Keep the failure counts and exclude from latency comparisons.');
+  }
   }
 }catch(error){
   // This is a separate, incomplete sample. Never mask a failed close.
