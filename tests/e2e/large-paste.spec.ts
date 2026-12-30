@@ -291,11 +291,20 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
     const pane = suite.page.locator(`[data-pane-id="${paneId}"]`);
     const progress = pane.locator(".terminal-input-progress");
     const grid = () =>
-      pane.locator(".terminal-surface").evaluate((surface) => ({
-        height: surface.clientHeight,
-        rows: surface.querySelectorAll(".xterm-rows > div").length,
-      }));
+      pane.locator(".terminal-surface").evaluate((surface) => {
+        const height = parseInt(getComputedStyle(surface).height, 10);
+        const rows = surface.querySelectorAll<HTMLElement>(".xterm-rows > div");
+        const cellHeight = parseFloat(rows[0]?.style.height ?? "");
+        return {
+          height,
+          rows: rows.length,
+          fitted:
+            cellHeight > 0 && rows.length === Math.floor(height / cellHeight),
+        };
+      });
     await expect(pane.locator(".xterm-rows")).toBeVisible();
+    // A newly visible tab can still show the initial grid until xterm fits it.
+    await expect.poll(grid).toMatchObject({ fitted: true });
     const beforePaste = await grid();
     expect(beforePaste.rows).toBeGreaterThan(0);
     // Hold the write so even a fast machine paints the progress indicator.
