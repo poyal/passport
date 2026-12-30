@@ -29,6 +29,7 @@ import {
   WorkspaceSession,
 } from "../src/main/remote/workspace";
 import { Exchange, safeName } from "../src/main/remote/exchange";
+import { DeviceUsageMonitor } from "../src/main/remote/device-usage";
 import { ImagePastes } from "../src/main/remote/images";
 import { emptyDocument } from "../src/shared/model";
 import { localWorkspace } from "../src/shared/local-workspace";
@@ -257,6 +258,72 @@ function fixture() {
   };
   return { env, invoke, id, tab, access, open };
 }
+
+it("samples the host once per interval across windows and stops on the last disconnect", async () => {
+  vi.useFakeTimers();
+  const { access, open, env } = fixture();
+  const a = open(),
+    b = open();
+  const read = vi
+    .fn()
+    .mockReturnValueOnce({
+      cores: 2,
+      total: 100,
+      idle: 40,
+      memory: 800,
+      free: 100,
+    })
+    .mockReturnValueOnce({
+      cores: 2,
+      total: 300,
+      idle: 190,
+      memory: 800,
+      free: 200,
+    })
+    .mockReturnValueOnce({
+      cores: 2,
+      total: 500,
+      idle: 290,
+      memory: 800,
+      free: 400,
+    });
+  const monitor = new DeviceUsageMonitor(read);
+  vi.spyOn(access.usage, "subscribe").mockImplementation((listen) =>
+    monitor.subscribe(listen),
+  );
+  const reports = (o: typeof a) =>
+    o.messages.filter((m) => m.kind === "device-usage");
+  try {
+    expect(describe(env).deviceUsage).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    for (const current of [a, b])
+      await current.session.receive({
+        kind: "device-usage",
+        input: true,
+        seq: 1,
+      });
+    await a.session.receive({ kind: "device-usage", input: true, seq: 2 });
+    expect(read).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(3000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(reports(a)).toEqual([
+      { kind: "device-usage", value: { cpu: 25, memory: 75 } },
+    ]);
+    expect(reports(b)).toEqual(reports(a));
+    await a.session.receive({ kind: "device-usage", input: false, seq: 3 });
+    vi.advanceTimersByTime(3000);
+    expect(reports(a)).toHaveLength(1);
+    expect(reports(b)[1].value).toEqual({ cpu: 50, memory: 50 });
+    b.session.close();
+    vi.advanceTimersByTime(12000);
+    expect(read).toHaveBeenCalledTimes(3);
+  } finally {
+    a.session.close();
+    b.session.close();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});
 
 it("shares only the hidden-input flag with the current controller for this live stream", async () => {
   const { env, id, access, open } = fixture();
@@ -559,6 +626,17 @@ it("rejects stale tab confirmations and keeps another viewer's controls intact",
     expect.objectContaining({ workspaces: [] }),
     env.windows.get(1),
   );
+});
+it("includes only known operating system causes on failed replies", async () => {
+  const { invoke, open } = fixture();
+  const a = open();
+  for (const code of ["EACCES", "ENOSPC", "ETIMEDOUT", "private-path"]) {
+    invoke.mockRejectedValueOnce(Object.assign(Error("failed"), { code }));
+    const reply = await a.request("connect");
+    expect(reply.error).toBe("failed");
+    expect(reply.cause).toBe(code === "private-path" ? undefined : code);
+  }
+  a.session.close();
 });
 it("limits note receipts to sends from this direct session", async () => {
   const { env, invoke, open } = fixture();

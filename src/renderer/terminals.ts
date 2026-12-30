@@ -59,6 +59,7 @@ type Entry = {
   serialize: SerializeAddon;
   appearance?: Appearance;
   appearanceKey?: string;
+  fontReady?: boolean;
   highlights?: ReturnType<typeof highlightTerminal>;
   backspace: "DEL" | "BS";
   physicalKey?: string;
@@ -575,6 +576,18 @@ export function setTerminalTransfer(ids: string[], active: boolean) {
     new CustomEvent("passport-terminal-transfer", { detail: { ids, active } }),
   );
 }
+export function fitTerminalGrid(entry: Entry) {
+  const { element } = entry;
+  if (!element.isConnected || entry.hydrating || entry.transferring) return;
+  const hidden = !!element.closest(".view[hidden]");
+  if (hidden) element.classList.add("measuring");
+  try {
+    if (element.clientWidth > 50 && element.clientHeight > 50) entry.fit.fit();
+  } finally {
+    if (hidden) element.classList.remove("measuring");
+  }
+}
+
 export function attachTerminal(
   id: string,
   container: HTMLElement,
@@ -618,6 +631,7 @@ export function applyAppearance(id: string, a: Appearance) {
   e.appearance = a;
   if (e.appearanceKey === appearanceKey) return;
   e.appearanceKey = appearanceKey;
+  e.fontReady = false;
   e.term.options.theme = theme;
   e.term.options.lineHeight = a.lineHeight;
   e.term.options.letterSpacing = a.letterSpacing;
@@ -634,14 +648,15 @@ export function applyAppearance(id: string, a: Appearance) {
   }
   const applyFont = (loadedFamily: string) => {
     if (terminals.get(id) !== e || e.appearanceKey !== appearanceKey) return;
+    const { cols, rows } = e.term;
+    const changed = e.term.options.fontSize !== a.fontSize;
     e.term.options.fontFamily = terminalFontFamily(loadedFamily);
     e.term.options.fontSize = a.fontSize;
-    if (
-      !e.hydrating &&
-      e.element.clientWidth > 50 &&
-      e.element.clientHeight > 50
-    )
-      e.fit.fit();
+    e.fontReady = true;
+    fitTerminalGrid(e);
+    // A simultaneous layout change can leave the cell count unchanged.
+    if (changed && cols === e.term.cols && rows === e.term.rows)
+      e.element.dispatchEvent(new Event("passport-font-size"));
     e.term.refresh(0, e.term.rows - 1);
   };
   void loadTerminalFont(family, a.fontWeight === "bold")

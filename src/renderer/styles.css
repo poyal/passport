@@ -444,6 +444,13 @@ small {
 .view[hidden] {
   display: none;
 }
+/* Keep the real split layout measurable without selecting the tab. Only
+   mounted panes being measured or watched by Orbit need a background layout. */
+.view[hidden]:has(.terminal-surface:is(.measuring, .orbit-watched)) {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
 .app-status {
   grid-area: status;
   height: 24px;
@@ -1156,6 +1163,18 @@ summary {
 .connection-banner button {
   font-size: 11px;
   padding: 4px 9px;
+}
+/* A transient resize during paste can displace a TUI's next cursor update. */
+.terminal-input-progress {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  z-index: 3;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
 }
 .drop-zone {
   position: absolute;

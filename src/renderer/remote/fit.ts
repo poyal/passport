@@ -7,7 +7,9 @@ type Box = { width: number; height: number };
 type Sizes = Map<number, Box>;
 const measured = new WeakMap<Appearance, Map<string, Sizes>>();
 
-export type FitMode = "both" | "width" | "height" | "manual";
+type AutoFit = "both" | "width" | "height";
+export type FitMode = AutoFit | "original" | "manual";
+export type FitReport = { tab: string; size: number; fallback: boolean };
 
 // Only inspect the live grid, even while the viewer is reading scrollback.
 // A multi-line editor can leave its cursor well above the status line.
@@ -75,7 +77,7 @@ export function manualFontSize(current: number, direction: -1 | 0 | 1 = 0) {
 }
 
 export function fittedFontSize(
-  mode: Exclude<FitMode, "manual">,
+  mode: AutoFit,
   available: Box,
   measure: (size: number) => Box,
 ) {
@@ -101,8 +103,10 @@ export function fittedFontSize(
 export function fitViewer(
   container: HTMLElement,
   settings: Appearance,
-  mode: FitMode,
+  requested: FitMode,
 ) {
+  // Older hosts do not send a font size. Preserve full fit for those panes.
+  const mode = requested === "original" ? "both" : requested;
   const { fontSize, letterSpacing, lineHeight } = settings;
   // In the default full view, spend spare leading on larger glyphs before
   // leaving a wide strip unused. Keep explicit spacing and zoom modes intact.
@@ -123,7 +127,15 @@ export function fitViewer(
   };
   // xterm rounds each row to device pixels. Cache measured sizes so that
   // continuous window resizing doesn't remeasure every possible font.
-  return (term: Terminal, hostHeight?: () => number | undefined) => {
+  return (
+    term: Terminal,
+    hostHeight?: () => number | undefined,
+    originalSize?: number,
+  ) => {
+    if (requested === "original" && originalSize !== undefined) {
+      apply(term, originalSize, lineHeight, letterSpacing);
+      return;
+    }
     if (mode === "manual") {
       apply(term, fontSize);
       return;

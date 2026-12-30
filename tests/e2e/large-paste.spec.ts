@@ -285,16 +285,34 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
       .toBe(Buffer.byteLength(framed) * 2);
     expect(digest(Buffer.concat(data))).toBe(digest(framed + framed));
     data.length = 0;
-    stream.pause();
-    await send();
-    await send();
     await suite.page
       .getByRole("button", { name: "paste SSH", exact: true })
       .click();
-    const progress = suite.page.locator(
-      `[data-pane-id="${paneId}"] .terminal-input-progress`,
-    );
+    const pane = suite.page.locator(`[data-pane-id="${paneId}"]`);
+    const progress = pane.locator(".terminal-input-progress");
+    const grid = () =>
+      pane.locator(".terminal-surface").evaluate((surface) => {
+        const height = surface.clientHeight;
+        const screen = surface.querySelector<HTMLElement>(".xterm-screen")!;
+        const rows = surface.querySelectorAll(".xterm-rows > div").length;
+        const gap = height - screen.clientHeight;
+        return {
+          height,
+          rows,
+          fitted: rows > 0 && gap >= 0 && gap < screen.clientHeight / rows,
+        };
+      });
+    await expect(pane.locator(".xterm-rows")).toBeVisible();
+    // A newly visible tab can still show the initial grid until xterm fits it.
+    await expect.poll(grid).toMatchObject({ fitted: true });
+    const beforePaste = await grid();
+    expect(beforePaste.rows).toBeGreaterThan(0);
+    // Hold the write so even a fast machine paints the progress indicator.
+    stream.pause();
+    await send();
+    await send();
     await expect(progress).toBeVisible();
+    expect(await grid()).toEqual(beforePaste);
     await suite.page.evaluate(
       (id) => window.passport.call("session.input", { id, data: "\x03" }),
       paneId,
@@ -311,6 +329,7 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
       Buffer.byteLength(framed) * 2,
     );
     await expect(progress).toHaveCount(0);
+    expect(await grid()).toEqual(beforePaste);
 
     // Close with an unfinished write, then reuse the pane on a new SSH channel.
     stream.pause();

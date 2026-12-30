@@ -1,8 +1,21 @@
 import type {
   DiagnosticSample,
+  DiagnosticReport,
   DisconnectTrigger,
 } from "../../shared/remote-diagnostics";
 import { EventTimeline } from "../../shared/remote-events";
+
+// Format the cumulative WebRTC counters only. Diagnostic samples stay in KiB.
+export function trafficLabel(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let unit = 0;
+  while (unit < units.length - 1 && Math.round(bytes * 10) / 10 >= 1024) {
+    bytes /= 1024;
+    unit++;
+  }
+  return Math.round(bytes * 10) / 10 + " " + units[unit];
+}
 
 type Counters = Omit<DiagnosticSample, "agoSec">;
 const bucket = () => Math.floor(Date.now() / 5000);
@@ -11,6 +24,7 @@ const limit = (n: number) => Math.min(1_000_000, Math.max(0, Math.round(n)));
 // Only the viewer owns this ring. No key contents, absolute keystroke times,
 // remote strings, terminal ids or addresses in the diagnostic data.
 export class Diagnostics {
+  environment?: DiagnosticReport["environment"];
   readonly events = new EventTimeline();
   private rows = new Map<number, Counters>();
   private disconnectedAt?: number;

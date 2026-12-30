@@ -83,7 +83,11 @@ export type GroupState = {
     panes: number;
   }[];
 };
+const percent = z.int().min(0).max(100);
+export const deviceUsage = z.strictObject({ cpu: percent, memory: percent });
+export type DeviceUsage = z.infer<typeof deviceUsage>;
 export type RemoteWorkspace = {
+  deviceUsage?: boolean;
   progressiveHistory?: boolean;
   imagePaste?: boolean;
   layoutActions?: boolean;

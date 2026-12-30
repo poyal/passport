@@ -11,10 +11,18 @@ import { Exchange, safeName } from "./exchange";
 import { writeFile } from "node:fs/promises";
 import {
   diagnosticSamples,
+  diagnosticEnvironment,
   type DiagnosticReport,
 } from "../../shared/remote-diagnostics";
 import path from "node:path";
 import { Group } from "./group";
+import {
+  parseRestart,
+  restartSdp,
+  RestartSequence,
+  parseResume,
+  resumeSdp,
+} from "./ice-restart";
 import { Access, WorkspaceSession, type Environment } from "./workspace";
 import { random, type Signal } from "./protocol";
 import {
@@ -36,7 +44,10 @@ import { OrbitAuthorization } from "./owner-auth";
 import {
   EventTimeline,
   diagnosticEvents,
-  eventCode,
+  basicEvents,
+  eventInfo,
+  type EventContext,
+  type EventDetail,
   type EventCode,
 } from "../../shared/remote-events";
 
@@ -49,11 +60,15 @@ type Peer = {
   binding?: LocalBinding;
   offerRoute?: string;
   supportsEvents?: boolean;
+  supportsEventDetails?: boolean;
+  supportsRestart?: boolean;
+  restart: RestartSequence;
   sharingEvents?: boolean;
   ready: boolean;
   timeout: NodeJS.Timeout;
 };
 type Viewer = {
+  previous?: string;
   win: BrowserWindow;
   locked: boolean;
   repaint: ViewerRepaint;
@@ -73,6 +88,12 @@ const post = (win: BrowserWindow, msg: RemoteMessage) => {
     win.webContents.send("remote:event", msg);
 };
 export class RemoteController {
+  private readonly environment = diagnosticEnvironment.safeParse({
+    arch: process.arch,
+    os: process.getSystemVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+  }).data;
   private readonly instance = random();
   private group = new Group(
     path.join(app.getPath("userData"), "remote-device.bin"),
@@ -84,7 +105,12 @@ export class RemoteController {
   // Key by the authenticated device, never by its display name or a value
   // supplied in a workspace request. Preserve short outages across sessions.
   private hostEvents = new Map<string, EventTimeline>();
-  private recordHost(p: Peer, code: EventCode) {
+  private recordHost(
+    p: Peer,
+    code: EventCode,
+    detail?: EventDetail,
+    context?: EventContext,
+  ) {
     if (!p.host || !this.group.receiving || !this.group.active(p.device))
       return;
     const log = this.hostEvents.get(p.device) ?? new EventTimeline();
@@ -95,7 +121,7 @@ export class RemoteController {
       this.hostEvents.get(oldest)?.clear();
       this.hostEvents.delete(oldest);
     }
-    log.record(code);
+    log.record(code, detail, context);
   }
   private systemEvent(code: "suspend" | "resume") {
     for (const { win, locked } of this.viewers.values())
@@ -127,7 +153,7 @@ export class RemoteController {
           p.device.slice(0, 12) +
           ")에 진단 기록을 한 번 공유할까요?",
         detail:
-          "이 기기와의 최근 10분간 연결 상태와 오류 종류를 선택한 원격 창에 보냅니다. 같은 기기의 다른 원격 창과 재연결 전 기록도 포함될 수 있습니다. 받는 사람이 파일로 저장하거나 안내 서버에 첨부할 수 있습니다.",
+          "최근 10분의 오류 종류, 앱 코드 위치, 당시 창과 통신 상태를 선택한 원격 창에 보냅니다. 같은 기기의 다른 원격 창과 재연결 전 기록도 포함될 수 있습니다. 오류 원문과 입력 내용은 제외합니다. 받는 사람이 파일로 저장하거나 안내 서버에 첨부할 수 있습니다.",
         buttons: ["취소", "한 번 공유"],
         defaultId: 0,
         cancelId: 0,
@@ -137,7 +163,10 @@ export class RemoteController {
       const events = this.hostEvents.get(p.device)?.snapshot();
       if (!events?.length)
         throw Error("최근 10분 동안 공유할 기록이 없습니다.");
-      this.deliver(p, { kind: "diagnostic-events", events });
+      this.deliver(p, {
+        kind: "diagnostic-events",
+        events: p.supportsEventDetails ? events : basicEvents(events),
+      });
     } finally {
       p.sharingEvents = false;
     }
@@ -167,7 +196,11 @@ export class RemoteController {
   }
   // A viewer may be destroyed before WebRTC can report its close to the
   // remote host. Keep only recently closed outbound link IDs, never live ones.
-  private retired = new Map<string, { device: string; until: number }>();
+  private retired = new Map<
+    string,
+    { device: string; until: number; viewer: number }
+  >();
+  private stopped = new Map<string, string>();
   private viewers = new Map<number, Viewer>();
   private readonly authorization = new OrbitAuthorization();
   private locked = false;
@@ -376,6 +409,8 @@ export class RemoteController {
     this.power();
     for (const id of this.lastTab.keys())
       if (!this.group.active(id)) this.lastTab.delete(id);
+    for (const [sid, device] of this.stopped)
+      if (!this.group.active(device)) this.stopped.delete(sid);
     for (const [sid, item] of this.retired)
       if (item.until <= Date.now() || !this.group.active(item.device))
         this.retired.delete(sid);
@@ -470,6 +505,21 @@ export class RemoteController {
     if (this.peers.get(p.sid) !== p) return;
     this.recordHost(p, "linkClosed");
     this.peers.delete(p.sid);
+    if (
+      p.host &&
+      p.ready &&
+      p.supportsRestart &&
+      (reason === "접속 종료" || reason === "접속 권한이 해제되었습니다.")
+    ) {
+      this.stopped.set(p.sid, p.device);
+      if (this.stopped.size > 256)
+        this.stopped.delete(this.stopped.keys().next().value!);
+      try {
+        this.group.signal(p.device, p.sid, "close", "");
+      } catch {
+        // The direct channel also carries the deliberate stop.
+      }
+    }
     if (!p.host && (p.ready || p.offerRoute)) {
       // A different device can take over before the host detects the lost
       // WebRTC transport. The viewer's main process outlives its renderer.
@@ -484,7 +534,11 @@ export class RemoteController {
       }
     }
     if (!p.host && p.ready) {
-      this.retired.set(p.sid, { device: p.device, until: Date.now() + 60000 });
+      this.retired.set(p.sid, {
+        device: p.device,
+        until: Date.now() + 60000,
+        viewer: p.win.id,
+      });
       if (this.retired.size > 48)
         this.retired.delete(this.retired.keys().next().value!);
     }
@@ -501,6 +555,7 @@ export class RemoteController {
     p.host?.close();
     const viewer = this.viewers.get(p.win.id);
     if (viewer) {
+      if (p.ready) viewer.previous = p.sid;
       viewer.folder = undefined;
       viewer.exchange?.close();
     }
@@ -520,6 +575,7 @@ export class RemoteController {
       device,
       sid,
       ready: false,
+      restart: new RestartSequence(),
       timeout: setTimeout(
         () => this.drop(p, "직결 시간 초과 · 네트워크를 확인하세요."),
         28000,
@@ -556,10 +612,50 @@ export class RemoteController {
   private incoming(s: Signal) {
     if (s.type === "close") {
       const p = this.peers.get(s.sid);
-      if (p?.host && p.device === s.from)
-        this.drop(p, "상대 원격 창이 닫혔습니다.");
+      if (p && p.device === s.from)
+        this.drop(p, p.host ? "상대 원격 창이 닫혔습니다." : "접속 종료");
+      else if (!p) {
+        const retired = this.retired.get(s.sid);
+        if (retired?.device === s.from && retired.until > Date.now()) {
+          const viewer = this.viewers.get(retired.viewer);
+          if (viewer?.device === s.from)
+            post(viewer.win, { kind: "host-stop", sid: s.sid });
+        }
+      }
       return;
     }
+    const restart = parseRestart(s.sdp);
+    if (restart !== undefined) {
+      const p = this.peers.get(s.sid);
+      if (
+        !restart ||
+        !p?.ready ||
+        p.device !== s.from ||
+        !this.group.available(p.device) ||
+        this.grace.overdue ||
+        this.suspended
+      )
+        return;
+      if (s.type === "offer") {
+        if (
+          !p.host ||
+          !this.group.receiving ||
+          !p.supportsRestart ||
+          !p.restart.offer(restart.generation)
+        )
+          return;
+        void this.answerOffer(p, restart.sdp, restart.generation);
+      } else if (
+        !p.host &&
+        !this.locked &&
+        p.restart.answer(restart.generation)
+      ) {
+        post(p.win, { kind: "restart", sid: p.sid, ...restart });
+      }
+      return;
+    }
+    const resume = parseResume(s.sdp);
+    if (resume === null || (resume && s.type !== "offer")) return;
     if (s.type === "answer") {
       const p = this.peers.get(s.sid);
       if (p?.offerRoute && p.device === s.from) {
@@ -576,21 +672,36 @@ export class RemoteController {
       this.peers.size >= 24
     )
       return;
+    if (resume && this.stopped.get(resume.previous) === s.from) {
+      try {
+        this.group.signal(s.from, s.sid, "close", "");
+      } catch {
+        // Refuse this attempt even if the guide disconnects again.
+      }
+      return;
+    }
     const p = this.setup(win, s.from, s.sid, true);
-    void this.answerOffer(p, s.sdp);
+    void this.answerOffer(p, resume?.sdp ?? s.sdp);
   }
-  private async answerOffer(p: Peer, sdp: string) {
+  private async answerOffer(p: Peer, sdp: string, generation?: number) {
     const stun = this.group.stun;
     const binding = stun
       ? await localBinding(this.group.localAddress, sdp).catch(() => undefined)
       : undefined;
-    if (this.peers.get(p.sid) !== p || !this.group.active(p.device)) {
+    if (
+      this.peers.get(p.sid) !== p ||
+      !this.group.active(p.device) ||
+      !this.group.receiving ||
+      this.grace.overdue
+    ) {
       binding?.close();
       return;
     }
+    p.binding?.close();
     p.binding = binding;
     post(p.win, {
-      kind: "offer",
+      kind: generation ? "restart" : "offer",
+      generation,
       sid: p.sid,
       sdp,
       stun,
@@ -731,7 +842,12 @@ export class RemoteController {
           msg.samples.length === 0
             ? { success: true as const, data: [] }
             : diagnosticSamples.safeParse(msg.samples);
-        if (!samples.success || !events.success)
+        if (
+          !samples.success ||
+          !events.success ||
+          (msg.includeUsage !== true &&
+            events.data?.some((e) => e.context?.remoteUsage))
+        )
           throw Error("진단 기록의 형식이나 범위를 확인하세요.");
         const report: DiagnosticReport = {
           format: 1,
@@ -739,6 +855,10 @@ export class RemoteController {
           platform: process.platform === "darwin" ? "darwin" : "win32",
           samples: samples.data,
           ...(events.data ? { events: events.data } : {}),
+          ...(this.environment &&
+            events.data?.some((e) => e.source === "local") && {
+              environment: this.environment,
+            }),
         };
         if (msg.kind === "diagnostics.send") {
           if (!this.group.active(viewer.device))
@@ -776,6 +896,7 @@ export class RemoteController {
         });
         for (const p of this.peers.values())
           if (p.win === win) this.drop(p, "다시 연결 중");
+        if (msg.manual === true) viewer.previous = undefined;
         if (!this.group.available(viewer.device))
           throw Error("상대 기기가 오프라인입니다.");
         const p = this.setup(win, viewer.device, random());
@@ -788,6 +909,7 @@ export class RemoteController {
         return {
           sid: p.sid,
           retired,
+          environment: this.environment,
           instance: this.instance,
           name: this.group.member(p.device)?.name,
           tab: viewer.tab ?? this.lastTab.get(p.device),
@@ -971,23 +1093,56 @@ export class RemoteController {
         return exchange.execute(msg.kind, msg);
     }
     switch (msg.kind) {
-      case "link-event":
+      case "link-event": {
         if (viewer || !p.host)
           throw Error("수신 연결에서만 기록할 수 있습니다.");
-        this.recordHost(p, eventCode.parse(msg.code));
+        const { code, detail, context } = eventInfo.parse({
+          code: msg.code,
+          detail: msg.detail,
+          context: msg.context,
+        });
+        if (context?.remoteUsage)
+          throw Error("공유할 수 없는 진단 정보입니다.");
+        this.recordHost(p, code, detail, context);
         return;
-      case "signal":
-        if (p.ready || typeof msg.sdp !== "string" || msg.sdp.length > 49152)
+      }
+      case "restart":
+      case "signal": {
+        const restarting = msg.kind === "restart";
+        if (
+          p.ready !== restarting ||
+          typeof msg.sdp !== "string" ||
+          msg.sdp.length > 49152 ||
+          parseRestart(msg.sdp) !== undefined ||
+          parseResume(msg.sdp) !== undefined
+        )
           throw Error();
+        if (
+          restarting &&
+          (this.suspended ||
+            !this.group.available(p.device) ||
+            (p.host
+              ? !p.supportsRestart ||
+                !this.group.receiving ||
+                !p.restart.answer(msg.generation)
+              : this.locked || !p.restart.offer(msg.generation)))
+        )
+          throw Error("경로 복구 요청을 확인할 수 없습니다.");
         p.binding?.close();
+        const sdp = p.binding?.answer(msg.sdp) ?? msg.sdp;
         this.group.signal(
           p.device,
           p.sid,
           p.host ? "answer" : "offer",
-          p.binding?.answer(msg.sdp) ?? msg.sdp,
+          restarting
+            ? restartSdp(sdp, msg.generation)
+            : viewer?.previous
+              ? resumeSdp(sdp, viewer.previous)
+              : sdp,
         );
-        if (!p.host) p.offerRoute = this.group.route(p.device);
+        if (!p.host && !restarting) p.offerRoute = this.group.route(p.device);
         return;
+      }
       case "connected":
         if (!p.ready) {
           clearTimeout(p.timeout);
@@ -1015,6 +1170,8 @@ export class RemoteController {
               msg.data.eventLogV1 === true
             ) {
               p.supportsEvents = true;
+              p.supportsRestart = msg.data.restartIceV1 === true;
+              p.supportsEventDetails = msg.data.eventDetailsV1 === true;
               this.notify();
             }
           } catch {

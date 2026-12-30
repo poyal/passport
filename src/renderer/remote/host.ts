@@ -1,21 +1,26 @@
 import { api } from "../api";
-import { terminals } from "../terminals";
+import { fitTerminalGrid, terminals } from "../terminals";
 import type { RemoteMessage } from "../../shared/remote";
 import { Link } from "./link";
+import { appFailure } from "./error-details";
 import { remoteScreen, serveHistory } from "./screen";
 
 export function listenForSessions() {
   const links = new Map<string, Link>(),
     streams = new Map<string, () => void>();
   const bridge = window.remotePassport;
-  const note = (code: "online" | "offline" | "appError") => {
-    for (const sid of links.keys())
-      void bridge.request({ kind: "link-event", sid, code }).catch(() => {});
+  const note = (code: "online" | "offline") => {
+    for (const link of links.values()) link.record(code);
   };
   window.addEventListener("online", () => note("online"));
   window.addEventListener("offline", () => note("offline"));
-  window.addEventListener("error", () => note("appError"));
-  window.addEventListener("unhandledrejection", () => note("appError"));
+  const onError = (event: ErrorEvent | PromiseRejectionEvent) => {
+    if (!links.size) return;
+    const detail = appFailure(event);
+    for (const link of links.values()) link.record("appError", detail);
+  };
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onError);
   const outputs = new Map<string, Set<(frame: RemoteMessage) => void>>();
   const histories = new Map<string, (msg: RemoteMessage) => void>();
   const hintControls = new Map<string, (msg: RemoteMessage) => void>();
@@ -43,10 +48,14 @@ export function listenForSessions() {
       void bridge
         .request({ kind: "frame", id, stream, frame })
         .catch(() => streams.get(stream)?.());
-    if (!entry || !valid()) {
+    if (!entry?.fontReady || !valid()) {
       post({ kind: "retry" });
       return;
     }
+    // A background tab can have been resized since its last visible layout.
+    // Fit before subscribing so the first snapshot already has the real grid.
+    entry.element.classList.add("orbit-watched");
+    fitTerminalGrid(entry);
     let stopHints: (() => void) | undefined;
     if (entry.hint)
       hintControls.set(stream, (msg) => {
@@ -109,19 +118,28 @@ export function listenForSessions() {
           source.request(msg);
       });
     const buffer = entry.term.buffer.onBufferChange(() => source?.invalidate());
-    const resize = entry.term.onResize(({ cols, rows }) => {
+    const sendSize = () => {
+      const { cols, rows, options } = entry.term;
+      emit({ kind: "size", cols, rows, fontSize: options.fontSize });
+    };
+    entry.element.addEventListener("passport-font-size", sendSize);
+    const resize = entry.term.onResize(() => {
       source?.invalidate();
-      emit({ kind: "size", cols, rows });
+      sendSize();
     });
     streams.set(stream, () => {
       closed = true;
       subscriptions.delete(emit);
-      if (!subscriptions.size) outputs.delete(id);
+      if (!subscriptions.size) {
+        outputs.delete(id);
+        entry.element.classList.remove("orbit-watched");
+      }
       if (!outputs.size) {
         unsubscribe?.();
         unsubscribe = undefined;
       }
       resize.dispose();
+      entry.element.removeEventListener("passport-font-size", sendSize);
       buffer.dispose();
       source?.cancel();
       stopHints?.();
@@ -154,6 +172,7 @@ export function listenForSessions() {
         kind: "screen",
         cols: entry.term.cols,
         rows: entry.term.rows,
+        fontSize: entry.term.options.fontSize,
         unicode: entry.unicodeWidth,
         backspace: entry.backspace,
         data,
@@ -186,9 +205,7 @@ export function listenForSessions() {
             if (data.kind === "leave")
               return link.close("상대 원격 창이 닫혔습니다.");
             void bridge.request({ kind: "request", sid, data }).catch(() => {
-              void bridge
-                .request({ kind: "link-event", sid, code: "ipcFailed" })
-                .catch(() => {});
+              link.record("ipcFailed");
               link.close();
             });
           },
@@ -201,7 +218,15 @@ export function listenForSessions() {
         void link.start(msg.sdp);
         break;
       }
+      case "restart":
+        void links.get(sid)?.renegotiate(msg);
+        break;
       case "stop":
+        if (
+          msg.reason === "접속 종료" ||
+          msg.reason === "접속 권한이 해제되었습니다."
+        )
+          links.get(sid)?.send({ kind: "host-disconnect" });
         links.get(sid)?.close(msg.reason);
         break;
       case "send":

@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
 import { measure } from "./typing.mjs";
 import { checkDiagnostics } from "./diagnostics.mjs";
-import { observe, interrupt, reconnect } from "./transfer-check.mjs";
+import { observe, interrupt, reconnect, largeFile } from "./transfer-check.mjs";
 const { product, expected } = await import(
   pathToFileURL(path.resolve(process.argv[2], "station.mjs"))
 );
@@ -25,7 +25,8 @@ const hash = (s) => createHash("sha256").update(s).digest("hex");
 const stations = [];
 
 const ip = "127.0.0.1";
-const sides = [0, 1].map(() => ({
+const createPath = () =>
+  [0, 1].map(() => ({
     socket: createSocket("udp4"),
     port: 0,
     seen: 0,
@@ -33,9 +34,16 @@ const sides = [0, 1].map(() => ({
     dropped: 0,
     reordered: 0,
     last: 0,
-  })),
+  }));
+const sides = createPath(),
+  alternate = [],
   timers = new Set();
 const stages = process.argv.includes("--stages");
+const extendedFiles = process.argv.includes("--recovery-files-10");
+const files = extendedFiles || process.argv.includes("--recovery-files");
+const controls = process.argv.includes("--recovery-controls");
+const recovery = process.argv.includes("--recovery") || files || controls;
+let blockedSide;
 let dropNext = false;
 let loss = 0,
   rtt = 0,
@@ -46,21 +54,29 @@ function condition(n, delay = 0) {
   loss = n;
   rtt = delay;
 }
-async function patchPeer(side, page, init) {
-  const a = sides[side],
-    b = sides[1 - side];
-  a.socket.bind(0, ip);
+async function openPath(side, pair, address) {
+  const a = pair[side],
+    b = pair[1 - side];
+  a.socket.bind(0, address);
   await once(a.socket, "listening");
   a.bound = true;
   a.socket.on("message", (bytes, from) => {
     if (
+      a.disabled ||
       from.address !== ip ||
       from.port === a.socket.address().port ||
       from.port === b.socket.address().port
     )
       return;
     // Learn each ephemeral source from its first STUN binding request.
-    if (!a.port) {
+    if (
+      !a.port ||
+      (recovery &&
+        a.port !== from.port &&
+        bytes.length >= 20 &&
+        bytes.readUInt16BE(0) === 1 &&
+        bytes.readUInt32BE(4) === 0x2112a442)
+    ) {
       if (
         bytes.length < 20 ||
         bytes.readUInt16BE(0) !== 1 ||
@@ -81,7 +97,11 @@ async function patchPeer(side, page, init) {
       a.dropped++;
       return;
     }
-    if ((!stages || !stun) && rand() * 100 < loss) {
+    if (
+      (blockedSide === undefined || blockedSide === side) &&
+      (!stages || !stun) &&
+      rand() * 100 < loss
+    ) {
       a.dropped++;
       return;
     }
@@ -98,11 +118,46 @@ async function patchPeer(side, page, init) {
     );
     timers.add(timer);
   });
-  function local({ port, ip }) {
+}
+async function patchPeer(side, page, init) {
+  await openPath(side, sides, ip);
+  function local(target) {
     const p = RTCPeerConnection.prototype,
       orig = p.setRemoteDescription;
+    const stamp = (text) => {
+      (window.labEvents ??= []).push([Date.now(), text]);
+    };
+    for (const name of target.trace
+      ? ["restartIce", "setLocalDescription", "close"]
+      : []) {
+      const run = p[name];
+      p[name] = function (...args) {
+        stamp(name + " " + this.signalingState);
+        return run.apply(this, args);
+      };
+    }
     p.setRemoteDescription = function (d) {
       if (!d?.sdp) return orig.call(this, d);
+      const { port, ip } = window.labPath ?? target;
+      if (target.recovery && window.testConnection !== this) {
+        window.testConnection = this;
+        window.testTransitions = [];
+        this.addEventListener("connectionstatechange", () =>
+          window.testTransitions.push(this.connectionState),
+        );
+        if (target.trace)
+          for (const field of [
+            "connectionState",
+            "iceConnectionState",
+            "iceGatheringState",
+            "signalingState",
+          ])
+            this.addEventListener(field.toLowerCase() + "change", () =>
+              stamp(field + " " + this[field]),
+            );
+      }
+      if (target.recovery && this.remoteDescription)
+        window.testRestarts = (window.testRestarts ?? 0) + 1;
       let added = false;
       const sdp = d.sdp
         .split("\n")
@@ -123,7 +178,12 @@ async function patchPeer(side, page, init) {
       return orig.call(this, { type: d.type, sdp });
     };
   }
-  const target = { port: a.socket.address().port, ip };
+  const target = {
+    port: sides[side].socket.address().port,
+    ip,
+    recovery,
+    trace: process.argv.includes("--trace-ice"),
+  };
   if (init) await page.context().addInitScript(local, target);
   else await page.evaluate(local, target);
 }
@@ -207,6 +267,239 @@ async function main() {
     sides.every((s) => s.seen > 0),
     "A peer bypassed the test path",
   );
+  if (recovery) {
+    const sid = async () =>
+      (await w.state()).connections.find((c) => c.ready)?.sid;
+    const status = view.locator(".orbit-status");
+    const transitions = () =>
+      view.evaluate(() => ({
+        changes: window.testTransitions,
+        restarts: window.testRestarts ?? 0,
+      }));
+    const before = await sid();
+    assert(before);
+    if (process.argv.includes("--offline-stop")) {
+      condition(100);
+      await h.stop();
+      await expect.poll(async () => (await h.state()).serverOnline).toBe(false);
+      await expect(status).toContainText("입력 일시 중지", { timeout: 9000 });
+      await host.station.page.evaluate(
+        (sid) => window.remotePassport.request({ kind: "disconnect", sid }),
+        before,
+      );
+      await expect(view.locator(".remote-empty")).toBeVisible({
+        timeout: 20000,
+      });
+      condition(0);
+      await h.guide({ address: ip, port });
+      await expect
+        .poll(
+          async () => (await w.state()).devices.filter((d) => d.online).length,
+          { timeout: 20000 },
+        )
+        .toBe(2);
+      await view.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(view.locator(".remote-empty")).toContainText("접속 종료", {
+        timeout: 15000,
+      });
+      await wait(1800);
+      assert.equal((await w.state()).connections.length, 0);
+      assert.equal((await h.state()).connections.length, 0);
+      await view.getByRole("button", { name: "다시 연결" }).click();
+      await expect(status).toContainText("직결 ·", { timeout: 20000 });
+      await w.take();
+      await exact();
+      console.log(
+        "PASS offline host stop prevents auto-resume, explicit reconnect still works",
+      );
+      await w.closeWithButton();
+      return;
+    }
+    if (controls) {
+      const button = (name) => view.getByRole("button", { name, exact: true });
+      const tabs = view.locator("aside .workspace-select");
+      await h.template();
+      await button("템플릿").click();
+      await view
+        .locator(".workspace-template-open")
+        .filter({ hasText: "Lab tab" })
+        .click();
+      await expect(tabs).toHaveCount(2);
+      await expect(tabs.last()).toHaveAttribute("aria-current", "page", {
+        timeout: 15000,
+      });
+      await expect(view.locator(".remote-pane.controlled")).toBeVisible();
+      // Replace both endpoints. Only a new ICE generation can reach this path.
+      alternate.push(...createPath());
+      const address = process.platform === "win32" ? "127.0.0.2" : ip;
+      for (const [index, page] of [host.station.page, view].entries()) {
+        await openPath(index, alternate, address);
+        await page.evaluate(
+          (path) => {
+            window.labPath = path;
+          },
+          { ip: address, port: alternate[index].socket.address().port },
+        );
+      }
+      for (const s of sides) s.disabled = true;
+      await viewer.station.app.evaluate(({ powerMonitor }) => {
+        powerMonitor.emit("suspend");
+      });
+      await expect(status).toContainText("입력 일시 중지", { timeout: 9000 });
+      await viewer.station.app.evaluate(({ powerMonitor }) => {
+        powerMonitor.emit("resume");
+      });
+      await expect(status).toContainText("직결 ·", { timeout: 18000 });
+      assert.equal(await sid(), before);
+      assert(alternate.every((s) => s.seen > 0));
+      assert.equal(
+        await view.evaluate(
+          () =>
+            window.testConnection.sctp.transport.iceTransport.getSelectedCandidatePair()
+              ?.remote.port,
+        ),
+        alternate[1].socket.address().port,
+      );
+      await expect(tabs).toHaveCount(2);
+      await expect(tabs.last()).toHaveAttribute("aria-current", "page");
+      await expect(view.locator(".remote-pane.controlled")).toBeVisible();
+      await tabs.first().click();
+      await expect(view.locator(".remote-pane.controlled")).toBeVisible();
+      await view.locator(".xterm-helper-textarea").first().focus();
+      await view.keyboard.insertText("after-move");
+      record += "after-move";
+      await exact(9000);
+      console.log(
+        "PASS changed ICE endpoint, simulated sleep and resume, two tabs and control",
+      );
+      condition(100);
+      await expect(status).toContainText("입력 일시 중지", { timeout: 9000 });
+      await host.station.page.evaluate(
+        (sid) => window.remotePassport.request({ kind: "disconnect", sid }),
+        before,
+      );
+      await expect(view.locator(".remote-empty")).toContainText("접속 종료");
+      condition(0);
+      await view.evaluate(() => window.dispatchEvent(new Event("online")));
+      await wait(2200);
+      assert.equal((await w.state()).connections.length, 0);
+      console.log("PASS host disconnect during loss prevents retry");
+      await button("다시 연결").click();
+      await expect(status).toContainText("직결 ·", { timeout: 20000 });
+      condition(100);
+      await expect(status).toContainText("입력 일시 중지", { timeout: 9000 });
+      await h.remove(peer);
+      condition(0);
+      await expect.poll(() => view.isClosed()).toBe(true);
+      assert(await w.denied(id));
+      await exact();
+      console.log("PASS revoke during loss prevents retry");
+      return;
+    }
+    if (files) {
+      condition(0, 22);
+      await largeFile(
+        (op) => h[op](),
+        viewer,
+        view,
+        async (name) => {
+          const count = sides.reduce((n, s) => n + s.dropped, 0);
+          condition(100);
+          const started = Date.now();
+          if (extendedFiles)
+            await expect(status).toContainText("입력 일시 중지", {
+              timeout: 9000,
+            });
+          const duration = extendedFiles ? 10000 : 5500;
+          await wait(Math.max(0, duration - (Date.now() - started)));
+          const restored = Date.now();
+          const lag = extendedFiles && process.argv.includes("--restore-lag");
+          condition(0, lag ? 180 : 0);
+          if (lag) {
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              condition(0);
+            }, 2000);
+            timers.add(timer);
+          }
+          assert(sides.reduce((n, s) => n + s.dropped, 0) > count);
+          await expect(view.locator(".orbit-status.connected")).toHaveCount(1, {
+            timeout: extendedFiles ? 35000 : 12000,
+          });
+          assert.equal(await sid(), before, name);
+          console.log("Same session", name, Date.now() - restored, "ms");
+        },
+      );
+      assert.equal(await sid(), before);
+      await exact();
+      await w.closeWithButton();
+      return;
+    }
+    const cases = process.argv.includes("--quick-recovery")
+      ? [[10], [20]]
+      : [[1], [3], [5], [5, 0], [5, 1], [10], [20]];
+    for (const [seconds, direction] of cases) {
+      const start = Date.now(),
+        count = sides.reduce((n, s) => n + s.dropped, 0);
+      blockedSide = direction;
+      condition(100);
+      if (seconds >= 10) {
+        await expect(status).toContainText("입력 일시 중지", { timeout: 9000 });
+        await view.locator(".xterm-helper-textarea").first().focus();
+        await view.keyboard.insertText("do-not-replay");
+      }
+      await wait(Math.max(0, start + seconds * 1000 - Date.now()));
+      condition(0);
+      blockedSide = undefined;
+      const restored = Date.now();
+      assert(sides.reduce((n, s) => n + s.dropped, 0) > count);
+      await expect(status).toContainText("직결 ·", { timeout: 42000 });
+      const after = await sid();
+      if (process.argv.includes("--trace-ice"))
+        for (const page of [view, host.station.page])
+          console.log(
+            "path",
+            (await page.evaluate(() => window.labEvents))
+              .filter(([t]) => t >= start - 3000)
+              .map(([t, v]) => [t - start, v]),
+          );
+      console.log("RECOVERY", {
+        seconds,
+        direction,
+        same: before === after,
+        ms: Date.now() - restored,
+        ...(await transitions()),
+      });
+      if (seconds < 20) {
+        assert.equal(after, before);
+        await expect(view.locator(".remote-pane.controlled")).toHaveCount(1);
+      } else {
+        assert(after && after !== before);
+        await w.take();
+      }
+      await exact();
+      const marker = "ok" + seconds + (direction ?? "both");
+      await view.locator(".xterm-helper-textarea").first().focus();
+      await view.keyboard.insertText(marker);
+      record += marker;
+      await exact(9000);
+      // The PTY hash alone is a one-way check. Require the corresponding
+      // terminal update on the viewer before injecting the next outage.
+      await expect(
+        view.locator(".remote-screen .xterm-rows").first(),
+      ).toContainText("bytes=" + Buffer.byteLength(record), { timeout: 12000 });
+      await expect(status).toContainText("직결 ·", { timeout: 12000 });
+      console.log(
+        "PASS same PTY, exact input with no replay after outage",
+        seconds,
+        direction,
+      );
+      await wait(2500);
+    }
+    assert((await transitions()).restarts > 0, "missing ICE restart");
+    await w.closeWithButton();
+    return;
+  }
   condition(100);
   await wait(250);
   await view.keyboard.insertText("hold");
@@ -397,13 +690,20 @@ async function main() {
 }
 try {
   await main();
+} catch (error) {
+  console.error("Network scenario failed", error);
+  throw error;
 } finally {
   console.log("Measured", counts());
   for (const t of timers) clearTimeout(t);
-  for (const s of sides) if (s.bound) s.socket.close();
-  const results = await Promise.allSettled(
-    stations.reverse().map((a) => a.close()),
-  );
-  for (const result of results)
-    if (result.status === "rejected") throw result.reason;
+  for (const s of [...sides, ...alternate]) if (s.bound) s.socket.close();
+  const errors = [];
+  for (const station of stations.reverse()) {
+    try {
+      await station.close();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, "Test cleanup failed");
 }

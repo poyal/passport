@@ -11,12 +11,23 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
     (await fetch(url.origin + "/api/state", { headers })).json();
   const file = path.join(viewer.station.dir, "orbit.json");
   const events = process.argv.includes("--events");
+  const includeUsage = events && process.argv.includes("--include-usage");
+  const oldEvents = process.argv.includes("--legacy-events");
+  const disconnectOnly = process.argv.includes("--disconnect-guide");
   if (events) {
     const h = host.station;
     const incoming = (await host.commands.state()).connections.find(
       (c) => c.incoming && c.ready,
     );
     assert.equal(incoming?.eventLog, true);
+    await h.page.evaluate(() => {
+      window.dispatchEvent(
+        new ErrorEvent("error", {
+          message:
+            "ResizeObserver loop completed with undelivered notifications.",
+        }),
+      );
+    });
     await assert.rejects(
       view.evaluate(
         (sid) =>
@@ -55,14 +66,32 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
       .filter({ hasText: "기록을 받았습니다" });
     await expect(shared).toBeVisible();
     await shared.getByRole("button", { name: "닫기" }).click();
-    await view.evaluate(() =>
+    if (includeUsage)
+      await expect(view.locator(".orbit-device-usage")).toContainText("CPU", {
+        timeout: 12000,
+      });
+    await view.evaluate(() => {
       window.dispatchEvent(
         new ErrorEvent("error", {
           message: "synthetic-secret-never-upload",
           filename: "private-path",
+          lineno: 1234,
+          colno: 9876,
+          error: new TypeError("synthetic-secret-never-upload"),
         }),
-      ),
-    );
+      );
+      const reason = new ReferenceError("synthetic-secret-never-upload");
+      reason.stack =
+        "ReferenceError: synthetic-secret\n    at privateFunction (" +
+        document.querySelector('script[type="module"]').src +
+        ":33:456)";
+      window.dispatchEvent(
+        new PromiseRejectionEvent("unhandledrejection", {
+          promise: Promise.resolve(),
+          reason,
+        }),
+      );
+    });
   }
   await viewer.station.app.evaluate(({ dialog }, file) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
@@ -116,7 +145,10 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
     await modal.getByText("기록 미리 보기", { exact: false }).click();
     await expect(
       modal.getByRole("list", { name: "오류·연결 기록" }),
-    ).toContainText("앱 오류");
+    ).toContainText("앱 오류 · 예외 · TypeError");
+    await expect(modal).toContainText("앱 코드 33행 456열");
+    await expect(modal).toContainText("ResizeObserverLoop");
+    await expect(modal).not.toContainText("synthetic-secret");
     await expect(modal).toContainText("연결 끊김 상세");
     // A new error after opening must not enter the reviewed snapshot.
     await view.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -130,6 +162,40 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
       )
       .toBeGreaterThan(0);
     const localReport = JSON.parse(await readFile(file, "utf8"));
+    assert(localReport.environment?.electron);
+    assert.doesNotMatch(
+      JSON.stringify(localReport),
+      /"(?:deviceUsage|remoteUsage|cpu|memory)"\s*:/,
+    );
+    const fault = localReport.events.find(
+      (e) => e.detail?.category === "TypeError",
+    );
+    assert.deepEqual(fault.detail, {
+      kind: "exception",
+      category: "TypeError",
+    });
+    assert.equal(fault.context.link.channel, "open");
+    assert.equal(fault.context.link.rtc, "connected");
+    assert.equal(fault.context.link.route.protocol, "udp");
+    assert(
+      localReport.events.some(
+        (e) =>
+          e.code === "rtcDisconnects" &&
+          e.context?.link?.rtc === "disconnected",
+      ),
+    );
+    if (includeUsage) {
+      const usage = modal.getByLabel("내 기록에 당시 원격 CPU·메모리 포함");
+      await expect(usage).not.toBeChecked();
+      await usage.check();
+      await expect(modal.locator(".diagnostic-events ol")).toContainText(
+        "원격 CPU",
+      );
+      await local.uncheck();
+      await expect(usage).not.toBeChecked();
+      await local.check();
+      await usage.check();
+    }
     assert(localReport.events.every((e) => e.source === "local"));
     const codes = localReport.events.map((e) => e.code);
     assert(!codes.includes("offline"));
@@ -158,12 +224,23 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
       .toBeGreaterThan(localReport.events.length);
     const json = await readFile(file, "utf8");
     assert(
-      !json.includes("synthetic-secret") && !json.includes("private-path"),
+      !/synthetic-secret|private-path|privateFunction|file:\/\//.test(json),
     );
     report = JSON.parse(json);
-    assert.deepEqual(
-      report.events.filter((e) => e.source === "local"),
-      localReport.events,
+    const included = report.events.filter((e) => e.source === "local");
+    if (includeUsage) {
+      assert(included.some((e) => e.context?.remoteUsage?.ageMs < 10000));
+      for (const e of included) delete e.context?.remoteUsage;
+      report = JSON.parse(json);
+    }
+    assert.deepEqual(included, localReport.events);
+    assert(
+      report.events.some(
+        (e) =>
+          e.source === "peer" &&
+          e.detail?.category === "ResizeObserverLoop" &&
+          e.context?.link,
+      ),
     );
     assert(
       report.events.some((e) => e.source === "peer" && e.code === "linkClosed"),
@@ -203,6 +280,12 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
       /진단 기록/,
     );
   }
+  // Live device percentages require their own opt-in.
+  if (!includeUsage)
+    assert.doesNotMatch(
+      JSON.stringify(report),
+      /"(?:deviceUsage|cpu|memory)"\s*:/,
+    );
   for (const item of report.samples)
     assert(Object.values(item).every(Number.isSafeInteger));
   for (const metric of [
@@ -283,6 +366,8 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
   }
   await expect(modal).toContainText("접수 번호");
   const basic = process.argv.includes("--basic-guide");
+  if (oldEvents) await expect(modal).toContainText("기본 기록만 보냈습니다");
+  if (disconnectOnly) await expect(modal).toContainText("통계만 보냈습니다");
   if (basic)
     await expect(modal).toContainText(
       events ? "통계만 보냈습니다" : "기본 통계만 지원",
@@ -361,8 +446,24 @@ export async function checkDiagnostics(host, viewer, view, legacy) {
         ),
       );
       assert(received.report.samples.some((row) => row.replyMs === peak));
+    } else if (disconnectOnly) {
+      const { environment, events: detailed, ...stats } = report;
+      assert(environment && detailed.length);
+      assert.deepEqual(received.report, stats);
+    } else if (oldEvents) {
+      const { environment, events: detailed, ...rest } = report;
+      assert(environment);
+      assert.deepEqual(received.report, {
+        ...rest,
+        events: detailed.map(({ source, code, agoMs }) => ({
+          source,
+          code,
+          agoMs,
+        })),
+      });
     } else {
       assert.deepEqual(received.report, report);
+      if (events) await expect(row).toContainText("앱 오류");
       if (events)
         await expect(row).toContainText(
           "오류·연결 기록 " + report.events.length + "건",

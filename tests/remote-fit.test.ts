@@ -17,6 +17,38 @@ import {
 import { agentBoundary } from "../src/renderer/agent-history";
 
 describe("Orbit terminal fitting", () => {
+  it("keeps each host pane's original size independent of the fit cache and manual zoom", () => {
+    const settings = appearanceSchema.parse({
+      fontSize: 17,
+      lineHeight: 1.4,
+      letterSpacing: 1,
+    });
+    const pane = { offsetWidth: 400, offsetHeight: 300 } as HTMLElement;
+    const fit = fitViewer(pane, settings, "original");
+    const first = viewerTerminal();
+    const second = viewerTerminal();
+    try {
+      fit(first, undefined, 12);
+      fit(second, undefined, 19);
+      expect(first.options.fontSize).toBe(12);
+      expect(second.options.fontSize).toBe(19);
+      expect(first.options.letterSpacing).toBe(1);
+      expect(first.options.lineHeight).toBe(1.4);
+      first.resize(132, 33);
+      fit(first, undefined, 12);
+      expect(first.options.fontSize).toBe(12);
+      fit(second, undefined, 15);
+      expect(second.options.fontSize).toBe(15);
+      fitViewer(pane, settings, "manual")(first, undefined, 12);
+      expect(first.options.fontSize).toBe(17);
+      expect(second.options.fontSize).toBe(15);
+      expect([first.cols, first.rows]).toEqual([132, 33]);
+    } finally {
+      first.dispose();
+      second.dispose();
+    }
+  });
+
   it.each([1, 1.25, 1.5, 2])(
     "fills a wide pane at %sx without clipping the footer or changing the host grid",
     (dpr) => {
@@ -53,6 +85,16 @@ describe("Orbit terminal fitting", () => {
         const auto = fitViewer(pane, settings, "both");
         auto(term);
         const first = { ...options };
+        const original = fitViewer(pane, settings, "original");
+        original(term, undefined, 12);
+        expect(options).toEqual({
+          fontSize: 12,
+          lineHeight: 1.2,
+          letterSpacing: 0,
+        });
+        // An older host without a font size must fall back to full fit.
+        original(term);
+        expect(options).toEqual(first);
         expect(element.offsetWidth).toBeGreaterThan(1140);
         expect(element.offsetWidth).toBeLessThanOrEqual(1202);
         expect(element.offsetHeight).toBeLessThanOrEqual(1051);
