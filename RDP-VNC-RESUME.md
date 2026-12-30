@@ -14,6 +14,8 @@
 
 [89-19차 부분 갱신 해독](Passport-Desktop-Lab-20261221/live-43/offline-74/residual-89-19.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-89-19.mjs)
 
+고정된 시간 기록에서 화면 준비를 앞당기는 효과를 계산하면 집중 부하 P95가 122.59ms로 여전히 120ms를 넘습니다. 큰 갱신 해독과 최종 화면 전달도 함께 검토합니다.
+
 실기 수치로 합성한 화면에서 부분 갱신 해독 시간이 55.11% 줄었습니다. 집중 부하 P95는 213.69 → 125.53ms, 150ms 이내 표식은 38 → 46개로 늘었습니다. 44번에서 최종 해독 후 직전 화면 표시를 11~15ms 더 기다렸습니다. 이 대기를 줄이는 동안 움직임 표시 빈도와 마지막 화면 정확성을 함께 확인합니다. 실기 기준 `--window-slim`의 추가 12개와 개선판 `--window-vector`의 표식·묶음 처리 타일 수는 각각 집계합니다. 이번에는 두 기기에 접속하지 않았습니다.
 
 [89-18차 Mac mini 실기](Passport-Desktop-Lab-20261221/live-43/offline-74/live-89-18.md) · [검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-live-89-18.mjs)

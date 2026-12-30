@@ -147,3 +147,19 @@ for(const t of windows){
 }
 assert.notEqual(windows[0].hash,windows[2].hash);
 console.log('window draws',sum(windows.map(t=>t.draws)),'grouped',sum(windows[1].groups));
+// Sensitivity only. Keep every decision, input and duration fixed. Shift
+// snapshot-to-packed work up to the previous acknowledgement for free.
+// Also test the more optimistic removal of the whole previous-ack overlap.
+const model=[...first,...reverse].filter(t=>t.arm==='vector').flatMap(t=>{
+  const {runs,events}=schedule(t.order,true,true);
+  return runs.map(({end})=>{
+    const row=t.rows[end-1],p=t.phases[end-1];
+    const overlap=Math.max(0,t.rows[row[12]-1][11]-row[8]);
+    const prep=p[7]-p[2],lag=row[11]-events[end-1][1];
+    assert(prep>=0&&lag>=overlap);
+    return [lag,lag-Math.min(overlap,prep),lag-overlap];
+  });
+});
+assert.equal(model.length,48);
+console.log('fixed timeline model',JSON.stringify({overlap:model.filter(r=>r[0]>r[2]).length,
+  cases:[0,1,2].map(i=>({lag:q(model.map(r=>r[i])),within150:model.filter(r=>r[i]<=150000).length}))}));
