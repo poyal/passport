@@ -56,6 +56,12 @@ if($Scope -eq 'Live'){
     . "$PSScriptRoot/live-source.ps1"
     $src=Add-LiveSource $src
     if($CompileOnly){
+        if($env:PASSPORT_LAB_WINDOW_TRIAL -eq '1' -and $env:PASSPORT_LAB_SOURCE -eq 'apple-preview'){
+            # Make the Windows prompt modal to the visible trial app only.
+            $owner=[long]$env:PASSPORT_LAB_PROMPT_OWNER
+            if($owner -lt 1 -or $owner -gt [uint32]::MaxValue -or !$src.Contains('new Prompt{size=Marshal.SizeOf<Prompt>()')){throw 'Missing trial prompt owner'}
+            $src=$src.Replace('new Prompt{size=Marshal.SizeOf<Prompt>()',"new Prompt{parent=new IntPtr(${owner}L),size=Marshal.SizeOf<Prompt>()")
+        }
         # The tab helper reserves stdout for pixels. Emit fixed event names
         # only. Never forward a raw helper line, account or exception.
         $note='static void Note(string line) { Console.WriteLine(line); Console.Out.Flush(); }'

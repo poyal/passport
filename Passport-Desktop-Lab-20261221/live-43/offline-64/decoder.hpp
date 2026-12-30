@@ -76,6 +76,9 @@ class Decoder {
     // unchanged prefix of the current Ref with both chroma planes constant.
     std::vector<byte> prefixes;
     std::uint64_t reused=0;
+#ifdef MVS_WINDOW_TRIAL
+    std::uint64_t refinements=0;
+#endif
     void forget(Rect r){
         if(prefixes.empty())return;
         const int first=r.x/8,last=(r.x+r.w+7)/8;
@@ -345,6 +348,9 @@ class Decoder {
         auto stamp=timed?Cost::Timer::now():Cost::Time{};
 #endif
         require(ref.valid!=0,"missing baseline");
+#ifdef MVS_WINDOW_TRIAL
+        ++refinements;
+#endif
 #ifdef MVS_PATH_COUNTS
         ++paths.refined;
         paths.narrow+=active&&sparse&&!crCount&&!cbCount;
@@ -529,6 +535,9 @@ public:
     void rapidMode(bool enable){kernel.rapid=enable;}
     void trackPrefixes(){prefixes.assign(refs.size(),byte(0));}
     std::uint64_t prefixHits()const{return reused;}
+#ifdef MVS_WINDOW_TRIAL
+    std::uint64_t refinedTiles()const{return refinements;}
+#endif
 #endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,
             bool batch=false,PartialCopies partial=PartialCopies::Immediate):

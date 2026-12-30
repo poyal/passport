@@ -174,6 +174,11 @@ public:
 #endif
         dirty(nx*ny),shadow(4*w*h),bounded(narrow),timed(trace),priority(prefer),grouped(group),first(ny,nx),right(ny,0){}
     Latest(const Latest&)=delete;
+#ifdef MVS_WINDOW_TRIAL
+    // Single producer reads these after submit. Neither display nor tile
+    // workers write prediction or reuse state.
+    auto tileCounts()const{return std::pair{decoder.refinedTiles(),decoder.prefixHits()};}
+#endif
 #ifdef MVS_PHASE_REPLAY
     // Differential test only. The standalone driver has no display thread.
     bool takeForComparison(Output& out){

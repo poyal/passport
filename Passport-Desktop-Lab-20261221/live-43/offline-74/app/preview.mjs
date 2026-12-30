@@ -35,6 +35,8 @@ assert(!slot||partialCopies&&compact&&(!live||timing));
 const resources=process.argv.includes('--resources');
 const recover=process.argv.includes('--recover-chart');
 const handoff=process.argv.includes('--handoff');
+const trial=process.argv.includes('--window-prefix')?'prefix':process.argv.includes('--window-slim')?'slim':null;
+if(trial)assert(slot&&handoff&&retry&&stable&&shapes&&!blocks&&(live?recover:largeFixture));
 assert(!handoff||flow&&pipeline&&(!live||recover));
 assert(!recover||timing&&partialCopies&&retry);
 assert(!resources||shapes&&(!live||timing));
@@ -65,7 +67,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),
   ...(blocks?['--blocks']:[]),...(largeFixture?['--large-fixture']:[]),
   ...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
-  ...(handoff?['--handoff']:[])]);
+  ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -100,6 +102,8 @@ if(blocks)env.PASSPORT_LAB_BLOCKS='1';
 if(largeFixture)env.PASSPORT_LAB_LARGE_FIXTURE='1';
 if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
 if(handoff)env.PASSPORT_LAB_HANDOFF='1';
+if(trial)Object.assign(env,{PASSPORT_LAB_DEDICATED:'1',PASSPORT_LAB_WINDOW_TRIAL:'1',
+  PASSPORT_LAB_PREFIX:trial==='prefix'?'1':'0'});
 if(handoff&&slot)env.PASSPORT_LAB_READY='observe';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
@@ -119,7 +123,7 @@ let measured,checkpoint,monitor;
 try{
   console.log('appPid='+app.process().pid);
   const page=await app.firstWindow({timeout:15000});
-  if(trace&&!live)await page.evaluate(large=>{
+  if(trace&&!live)await page.evaluate(({large,half})=>{
     window.labTimedDraws=0;
     const watcher=new MutationObserver(records=>{
       for(const {target} of records){
@@ -127,8 +131,8 @@ try{
         if(Number(posted)>0&&Number(received)>=Number(posted)&&Date.now()>=Number(received))
           window.labTimedDraws++;
         if(large&&target.dataset.frame==='72'&&!window.labFinalHash){
-          if(target.width!==1024||target.height!==512)throw Error('Wrong fixture size');
-          const pixels=target.getContext('2d').getImageData(0,0,1024,512).data;
+          if(target.width!==(half?512:1024)||target.height!==(half?256:512))throw Error('Wrong fixture size');
+          const pixels=target.getContext('2d').getImageData(0,0,target.width,target.height).data;
           window.labFinalHash=crypto.subtle.digest('SHA-256',pixels).then(value=>
             Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join(''));
           pixels.fill(0);
@@ -136,9 +140,25 @@ try{
       }
     });
     watcher.observe(document,{subtree:true,attributes:true,attributeFilter:['data-frame']});
-  },largeFixture);
+  },{large:largeFixture,half:!!trial});
   const state=()=>app.evaluate(()=>({...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
     view:globalThis.__passportE2EWindowAudit}));
+  if(trial&&live){
+    // The product's passive E2E default deliberately suppresses activation.
+    // Allow this one visible lab window to be selected again after a switch.
+    const focusable=await app.evaluate(({BrowserWindow})=>{
+      const windows=BrowserWindow.getAllWindows();
+      if(windows.length!==1)throw Error("Expected one preview window");
+      const win=windows[0];
+      win.setFocusable(true);win.setSkipTaskbar(false);
+      win.setAlwaysOnTop(true);
+      win.show();win.focus();
+      process.env.PASSPORT_LAB_PROMPT_OWNER=win.getNativeWindowHandle().readBigUInt64LE().toString();
+      return win.isFocusable()&&win.isVisible()&&win.isAlwaysOnTop();
+    });
+    assert(focusable,'Preview cannot be activated');
+    console.log('focusable=1');
+  }
   await page.getByRole('button',{name:'시험 화면 열기'}).click({timeout:10000});
   if(live)console.log('connectionRequested=1');
   let reported=0;
@@ -149,7 +169,12 @@ try{
       for(;reported<stages.length;reported++)console.log('sessionStage='+stages[reported]);
     }
     return s.delivered>0||s.ended>0;
-  },{timeout:live?150000:17000}).toBe(true);
+  },{timeout:live?(trial?240000:150000):17000}).toBe(true);
+  if(trial&&live)await app.evaluate(({BrowserWindow})=>{
+    const win=BrowserWindow.getAllWindows()[0];
+    win.setAlwaysOnTop(false);
+    if(!win.isFocusable()||win.isAlwaysOnTop())throw Error("Preview focus state");
+  });
   assert((await state()).delivered>0,'No valid display received');
   if(resources){
     const {startMonitor}=await import('./resources-88-17.mjs');
@@ -175,6 +200,19 @@ try{
   assert.equal(s.helpersStarted,1);assert.equal(s.helpers,0);
   if(trace){
     const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
+    if(trial){
+      const mode=await app.evaluate(()=>globalThis.desktopLabTrace.windowTrial);
+      assert.equal(mode,Number(trial==='prefix'));
+      let prev=0,hits=0;
+      const totals=Object.values(timeline).map(r=>{
+        const n=r.refinedTotal,m=r.reusedTotal;
+        assert(Number.isSafeInteger(n)&&Number.isSafeInteger(m)&&n>=prev&&m>=hits&&m-hits<=n-prev);
+        const delta=[n-prev,m-hits];prev=n;hits=m;return delta;
+      });
+      assert(mode||!hits);
+      console.log('windowMode='+mode);
+      console.log('tileRows='+JSON.stringify(totals));
+    }
     if(handoff){
       const {collectHandoff}=await import('./handoff-89.mjs');
       const {summary,offset}=await app.evaluate(()=>{

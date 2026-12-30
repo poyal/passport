@@ -1,4 +1,5 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns,[switch]$TabReplay,[switch]$RefineCheck,[switch]$PhaseReplay)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$CheckOnly,[switch]$TabOnly,[switch]$StreamOnly,[switch]$TileTeam,[switch]$FastLuma,[switch]$Sweep,[switch]$ProfileStages,[switch]$PathCounts,[switch]$Replay,[switch]$DetailCounts,[switch]$Continuous,[switch]$CopyRuns,[switch]$TabReplay,[switch]$RefineCheck,[switch]$PhaseReplay,[switch]$WindowTrial)
+if($WindowTrial -and (!$TabReplay -or $PhaseReplay -or $RefineCheck)){throw 'Window comparison requires isolated tab receiver'}
 if($PhaseReplay -and (!$TabReplay -or $RefineCheck)){throw 'Phase profiling requires the tab replay alone'}
 if($RefineCheck -and !$TabReplay){throw 'Use the isolated tab replay configuration'}
 if($TabReplay -and (!$StreamOnly -or !$TileTeam -or !$FastLuma -or $Replay -or $Sweep -or $PathCounts -or $CheckOnly -or $TabOnly)){throw 'Use only with the isolated fast stream receiver'}
@@ -46,6 +47,7 @@ try{
         if($FastLuma){$arch+='/DMVS_FAST_LUMA'}
         if($TabReplay -and $target -ne 'probe'){$arch+='/DMVS_TAB_REPLAY'}
         if($TabReplay -and $target -eq 'receiver'){$arch+='/DMVS_RUN_REPLAY'}
+        if($WindowTrial -and $target -eq 'receiver'){$arch+='/DMVS_WINDOW_TRIAL'}
         if($PathCounts){
             if(!$StreamOnly -or !$FastLuma -or $Sweep){throw 'Use the isolated fast receiver for path counts'}
             if($target -eq 'receiver' -or $Replay){$arch+='/DMVS_PATH_COUNTS'}

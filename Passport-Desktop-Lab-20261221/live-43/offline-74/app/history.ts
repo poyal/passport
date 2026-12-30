@@ -31,6 +31,8 @@ function accumulate(t:Totals,r:Row|undefined,helper:boolean){
 }
 const ordered=(a:number[])=>a.every((v,i)=>!i||a[i-1]<=v);
 export class TrialHistory {
+  onSample?:(id:number,row:Row)=>void;
+  windowTrial:number|null=null;
   readonly rows=new Map<number,Row>();
   private past=totals();
   private helper:boolean;
@@ -88,7 +90,7 @@ export class TrialHistory {
     }
     if(id<=this.past.serials){this.late++;return;}
     if(id>this.last){
-      const limit=id-capacity;
+      const limit=id-(process.env.PASSPORT_LAB_WINDOW_TRIAL==="1"?16384:capacity);
       while(this.past.serials<limit&&this.past.serials<this.last){
         const n=this.past.serials+1;
         accumulate(this.past,this.rows.get(n),this.helper);
@@ -106,6 +108,7 @@ export class TrialHistory {
     if(row&&Object.keys(values).some(k=>Object.hasOwn(row,k))){this.invalid++;return;}
     if(row)Object.assign(row,values);
     else this.rows.set(id,values);
+    this.onSample?.(id,values);
   }
   line(line:string,source:'helper'|'worker'){
     if(source==='helper'&&/^sessionStage (prompt|submitted|accepted|shared|cancelled|rejected|stopped)$/.test(line)){
@@ -119,6 +122,14 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
+    if(source==='worker'&&tag==='windowTrial'&&this.windowTrial===null&&args.length===1&&/^[01]$/.test(args[0])){
+      this.windowTrial=id;return;
+    }
+    if(source==='worker'&&tag==='tileTotals'){
+      if(args.length===3&&args.every(v=>/^\d{1,15}$/.test(v))&&a>=b&&this.windowTrial!==null)
+        return this.record(id,{refinedTotal:a,reusedTotal:b});
+      this.invalid++;return;
+    }
     if(source==='helper'&&tag==='discardedAtDeadline'){
       if(!this.discardedAtDeadline&&args.length===1&&args[0]==='1')this.discardedAtDeadline=1;
       else this.invalid++;

@@ -432,7 +432,8 @@
         using var test=new DisplayProbe{time=Stopwatch.StartNew(),wire=new MemoryStream(),width=w,height=h,
             mvsArmed=true,pushing=true};
         using var output=Console.OpenStandardOutput();
-        using var writer=new TabWriter(w,h,false,output);
+        bool half=large&&Environment.GetEnvironmentVariable("PASSPORT_LAB_WINDOW_TRIAL")=="1";
+        using var writer=new TabWriter(w,h,half,output);
         test.tabFeed=writer;
         var source=midstream!=null?new ChartPipe(0):null;
         using var idle=source!=null?new ReadAhead(source,256,true):null;

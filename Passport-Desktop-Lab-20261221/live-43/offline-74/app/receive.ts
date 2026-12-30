@@ -67,7 +67,12 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
   // In the dedicated replay worker only the main thread owns the read
   // mapping. One outstanding display credit pins its bytes until draw.
   const hostSlot=options.hostSlot;
-  if(hostSlot!==undefined)check(/^[a-f0-9]{32}$/.test(hostSlot)&&mixed&&mapped&&probe&&handoff&&
+  const trial=process.env.PASSPORT_LAB_WINDOW_TRIAL==="1";
+  const fixture=process.env.PASSPORT_LAB_SOURCE==="apple-stall";
+  if(trial)check(!!hostSlot&&/^[a-f0-9]{32}$/.test(hostSlot)&&mapped&&preview&&handoff&&pipeline&&
+    !blocks&&!postGrant&&!probe&&!mixed&&!options.port&&process.env.PASSPORT_LAB_DEDICATED==="1"&&
+    (fixture?options.apple?.[0]==="-Fixture":process.env.PASSPORT_LAB_SOURCE==="apple-preview"&&options.apple?.[0]==="-Address"));
+  if(hostSlot!==undefined&&!trial)check(/^[a-f0-9]{32}$/.test(hostSlot)&&mixed&&mapped&&probe&&handoff&&
     process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&options.apple?.length===1&&options.apple[0]==="-Mixed"&&
     !postGrant&&!blocks&&(!rgb||stageHalf)&&!step&&!options.port);
   const api:SlotApi|undefined=mapped&&!hostSlot?require(path.join(root,"bin","slot.node")):undefined;
@@ -80,7 +85,8 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_SLOT:mapped?"1":"0",
       PASSPORT_LAB_RAPID:rapid?"1":"0",PASSPORT_LAB_HALF_STAGE:stageHalf?"1":"0",
-      PASSPORT_LAB_PREFIX:stageHalf&&process.env.PASSPORT_LAB_PREFIX==="1"?"1":"0",
+      PASSPORT_LAB_WINDOW_TRIAL:trial?"1":"0",PASSPORT_LAB_WINDOW_FIXTURE:trial&&fixture?"1":"0",
+      PASSPORT_LAB_PREFIX:(trial||stageHalf)&&process.env.PASSPORT_LAB_PREFIX==="1"?"1":"0",
       PASSPORT_LAB_OFFLINE_REPLAY:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"?"1":"0",
       PASSPORT_LAB_RUN_SPANS:mixed&&process.env.PASSPORT_LAB_RUN_SPANS==="1"?"1":"0",
       PASSPORT_LAB_FAST_STAGES:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"&&process.env.PASSPORT_LAB_FAST_STAGES==="1"?"1":"0",
@@ -217,7 +223,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
       geometry=shape(w,h,half);
       const init=words(magic,w,h,half);
       if(hostSlot){
-        check(w===5120&&h===2880&&half===1);
+        check((trial&&fixture?w===1024&&h===512:w===5120&&h===2880)&&half===1);
         await send(child.stdin,Buffer.concat([init,Buffer.from(hostSlot,"ascii")]));
       }else if(api){
         const key=randomBytes(16).toString("hex");
@@ -382,7 +388,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
         else if(history)history.withheld++;
       }
       if(blocks&&!probe)history?.record(next,{indexed:Number(indexed),originalBytes:original,payloadBytes:size});
-      pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(probe?{probe:true,total:size,opaque,reuse,indexed}:
+      pixels({sequence,width,height,boxes,rgba,gap,extra,kind,...(trial?{total:size}:probe?{probe:true,total:size,opaque,reuse,indexed}:
         indexed?{indexed:true}:{})});
       if(schedule){
         check(blocked&&unblock&&sequence===incoming);

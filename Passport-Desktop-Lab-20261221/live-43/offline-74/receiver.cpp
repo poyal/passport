@@ -106,10 +106,21 @@ int main(){
                     lean&&enabled("PASSPORT_LAB_SPARSE"),chroma||(detail&&!countPartial),batchCopies,
                     partialCopies?PartialCopies::Ordered:PartialCopies::Immediate);
 #ifdef MVS_TAB_REPLAY
+#ifdef MVS_WINDOW_TRIAL
+        const bool fixture=enabled("PASSPORT_LAB_WINDOW_FIXTURE");
+        const bool reuse=enabled("PASSPORT_LAB_PREFIX");
+        require(enabled("PASSPORT_LAB_WINDOW_TRIAL")&&!enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&
+            partialCopies&&lean&&inspect&&pipeline&&compact&&enabled("PASSPORT_LAB_SLOT")&&
+            !enabled("PASSPORT_LAB_BLOCKS")&&!enabled("PASSPORT_LAB_OPAQUE_RGB")&&half==1&&
+            (fixture?(w==1024&&h==512):(w==5120&&h==2880)),"isolated window comparison only");
+        core.replayMode(true,true,true,true,true,true,reuse);
+        std::fprintf(stderr,"windowTrial %d\n",int(reuse));
+#else
         require(enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&partialCopies&&lean&&timed&&credits,"offline replay only");
         core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"),
                         enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"),
                         enabled("PASSPORT_LAB_RAPID"),enabled("PASSPORT_LAB_HALF_STAGE"),enabled("PASSPORT_LAB_PREFIX"));
+#endif
 #endif
         if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
         if(batchCopies)std::fprintf(stderr,"batchCopies 1\n");
@@ -234,6 +245,11 @@ int main(){
                     std::fprintf(stderr,"submit %u %lld %lld %lld %lld %lld %lld\n",++serial,
                         stamp(t.enter),stamp(t.locked),stamp(t.admitted),stamp(done),
                         micros(t.mvs),micros(t.raw));
+#ifdef MVS_WINDOW_TRIAL
+                    const auto [refined,reused]=core.tileCounts();
+                    std::fprintf(stderr,"tileTotals %u %llu %llu\n",serial,
+                        static_cast<unsigned long long>(refined),static_cast<unsigned long long>(reused));
+#endif
                     if(inspect){
                         // Aggregate counts only. No coordinates, data or identifiers
                         // other than the same stream-local serial used by submit.

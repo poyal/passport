@@ -14,10 +14,13 @@ const stats=rows=>{
 };
 const motion=d=>d.rows.filter(r=>phase(r.id)==='sustained');
 export function verify(d,i){
-  const {inputSizes:sizes,handoffRows:deltas,history,progressRows:progress,blocks}=d;
   const indexed=i===2||i===3;
   assert.equal(d.round,i);
   assert.equal(d.mode,Number(indexed));
+  return verifyDelivery(d,indexed);
+}
+export function verifyDelivery(d,indexed){
+  const {inputSizes:sizes,handoffRows:deltas,history,progressRows:progress,blocks}=d;
   const summary=verifySlot(d,true);
   assert.equal(summary.unshown,0);
   assert.equal(sizes.length,history.last);
