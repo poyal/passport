@@ -292,14 +292,14 @@ test("SSH paste preserves FIFO, cancellation and reconnect isolation while anoth
     const progress = pane.locator(".terminal-input-progress");
     const grid = () =>
       pane.locator(".terminal-surface").evaluate((surface) => {
-        const height = parseInt(getComputedStyle(surface).height, 10);
-        const rows = surface.querySelectorAll<HTMLElement>(".xterm-rows > div");
-        const cellHeight = parseFloat(rows[0]?.style.height ?? "");
+        const height = surface.clientHeight;
+        const screen = surface.querySelector<HTMLElement>(".xterm-screen")!;
+        const rows = surface.querySelectorAll(".xterm-rows > div").length;
+        const gap = height - screen.clientHeight;
         return {
           height,
-          rows: rows.length,
-          fitted:
-            cellHeight > 0 && rows.length === Math.floor(height / cellHeight),
+          rows,
+          fitted: rows > 0 && gap >= 0 && gap < screen.clientHeight / rows,
         };
       });
     await expect(pane.locator(".xterm-rows")).toBeVisible();
