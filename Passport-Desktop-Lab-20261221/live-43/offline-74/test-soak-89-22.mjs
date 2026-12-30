@@ -91,15 +91,15 @@ try{
   // Window already painted the previous final mark. Wait for the next
   // confirmed source change even if the receiver misses the very first ID.
   canvas.dataset.frame='22680';
-  assert.deepEqual(observe({inspectReset:true}),{id:60,serial:22680});
+  assert.deepEqual(observe({inspectReset:true}),{id:60,serial:22680,visible:true});
   observe({mask:strip.toString('base64'),segmented:true,settle:true,boundary:true});
   assert.deepEqual(window.passportLabProgress(),{last:0,serial:22680,reset:true,visible:true});
   mark=0;
-  assert.equal(observe({inspectReset:true}).id,0);
+  assert.deepEqual(observe({inspectReset:true}),{id:0,serial:22680,visible:true});
   assert(window.passportLabProgress().reset);
   document.visibilityState='hidden';
   assert(!window.passportLabProgress().visible);
-  assert.equal(observe({inspectReset:true}).id,-1);
+  assert.deepEqual(observe({inspectReset:true}),{id:-1,serial:22680,visible:false});
   document.visibilityState='visible';
   mark=13;
   assert(!window.passportLabProgress().visible);

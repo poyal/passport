@@ -190,7 +190,12 @@
             int x=U16(hdr),y=U16(hdr,2),w=U16(hdr,4),h=U16(hdr,6),enc=U32(hdr,8);
             if(IdleTrial&&count==1&&x==0&&y==0&&w<=10&&h<=10)cornerOnly++;
             if(enc==-223){Require(x==0&&y==0&&w==width&&h==height,"size_changed");continue;}
-            if(enc==1105){Geometry(w,h);continue;}
+            if(enc==1105){
+                Geometry(w,h);
+                if(LongChart&&tabFeed?.Chart!=null)
+                    Console.Error.WriteLine($"screenEvent {tabFeed.Serial} {time.ElapsedMilliseconds} 1");
+                continue;
+            }
             if(MvsTrial&&enc==1011){
                 Require(x+w<=width&&y+h<=height,"mvs_bounds");
                 ReadMvs(x,y,w,h,raw,dirty,ref total,ref area,i+1==count);

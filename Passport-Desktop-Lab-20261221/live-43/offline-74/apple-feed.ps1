@@ -65,4 +65,11 @@ if($env:PASSPORT_LAB_SOAK){
     }
     [DisplayProbe]::TabMinutes=if($env:PASSPORT_LAB_SOAK -ceq 'live15'){15}else{120}
 }
+if($env:PASSPORT_LAB_DEFER_SUBSCRIPTION -ceq '1'){
+    if($env:PASSPORT_LAB_MANUAL -cne '1' -or $env:PASSPORT_LAB_SOAK -cne 'live120' -or
+       $env:PASSPORT_LAB_DEDICATED -cne '1' -or $PWD.Path -notmatch '[\\/]build[\\/]toolchains[\\/]tabs68-[a-f0-9]{8}$'){
+        throw 'Isolated start check required'
+    }
+    [DisplayProbe]::DeferFirstSubscription=$true
+}
 if(![DisplayProbe]::Run($Address.ToString(),$VerifiedSha256,$Account,$true)){exit 2}

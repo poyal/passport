@@ -52,10 +52,13 @@ export class TrialHistory {
   readonly renewals:number[][]=[];
   chartRefresh:number[]|null=null;
   readonly chartPulses:number[][]=[];
+  // No display identifiers or layout bodies. -1 and 0 select the default
+  // and first screen. 1 denotes a layout notice during an active stream.
+  readonly screenEvents:number[][]=[];
   acceptPulse(row:number[]){
     const prior=this.chartPulses.at(-1);
     if(!Array.isArray(row)||row.length!==10||!row.every(Number.isSafeInteger)||
-       row.some((v,i)=>v<(i===2?-1:0))||row[0]!==this.chartPulses.length+1||row[0]>1900||
+       row.some((v,i)=>v<(i===2?-1:0))||row[0]!==this.chartPulses.length+1||row[0]>14500||
        row[4]>Math.min(row[3],131072)||row[7]>row[6]||(row[2]!==-1&&row[3]>row[2])||
        prior&&((prior[2]===-1)!==(row[2]===-1)||row.some((v,i)=>i!==4&&v<prior[i]))){
       this.invalid++;return false;
@@ -158,10 +161,17 @@ export class TrialHistory {
       else this.invalid++;
       return;
     }
-    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','writing','flushed','renewed','chartRefresh','chartPulse','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
+    const known=source==='helper'?['traffic','receive','due','watch','reader','pressure','counter','copies','writing','flushed','renewed','chartRefresh','chartPulse','screenEvent','finalRead']:['submit','present','anchor','credit','shapes','paths','detail'];
     if(!known.includes(tag))return;
     if(!args.every(v=>/^-?\d{1,16}$/.test(v)&&Number.isSafeInteger(Number(v)))){this.invalid++;return;}
     if(tag==='chartPulse'){this.acceptPulse(args.map(Number));return;}
+    if(tag==='screenEvent'){
+      const prior=this.screenEvents.at(-1);
+      if(args.length===3&&id>=1&&id<=0xffffffff&&a>=0&&(b===-1||b===0||b===1)&&
+         (!prior||id>=prior[0]&&a>=prior[1])&&this.screenEvents.length<256)this.screenEvents.push([id,a,b]);
+      else this.invalid++;
+      return;
+    }
     if(tag==='chartRefresh'){
       const renew=this.renewals.at(-1);
       if(!this.chartRefresh&&args.length===4&&renew&&id===renew[0]&&a-renew[1]>=1500&&a>=b&&b>=2500&&c>=0)

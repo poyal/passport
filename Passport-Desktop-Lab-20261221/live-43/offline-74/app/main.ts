@@ -12,7 +12,8 @@ const audit={started:0,ended:0,rejected:0,delivered:0,peak:0,helpers:0,helpersSt
 Object.assign(globalThis,{desktopLabAudit:audit,desktopLabWorkers:workers});
 
 // The renderer can open only the endpoint selected at isolated app launch.
-// A real attempt is explicitly gated, single-use, read-only and time limited.
+// A measured attempt is single-use. Manual trials allow another click only
+// after the previous worker exits. Each click requires fresh local login.
 function source(){
   if(process.env.PASSPORT_LAB_SOURCE==="apple-mixed")return {apple:["-Mixed"]};
   if(process.env.PASSPORT_LAB_SOURCE==="apple-fragment")
@@ -38,6 +39,11 @@ function source(){
 let previewStarted=false;
 export function attachDesktopLab(win:BrowserWindow){
   const preview=process.env.PASSPORT_LAB_SOURCE==="apple-preview";
+  const manual=process.env.PASSPORT_LAB_MANUAL==="1";
+  if(manual&&(!preview&&process.env.PASSPORT_LAB_SOURCE!=="apple-stall"||
+     process.env.PASSPORT_LAB_WINDOW_TRIAL!=="1"||process.env.PASSPORT_LAB_DEDICATED!=="1"||
+     !(preview?["live120"]:["cancel","pulse15"]).includes(process.env.PASSPORT_LAB_SOAK??"")))
+    throw Error("Unexpected manual trial");
   const expected=preview?"passive":"hidden";
   if(app.isPackaged||process.env.PASSPORT_E2E_WINDOW_MODE!==expected||
      !process.env.PASSPORT_DATA_DIR||app.getVersion()!=="1.5.8-lab")
@@ -51,8 +57,16 @@ export function attachDesktopLab(win:BrowserWindow){
   web.on("did-finish-load",()=>{
     release();
     if(web.getURL()!=="passport://app/index.html")return;
+    if(manual&&preview){
+      win.setTitle("Passport Lab · Mac mini");
+      win.setFocusable(true);
+      win.setSkipTaskbar(false);
+      win.show();win.focus();
+    }
     const {port1,port2}=new MessageChannelMain();
     const owned=new Map<string,Session>();
+    let lastPost=0;
+    let pendingRefresh=false;
     const closed=new Set<string>();
     const speculative=['AHEAD','ADAPT','RESERVE','POST_GRANT'].some(k=>process.env['PASSPORT_LAB_'+k]==='1');
     const receipt=process.env.PASSPORT_LAB_RECEIPT==='1'&&(process.env.PASSPORT_LAB_SOURCE==='apple-mixed'||
@@ -61,11 +75,14 @@ export function attachDesktopLab(win:BrowserWindow){
     function remove(id:string,failed=false){
       const s=owned.get(id);
       if(!s)return;
+      const stages=s.history?.sessionStages;
+      const reason=manual&&failed&&stages?(stages.includes("cancelled")?"cancelled":
+        stages.includes("rejected")?"rejected":stages.includes("accepted")?"interrupted":"unavailable"):undefined;
       owned.delete(id);
       if(closed.size>=16)closed.delete(closed.values().next().value!);
       closed.add(id);
       s.stop();
-      if(live)port1.postMessage({type:failed?"failed":"closed",id});
+      if(live)port1.postMessage({type:failed?"failed":"closed",id,...(reason?{reason}:{})});
     }
     release=()=>{
       if(!live)return;
@@ -75,12 +92,19 @@ export function attachDesktopLab(win:BrowserWindow){
     };
     port1.on("close",release);
     function open(){
-      if(owned.size>=4||workers.size>=8||previewStarted){
+      if(owned.size>=4||workers.size>=8||previewStarted||manual&&workers.size){
         audit.rejected++;audit.limit++;
         port1.postMessage({type:"limit"});
         return;
       }
-      if(preview)previewStarted=true;
+      if(preview&&manual){
+        if(win.isDestroyed()||!win.isVisible()||win.isMinimized()){
+          if(live)port1.postMessage({type:"unavailable"});
+          return;
+        }
+        process.env.PASSPORT_LAB_PROMPT_OWNER=win.getNativeWindowHandle().readBigUInt64LE().toString();
+        win.focus();
+      }else if(preview)previewStarted=true;
       const id=randomUUID();
       let last=0;
       const start:typeof receive|typeof relay=process.env.PASSPORT_LAB_DEDICATED==="1"?relay:receive;
@@ -91,6 +115,7 @@ export function attachDesktopLab(win:BrowserWindow){
         const size=patch.width*patch.height*4;
         audit.merged+=patch.sequence-last-1;
         last=patch.sequence;
+        if(manual)lastPost=performance.now();
         const length=patch.total??patch.rgba.byteLength;
         audit.bytes+=length;
         if(patch.indexed)audit.indexed++;
@@ -118,6 +143,7 @@ export function attachDesktopLab(win:BrowserWindow){
       });
       owned.set(id,s);
       workers.set(id,s);
+      if(manual)port1.postMessage({type:"connecting",id});
       audit.started++;
       audit.peak=Math.max(audit.peak,workers.size);
       const lifecycle:{once(event:"close",callback:()=>void):unknown}=s.child;
@@ -125,11 +151,27 @@ export function attachDesktopLab(win:BrowserWindow){
         workers.delete(id);
         audit.ended++;
         remove(id,true);
+        if(manual&&live)port1.postMessage({type:"released",id});
       });
     }
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
+      // The user sees a stale image. Do not declare a quiet desktop dead:
+      // act only on the owning tab's explicit request for its latest serial.
+      if(manual&&data?.type==="refresh"){
+        const s=owned.get(data.id);
+        const serial=data.serial;
+        if(!s||!Number.isSafeInteger(serial)||serial<2||pendingRefresh)return;
+        const possible=performance.now()-lastPost>=1800&&(!preview||win.isVisible()&&!win.isMinimized());
+        pendingRefresh=true;
+        Promise.resolve(possible&&s.renew(serial)).catch(()=>false).then(ok=>{
+          pendingRefresh=false;
+          if(live&&owned.get(data.id)===s)
+            port1.postMessage({type:"refreshReply",id:data.id,serial,ok});
+        });
+        return;
+      }
       if(receipt&&data?.type==="received"){
         const s=owned.get(data.id);
         if(s&&"received" in s&&Number.isSafeInteger(data.sequence))s.received(data.sequence);
@@ -164,6 +206,7 @@ export function attachDesktopLab(win:BrowserWindow){
       s.next();
     });
     port1.start();
+    if(manual)port1.postMessage({type:"manual"});
     if(speculative)port1.postMessage({type:"watchVisibility"});
     web.postMessage("desktop-lab:port",null,[port2]);
   });

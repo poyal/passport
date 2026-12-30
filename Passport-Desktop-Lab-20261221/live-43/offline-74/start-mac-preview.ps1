@@ -1,0 +1,105 @@
+#requires -Version 7.4
+# Double-click Mac-mini.cmd for the visible, view-only trial. With no switch
+# this builds an isolated copy and tests it against a hidden local fixture.
+[CmdletBinding(DefaultParameterSetName='Check')]
+param([Parameter(ParameterSetName='Live')][switch]$Connect,
+      [Parameter(ParameterSetName='Prompt')][switch]$CheckPrompt,
+      [Parameter(ParameterSetName='Tabs')][switch]$CheckTabs)
+$ErrorActionPreference='Stop'
+if(!$IsWindows -or ![System.Runtime.Intrinsics.X86.Avx2]::IsSupported){
+    throw 'AVX2를 지원하는 Windows x64 PC에서 실행해 주세요.'
+}
+$lab=Get-Item -LiteralPath (Resolve-Path -LiteralPath "$PSScriptRoot/..").Path
+$root=$lab.Parent.Parent
+$repo=if(Test-Path -LiteralPath "$root/.git"){$root}else{Get-Item -LiteralPath "$root/passport"}
+$source='e396316c9e52e73a335ba364c394a2f5890d050b'
+$tools=Get-Item -LiteralPath "$repo/build/toolchains"
+if($tools.LinkType -or $tools.Parent.LinkType -or $repo.LinkType -or $lab.LinkType -or $lab.Parent.LinkType){
+    throw '연결된 폴더에서는 실행할 수 없습니다.'
+}
+$node=(Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1).Source
+if(!$node -or [int](& $node -p "process.versions.node.split('.')[0]") -lt 24){
+    $node=Join-Path $env:APPDATA 'fnm/node-versions/v26.13.0/installation/node.exe'
+}
+if(!(Test-Path -LiteralPath $node -PathType Leaf) -or !(Test-Path -LiteralPath "$repo/node_modules/electron/dist/electron.exe")){
+    throw '이 개발 PC의 Node.js 24 이상과 Passport 의존성이 필요합니다.'
+}
+$git=(Get-Command git.exe -CommandType Application|Select-Object -First 1).Source
+$token=[Guid]::NewGuid().ToString('N')
+$name='tabs68-'+$token.Substring(0,8)
+$path=Join-Path $tools.FullName $name
+# Use a private directory that did not exist even if setup subsequently fails.
+$created=New-Item -ItemType Directory -Path $path -ErrorAction Stop
+$owner=Join-Path $path '.manual-owner'
+[IO.File]::WriteAllText($owner,$token)
+$names=@('TMP','TEMP','NODE_DISABLE_COMPILE_CACHE','PASSPORT_LAB_IP','PASSPORT_LAB_USER','PASSPORT_LAB_PIN')
+$previous=@{}
+foreach($key in $names){$previous[$key]=[Environment]::GetEnvironmentVariable($key)}
+$env:TEMP=$path;$env:TMP=$path;$env:NODE_DISABLE_COMPILE_CACHE='1'
+Push-Location -LiteralPath $path
+try{
+    Write-Host "build=$name"
+    Write-Host 'Passport Lab을 준비하고 있습니다. 원본 앱과 프로필은 유지됩니다.'
+    $bin=New-Item -ItemType Directory -Path "$path/bin"
+    # The loopback SSH + file + five-display suite needs the general
+    # receiver. Never use the general build for an authenticated trial.
+    & "$lab/offline-64/build.ps1" -OutputDirectory $bin.FullName -StreamOnly -TileTeam -FastLuma -TabReplay:(!$CheckTabs) -WindowTrial:(!$CheckTabs)
+    & "$PSScriptRoot/build-slot-88-23.ps1" -AppFolder $path
+    $archive=Join-Path $path 'source.zip'
+    & $git -C $repo.FullName archive --format=zip --output=$archive $source -- assets/app-icon.png docs/assets/notes-compose.png docs/assets/notes-pending.png src tests/fixtures/ssh-server.ts tsconfig.json vite.config.ts package.json
+    if($LASTEXITCODE){throw '검증 기준 버전의 소스를 불러오지 못했습니다.'}
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive,$path)
+    foreach($f in 'build.mjs','check.mjs','DesktopLab.tsx'){
+        Copy-Item -LiteralPath "$lab/offline-68/app/$f" -Destination $path
+    }
+    Copy-Item -LiteralPath "$PSScriptRoot/app" -Destination "$path/stream" -Recurse
+    & $node ./build.mjs --install --stream
+    if($LASTEXITCODE){throw '격리 앱 빌드에 실패했습니다.'}
+    if(($Connect -or $CheckPrompt) -and !$CheckTabs){
+        Write-Host 'Mac mini의 화면 공유와 표시 설정을 확인합니다.'
+        . "$PSScriptRoot/mac-target.ps1"
+        $target=Get-LabMacMini
+        $env:PASSPORT_LAB_IP=$target.Address
+        $env:PASSPORT_LAB_USER=$target.Account
+        $env:PASSPORT_LAB_PIN=$target.Pin
+        if($CheckPrompt){
+            Write-Host '로그인 창을 자동으로 취소하는 검사입니다. 암호를 입력하지 마세요.'
+            & $node ./stream/mac-preview.mjs --verify-prompt
+        }else{
+            Write-Host '왼쪽의 Mac mini 연결을 선택하신 뒤 Mac 로그인 암호를 입력해 주세요.'
+            Write-Host '종료하려면 Passport Lab 창을 닫아 주세요. 이 창은 자동으로 정리됩니다.'
+            & $node ./stream/mac-preview.mjs --connect
+        }
+    }else{
+        & $node ../../../node_modules/typescript/bin/tsc --noEmit
+        if($LASTEXITCODE){throw '형식 검사에 실패했습니다.'}
+        if($CheckTabs){
+            & $node ./check.mjs --stream --slot --wide --close-race
+        }else{
+            & $node ./stream/mac-preview.mjs --check
+            if($LASTEXITCODE){throw '개별 연결 시험에 실패했습니다.'}
+            & $node ./stream/mac-preview.mjs --check-idle
+        }
+    }
+    if($LASTEXITCODE){throw '시험 창의 상태를 확인할 수 없습니다.'}
+}finally{
+    Pop-Location
+    foreach($key in $names){[Environment]::SetEnvironmentVariable($key,$previous[$key])}
+    $actual=Get-Item -LiteralPath $path -Force
+    if($actual.FullName -cne $created.FullName -or $actual.Parent.FullName -cne $tools.FullName -or
+        $actual.Name -cne $name -or $actual.LinkType -or $actual.Parent.LinkType -or $actual.Parent.Parent.LinkType -or
+        (Get-Item -LiteralPath $owner -Force).LinkType -or [IO.File]::ReadAllText($owner) -cne $token -or
+        @(Get-ChildItem -LiteralPath $path -Recurse -Force -Attributes ReparsePoint).Count){
+        throw '격리 경로 확인에 실패하여 정리를 중단했습니다.'
+    }
+    for($i=0;$i -lt 25;$i++){
+        $active=@(Get-CimInstance Win32_Process -Filter "Name='electron.exe' OR Name='receiver.exe' OR Name='node.exe'" |
+            Where-Object { $_.CommandLine -and $_.CommandLine.Contains($path) })
+        if(!$active.Count){break}
+        Start-Sleep -Milliseconds 200
+    }
+    if($active.Count){throw '시험 프로세스가 종료되지 않아 임시 폴더를 보존했습니다.'}
+    Remove-Item -LiteralPath $actual.FullName -Recurse -Force
+    if(Test-Path -LiteralPath $path){throw '시험 폴더를 정리하지 못했습니다.'}
+    Write-Host "cleaned=$name"
+}

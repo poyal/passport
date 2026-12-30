@@ -1,6 +1,6 @@
 # Passport 호스트 원격 화면 실험 재개 안내
 
-2026-12-31 · 89-27차 격리 검증 · 제품 편입 보류 · 로컬 연구용
+2026-12-31 · 89-28차 실기 완료 · 89-29차 보기 전용 시험판 · 제품 편입 보류
 
 이 브랜치는 별도 실험실의 텍스트 파일을 당시 Passport 소스와 함께 보존합니다. 사용자 화면, 덤프, 비공개 자료, 이전 실험의 캡처가 들어 있는 종합 HTML, 설치 도구, 임시 빌드는 포함하지 않았습니다. 작업 공간의 원래 실험실은 그대로 두었습니다. 외부에 게시하지 마세요.
 
@@ -10,7 +10,15 @@
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
 
-## 다음 작업 · 89차 화면 표시 지연과 연결 유지
+## 현재 단계 · Mac mini 보기 전용 사용자 시험
+
+[Mac mini 시험판 실행](Passport-Desktop-Lab-20261221/live-43/offline-74/Mac-mini.cmd) · [사용 방법](Passport-Desktop-Lab-20261221/live-43/offline-74/mac-preview.md) · [실기 보고서](Passport-Desktop-Lab-20261221/live-43/offline-74/live-89-28.md) · [장기 시험 검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-89-28.mjs) · [수동 탭 검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-manual-89-29.mjs)
+
+Windows Home에서 Mac mini로 직접 접속하는 보기 전용 시험판을 준비했습니다. 한 연결로 2시간 동안 5,760개 표식과 119개 회차 전환을 모두 확인했습니다. 연속 이동 1,440개 중 1,438개가 150ms 이내였고 P95는 99.6ms였습니다. 원본 크기와 창 맞춤, 재접속, 21분 뒤 탭 복귀, 첫 구독을 보류한 조건에서 화면 갱신도 확인했습니다.
+
+다음은 사용자가 Mac에서 직접 창과 글자를 움직여 확인하는 단계입니다. 일반 사용 중 화면이 멈추면 마지막 갱신 이후 경과 시간, 화면 갱신 버튼에 대한 반응과 재접속 여부를 기록합니다. 갑작스러운 실제 전송 중단의 원인과 자동 복구는 확정하지 못했습니다. 원격 입력과 제품 편입은 보류합니다.
+
+## 89-27차 당시의 실험 계획
 
 [89-27차 격리 검증](Passport-Desktop-Lab-20261221/live-43/offline-74/offline-89-27.md) · [장애 진단](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-faults-89-27.mjs) · [부하 검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-cadence-89-27.mjs) · [묶음 시각](Passport-Desktop-Lab-20261221/live-43/offline-74/test-batch-89-27.mjs)
 

@@ -6,6 +6,7 @@ import {randomBytes} from "node:crypto";
 import {createInterface} from "node:readline";
 import {createInflate, constants} from "node:zlib";
 import path from "node:path";
+import {existsSync} from "node:fs";
 import {TrialHistory} from "./history";
 
 const magic=0x34375250;
@@ -444,7 +445,9 @@ async function appleFeed(root:string,args:string[],feed:Feed,release:(()=>void)[
     helperCount:(n:number)=>void,finished:()=>void,history:TrialHistory|undefined,
     enable?: (fn:(serial:number)=>boolean)=>void){
   check(process.platform==="win32");
-  const script=path.resolve(root,"../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1");
+  const location="Passport-Desktop-Lab-20261221/live-43/offline-74/apple-feed.ps1";
+  const local=path.resolve(root,"../../../",location);
+  const script=existsSync(local)?local:path.resolve(root,"../../../../",location);
   const pwsh=path.join(process.env.ProgramFiles!,"PowerShell","7","pwsh.exe");
   const helper:ChildProcessWithoutNullStreams=spawn(pwsh,["-NoProfile","-NonInteractive","-File",script,...args],{
     windowsHide:true,stdio:"pipe",cwd:root,env:{...process.env,POWERSHELL_TELEMETRY_OPTOUT:"1"}

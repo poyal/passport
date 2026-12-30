@@ -42,7 +42,7 @@ function flush(){
     tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}=h;
   const pulses=h.chartPulses.slice(sentPulses);
   sentPulses+=pulses.length;
-  port!.postMessage({type:"samples",samples,pulses,meta:{traffic,reader,watch,sessionStages,renewals,chartRefresh:h.chartRefresh,
+  port!.postMessage({type:"samples",samples,pulses,meta:{traffic,reader,watch,sessionStages,renewals,screenEvents:h.screenEvents,chartRefresh:h.chartRefresh,
     discardedAtDeadline,finalRead,tuned,chroma,batchCopies,partialCopies,offsetUs,lean,pregrants,windowTrial}});
   samples.clear();
 }

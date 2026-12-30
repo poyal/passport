@@ -96,6 +96,10 @@ foreach ($test in $report.cases) {
     if ($missed.Count -ne $test.checks.notShown -or @($missed | Where-Object covered -eq 0).Count -ne $test.checks.incompleteCoverage) { throw 'Missing markers' }
     foreach ($trial in $test.rounds) {
         $set = @($test.rows | Where-Object round -eq $trial.round)
+        # Older recorded results still carry the historical field name and value.
+        $autoScreen = if($trial.PSObject.Properties['mainScreen']){
+            $trial.mainScreen -eq 1 -and $trial.intervalRequested -eq 0
+        }else{$trial.PSObject.Properties['intervalRequested'] -and $trial.intervalRequested -eq 100}
         if ($set.Count -ne 48 -or $set[0].arm -ne $trial.arm -or $trial.fullRequests -gt 32 -or $trial.regionRequests -gt 128) { throw 'Unexpected trial' }
         Test-ObservationGroup $set $trial
         if ($paced) {
@@ -107,7 +111,7 @@ foreach ($test in $report.cases) {
                     $trial.pullPictures -lt 2 -or $trial.pullRequests -lt 1 -or
                     $trial.pullRequests -gt $trial.pullPictures+1) {throw 'Unexpected manual mode'}
             } else {
-                if (!$trial.active -or $trial.intervalRequested -ne 100 -or $trial.pushUpdates -lt 2 -or
+                if (!$trial.active -or !$autoScreen -or $trial.pushUpdates -lt 2 -or
                     ($trial.round -eq 3 -and $trial.subscriptions -lt 1) -or
                     ($trial.round -eq 4 -and ($trial.pullRequests -or $trial.pullRetries -or $trial.pullPictures))) {throw 'Unexpected paced push'}
             }
@@ -118,12 +122,12 @@ foreach ($test in $report.cases) {
                 $mode=[int]($trial.round -gt 2)
                 if ($trial.pipelineRound -ne $trial.round -or $trial.fastTiles -ne $mode -or $trial.buffered -ne $mode -or
                     $trial.mvsBytes -le 0 -or $trial.mvsFull+$trial.mvsPartial -lt 2 -or $trial.pushUpdates -lt 2 -or
-                    $trial.intervalRequested -ne 100 -or $trial.pullPictures -or $trial.pullRequests -or $trial.pullRetries) {
+                    !$autoScreen -or $trial.pullPictures -or $trial.pullRequests -or $trial.pullRetries) {
                     throw 'Wrong pipeline phase'
                 }
             } elseif ($trial.arm -eq 'A' -and ($trial.mvsFull -or $trial.mvsPartial -or $trial.mvsBytes)) {throw 'Early switch'}
             if ($matched -and (!$test.purePush -or !$test.session.avx2 -or !$test.session.fastPixels -or
-                $trial.intervalRequested -ne 100 -or $trial.pullRequests -or $trial.pullPictures -or $trial.pullRetries -or
+                !$autoScreen -or $trial.pullRequests -or $trial.pullPictures -or $trial.pullRetries -or
                 $trial.pushUpdates -lt 2 -or ($trial.arm -eq 'A' -and $trial.zlib -lt 2) -or
                 ($trial.arm -eq 'B' -and ($trial.mvsBytes -le 0 -or $trial.mvsFull+$trial.mvsPartial -lt 2)))) {
                 throw 'Missing codec or matched pacing'

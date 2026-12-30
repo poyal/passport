@@ -25,12 +25,12 @@
     readonly Dictionary<double,(double header,double ready,QueueSample queue)> markerPaths=new();
     long startSent;
     int startEnables,startPixels,startTickles;
-    static byte[] Subscription(int w,int h,int interval=0){
+    static byte[] Subscription(int w,int h){
         Require(w>0&&h>0&&w<=65535&&h<=65535,"push_bounds");
-        Require(interval==0||interval==RequestedInterval,"push_interval");
-        // A nonzero interval is a request, not proof of server pacing.
+        // Apple AutoFrameBufferUpdate selects a display at offset 4.
+        // Select the first screen on this verified single-monitor host.
         var msg=new byte[16];msg[0]=9;Put16(msg,2,1);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(msg.AsSpan(4),interval);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(msg.AsSpan(4),0);
         Put16(msg,12,w);Put16(msg,14,h);
         return msg;
     }
@@ -46,10 +46,12 @@
         Note("pushStart=1 bootstrapFull=1");
     }
     void EnablePush(Action<byte[]> fixture=null){
-        byte[] packet=Subscription(width,height,PacedUpdates?RequestedInterval:0);
+        byte[] packet=Subscription(width,height);
         if(fixture==null)Send(packet);else fixture(packet);
         pushLastEnable=time.ElapsedMilliseconds;
         pushEnables++;
+        if(fixture==null&&LongChart&&tabFeed?.Chart!=null)
+            Console.Error.WriteLine($"screenEvent {tabFeed.Serial} {pushLastEnable} {U32(packet,4)}");
     }
     // Test-only timeout. The chart changes at intervals below 1 second.
     // Silence in a normal idle desktop must not be interpreted as failure.
@@ -68,7 +70,7 @@
             if(action>0){
                 if(action==2)tabFeed.NoteRetry(now,wire as ReadAhead);
                 EnablePush();
-            }else if(!tickle&&!RenewChart(now)&&TabMinutes==15)RefreshChart(now);
+            }else if(!tickle&&!RenewChart(now)&&LongChart)RefreshChart(now);
             return;
         }
         switch(PushAction(time.ElapsedMilliseconds,pushLastPixel,pushLastEnable,tickle)){

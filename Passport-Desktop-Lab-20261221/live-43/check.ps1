@@ -334,7 +334,7 @@ $src="using System.Collections.Generic;"+[Environment]::NewLine+$src+$peer+$suit
                 try{autoProbe.Delta(pix,decoder,tmp);}catch(InvalidDataException){rejected=true;}
                 Require(rejected&&autoProbe.sent==0,"push_control_reject");
             }
-            Require(Subscription(5120,2880,100).SequenceEqual(Hex("09000001000000640000000014000b40")),"pace_interval");
+            Require(Subscription(2560,1440).SequenceEqual(Hex("0900000100000000000000000a0005a0")),"push_screen");
             var gate=new PullGate();gate.Start(0);
             Require(gate.Next(2349,false)==0&&gate.Next(2350,false)==2&&gate.Next(4700,false)==0&&
                     gate.Next(5299,false)==0&&gate.Next(5300,false)==3&&gate.Retries==1,"pull_retry");
@@ -355,14 +355,14 @@ $src="using System.Collections.Generic;"+[Environment]::NewLine+$src+$peer+$suit
             Require(autoProbe.pull.Pictures==2&&autoProbe.pushPixels==2&&autoProbe.sent==0&&
                 autoProbe.pull.Next(1000,false)==1&&autoProbe.pull.Next(1017,false)==0,"pull_drained");
             autoProbe.pushing=true;
-            Require(!autoProbe.PullMode&&autoProbe.SuppressPolling&&autoProbe.PaceReport().Contains("intervalRequested=100"),"pull_switch");
+            Require(!autoProbe.PullMode&&autoProbe.SuppressPolling&&autoProbe.PaceReport().Contains("intervalRequested=0 mainScreen=1"),"pull_switch");
             PaceTrial=false;MatchedPush=true;
             autoProbe.cycle=1;
             Require(PacedUpdates&&autoProbe.pushing&&!autoProbe.PullMode&&autoProbe.SuppressPolling&&
-                    autoProbe.PaceReport().Contains("intervalRequested=100"),"matched_push_zlib");
+                    autoProbe.PaceReport().Contains("intervalRequested=0 mainScreen=1"),"matched_push_zlib");
             autoProbe.cycle=3;
             Require(PacedUpdates&&PushArm(autoProbe.cycle)&&!autoProbe.PullMode&&autoProbe.SuppressPolling&&
-                    autoProbe.PaceReport().Contains("intervalRequested=100"),"matched_push_mvs");
+                    autoProbe.PaceReport().Contains("intervalRequested=0 mainScreen=1"),"matched_push_mvs");
             var q=new QueueProbe();
             Require(q.Consume(10,11)==new QueueSample(0,0,1000),"queue_idle");
             q.Observe(2,11);q.Observe(1,55);

@@ -266,6 +266,10 @@
         Send(preferMvs);
         var q=Incremental();q[1]=0;Send(q);
         if(PullMode)pull.Start(time.ElapsedMilliseconds);
+        else if(DeferFirstSubscription){
+            Require(TabOutput&&tabFeed?.Chart!=null&&LongChart&&pushing&&pushEnables==0,"deferred_subscription");
+            pushLastPixel=pushLastEnable=time.ElapsedMilliseconds;
+        }
         else {EnablePush();pushLastPixel=pushLastEnable;pushing=true;}
         mvsArmed=true;
         Note("mvsOffered=1011");

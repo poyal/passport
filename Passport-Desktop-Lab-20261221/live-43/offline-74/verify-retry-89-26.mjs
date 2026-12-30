@@ -19,6 +19,7 @@ const time=rows=>{
 };
 export function recovery(r,rounds){
   const notices=rounds.flatMap(t=>[...(t.reset?.[1]?[t.reset[1]]:[]),...t.requested.map(a=>a[0])]);
+  if(r.opening?.[1])notices.unshift(r.opening[1]);
   assert(notices.length<=2&&notices.every((n,i)=>uint(n)&&n>=2&&n>(notices[i-1]??0)));
   assert(Array.isArray(r.renewals)&&r.renewals.length<=notices.length);
   let at=0,prior=0;

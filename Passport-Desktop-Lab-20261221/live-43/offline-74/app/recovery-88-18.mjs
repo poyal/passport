@@ -25,6 +25,23 @@ function requestRenewal(app,serial){
     return sessions.size===1&&sessions.values().next().value.renew(n);
   },serial);
 }
+// Only the instrumented source can attest the neutral marker before round
+// one. A first frame or startup delta is not proof that desktop changes work.
+export async function checkOpening(app,neutral,read,wait,now=()=>performance.now()){
+  if(neutral!==0)throw Error('unconfirmed opening marker');
+  const gate=tracker(),start=now();
+  gate.confirm(1);
+  let sent=0,seen=-1;
+  for(let i=0;i<=36;i++){
+    const {id,serial,visible}=await read();
+    seen=visible===true?id:-1;
+    if(seen===0)break;
+    const n=gate.assess(now(),0,serial,visible===true,true);
+    if(!sent&&n&&await requestRenewal(app,n)){gate.sent(n);sent=n;}
+    if(i!==36)await wait(175);
+  }
+  return [seen,sent,Math.round(now()-start)];
+}
 // The previous chart ended at 60 and the source confirmed a neutral strip.
 // Never treat a merely idle or unrecognized desktop as a missed reset.
 export async function checkReset(app,read,wait,now=()=>performance.now()){

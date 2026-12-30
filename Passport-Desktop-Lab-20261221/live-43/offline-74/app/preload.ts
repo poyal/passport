@@ -4,6 +4,7 @@ const frames=new Baselines();
 const assemblies=new Assemblies();
 if(!process.sandboxed||!process.contextIsolated)throw Error("Isolated renderer required");
 let port:MessagePort|undefined;
+let manual=false;
 let visibility:MutationObserver|undefined;
 let receive:((value:unknown)=>void)|undefined;
 const waiting=new Set<string>();
@@ -69,6 +70,7 @@ ipcRenderer.once("desktop-lab:port",event=>{
   port=event.ports[0];
   port.onmessage=event=>{
     const data=event.data;
+    if(data.type==="manual")manual=true;
     if(data.type==="opened"&&valid(data.id))requestable.add(data.id);
     if(data.type==="watchVisibility"){
       if(visibility)return;
@@ -125,9 +127,18 @@ contextBridge.exposeInMainWorld("desktopLab",{
   listen(fn:(value:unknown)=>void){
     receive=fn;
     if(port)fn({type:"ready"});
+    if(manual)fn({type:"manual"});
     return ()=>{if(receive===fn)receive=undefined;};
   },
   open(){port?.postMessage("open");},
+  refresh(id:string){
+    if(!manual||!port||!valid(id)||!requestable.has(id))return false;
+    const serial=latest.get(id)??0;
+    const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
+    if(serial<2||!canvas||canvas.closest("[hidden]")||canvas.dataset.frame!==String(serial))return false;
+    port.postMessage({type:"refresh",id,serial});
+    return true;
+  },
   next(id:string){
     if(!valid(id)||!requestable.has(id)||waiting.has(id)||!port)return;
     waiting.add(id);

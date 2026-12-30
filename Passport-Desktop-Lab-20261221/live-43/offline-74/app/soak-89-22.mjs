@@ -67,14 +67,26 @@ export function verifySettled(readings){
 export async function runSoak({app,page,dir,state,soak,source,observer}){
   const duration=seconds[soak],live=soak.startsWith('live'),cancel=soak==='cancel',drop=soak==='drop';
   assert(duration&&live===!!source);
-  const pulseTrial=soak==='pulse15',instrumented=soak==='live15'||pulseTrial;
+  const pulseTrial=soak==='pulse15',instrumented=live||pulseTrial;
   let notice=0;
   const started=stamp(),elapsed=()=>stamp()-started;
   const stop=new AbortController(),sample=checkpoints();
   const samples=[],rounds=[],observations=[],resources=[],pulses=[],stages=[];
+  // Keep the final report bounded. A stopped trial still has the last
+  // complete counters even if its final diagnostic line cannot be written.
+  let fromPulse=0,fromStage=0;
+  const flushTrace=()=>{
+    if(soak!=='live120')return instrumented?{pulses,stages}:{};
+    if(fromPulse!==pulses.length||fromStage!==stages.length){
+      console.log('soakWindow='+JSON.stringify([fromPulse,fromStage,pulses.slice(fromPulse),stages.slice(fromStage)]));
+      fromPulse=pulses.length;fromStage=stages.length;
+    }
+    return {traceSize:[fromPulse,fromStage]};
+  };
   const canvas=page.locator('canvas[data-lab-canvas]');
   await canvas.waitFor({state:'attached',timeout:5000});
   const monitor=await startMonitor(app,dir,duration);
+  let lastPulse=0,opening=null;
   const history=()=>app.evaluate(async (_,cursor)=>{
     if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid chart cursor');
     // A CDP evaluation may interrupt record() between the cumulative
@@ -88,7 +100,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       info.range=[Math.min(...keys),Math.max(...keys),keys.length,h.rows.size,
         h.past?.missing,info.first,info.windows.reduce((n,v)=>n+v.missing,0)];
     }
-    return {h:info,pulses:h.chartPulses.slice(cursor),mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,refresh:h.chartRefresh,deadline:h.discardedAtDeadline,
+    return {h:info,pulses:h.chartPulses.slice(cursor),mode:h.windowTrial,traffic:h.traffic,watch:h.watch,reader:h.reader,renewals:h.renewals,screenEvents:h.screenEvents,refresh:h.chartRefresh,deadline:h.discardedAtDeadline,
       error:globalThis.desktopLabRelayError??null,workers:globalThis.desktopLabWorkers.size,
       slots:globalThis.desktopLabSlotCount(),helpers:globalThis.desktopLabAudit.helpers};
   },pulses.length).then(v=>{
@@ -96,6 +108,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       assert.equal(pulse[0],pulses.length+1,'missing chart sample');
       pulses.push(pulse);
     }
+    if(v.pulses.length)lastPulse=elapsed();
     if(instrumented)stages.push([elapsed(),pulses.length,v.h.last,v.h.all.submitted,v.h.all.presented]);
     return v;
   });
@@ -119,6 +132,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       let priorDisplays=(await state()).delivered;
       charts=observer.measure(page,source,app,false,null,true,{
         cycles:duration/60,signal:stop.signal,paint:samplesOfPaint,
+        opening(value){opening=value;},
         async round(result){
           const delivered=(await state()).delivered;
           const reason=chartOutcome(result,delivered-priorDisplays);
@@ -162,6 +176,9 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       assert(now<duration*1000+30000,'soak overrun');
       if(v.error&&!drop)throw Error('receiver failed: '+v.error+' after '+now+'ms at input '+v.h.last);
       if(!v.workers&&!v.helpers)break;
+      // The sampling timer runs on a separate thread even when the Mac is
+      // idle. Report a missing diagnostic stream apart from a frozen chart.
+      if(live&&v.workers)assert(now-lastPulse<6000,'chart sampling stopped');
       if(pulseTrial&&!notice&&now>=1400&&v.h.last===2){
         // A specific synthetic update is withheld at serial 2, with
         // the same controller, worker, helper and acknowledgement path.
@@ -182,6 +199,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
         if(!live)samplesOfPaint(await page.evaluate(()=>window.takePassportPaints()));
       }
       if(now-lastProgress>=30000){
+        if(soak==='live120')flushTrace();
         console.log('progress='+JSON.stringify([now,v.h.last,v.h.all.presented,v.h.retained]));
         if(soak==='wall120'&&reading)console.log('wallResources='+JSON.stringify(reading));
         lastProgress=now;
@@ -233,7 +251,8 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     const result={soak,durationMs,closeMs,inputs:end.h.last,retained:end.h.retained,evicted:end.h.evicted,
       outputs:s.delivered,paintCount:sum(observations.map(a=>a[1])),segments:observations.length,
       checkpoints:samples.length,rounds:rounds.length,counts,
-      ...(live||pulseTrial?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals,refresh:end.refresh}:{}),
+      ...(live?{opening}:{}),
+      ...(live||pulseTrial?{traffic:end.traffic,reader:end.reader,watch:end.watch,renewals:end.renewals,screenEvents:end.screenEvents,refresh:end.refresh}:{}),
       ...(pulseTrial?{notice,lastBatch}:{}),
       missingSplits:rounds.reduce((n,t)=>n+t.splits.filter(s=>!s).length,0),
       missingPipe:rounds.reduce((n,t)=>n+t.pipe.filter(s=>!s).length,0),
@@ -241,7 +260,7 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
       incompleteRounds:rounds.filter(r=>r.reason!=='complete'||!r.glyphs||!r.settled||!r.finalText).length,
       ended:s.ended,alive:s.alive,helpers:s.helpers,slots:end.slots,error:end.error};
     assert(result.paintCount>0);
-    console.log('soakData='+JSON.stringify({samples,observations,resources:rows,...(instrumented?{pulses,stages}:{})}));
+    console.log('soakData='+JSON.stringify({samples,observations,resources:rows,...flushTrace()}));
     console.log('soakResult='+JSON.stringify(result));
     assert.equal(result.incompleteRounds,0,'incomplete observation; keep as diagnostic only');
     assert.equal(result.missingSplits,0,'incomplete stage timing; keep as diagnostic only');
@@ -250,8 +269,8 @@ export async function runSoak({app,page,dir,state,soak,source,observer}){
     // Persist numeric progress even when a chart assertion prevents final totals.
     if(live||pulseTrial||soak==='wall120'){
       const tail=await history().catch(()=>null);
-      console.log('soakInterrupted='+JSON.stringify({elapsed:elapsed(),samples,observations,resources,pulses,stages,
-        last:tail?.h.last,outputs:tail?.h.all.presented,renewals:tail?.renewals,refresh:tail?.refresh}));
+      console.log('soakInterrupted='+JSON.stringify({elapsed:elapsed(),samples,observations,resources,...(soak==='live120'?flushTrace():{pulses,stages}),
+        last:tail?.h.last,outputs:tail?.h.all.presented,renewals:tail?.renewals,screenEvents:tail?.screenEvents,refresh:tail?.refresh,opening}));
     }
     throw err;
   }finally{

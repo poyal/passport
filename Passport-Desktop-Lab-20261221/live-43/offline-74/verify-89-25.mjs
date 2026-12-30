@@ -15,14 +15,18 @@ function stats(rows){
 }
 const sustained=rows=>rows.filter(r=>r.phase==='sustained');
 
-export function transitions(rounds,renewals){
-  assert.equal(rounds.length,15);
+export function transitions(rounds,renewals,opening){
+  assert([15,120].includes(rounds.length));
   assert.equal(rounds[0].reset,null);
   const ids=[],checked=[],missing=[],unresolved=[];
   const request=n=>{
     assert(uint(n)&&n>=2&&n>(ids.at(-1)??0),'duplicate or stale serial');
     ids.push(n);
   };
+  if(opening!==undefined){
+    assert(Array.isArray(opening)&&opening.length===3&&opening.every(uint)&&opening[0]===0);
+    if(opening[1]){assert(opening[2]>=1250);request(opening[1]);}
+  }
   for(const [i,t] of rounds.entries()){
     assert.equal(t.n,i+1);
     if(i){

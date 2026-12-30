@@ -2,6 +2,9 @@
     // the standalone viewer. No password, metadata, paths or logs in the pipe.
     public static bool TabOutput;
     public static bool TabRetry;
+    // Explicit developer check only. One full request still seeds the tab.
+    // The first subscription is deferred until the local refresh button.
+    public static bool DeferFirstSubscription;
     // 0 = wait, 1 = existing keepalive response, 2 = one silent-start retry.
     // An earlier keepalive renewal counts as the second subscription.
     static int TabRenewal(bool retry,bool updated,int enables,long elapsed,bool tickle,int left){
@@ -213,7 +216,7 @@
                 Send(request565);
                 pushing=true;
                 ActivateMvs();
-                using var pulse=channel.Chart!=null&&TabMinutes==15?new ChartPulse(this,channel.Meter):null;
+                using var pulse=channel.Chart!=null&&LongChart?new ChartPulse(this,channel.Meter):null;
                 try{while(!closing&&MillisLeft>0)Delta(raw,z,scratch);}
                 catch(InvalidDataException e)when(MillisLeft==0&&e.Message=="deadline"){channel.EndAtDeadline();}
                 channel.ReportWatch(pushEnables,pushTickles);

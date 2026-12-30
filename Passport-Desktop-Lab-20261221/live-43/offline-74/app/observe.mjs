@@ -4,6 +4,7 @@ import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {performance} from 'node:perf_hooks';
@@ -164,11 +165,14 @@ export function checkTarget(config,ip,user){
     throw Error('Chart host differs from the verified display target');
 }
 
-export async function chartSource(cycles=1){
+export async function chartSource(cycles=1,openingCheck=false){
   assert([1,15,120].includes(cycles));
+  assert(!openingCheck||cycles===1);
   const {stdout}=await promisify(execFile)(sshPath(),['-G',...sshArgs],{windowsHide:true,timeout:6000});
   checkTarget(stdout,process.env.PASSPORT_LAB_IP,process.env.PASSPORT_LAB_USER);
-  const dir=resolve('../../../../Passport-Desktop-Lab-20261221/live-43');
+  const lab='Passport-Desktop-Lab-20261221/live-43';
+  const inside=resolve('../../../',lab);
+  const dir=existsSync(inside)?inside:resolve('../../../../',lab);
   const read=name=>readFile(join(dir,name),'utf8');
   const mask=process.env.PASSPORT_LAB_MASK;
   assert(mask&&Buffer.from(mask,'base64').length===7680);
@@ -179,7 +183,13 @@ export async function chartSource(cycles=1){
     .replace('# INSERT_OWN_WINDOW_SAMPLER',await read('window-sample.py'))
     .replace('    mark(0)',text+'\n    mark(0)');
   assert(py.includes('paired = True')&&py.includes('compare = True')&&py.includes('add_text_target()'));
-  if(cycles!==1)assert(py.includes('chart_cycles = '+cycles+'\n'));
+  if(cycles!==1||openingCheck){
+    assert(py.includes('chart_cycles = '+cycles+'\n'));
+    const tag='print("ready",os.getpid(),flush=True)';
+    assert(py.includes(tag));
+    const timed=openingCheck?py.replace('alarm(54 if','alarm(65 if'):py;
+    return timed.replace(tag,'print("ready",os.getpid(),sample_strip()[0],flush=True)');
+  }
   return py;
 }
 
@@ -229,7 +239,10 @@ export function observe(mask){
     }finally{pixels.fill(0);}
   }
   const active=()=>canvas.isConnected&&!canvas.closest('[hidden]')&&document.visibilityState!=='hidden';
-  if(inspect)return {id:active()?strip():-1,serial:Number(canvas.dataset.frame)};
+  if(inspect){
+    const visible=active();
+    return {id:visible?strip():-1,serial:Number(canvas.dataset.frame),visible};
+  }
   const marks=[],restored=[],pending=[];
   const expected=atob(mask);
   if(expected.length!==7680)throw Error('wrong test pattern');
@@ -393,7 +406,8 @@ export function markerCollector(app,paint){
   return {stages,collect};
 }
 
-export async function measure(page,source,app,trace,onTimeline,recover=false,soak=null){
+export async function measure(page,source,app,trace,onTimeline,recover=false,soak=null,onOpening=null){
+  assert(!onOpening||!soak&&!trace&&!recover&&typeof onOpening==='function');
   if(soak){
     assert(recover&&!trace&&[15,120].includes(soak.cycles));
     soak.signal.throwIfAborted();
@@ -435,9 +449,22 @@ export async function measure(page,source,app,trace,onTimeline,recover=false,soa
     const [shell]=await read(10000),[child]=await read();
     assert(/^shell=\d+$/.test(shell)&&/^chart=\d+$/.test(child));
     console.log(shell+' '+child);
-    const [ready,pid]=await read(10000);
+    const [ready,pid,opening]=await read(10000);
     assert(ready==='ready'&&child==='chart='+pid);
     const origin=performance.now();
+    if(onOpening){
+      assert.equal(opening,'0','unconfirmed synthetic source');
+      await onOpening();
+    }
+    if(soak){
+      const {checkOpening}=await import('./recovery-88-18.mjs');
+      const proof=await checkOpening(app,opening==='0'?0:null,
+        ()=>page.evaluate(observe,{inspectReset:true}),
+        ms=>delay(ms,null,{signal:soak.signal}));
+      console.log('openingCheck='+JSON.stringify(proof));
+      soak.opening(proof);
+      assert.equal(proof[0],0,'opening marker not delivered');
+    }
     let result;
     for(let i=0;i<(soak?.cycles??1);i++){
       let reset=null;

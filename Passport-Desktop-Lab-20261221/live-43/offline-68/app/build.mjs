@@ -17,7 +17,9 @@ async function add(target,file,source,edits){
   }
   await writeFile(path,source+'\n'+code);
 }
-if(process.argv.includes('--install')){
+// Refresh the actual entry graph on every rebuild. Only the original
+// installation may edit the host app's imports and component tree.
+async function syncModules(){
   await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
   await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
   if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
@@ -26,6 +28,15 @@ if(process.argv.includes('--install')){
   if(stream)await copyFile('stream/history.ts','src/main/history.ts');
   if(stream)await copyFile('stream/compact.ts','src/preload/desktop-compact.ts');
   await copyFile(stream?'stream/preload.ts':'preload.ts','src/preload/desktop-lab.ts');
+}
+const install=process.argv.includes('--install');
+if(!install){
+  const pkg=JSON.parse(await readFile('package.json','utf8'));
+  assert.equal(pkg.name,'passport-desktop-lab');
+  assert.equal(pkg.version,'1.5.8-lab');
+}
+await syncModules();
+if(install){
   await add('renderer','App.tsx','import { useDesktopLab } from "./DesktopLab";',[
     ['const bootRef = useRef(boot),','const lab=useDesktopLab(active,setActive);\n  const bootRef = useRef(boot),'],
     ['].includes(active) &&','].includes(active) && !lab.owns(active) &&'],
@@ -34,6 +45,9 @@ if(process.argv.includes('--install')){
     ['<span>Passport {boot.appVersion}</span>','{lab.status}<span>Passport {boot.appVersion}</span>']
   ]);
   await add('main','index.ts','import { attachDesktopLab } from "./desktop-lab";',[
+    // A new manual viewer window starts empty. The isolated build does
+    // not ship Passport Bash and must not auto-launch another user shell.
+    ['createWindow({ withLocalTerminal: true })','createWindow({ withLocalTerminal: process.env.PASSPORT_LAB_MANUAL!=="1" })'],
     ['windows.set(win.id, win);','windows.set(win.id, win);\n  attachDesktopLab(win);']
   ]);
   await add('preload','index.ts','import "./desktop-lab";',[]);

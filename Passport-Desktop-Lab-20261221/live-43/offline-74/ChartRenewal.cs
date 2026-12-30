@@ -66,7 +66,7 @@
     // renewal on this exact serial. Issue at most one redraw per connection.
     bool RefreshChart(long now,Action<byte[]> fixture=null){
         if(chartAwaitingRefresh<2||chartRefreshSent||tabFeed?.Chart==null||
-           (fixture==null&&TabMinutes!=15))return false;
+           (fixture==null&&!LongChart))return false;
         if(closing||!pushing||!mvsArmed||MillisLeft<4000||tabFeed.Serial!=chartAwaitingRefresh||
            !tabFeed.AtBoundary||at!=pending.Length||wire is not ReadAhead pump||pump.DataAvailable){
             chartAwaitingRefresh=0;
@@ -81,7 +81,7 @@
         Console.Error.WriteLine($"chartRefresh {tabFeed.Serial} {now} {now-pushLastPixel} {pump.Levels().bytes}");
         return true;
     }
-    // Instrumented 15-minute chart only. Independent of the network reader:
+    // Instrumented 15- and 120-minute charts. Independent of the network reader:
     // a partially read message must still produce a sample. These are
     // lifetime counters, not packet contents. A real sender is unobserved.
     sealed class ChartPulse:IDisposable {
@@ -93,14 +93,16 @@
         readonly object gate=new object();
         bool closed;
         int sequence;
+        readonly int limit;
         internal ChartPulse(DisplayProbe p,ReadAhead input,ChartPipe synthetic=null){
             owner=p;writer=p.tabFeed;reader=input;fixture=synthetic;
-            Require(writer.Chart!=null&&reader!=null&&(synthetic!=null||TabMinutes==15),"pulse_mode");
+            Require(writer.Chart!=null&&reader!=null&&(synthetic!=null||LongChart),"pulse_mode");
+            limit=synthetic==null&&TabMinutes==120?14500:1900;
             timer=new System.Threading.Timer(_=>Take(),null,250,500);
         }
         void Take(){
             lock(gate){
-                if(closed||sequence>=1900)return;
+                if(closed||sequence>=limit)return;
                 var flushed=writer.Flushed;
                 var serial=writer.Serial;
                 var begun=writer.Begun;
@@ -317,7 +319,7 @@
         while(time.ElapsedMilliseconds<finish){
             long now=time.ElapsedMilliseconds;
             if(RenewChart(now,message=>{
-                Require(message.Length==16&&message[0]==9&&U16(message,2)==1&&
+                Require(message.Length==16&&message[0]==9&&U16(message,2)==1&&U32(message,4)==0&&
                     U16(message,12)==width&&U16(message,14)==height,"chart_subscription");
             })){
                 Require(!fragment,"renewed_fragment");

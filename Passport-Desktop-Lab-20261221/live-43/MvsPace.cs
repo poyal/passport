@@ -3,7 +3,7 @@
     public static bool PaceTrial;
     public static bool MatchedPush;
     static bool PacedUpdates=>PaceTrial||MatchedPush;
-    const int RequestedInterval=100;
+
     bool PullMode=>PaceTrial&&!pushing;
     bool SuppressPolling=>pushing||PaceTrial;
     sealed class PullGate {
@@ -42,4 +42,4 @@
         if(action==2)q[1]=0;
         Send(q);
     }
-    string PaceReport()=>!PacedUpdates?"":$" pullRequests={pull.Requests-basePull} pullRetries={pull.Retries-baseRetry} pullPictures={pull.Pictures-basePictures} intervalRequested={(pushing?RequestedInterval:0)}";
+    string PaceReport()=>!PacedUpdates?"":$" pullRequests={pull.Requests-basePull} pullRetries={pull.Retries-baseRetry} pullPictures={pull.Pictures-basePictures} intervalRequested=0 mainScreen={(pushing?1:0)}";

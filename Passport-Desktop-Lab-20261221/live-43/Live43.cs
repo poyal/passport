@@ -9,8 +9,9 @@
     System.Threading.Tasks.Task reader;
     // Only the isolated tab helper can select a longer, bounded live session.
     public static int TabMinutes {get;set;}
+    static bool LongChart=>TabOutput&&(TabMinutes==15||TabMinutes==120);
     static int fixtureBudget;
-    static int duration=>TabOutput&&fixtureBudget>0?fixtureBudget:TabOutput&&(TabMinutes==15||TabMinutes==120)
+    static int duration=>TabOutput&&fixtureBudget>0?fixtureBudget:LongChart
         ?TabMinutes*60000:Repeats>1?45000*Repeats:60000;
     public int MillisLeft=>Math.Max(0,duration-(int)time.ElapsedMilliseconds);
     public bool Finished=>MillisLeft==0||reader.IsCompleted||test?.IsCompleted==true;
