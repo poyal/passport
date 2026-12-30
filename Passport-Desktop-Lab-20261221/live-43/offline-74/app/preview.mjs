@@ -35,7 +35,9 @@ assert(!slot||partialCopies&&compact&&(!live||timing));
 const resources=process.argv.includes('--resources');
 const recover=process.argv.includes('--recover-chart');
 const handoff=process.argv.includes('--handoff');
-const trial=process.argv.includes('--window-prefix')?'prefix':process.argv.includes('--window-slim')?'slim':null;
+const trial=['prefix','slim','vector'].find(name=>process.argv.includes('--window-'+name));
+const stepFixture=process.argv.includes('--step-fixture');
+if(stepFixture)assert(!live&&largeFixture&&trial&&trial!=='prefix');
 if(trial)assert(slot&&handoff&&retry&&stable&&shapes&&!blocks&&(live?recover:largeFixture));
 assert(!handoff||flow&&pipeline&&(!live||recover));
 assert(!recover||timing&&partialCopies&&retry);
@@ -67,7 +69,7 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),
   ...(blocks?['--blocks']:[]),...(largeFixture?['--large-fixture']:[]),
   ...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
-  ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[])]);
+  ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[]),...(stepFixture?['--step-fixture']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -103,7 +105,8 @@ if(largeFixture)env.PASSPORT_LAB_LARGE_FIXTURE='1';
 if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
 if(handoff)env.PASSPORT_LAB_HANDOFF='1';
 if(trial)Object.assign(env,{PASSPORT_LAB_DEDICATED:'1',PASSPORT_LAB_WINDOW_TRIAL:'1',
-  PASSPORT_LAB_PREFIX:trial==='prefix'?'1':'0'});
+  PASSPORT_LAB_PREFIX:trial==='prefix'?'1':'0',PASSPORT_LAB_GROUPED:trial==='vector'?'1':'0'});
+if(stepFixture)env.PASSPORT_LAB_STEP_FIXTURE='1';
 if(handoff&&slot)env.PASSPORT_LAB_READY='observe';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
 if(live){
@@ -202,14 +205,19 @@ try{
     const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
     if(trial){
       const mode=await app.evaluate(()=>globalThis.desktopLabTrace.windowTrial);
-      assert.equal(mode,Number(trial==='prefix'));
-      let prev=0,hits=0;
+      assert.equal(mode,['slim','prefix','vector'].indexOf(trial));
+      let prev=0,hits=0,groups=0;
+      const groupRows=[];
       const totals=Object.values(timeline).map(r=>{
-        const n=r.refinedTotal,m=r.reusedTotal;
+        const n=r.refinedTotal,m=r.reusedTotal,g=r.groupedTotal;
         assert(Number.isSafeInteger(n)&&Number.isSafeInteger(m)&&n>=prev&&m>=hits&&m-hits<=n-prev);
+        assert(Number.isSafeInteger(g)&&g>=groups&&g-groups<=n-prev);
+        groupRows.push(g-groups);groups=g;
         const delta=[n-prev,m-hits];prev=n;hits=m;return delta;
       });
-      assert(mode||!hits);
+      assert((mode===1||!hits)&&(mode===2||!groups));
+      if(stepFixture)assert.deepEqual(groupRows,[0,...Array(71).fill(Number(mode===2))]);
+      if(mode===2)console.log('groupRows='+JSON.stringify(groupRows));
       console.log('windowMode='+mode);
       console.log('tileRows='+JSON.stringify(totals));
     }

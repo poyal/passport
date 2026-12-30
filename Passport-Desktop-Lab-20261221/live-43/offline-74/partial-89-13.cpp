@@ -44,13 +44,16 @@ static Sample build(int i,int kind,int n,Layout l,Totals& totals){
     return s;
 }
 #ifndef MVS_PHASE_REPLAY
+#include "residual-89-19.hpp"
 static void word(int x){std::cout.write(reinterpret_cast<const char*>(&x),4);}
 int main(int argc,char** argv){
     int i=0;
     try{
-        const bool emit=argc==2&&std::string_view(argv[1])=="--emit";
+        const auto option=argc==2?std::string_view(argv[1]):std::string_view{};
+        const bool measured=option=="--measured"||option=="--emit-19";
+        const bool emit=option=="--emit"||option=="--emit-19";
         const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
-        const bool rapid=reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
+        const bool rapid=measured||reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
         const bool stages=rapid||(argc==2&&std::string_view(argv[1])=="--stages");
         require(emit||stages||(argc==2&&std::string_view(argv[1])=="--check"),"mode");
         if(emit)_setmode(_fileno(stdout),_O_BINARY);
@@ -58,30 +61,42 @@ int main(int argc,char** argv){
         require((std::cin>>count)&&count==900,"count");
         Totals totals;
         std::unique_ptr<Arm> a,b;
+        if(emit&&measured)a=std::make_unique<Arm>(3);
         if(!emit){
             a=std::make_unique<Arm>(3);b=std::make_unique<Arm>(3);
             b->d.fastPartial=true;
             if(stages){a->d.fastPartial=true;b->d.fastStages(true);}
             if(rapid){a->d.fastStages(true);b->d.rapidMode(true);}
             if(reuse){a->d.rapidMode(true);b->d.trackPrefixes();}
+            if(measured){a->d.rapidMode(true);b->d.groupedResiduals=true;}
         }
         for(i=0;i<=count;i++){
             int kind=0,n=268460;Layout l{};
             if(i)require((std::cin>>kind>>n>>l.cols>>l.rows>>l.copies>>l.groups>>l.fresh>>l.dir)
                 &&kind>=0&&kind<=2&&(!kind||!l.cols),"input");
-            auto s=build(i,kind,n,l,totals);
+            int take=0;
+            if(measured&&i)require((std::cin>>take)&&((kind==2&&take>0)||(kind!=2&&!take)),"tile count");
+            auto s=take?variedRefinement(n,take,89531+i,a->d):build(i,kind,n,l,totals);
             if(emit){
+                // Only full updates replace the predictors in this corpus.
+                if(measured&&kind!=2)a->d.decode(s.area,s.body);
                 word(s.area.w);word(s.area.h);word(n);
                 std::cout.write(reinterpret_cast<const char*>(s.body.data()),n);
                 require(s.area.x==0&&s.area.y==0&&std::cout.good(),"output");
             }else{
                 Rect x,y;long long t0,t1;
+                const auto before=b->d.writes();
                 if(i%2){t0=timed(a->d,s,x);t1=timed(b->d,s,y);}
                 else{t1=timed(b->d,s,y);t0=timed(a->d,s,x);}
                 require(x==y,"damage");
+                if(take)require(b->d.writes()-before==unsigned(take),"refined count");
                 same(a->d,b->d,s.area);
                 if(i%75==0)compareState(a->d,b->d);
-                if(i)std::cout<<i<<" "<<kind<<" "<<n<<" "<<t0<<" "<<t1<<"\n";
+                if(i){
+                    std::cout<<i<<" "<<kind<<" "<<n<<" "<<t0<<" "<<t1;
+                    if(measured)std::cout<<" "<<take;
+                    std::cout<<"\n";
+                }
             }
         }
         require((std::cin>>std::ws).eof(),"trailing input");

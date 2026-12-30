@@ -85,6 +85,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     windowsHide:true,stdio:"pipe",cwd:root,env:{SystemRoot:process.env.SystemRoot,
       PASSPORT_LAB_SLOT:mapped?"1":"0",
       PASSPORT_LAB_RAPID:rapid?"1":"0",PASSPORT_LAB_HALF_STAGE:stageHalf?"1":"0",
+      PASSPORT_LAB_GROUPED:(trial||stageHalf)&&process.env.PASSPORT_LAB_GROUPED==="1"?"1":"0",
       PASSPORT_LAB_WINDOW_TRIAL:trial?"1":"0",PASSPORT_LAB_WINDOW_FIXTURE:trial&&fixture?"1":"0",
       PASSPORT_LAB_PREFIX:(trial||stageHalf)&&process.env.PASSPORT_LAB_PREFIX==="1"?"1":"0",
       PASSPORT_LAB_OFFLINE_REPLAY:mixed&&process.env.PASSPORT_LAB_LONG_REPLAY==="1"?"1":"0",

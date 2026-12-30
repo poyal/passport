@@ -77,7 +77,7 @@ class Decoder {
     std::vector<byte> prefixes;
     std::uint64_t reused=0;
 #ifdef MVS_WINDOW_TRIAL
-    std::uint64_t refinements=0;
+    std::uint64_t refinements=0,groupTiles=0;
 #endif
     void forget(Rect r){
         if(prefixes.empty())return;
@@ -362,6 +362,10 @@ class Decoder {
         int prev=1;
 #ifdef MVS_TAB_REPLAY
         const bool unchanged=kernel.rapid&&threshold>=15&&last>=8&&last<threshold&&bits.zeroRun(last);
+#ifdef MVS_WINDOW_TRIAL
+        // Count tiles once, even if several groups are decoded.
+        bool usedGroup=false;
+#endif
         bool flat=false;
         if(!prefixes.empty()&&((t.x|t.y)&7)==0){
             auto& prefix=prefixes[index(t)];
@@ -391,11 +395,20 @@ class Decoder {
 #ifdef MVS_TAB_REPLAY
             // With threshold >=15, zero is an unchanged residual for both
             // zero and signed coefficients. Never consume across a boundary.
-            if(fastPartial&&threshold>=15&&i+7<threshold&&i+7<=last&&bits.skipFour()){
-                const auto v=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(ref.y.data()+i));
-                _mm_storeu_si128(reinterpret_cast<__m128i*>(c.data()+i),_mm_cvtepi8_epi16(v));
-                i+=7;prev+=8;
-                continue;
+            if(fastPartial&&threshold>=15&&i+7<threshold&&i+7<=last){
+                if(groupedResiduals&&bits.steps8(ref.y.data()+i,c.data()+i)){
+#ifdef MVS_WINDOW_TRIAL
+                    if(!usedGroup){++groupTiles;usedGroup=true;}
+#endif
+                    i+=7;prev+=8;
+                    continue;
+                }
+                if(bits.skipFour()){
+                    const auto v=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(ref.y.data()+i));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(c.data()+i),_mm_cvtepi8_epi16(v));
+                    i+=7;prev+=8;
+                    continue;
+                }
             }
 #endif
             const int base=prev<64?ref.y[prev]:0;
@@ -531,12 +544,14 @@ class Decoder {
 public:
 #ifdef MVS_TAB_REPLAY
     bool fastPartial=false;
+    bool groupedResiduals=false;
     void fastStages(bool enable){kernel.fastStages=enable;}
     void rapidMode(bool enable){kernel.rapid=enable;}
     void trackPrefixes(){prefixes.assign(refs.size(),byte(0));}
     std::uint64_t prefixHits()const{return reused;}
 #ifdef MVS_WINDOW_TRIAL
     std::uint64_t refinedTiles()const{return refinements;}
+    std::uint64_t groupedTiles()const{return groupTiles;}
 #endif
 #endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,

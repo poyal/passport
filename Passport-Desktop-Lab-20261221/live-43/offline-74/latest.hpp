@@ -178,6 +178,7 @@ public:
     // Single producer reads these after submit. Neither display nor tile
     // workers write prediction or reuse state.
     auto tileCounts()const{return std::pair{decoder.refinedTiles(),decoder.prefixHits()};}
+    auto groupedTiles()const{return decoder.groupedTiles();}
 #endif
 #ifdef MVS_PHASE_REPLAY
     // Differential test only. The standalone driver has no display thread.
@@ -189,9 +190,10 @@ public:
     }
 #endif
 #ifdef MVS_TAB_REPLAY
-    void replayMode(bool spans,bool partial,bool fast=false,bool join=false,bool rapid=false,bool stageHalf=false,bool reuse=false){
+    void replayMode(bool spans,bool partial,bool fast=false,bool join=false,bool rapid=false,bool stageHalf=false,bool reuse=false,bool groupSteps=false){
         require(!seq&&!slim&&(!stageHalf||half),"replay configuration");
         decoder.rapidMode(rapid);
+        decoder.groupedResiduals=groupSteps;
         if(reuse){require(rapid,"prefix mode");decoder.trackPrefixes();}
         slim=stageHalf;
         if(slim){

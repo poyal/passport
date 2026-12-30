@@ -77,6 +77,41 @@ public:
         n-=8;return true;
     }
 #ifdef MVS_TAB_REPLAY
+    // Eight one-bit steps. A zero predictor uses a second sign bit on change.
+    // Index by four zero flags and the next eight stream bits, twice.
+    bool steps8(const std::int8_t* ref,std::int16_t* dst){
+        while(n<16){
+            if(remaining.empty())return false;
+            acc=(acc<<8)|remaining.front();
+            remaining=remaining.subspan(1);n+=8;
+        }
+        struct Group{std::uint32_t deltas,width;};
+        static const auto table=[](){
+            std::array<Group,4096> out{};
+            for(unsigned index=0;index<out.size();++index){
+                auto& g=out[index];
+                for(int j=0;j<4;++j){
+                    if(!(index&(128u>>g.width++)))continue;
+                    const bool neg=(index&(256u<<j))&&(index&(128u>>g.width++));
+                    g.deltas|=(neg?255u:1u)<<(8*j);
+                }
+            }
+            return out;
+        }();
+        const auto base=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(ref));
+        const auto zero=_mm_setzero_si128();
+        const unsigned mask=_mm_movemask_epi8(_mm_cmpeq_epi8(base,zero))&255;
+        const unsigned word=(acc>>(n-16))&65535;
+        const auto& a=table[((mask&15)<<8)|(word>>8)];
+        const auto& b=table[((mask>>4)<<8)|((word>>(8-a.width))&255)];
+        n-=int(a.width+b.width);
+        const auto v=_mm_set_epi32(0,0,int(b.deltas),int(a.deltas));
+        const auto sign=_mm_cmpgt_epi8(zero,base);
+        const auto delta=_mm_sub_epi8(_mm_xor_si128(v,sign),sign);
+        // Wrap at signed byte width before extending, exactly like step().
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst),_mm_cvtepi8_epi16(_mm_add_epi8(base,delta)));
+        return true;
+    }
     // Probe a whole residual without consuming a partial match or padding.
     bool zeroRun(int length){
         if(length<1||length>63||length>n+int(std::min<std::size_t>(remaining.size(),8))*8)return false;

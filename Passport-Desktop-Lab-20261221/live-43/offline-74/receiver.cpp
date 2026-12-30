@@ -109,17 +109,20 @@ int main(){
 #ifdef MVS_WINDOW_TRIAL
         const bool fixture=enabled("PASSPORT_LAB_WINDOW_FIXTURE");
         const bool reuse=enabled("PASSPORT_LAB_PREFIX");
+        const bool grouped=enabled("PASSPORT_LAB_GROUPED");
+        require(!(reuse&&grouped),"one window experiment only");
         require(enabled("PASSPORT_LAB_WINDOW_TRIAL")&&!enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&
             partialCopies&&lean&&inspect&&pipeline&&compact&&enabled("PASSPORT_LAB_SLOT")&&
             !enabled("PASSPORT_LAB_BLOCKS")&&!enabled("PASSPORT_LAB_OPAQUE_RGB")&&half==1&&
             (fixture?(w==1024&&h==512):(w==5120&&h==2880)),"isolated window comparison only");
-        core.replayMode(true,true,true,true,true,true,reuse);
-        std::fprintf(stderr,"windowTrial %d\n",int(reuse));
+        core.replayMode(true,true,true,true,true,true,reuse,grouped);
+        std::fprintf(stderr,"windowTrial %d\n",grouped?2:int(reuse));
 #else
         require(enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&partialCopies&&lean&&timed&&credits,"offline replay only");
         core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"),
                         enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"),
-                        enabled("PASSPORT_LAB_RAPID"),enabled("PASSPORT_LAB_HALF_STAGE"),enabled("PASSPORT_LAB_PREFIX"));
+                        enabled("PASSPORT_LAB_RAPID"),enabled("PASSPORT_LAB_HALF_STAGE"),enabled("PASSPORT_LAB_PREFIX"),
+                        enabled("PASSPORT_LAB_GROUPED"));
 #endif
 #endif
         if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
@@ -247,8 +250,9 @@ int main(){
                         micros(t.mvs),micros(t.raw));
 #ifdef MVS_WINDOW_TRIAL
                     const auto [refined,reused]=core.tileCounts();
-                    std::fprintf(stderr,"tileTotals %u %llu %llu\n",serial,
-                        static_cast<unsigned long long>(refined),static_cast<unsigned long long>(reused));
+                    std::fprintf(stderr,"tileTotals %u %llu %llu %llu\n",serial,
+                        static_cast<unsigned long long>(refined),static_cast<unsigned long long>(reused),
+                        static_cast<unsigned long long>(core.groupedTiles()));
 #endif
                     if(inspect){
                         // Aggregate counts only. No coordinates, data or identifiers

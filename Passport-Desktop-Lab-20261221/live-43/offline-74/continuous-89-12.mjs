@@ -17,9 +17,9 @@ const donors=d.shapeRows.flatMap(([f,s],i)=>{
 });
 export const profiles=['standard','halfCopies','fewerDct','compact','left','above','spanOnly'];
 export const followup=['ordered','orderedLeft','orderedAbove','varied'];
-export function plan(index,name,sample=false){
+export function plan(index,name,sample=false,src=runs[index].rows){
   assert(profiles.includes(name)||followup.includes(name));
-  const src=runs[index].rows,window=[];
+  const window=[];
   let count=0;
   return src.flatMap((r,i)=>{
     if(r.kind!==0)return sample?[]:[{...r,i,spec:[0,0,0,0,0,0]}];

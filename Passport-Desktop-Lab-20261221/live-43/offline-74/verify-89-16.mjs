@@ -10,17 +10,18 @@ const limit=150000;
 const ms=t=>Number((t/1000).toFixed(2));
 const q=v=>[median(v),pct95(v),Math.max(...v)].map(ms);
 const byOrder=(a,b)=>a.order-b.order||a.k-b.k;
-export function measure(t){
+export function measure(t,reference){
   const {arm,rows,transport,relay}=t;
-  const separate=['dedicated','views','rapid','slim','color','prefix'].includes(arm);
+  const measured=['counted','vector'].includes(arm);
+  const separate=measured||['dedicated','views','rapid','slim','color','prefix'].includes(arm);
   assert(separate||arm==='fused');
   if(arm==='views'){
     assert.equal(t.views.length,rows.length);
     assert(t.views.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=16));
     assert(t.views.some(n=>n>1));
   }else assert.equal(t.views,undefined);
-  const checked=analyze(t);
-  const plan=schedule(t.order,t.burst??false);
+  const checked=analyze(t,reference);
+  const plan=schedule(t.order,t.burst??false,measured);
   if(separate)assert.equal(relay.length,transport.length);
   else assert.equal(relay,undefined);
   const posts=transport.map(([id,,,,,,,start,end],i)=>{

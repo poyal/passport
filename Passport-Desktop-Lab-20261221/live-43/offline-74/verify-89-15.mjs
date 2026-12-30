@@ -13,10 +13,12 @@ const round=n=>Number(n.toFixed(2)),ms=n=>round(n/1000);
 const q=a=>a.length?[median(a),pct95(a),Math.max(...a)].map(ms):[];
 const limit=150000;
 
-export function analyze(t){
+export function analyze(t,reference){
   const {order,arm,rows,phases}=t,control=arm==='control';
-  const plan=schedule(order,t.burst??false);
-  const ref=baseline.find(r=>r.order===order);
+  const measured=['counted','vector'].includes(arm);
+  const plan=schedule(order,t.burst??false,measured);
+  const ref=measured?reference:baseline.find(r=>r.order===order);
+  if(measured)assert.equal(ref.arm,'counted');
   assert.equal(t.mode,'observe');
   const intervals=verify(t,ref,plan);
   assert.equal(phases.length,rows.length);

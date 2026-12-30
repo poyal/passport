@@ -122,12 +122,15 @@ export class TrialHistory {
     if(line.length>240){this.invalid++;return;}
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
-    if(source==='worker'&&tag==='windowTrial'&&this.windowTrial===null&&args.length===1&&/^[01]$/.test(args[0])){
-      this.windowTrial=id;return;
+    if(source==='worker'&&tag==='windowTrial'){
+      if(this.windowTrial===null&&args.length===1&&/^[012]$/.test(args[0]))this.windowTrial=id;
+      else this.invalid++;
+      return;
     }
     if(source==='worker'&&tag==='tileTotals'){
-      if(args.length===3&&args.every(v=>/^\d{1,15}$/.test(v))&&a>=b&&this.windowTrial!==null)
-        return this.record(id,{refinedTotal:a,reusedTotal:b});
+      if(args.length===4&&args.every(v=>/^\d{1,15}$/.test(v))&&a>=b+c&&this.windowTrial!==null&&
+        (!b||this.windowTrial===1)&&(!c||this.windowTrial===2))
+        return this.record(id,{refinedTotal:a,reusedTotal:b,groupedTotal:c});
       this.invalid++;return;
     }
     if(source==='helper'&&tag==='discardedAtDeadline'){

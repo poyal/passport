@@ -41,10 +41,38 @@ static Sample patch(Rect box,int density,unsigned phase,const Decoder& d){
     s.body.insert(s.body.end(),w.data.begin(),w.data.end());
     return s;
 }
-static void sweep(int round,bool rapid,bool reuse){
+static void checkGroups(){
+    for(unsigned mask=0;mask<256;mask++){
+        std::int8_t ref[8]={-128,127,-1,1,-99,87,-23,12};
+        for(int i=0;i<8;++i)if(mask&(1u<<i))ref[i]=0;
+        for(unsigned word=0;word<65536;word++){
+            const int pad=(word+mask)%8;
+            const unsigned value=((word<<16)|0xabcd)>>pad;
+            const byte bytes[]={byte(value>>24),byte(value>>16),byte(value>>8),byte(value)};
+            Bits a(bytes);
+            if(pad)a.get(pad);
+            auto b=a;
+            std::int16_t dst[8]{};
+            require(b.steps8(ref,dst),"missing group");
+            for(int i=0;i<8;++i){
+                int v=ref[i];
+                if(a.get())v+=v?(v>0?1:-1):(a.get()?-1:1);
+                require(dst[i]==std::int8_t(v),"group value");
+            }
+            require(a.get(9)==b.get(9),"group length");
+        }
+        const byte tail[]={byte(mask)};
+        Bits shortBits(tail);
+        std::int16_t dst[8]{};
+        require(!shortBits.steps8(ref,dst)&&shortBits.get(8)==int(mask),"tail");
+    }
+    std::cout<<"groups=16777216 tails=256"<<std::endl;
+}
+static void sweep(int round,bool rapid,bool reuse,bool grouped){
         Decoder serial(width,height);Arm a(3),b(3);b.d.fastPartial=true;
         if(rapid){a.d.fastPartial=true;a.d.fastStages(true);b.d.fastStages(true);b.d.rapidMode(true);}
         if(reuse){a.d.rapidMode(true);b.d.trackPrefixes();}
+        if(grouped){a.d.rapidMode(true);b.d.groupedResiduals=true;}
         int checks=0,group=-1;
         long long before[5]{},after[5]{};
         auto check=[&](const Sample& s){
@@ -81,8 +109,10 @@ static void sweep(int round,bool rapid,bool reuse){
 int main(int argc,char** argv){
     try{
         const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
-        const bool rapid=reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
+        const bool grouped=argc==2&&std::string_view(argv[1])=="--grouped";
+        const bool rapid=grouped||reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
         require(argc==1||rapid,"mode");
-        for(int i=0;i<8;i++)sweep(i,rapid,reuse);
+        if(grouped)checkGroups();
+        for(int i=0;i<8;i++)sweep(i,rapid,reuse,grouped);
     }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;return 1;}
 }

@@ -433,6 +433,7 @@
             mvsArmed=true,pushing=true};
         using var output=Console.OpenStandardOutput();
         bool half=large&&Environment.GetEnvironmentVariable("PASSPORT_LAB_WINDOW_TRIAL")=="1";
+        bool steps=half&&Environment.GetEnvironmentVariable("PASSPORT_LAB_STEP_FIXTURE")=="1";
         using var writer=new TabWriter(w,h,half,output);
         test.tabFeed=writer;
         var source=midstream!=null?new ChartPipe(0):null;
@@ -470,6 +471,8 @@
                     if(enables==1||ignore)break;
                 }
                 string m=i==1?"000f1900000958368001ca56d0":i%2==0?"010e1340a9436bb398":"010e13405286d76730";
+                // A change at coefficient eight forces the grouped path.
+                if(steps&&i>1)m=i%2==0?"010e13480129436bb398":"010e134801a9436bb398";
                 byte[] marker=BitConverter.GetBytes((ushort)(0xf800|(i&2047)));
                 int enc=i%2==0?6:0;
                 if(enc==6){
