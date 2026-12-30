@@ -5,9 +5,10 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {expect} from '@playwright/test';
 
-export async function tabs(app,page,info){
-  const ref=JSON.parse(await readFile(resolve('../../../../Passport-Desktop-Lab-20261221/live-43/offline-74/stress-89-13.json')))
-    .find(t=>t.arm==='both'&&t.order===1);
+export async function tabs(app,page,info,measured=false){
+  const data=measured?'pilot-89-19.json':'stress-89-13.json';
+  const ref=JSON.parse(await readFile(resolve('../../../../Passport-Desktop-Lab-20261221/live-43/offline-74',data)))
+    .find(t=>t.arm===(measured?'counted':'both')&&t.order===1);
   const state=()=>app.evaluate(()=>{
     const w=[...globalThis.desktopLabWorkers.values()];
     const a=globalThis.desktopLabAudit;

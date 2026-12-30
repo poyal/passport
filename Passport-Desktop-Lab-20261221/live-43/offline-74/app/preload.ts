@@ -13,7 +13,7 @@ const requestable=new Set<string>();
 const latest=new Map<string,number>();
 type Box={x:number,y:number,w:number,h:number};
 type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number,
-  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean};
+  probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean,receipt?:boolean};
 const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
 
 // Keep the pixel payload inside this isolated world. Only a small completion
@@ -34,6 +34,8 @@ function draw(patch:Patch){
      (!prev||kind===1||kind===2)&&(boxes.length!==1||boxes[0].w!==width||boxes[0].h!==height)||
      boxes.some(({x,y,w,h})=>![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<=0||h<=0||x+w>width||y+h>height)||
      (!kind&&!patch.opaque&&!patch.indexed&&boxes.reduce((total,b)=>total+4*b.w*b.h,0)!==payload.byteLength))throw Error("Invalid patch");
+  if(patch.receipt&&!canvas.closest("[hidden]"))
+    port?.postMessage({type:"received",id,sequence});
   const before=patch.probe?performance.now():0;
   const bytes=patch.opaque?boxes.reduce((sum,r)=>sum+r.w*r.h*4,0):0;
   if(patch.opaque&&(!patch.probe||bytes>width*height*4))throw Error("Invalid RGB area");

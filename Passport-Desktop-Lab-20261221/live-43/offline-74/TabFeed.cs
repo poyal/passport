@@ -434,6 +434,7 @@
         using var output=Console.OpenStandardOutput();
         bool half=large&&Environment.GetEnvironmentVariable("PASSPORT_LAB_WINDOW_TRIAL")=="1";
         bool steps=half&&Environment.GetEnvironmentVariable("PASSPORT_LAB_STEP_FIXTURE")=="1";
+        bool bands=steps&&Environment.GetEnvironmentVariable("PASSPORT_LAB_BAND_FIXTURE")=="1";
         using var writer=new TabWriter(w,h,half,output);
         test.tabFeed=writer;
         var source=midstream!=null?new ChartPipe(0):null;
@@ -473,6 +474,10 @@
                 string m=i==1?"000f1900000958368001ca56d0":i%2==0?"010e1340a9436bb398":"010e13405286d76730";
                 // A change at coefficient eight forces the grouped path.
                 if(steps&&i>1)m=i%2==0?"010e13480129436bb398":"010e134801a9436bb398";
+                // Exercise the worker threshold with two coded tiles and a
+                // solid suffix of 4094 tiles. The second has a short tail.
+                bool firstBand=bands&&i==1;
+                if(firstBand)m="00404000000c580ff68fb6804934d324934d34d34d34c9b4";
                 byte[] marker=BitConverter.GetBytes((ushort)(0xf800|(i&2047)));
                 int enc=i%2==0?6:0;
                 if(enc==6){
@@ -481,7 +486,8 @@
                     marker=stream.GetBuffer().AsSpan(pos,(int)stream.Position-pos).ToArray();
                 }
                 string size=enc==6?marker.Length.ToString("x8"):"";
-                string body=$"000000020000000000100008000003f3{m.Length/2:x8}{m}014000b400010001{enc:x8}{size}"+Convert.ToHexString(marker);
+                string dimensions=firstBand?"02000200":"00100008";
+                string body=$"0000000200000000{dimensions}000003f3{m.Length/2:x8}{m}014000b400010001{enc:x8}{size}"+Convert.ToHexString(marker);
                 var next=Hex(body);
                 if(idle!=null){
                     int first=i==3&&midstream=="Fragment"?1:0;

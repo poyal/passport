@@ -117,20 +117,24 @@ for(const edit of bad){
   const t=structuredClone(first.find(x=>x.arm==='vector'));
   edit(t);assert.throws(()=>summarize([t]),assert.AssertionError);
 }
-for(const mode of [0,1,2]){
+for(const mode of [0,1,2,3]){
   const h=new TrialHistory(false);
   const message=s=>h.line(s,'worker');
   message('tileTotals 1 0 0 0');
-  message('windowTrial 3');
+  message('windowTrial 4');
   message('windowTrial '+mode);
   message('windowTrial '+mode);
-  message('tileTotals 1 5 '+Number(mode===1)+' '+Number(mode===2));
+  message('tileTotals 1 5 '+Number(mode===1)+' '+Number(mode>=2));
   assert.equal(h.summary().invalid,3);
-  assert.deepEqual(h.rows.get(1),{refinedTotal:5,reusedTotal:Number(mode===1),groupedTotal:Number(mode===2)});
-  for(const tuple of ['1 0 2','0 1 0','1 1 1','-1 0 0','0 0','1 0 x','1 0 0 0',mode===2?'2 1 0':'2 0 1']){
+  assert.deepEqual(h.rows.get(1),{refinedTotal:5,reusedTotal:Number(mode===1),groupedTotal:Number(mode>=2)});
+  for(const tuple of ['1 0 2','0 1 0','1 1 1','-1 0 0','0 0','1 0 x','1 0 0 0',mode>=2?'2 1 0':'2 0 1']){
     message('tileTotals 2 '+tuple);
   }
   assert.equal(h.summary().invalid,11);
+  message('bandTotals 1 1 2');
+  message('bandTotals 1 7 3');
+  assert.equal(h.summary().invalid,mode===3?12:13);
+  assert.equal(h.rows.get(1).decodedBands,mode===3?3:undefined);
   assert.equal(h.rows.size,1);
 }
 console.log('malformed tab and counter checks passed');

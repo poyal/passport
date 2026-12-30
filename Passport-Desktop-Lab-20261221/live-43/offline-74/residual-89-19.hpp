@@ -28,7 +28,7 @@ static Sample variedRefinement(int n,int take,unsigned seed,const Decoder& d){
         while(used<count){
             const bool zero=!ref.y[++last];
             const bool change=int(number()%100)<density&&(!zero||used+1<count);
-            code=(code<<1)|change;++used;
+            code=(code<<1)|unsigned(change);++used;
             if(zero&&change){code=(code<<1)|(number()&1);++used;}
         }
         bits.put(2,1);bits.put(6,last);

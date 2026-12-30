@@ -35,9 +35,12 @@ assert(!slot||partialCopies&&compact&&(!live||timing));
 const resources=process.argv.includes('--resources');
 const recover=process.argv.includes('--recover-chart');
 const handoff=process.argv.includes('--handoff');
-const trial=['prefix','slim','vector'].find(name=>process.argv.includes('--window-'+name));
+const trial=['prefix','slim','vector','band','adaptive'].find(name=>process.argv.includes('--window-'+name));
+const bands=trial==='band'||trial==='adaptive';
+const bandFixture=process.argv.includes('--band-fixture');
 const stepFixture=process.argv.includes('--step-fixture');
 if(stepFixture)assert(!live&&largeFixture&&trial&&trial!=='prefix');
+if(bandFixture)assert(stepFixture&&(bands||trial==='vector'));
 if(trial)assert(slot&&handoff&&retry&&stable&&shapes&&!blocks&&(live?recover:largeFixture));
 assert(!handoff||flow&&pipeline&&(!live||recover));
 assert(!recover||timing&&partialCopies&&retry);
@@ -69,7 +72,8 @@ assert.deepEqual(process.argv.slice(2),[...(live?['--live','--show',...(timing?[
   ...(partialCopies?['--partial-copies']:[]),...(slot?['--slot']:[]),
   ...(blocks?['--blocks']:[]),...(largeFixture?['--large-fixture']:[]),
   ...(resources?['--resources']:[]),...(recover?['--recover-chart']:[]),
-  ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[]),...(stepFixture?['--step-fixture']:[])]);
+  ...(handoff?['--handoff']:[]),...(trial?['--window-'+trial]:[]),...(stepFixture?['--step-fixture']:[]),
+  ...(bandFixture?['--band-fixture']:[])]);
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const env={...process.env};
@@ -105,7 +109,10 @@ if(largeFixture)env.PASSPORT_LAB_LARGE_FIXTURE='1';
 if(recover)env.PASSPORT_LAB_CHART_RENEW='1';
 if(handoff)env.PASSPORT_LAB_HANDOFF='1';
 if(trial)Object.assign(env,{PASSPORT_LAB_DEDICATED:'1',PASSPORT_LAB_WINDOW_TRIAL:'1',
-  PASSPORT_LAB_PREFIX:trial==='prefix'?'1':'0',PASSPORT_LAB_GROUPED:trial==='vector'?'1':'0'});
+  PASSPORT_LAB_PREFIX:trial==='prefix'?'1':'0',PASSPORT_LAB_GROUPED:trial==='vector'||bands?'1':'0'});
+if(bands)env.PASSPORT_LAB_DENSE_AC='1';
+if(trial==='adaptive')Object.assign(env,{PASSPORT_LAB_RECEIPT:'1',PASSPORT_LAB_AGE_GATE:'1'});
+if(bandFixture)env.PASSPORT_LAB_BAND_FIXTURE='1';
 if(stepFixture)env.PASSPORT_LAB_STEP_FIXTURE='1';
 if(handoff&&slot)env.PASSPORT_LAB_READY='observe';
 if(guard)Object.assign(env,{PASSPORT_LAB_RESERVE:'1',PASSPORT_LAB_GUARD:'1',PASSPORT_LAB_JOINT:'1'});
@@ -205,7 +212,7 @@ try{
     const timeline=await app.evaluate(f=>f?globalThis.desktopLabTrace.aligned():Object.fromEntries(globalThis.desktopLabTimes),flow);
     if(trial){
       const mode=await app.evaluate(()=>globalThis.desktopLabTrace.windowTrial);
-      assert.equal(mode,['slim','prefix','vector'].indexOf(trial));
+      assert.equal(mode,bands?3:['slim','prefix','vector'].indexOf(trial));
       let prev=0,hits=0,groups=0;
       const groupRows=[];
       const totals=Object.values(timeline).map(r=>{
@@ -215,9 +222,22 @@ try{
         groupRows.push(g-groups);groups=g;
         const delta=[n-prev,m-hits];prev=n;hits=m;return delta;
       });
-      assert((mode===1||!hits)&&(mode===2||!groups));
-      if(stepFixture)assert.deepEqual(groupRows,[0,...Array(71).fill(Number(mode===2))]);
-      if(mode===2)console.log('groupRows='+JSON.stringify(groupRows));
+      assert((mode===1||!hits)&&(mode>=2||!groups));
+      if(stepFixture)assert.deepEqual(groupRows,[0,...Array(71).fill(Number(mode>=2))]);
+      if(mode>=2)console.log('groupRows='+JSON.stringify(groupRows));
+      if(bands){
+        let tested=0,decoded=0;
+        const bandRows=Object.values(timeline).map(r=>{
+          const a=r.testedBands,b=r.decodedBands;
+          assert(Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=tested&&b>=decoded&&b-decoded<=a-tested);
+          const pair=[a-tested,b-decoded];tested=a;decoded=b;return pair;
+        });
+        if(bandFixture)assert(tested===2&&decoded===1);
+        console.log('bandRows='+JSON.stringify(bandRows));
+        const receipts=Object.values(timeline).filter(r=>r.receiptTick).length;
+        if(bandFixture)assert.equal(receipts,trial==='adaptive'?72:0);
+        console.log('receiptCount='+receipts);
+      }
       console.log('windowMode='+mode);
       console.log('tileRows='+JSON.stringify(totals));
     }

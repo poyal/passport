@@ -85,9 +85,10 @@ export function verifyDecoder(order,data,measured=false){
 }
 if(import.meta.main){
   const [exe,which,mode='--check']=process.argv.slice(2),order=Number(which);
-  assert(['--check','--stages','--rapid','--prefix','--measured'].includes(mode));
-  const {items}=schedule(order,false,mode==='--measured');
+  const measured=['--measured','--wide','--split','--dense'].includes(mode);
+  assert(measured||['--check','--stages','--rapid','--prefix'].includes(mode));
+  const {items}=schedule(order,false,measured);
   const data=String(generate(exe,items,mode)).trim().split(/\r?\n/).map(s=>s.split(' ').map(Number));
-  verifyDecoder(order,data,mode==='--measured');
+  verifyDecoder(order,data,measured);
   console.log(JSON.stringify(data));
 }

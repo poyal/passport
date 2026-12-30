@@ -3,6 +3,7 @@ import {randomBytes} from "node:crypto";
 import {EventEmitter} from "node:events";
 import path from "node:path";
 import {TrialHistory} from "./history";
+import {Lookahead,freshInput} from "./lookahead-89-20";
 import type {receive,Patch,SlotApi} from "./receive";
 
 const tick=()=>Number(process.hrtime.bigint()/1000n);
@@ -37,7 +38,13 @@ export function relay(...args:Parameters<typeof receive>){
       programFiles:process.env.ProgramFiles,systemRoot:process.env.SystemRoot}});
   }catch(e){api.close(slot);throw e;}
   Object.assign(globalThis,{desktopLabSlotCount:()=>api.count(),desktopLabTrace:history,desktopLabTimes:history.rows});
-  let stopped=false,requested=false,helpers=0,shown=0;
+  const overlap=!trial&&process.env.PASSPORT_LAB_OVERLAP==="1";
+  const onReceipt=process.env.PASSPORT_LAB_RECEIPT==="1"&&(!trial||process.env.PASSPORT_LAB_AGE_GATE==="1");
+  type Descriptor=Omit<Patch,"rgba">&{total:number};
+  const ageGate=onReceipt&&process.env.PASSPORT_LAB_AGE_GATE==="1";
+  const queue=new Lookahead<{p:Descriptor,received:number,origin:number}>();
+  let inputTick=0,lastReceipt=0;
+  let stopped=false,helpers=0,shown=0;
   let traceDone:((ok:boolean)=>void)|undefined;
   let renewal:{serial:number,done:(ok:boolean)=>void}|undefined;
   function renew(serial:number){
@@ -47,6 +54,7 @@ export function relay(...args:Parameters<typeof receive>){
   function stop(){
     if(stopped)return;
     stopped=true;
+    queue.stop();
     api.close(slot);
     traceDone?.(false);
     renewal?.done(false);renewal=undefined;
@@ -95,15 +103,12 @@ export function relay(...args:Parameters<typeof receive>){
         case "display":{
           const received=tick();
           const p:Omit<Patch,"rgba">=msg.descriptor;
-          if(!requested||p.extra||p.width!==width||p.height!==height||!Number.isSafeInteger(p.sequence)||
+          if(p.extra||p.width!==width||p.height!==height||!Number.isSafeInteger(p.sequence)||
              p.sequence<=shown||p.sequence>(trial?16384:913)||p.total===undefined||!Number.isSafeInteger(p.total)||
              p.total<0||p.total>capacity||p.boxes.length>512||"rgba" in p)throw Error("Invalid display");
-          // The same credit stays outstanding through the read and post.
-          const rgba=new Uint8Array(api.read(slot,p.sequence,p.total));
-          if(rgba.byteLength!==p.total)throw Error("Incomplete slot");
-          history.record(p.sequence,{output:Date.now(),outputTick:tick(),relayTick:received});
-          shown=p.sequence;requested=false;
-          pixels({...p,rgba});return;
+          if(ageGate&&(!Number.isSafeInteger(msg.origin)||msg.origin<=0||msg.origin>received))throw Error("Input tick");
+          queue.ready({p:{...p,total:p.total},received,origin:ageGate?msg.origin:0});
+          deliver();return;
         }
         default:
           Object.assign(globalThis,{desktopLabRelayError:"receiver",desktopLabRelayStep:msg.step});
@@ -111,14 +116,41 @@ export function relay(...args:Parameters<typeof receive>){
       }
     }catch{Object.assign(globalThis,{desktopLabRelayError:"descriptor"});failed();}
   });
+  function grant(){
+    if(queue.grant())worker.postMessage("next");
+  }
+  function deliver(){
+    const packet=queue.take();
+    if(!packet)return;
+    const {p,received}=packet;
+    // api.read copies the entire slot. No more accesses to its bytes
+    // are possible after this point, even if the renderer stops responding.
+    const rgba=new Uint8Array(api.read(slot,p.sequence,p.total));
+    if(rgba.byteLength!==p.total)throw Error("Incomplete slot");
+    history.record(p.sequence,{output:Date.now(),outputTick:tick(),relayTick:received});
+    shown=p.sequence;
+    inputTick=packet.origin;
+    queue.release();
+    if(overlap)grant();
+    pixels({...p,rgba});
+  }
   function next(){
-    if(stopped||requested||!child.pid)return;
-    requested=true;
-    worker.postMessage("next");
+    if(stopped||!child.pid||!queue.request())return;
+    try{grant();deliver();}catch{failed();}
   }
   function collect(){
     if(stopped||traceDone||history.offsetUs!==null)throw Error("Unexpected history request");
     return new Promise<boolean>(resolve=>{traceDone=resolve;worker.postMessage("trace");});
   }
-  return {history,child,next,stop,collect,renew,setVisible:(_visible:boolean)=>{}};
+  function received(sequence:number){
+    if(!onReceipt||stopped||sequence!==shown||sequence<=lastReceipt)return;
+    lastReceipt=sequence;
+    if(ageGate){
+      const time=tick();
+      history.record(sequence,{receiptTick:time});
+      if(!freshInput(inputTick,time))return;
+    }
+    grant();
+  }
+  return {history,child,next,stop,collect,renew,received,setVisible:(_visible:boolean)=>{}};
 }

@@ -55,6 +55,8 @@ export function attachDesktopLab(win:BrowserWindow){
     const owned=new Map<string,Session>();
     const closed=new Set<string>();
     const speculative=['AHEAD','ADAPT','RESERVE','POST_GRANT'].some(k=>process.env['PASSPORT_LAB_'+k]==='1');
+    const receipt=process.env.PASSPORT_LAB_RECEIPT==='1'&&(process.env.PASSPORT_LAB_SOURCE==='apple-mixed'||
+      process.env.PASSPORT_LAB_WINDOW_TRIAL==='1'&&process.env.PASSPORT_LAB_AGE_GATE==='1');
     let live=true;
     function remove(id:string,failed=false){
       const s=owned.get(id);
@@ -105,7 +107,7 @@ export function attachDesktopLab(win:BrowserWindow){
         else audit.empty++;
         const postTick=patch.probe?Number(process.hrtime.bigint()/1000n):0;
         const posted=process.env.PASSPORT_LAB_TIMING==="1"?Date.now():0;
-        port1.postMessage({type:"pixels",id,posted,...patch});
+        port1.postMessage({type:"pixels",id,posted,...(receipt?{receipt:true}:{}),...patch});
         if(patch.probe)s.history?.record(patch.sequence,{postTick,postEndTick:Number(process.hrtime.bigint()/1000n)});
         audit.delivered++;
       },()=>remove(id,true),n=>{
@@ -128,6 +130,11 @@ export function attachDesktopLab(win:BrowserWindow){
     port1.on("message",({data})=>{
       if(!live)return;
       if(data==="open")return open();
+      if(receipt&&data?.type==="received"){
+        const s=owned.get(data.id);
+        if(s&&"received" in s&&Number.isSafeInteger(data.sequence))s.received(data.sequence);
+        return;
+      }
       if(data?.type==="drawn"&&(options.port||process.env.PASSPORT_LAB_SOURCE==="apple-mixed")&&process.env.PASSPORT_LAB_DELIVERY==="1"){
         const {id,sequence,joinUs,expandUs,drawUs}=data;
         const h=owned.get(id)?.history;

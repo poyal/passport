@@ -39,6 +39,9 @@ class TileTeam final:public TileSink {
     };
     const unsigned threadCount;
     const int batch;
+#ifdef MVS_TAB_REPLAY
+    bool shortBatches=false;
+#endif
     const int compact;
     bool luma=false;
     static constexpr int capacity=12;
@@ -207,6 +210,12 @@ public:
         require(threads>=1&&threads<=6&&jobs>=64&&jobs<=512&&slim>=0&&slim<=6,"team limits");
     }
     bool shortCodes()const override{return compact>=3;}
+#ifdef MVS_TAB_REPLAY
+    void splitBatches(bool enabled){
+        require(!blocks,"configure batches before use");
+        shortBatches=enabled;
+    }
+#endif
     bool compactRefs()const override{return compact>=4;}
     void fullUpdate(bool full)override{luma=compact&&full;}
     void push(Kernel& kernel,const Tile& tile,byte* dst,int stride,int w,int h,bool repeat)override{
@@ -245,7 +254,11 @@ private:
             job.coefficients[65]=tile[128];
         }else if constexpr(std::is_same_v<T,Tile>)job.coefficients=tile;
         job.target=dst;job.w=w;job.h=h;
+#ifdef MVS_TAB_REPLAY
+        if(writing->size==(shortBatches&&!luma?std::min(160,batch):batch))post();
+#else
         if(writing->size==batch)post();
+#endif
     }
 public:
     void finish()override{

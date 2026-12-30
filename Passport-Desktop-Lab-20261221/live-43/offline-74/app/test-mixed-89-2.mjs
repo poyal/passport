@@ -12,9 +12,10 @@ const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const [mode,order,action]=process.argv.slice(2);
 const fixed=action==='--fixed';
-const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused|dedicated|views|tabs|viewtabs|rapid|slim|color|prefix|prefixtabs|slimtabs|counted|vector)$/.exec(action??'');
+const tab=/^--tab-(trace|burst)-(base|spans|both|control|fast|fused|dedicated|views|tabs|viewtabs|rapid|slim|color|prefix|prefixtabs|slimtabs|counted|vector|overlap|overlaptabs|wide|split|dense|densetabs|band|bandtabs|paint|painttabs|adaptive|adaptivetabs)$/.exec(action??'');
 const views=tab?.[2]==='views'||tab?.[2]==='viewtabs';
-const measured=['counted','vector'].includes(tab?.[2]);
+const ageGate=tab?.[2].startsWith('adaptive');
+const measured=ageGate||['counted','vector','overlap','overlaptabs','wide','split','dense','densetabs','band','bandtabs','paint','painttabs'].includes(tab?.[2]);
 const rapid=measured||['rapid','slim','color','prefix','prefixtabs','slimtabs'].includes(tab?.[2]);
 const dedicated=rapid||views||tab?.[2]==='dedicated'||tab?.[2]==='tabs';
 if(tab)assert.equal(mode,'observe');
@@ -70,7 +71,13 @@ if(tab){
   if(tab[2]==='fused'||dedicated)env.PASSPORT_LAB_FUSE_ROWS='1';
   if(dedicated)env.PASSPORT_LAB_DEDICATED='1';
   if(rapid)env.PASSPORT_LAB_RAPID='1';
-  if(tab[2]==='vector')env.PASSPORT_LAB_GROUPED='1';
+  if(measured&&tab[2]!=='counted')env.PASSPORT_LAB_GROUPED='1';
+  if(['overlap','overlaptabs','wide','split','dense','densetabs'].includes(tab[2]))env.PASSPORT_LAB_OVERLAP='1';
+  if(ageGate||tab[2].startsWith('paint'))env.PASSPORT_LAB_RECEIPT='1';
+  if(ageGate)env.PASSPORT_LAB_AGE_GATE='1';
+  if(['wide','split'].includes(tab[2]))env.PASSPORT_LAB_WIDE_AC='1';
+  if(tab[2]==='split')env.PASSPORT_LAB_SHORT_BATCH='1';
+  if(ageGate||/^(dense|band|paint)/.test(tab[2]))env.PASSPORT_LAB_DENSE_AC='1';
   if(rapid&&tab[2]!=='rapid')env.PASSPORT_LAB_HALF_STAGE='1';
   if(tab[2]==='color')env.PASSPORT_LAB_OPAQUE_RGB='1';
   if(tab[2]==='prefix'||tab[2]==='prefixtabs')env.PASSPORT_LAB_PREFIX='1';
@@ -124,7 +131,7 @@ try{
   await check(1);
   if(tab?.[2].endsWith('tabs')){
     const {tabs}=await import('./tabs-89-16.mjs');
-    const result=await tabs(app,page,info);
+    const result=await tabs(app,page,info,measured);
     assert.deepEqual(errors,[]);
     console.log('tabs='+JSON.stringify(result));
   }else if(action==='--cancel'){
@@ -156,7 +163,7 @@ try{
           r.indexed,r.originalBytes,r.payloadBytes,r.codec,r.expandUs,r.drawUs,r.postTick,r.postEndTick,
           r.lockedUs-r.enterUs,r.admittedUs-r.lockedUs,r.snapshotUs-t.offsetUs,r.copyUs-t.offsetUs,
           r.copiedUs-t.offsetUs,r.scaleUs-t.offsetUs,r.scaledUs-t.offsetUs,r.packedUs-t.offsetUs,r.flushedUs-t.offsetUs,
-          r.descriptorTick,r.relayTick,r.views];
+          r.descriptorTick,r.relayTick,r.views,r.receiptTick];
       });
     });
     const zero=timings[0][0];
@@ -189,6 +196,7 @@ try{
     console.log('mixed='+JSON.stringify({mode,order:+order,sizes:images.map(b=>b.length),rows,hashes,report,
       ...(burst?{burst:true}:{}),
       ...(tab?{arm:tab[2],phases}:{}),
+      ...(ageGate?{receipts:timings.flatMap((r,i)=>r[7]?[[i+1,r[37]-zero]]:[])}:{}),
       ...(dedicated?{relay:timings.flatMap((r,i)=>r[7]?[[i+1,r[34]-zero,r[35]-zero]]:[])}:{}),
       ...(views?{views:timings.map(r=>r[36])}:{}),
       ...(ready?{decisions,grants,transport,bodies:inspection.bodies,edits:inspection.edits}:{}),

@@ -15,8 +15,10 @@ const limit=150000;
 
 export function analyze(t,reference){
   const {order,arm,rows,phases}=t,control=arm==='control';
-  const measured=['counted','vector'].includes(arm);
+  const lookahead=['overlap','wide','split','dense','paint','adaptive'].includes(arm);
+  const measured=lookahead||['counted','vector','band'].includes(arm);
   const plan=schedule(order,t.burst??false,measured);
+  plan.lookahead=lookahead;
   const ref=measured?reference:baseline.find(r=>r.order===order);
   if(measured)assert.equal(ref.arm,'counted');
   assert.equal(t.mode,'observe');

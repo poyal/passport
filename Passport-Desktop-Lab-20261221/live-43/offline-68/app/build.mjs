@@ -21,7 +21,7 @@ if(process.argv.includes('--install')){
   await copyFile('DesktopLab.tsx','src/renderer/DesktopLab.tsx');
   await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
   if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
-  if(stream)for(const name of ['relay-89-16','ingest-89-16','streams-89-16'])
+  if(stream)for(const name of ['relay-89-16','ingest-89-16','streams-89-16','lookahead-89-20'])
     await copyFile('stream/'+name+'.ts','src/main/'+name+'.ts');
   if(stream)await copyFile('stream/history.ts','src/main/history.ts');
   if(stream)await copyFile('stream/compact.ts','src/preload/desktop-compact.ts');

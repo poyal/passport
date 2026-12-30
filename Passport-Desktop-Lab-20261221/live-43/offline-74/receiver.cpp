@@ -110,19 +110,25 @@ int main(){
         const bool fixture=enabled("PASSPORT_LAB_WINDOW_FIXTURE");
         const bool reuse=enabled("PASSPORT_LAB_PREFIX");
         const bool grouped=enabled("PASSPORT_LAB_GROUPED");
+        const bool bands=enabled("PASSPORT_LAB_DENSE_AC");
+        require(!bands||grouped,"band decoder requires grouped steps");
         require(!(reuse&&grouped),"one window experiment only");
         require(enabled("PASSPORT_LAB_WINDOW_TRIAL")&&!enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&
             partialCopies&&lean&&inspect&&pipeline&&compact&&enabled("PASSPORT_LAB_SLOT")&&
             !enabled("PASSPORT_LAB_BLOCKS")&&!enabled("PASSPORT_LAB_OPAQUE_RGB")&&half==1&&
             (fixture?(w==1024&&h==512):(w==5120&&h==2880)),"isolated window comparison only");
         core.replayMode(true,true,true,true,true,true,reuse,grouped);
-        std::fprintf(stderr,"windowTrial %d\n",grouped?2:int(reuse));
+        if(bands)core.scheduleReplay(false,false,true);
+        std::fprintf(stderr,"windowTrial %d\n",bands?3:grouped?2:int(reuse));
 #else
         require(enabled("PASSPORT_LAB_OFFLINE_REPLAY")&&partialCopies&&lean&&timed&&credits,"offline replay only");
         core.replayMode(enabled("PASSPORT_LAB_RUN_SPANS"),enabled("PASSPORT_LAB_FAST_PARTIAL"),
                         enabled("PASSPORT_LAB_FAST_STAGES"),enabled("PASSPORT_LAB_FUSE_ROWS"),
                         enabled("PASSPORT_LAB_RAPID"),enabled("PASSPORT_LAB_HALF_STAGE"),enabled("PASSPORT_LAB_PREFIX"),
                         enabled("PASSPORT_LAB_GROUPED"));
+        if(enabled("PASSPORT_LAB_WIDE_AC")||enabled("PASSPORT_LAB_DENSE_AC"))
+            core.scheduleReplay(enabled("PASSPORT_LAB_WIDE_AC"),enabled("PASSPORT_LAB_SHORT_BATCH"),
+                enabled("PASSPORT_LAB_DENSE_AC"));
 #endif
 #endif
         if(partialCopies)std::fprintf(stderr,"partialCopies 1\n");
@@ -253,6 +259,11 @@ int main(){
                     std::fprintf(stderr,"tileTotals %u %llu %llu %llu\n",serial,
                         static_cast<unsigned long long>(refined),static_cast<unsigned long long>(reused),
                         static_cast<unsigned long long>(core.groupedTiles()));
+                    if(bands){
+                        const auto [tested,hits]=core.bandCounts();
+                        std::fprintf(stderr,"bandTotals %u %llu %llu\n",serial,
+                            static_cast<unsigned long long>(tested),static_cast<unsigned long long>(hits));
+                    }
 #endif
                     if(inspect){
                         // Aggregate counts only. No coordinates, data or identifiers

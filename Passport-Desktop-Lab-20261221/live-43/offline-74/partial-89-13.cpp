@@ -50,7 +50,9 @@ int main(int argc,char** argv){
     int i=0;
     try{
         const auto option=argc==2?std::string_view(argv[1]):std::string_view{};
-        const bool measured=option=="--measured"||option=="--emit-19";
+        const bool wide=option=="--wide"||option=="--split";
+        const bool dense=option=="--dense";
+        const bool measured=wide||dense||option=="--measured"||option=="--emit-19";
         const bool emit=option=="--emit"||option=="--emit-19";
         const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
         const bool rapid=measured||reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
@@ -69,6 +71,12 @@ int main(int argc,char** argv){
             if(rapid){a->d.fastStages(true);b->d.rapidMode(true);}
             if(reuse){a->d.rapidMode(true);b->d.trackPrefixes();}
             if(measured){a->d.rapidMode(true);b->d.groupedResiduals=true;}
+            if(dense){a->d.groupedResiduals=true;b->d.denseCodes=true;}
+            if(wide){
+                a->d.groupedResiduals=true;
+                b->d.wideCodes=true;
+                b->team.splitBatches(option=="--split");
+            }
         }
         for(i=0;i<=count;i++){
             int kind=0,n=268460;Layout l{};

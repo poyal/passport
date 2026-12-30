@@ -123,13 +123,18 @@ export class TrialHistory {
     const [tag,...args]=line.split(' ');
     const [id,a,b,c,d,e,f,g]=args.map(Number);
     if(source==='worker'&&tag==='windowTrial'){
-      if(this.windowTrial===null&&args.length===1&&/^[012]$/.test(args[0]))this.windowTrial=id;
+      if(this.windowTrial===null&&args.length===1&&/^[0123]$/.test(args[0]))this.windowTrial=id;
       else this.invalid++;
       return;
     }
+    if(source==='worker'&&tag==='bandTotals'){
+      if(this.windowTrial===3&&args.length===3&&args.every(v=>/^\d{1,15}$/.test(v))&&a>=b)
+        return this.record(id,{testedBands:a,decodedBands:b});
+      this.invalid++;return;
+    }
     if(source==='worker'&&tag==='tileTotals'){
       if(args.length===4&&args.every(v=>/^\d{1,15}$/.test(v))&&a>=b+c&&this.windowTrial!==null&&
-        (!b||this.windowTrial===1)&&(!c||this.windowTrial===2))
+        (!b||this.windowTrial===1)&&(!c||this.windowTrial>=2))
         return this.record(id,{refinedTotal:a,reusedTotal:b,groupedTotal:c});
       this.invalid++;return;
     }

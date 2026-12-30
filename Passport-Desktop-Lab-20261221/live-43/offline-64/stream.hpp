@@ -199,7 +199,7 @@ public:
 #ifdef MVS_TAB_REPLAY
     // Decode up to three complete 3-bit AC symbols in a constant scale
     // region. Unconsumed long codes and short tails go to the normal reader.
-    void groupLuma(Tile& out,int threshold){
+    void groupLuma(Tile& out,int threshold,int pos=1){
         struct Trio {std::int16_t values[3];byte count;};
         static constexpr auto lut=[]{
             std::array<Trio,512> table{};
@@ -211,7 +211,6 @@ public:
             }
             return table;
         }();
-        int pos=1;
         if(threshold>=15)while(pos<=61&&pos+2<threshold){
             int v=peek12();
             if(v<0)break;
@@ -225,6 +224,63 @@ public:
             pos+=t.count;n-=3*t.count;
         }
         luma(out,threshold,pos);
+    }
+    // Peek only. Commit once the complete short luma band including EOB
+    // is present and every symbol belongs to the same scale region.
+    bool denseBand(Tile& out,int threshold){
+        if(threshold<15||remaining.size()<8)return false;
+        std::uint64_t next;
+        std::memcpy(&next,remaining.data(),8);
+        const auto word=((std::uint64_t(acc)<<32)<<(32-n))|(_byteswap_uint64(next)>>n);
+        // Stop at 1xx (long AC) or 001 (run/EOB). Check 17 triplets.
+        auto boundaries=(word|((word<<2)&~(word<<1)))&0x9249249249248000ull;
+        const int bits=std::countl_zero(boundaries);
+        if(bits>48||((word>>(60-bits))&15)!=2)return false;
+        const int count=bits/3;
+        if(count>=threshold)return false;
+        auto unpack=[&](unsigned codes,int left){
+            auto lane=_mm256_srlv_epi32(_mm256_set1_epi32(int(codes)),
+                _mm256_setr_epi32(21,18,15,12,9,6,3,0));
+            auto result=_mm256_sub_epi32(_mm256_and_si256(lane,_mm256_set1_epi32(2)),
+                _mm256_slli_epi32(_mm256_and_si256(lane,_mm256_set1_epi32(1)),2));
+            return _mm256_and_si256(result,_mm256_cmpgt_epi32(_mm256_set1_epi32(left),
+                _mm256_setr_epi32(0,1,2,3,4,5,6,7)));
+        };
+        auto a=unpack(unsigned(word>>40),count),b=unpack(unsigned(word>>16),count-8);
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(out.data()+1),
+            _mm256_permute4x64_epi64(_mm256_packs_epi32(a,b),0xd8));
+        const int used=bits+4;
+        if(used<=n)n-=used;
+        else{
+            const int bytes=(used-n+7)/8;
+            remaining=remaining.subspan(bytes);
+            n+=8*bytes-used;
+            acc=unsigned(word>>(64-used-n));
+        }
+        return true;
+    }
+    // Eight signed unit/zero AC symbols under a single scale. Stop before
+    // long codes, run lengths, EOB, a scale change or the edge of the tile.
+    void wideLuma(Tile& out,int threshold){
+        int pos=1;
+        if(threshold>=15)while(pos<=56&&pos+7<threshold){
+            while(n<24&&!remaining.empty()){
+                acc=(acc<<8)|remaining.front();
+                remaining=remaining.subspan(1);n+=8;
+            }
+            if(n<24)break;
+            const auto v=(acc>>(n-24))&0xffffffu;
+            // 000 -> 0, 010 -> +2, 011 -> -2. Any 1xx or 001 is a boundary.
+            if((v&0x924924u)||(v&~(v>>1)&0x249249u))break;
+            const auto codes=_mm256_srlv_epi32(_mm256_set1_epi32(int(v)),
+                _mm256_setr_epi32(21,18,15,12,9,6,3,0));
+            const auto values=_mm256_sub_epi32(_mm256_and_si256(codes,_mm256_set1_epi32(2)),
+                _mm256_slli_epi32(_mm256_and_si256(codes,_mm256_set1_epi32(1)),2));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(out.data()+pos),
+                _mm_packs_epi32(_mm256_castsi256_si128(values),_mm256_extracti128_si256(values,1)));
+            n-=24;pos+=8;
+        }
+        groupLuma(out,threshold,pos);
     }
 #endif
     template<bool packed=false> void shortLuma(Tile& out,int threshold){

@@ -18,7 +18,9 @@ const session=receive(root,{apple:trial?workerData.apple:["-Mixed"],hostSlot:key
 },patch=>{
   if(patch.rgba.byteLength||patch.extra||!!patch.probe===trial)throw Error("Invalid descriptor");
   const {rgba,...descriptor}=patch;
-  port.postMessage({type:"display",descriptor});
+  const ageGate=process.env.PASSPORT_LAB_AGE_GATE==="1";
+  const sample=ageGate?session.history?.rows.get(patch.sequence):undefined;
+  port.postMessage({type:"display",descriptor,...(ageGate?{origin:sample?.inputTick}:{})});
 },()=>end("error"),delta=>port.postMessage({type:"helper",delta}),()=>end("ended"));
 
 // Batch only numeric observations. Never forward helper stderr or input bytes.

@@ -12,7 +12,7 @@ const q=v=>[median(v),pct95(v),Math.max(...v)].map(ms);
 const byOrder=(a,b)=>a.order-b.order||a.k-b.k;
 export function measure(t,reference){
   const {arm,rows,transport,relay}=t;
-  const measured=['counted','vector'].includes(arm);
+  const measured=['counted','vector','overlap','wide','split','dense','paint','band','adaptive'].includes(arm);
   const separate=measured||['dedicated','views','rapid','slim','color','prefix'].includes(arm);
   assert(separate||arm==='fused');
   if(arm==='views'){

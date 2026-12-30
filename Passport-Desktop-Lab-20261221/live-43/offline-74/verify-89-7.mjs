@@ -70,7 +70,12 @@ export function verify(t,ref,plan){
       assert(Array.isArray(entry)&&entry.length===3,'missing grant');
       const [id,tick,after]=entry;
       assert.equal(id,i+1);
-      assert(valid(tick)&&valid(after)&&prev<=after&&after<=id&&tick<=out&&tick>=lastAck);
+      const early=plan?.lookahead===true;
+      // Early native grant is safe only once the previous slot has been
+      // privately copied. Renderer delivery still waits for the earlier ack.
+      const safe=early&&prev?rows[prev-1][10]:lastAck;
+      assert(valid(tick)&&valid(after)&&prev<=after&&after<=id&&tick<=out&&tick>=safe);
+      if(early)assert(out>=lastAck);
       if(after)assert(tick>=rows[after-1][5]);
       if(after<rows.length)assert(tick<=rows[after][5]);
       shown.push(id);

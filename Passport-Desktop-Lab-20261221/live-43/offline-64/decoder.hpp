@@ -78,6 +78,7 @@ class Decoder {
     std::uint64_t reused=0;
 #ifdef MVS_WINDOW_TRIAL
     std::uint64_t refinements=0,groupTiles=0;
+    std::uint64_t testedBands=0,decodedBands=0;
 #endif
     void forget(Rect r){
         if(prefixes.empty())return;
@@ -288,7 +289,15 @@ class Decoder {
                             }
                             if constexpr(quick){
 #ifdef MVS_TAB_REPLAY
-                                if(kernel.fastStages)bits.groupLuma(c,ref.threshold);
+                                if(denseCodes){
+                                    const bool hit=bits.denseBand(c,ref.threshold);
+#ifdef MVS_WINDOW_TRIAL
+                                    ++testedBands;
+                                    decodedBands+=unsigned(hit);
+#endif
+                                    if(!hit)bits.groupLuma(c,ref.threshold);
+                                }else if(wideCodes)bits.wideLuma(c,ref.threshold);
+                                else if(kernel.fastStages)bits.groupLuma(c,ref.threshold);
                                 else
 #endif
                                 if(packed)bits.shortLuma<true>(c,ref.threshold);
@@ -545,6 +554,8 @@ public:
 #ifdef MVS_TAB_REPLAY
     bool fastPartial=false;
     bool groupedResiduals=false;
+    bool wideCodes=false;
+    bool denseCodes=false;
     void fastStages(bool enable){kernel.fastStages=enable;}
     void rapidMode(bool enable){kernel.rapid=enable;}
     void trackPrefixes(){prefixes.assign(refs.size(),byte(0));}
@@ -552,6 +563,7 @@ public:
 #ifdef MVS_WINDOW_TRIAL
     std::uint64_t refinedTiles()const{return refinements;}
     std::uint64_t groupedTiles()const{return groupTiles;}
+    auto bandCounts()const{return std::pair{testedBands,decodedBands};}
 #endif
 #endif
     Decoder(int w,int h,TileSink* workers=nullptr,bool packCodes=false,bool skipEmpty=false,bool fastChroma=false,

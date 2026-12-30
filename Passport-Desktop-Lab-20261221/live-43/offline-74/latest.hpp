@@ -179,6 +179,7 @@ public:
     // workers write prediction or reuse state.
     auto tileCounts()const{return std::pair{decoder.refinedTiles(),decoder.prefixHits()};}
     auto groupedTiles()const{return decoder.groupedTiles();}
+    auto bandCounts()const{return decoder.bandCounts();}
 #endif
 #ifdef MVS_PHASE_REPLAY
     // Differential test only. The standalone driver has no display thread.
@@ -190,6 +191,12 @@ public:
     }
 #endif
 #ifdef MVS_TAB_REPLAY
+    void scheduleReplay(bool wide,bool split,bool dense){
+        require(!seq&&slim&&decoder.groupedResiduals,"isolated timing replay");
+        decoder.wideCodes=wide;
+        decoder.denseCodes=dense;
+        team.splitBatches(split);
+    }
     void replayMode(bool spans,bool partial,bool fast=false,bool join=false,bool rapid=false,bool stageHalf=false,bool reuse=false,bool groupSteps=false){
         require(!seq&&!slim&&(!stageHalf||half),"replay configuration");
         decoder.rapidMode(rapid);

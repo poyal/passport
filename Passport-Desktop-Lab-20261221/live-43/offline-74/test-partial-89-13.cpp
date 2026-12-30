@@ -106,8 +106,71 @@ static void sweep(int round,bool rapid,bool reuse,bool grouped){
         for(int i=0;i<5;i++)std::cout<<i<<" "<<before[i]<<" "<<after[i]<<"\n";
         std::cout<<"checks="<<checks<<" states=7 writes="<<serial.writes()<<std::endl;
 }
+// Differential tests for the hidden full-update decoder. No fixtures on disk.
+static void bands(){
+    int probes=0,accepted=0,bad=0;
+    auto compare=[&](Bytes data,int skip,int limit){
+        Bits origin(data);
+        if(skip)origin.get(skip);
+        Tile expected{};
+        auto regular=origin;
+        bool valid=true;
+        try{regular.luma(expected,limit);}catch(const std::runtime_error&){valid=false;++bad;}
+        for(int mode=0;mode<2;++mode){
+            ++probes;
+            Tile found{};
+            auto trial=origin;
+            bool fastOK=true;
+            try{
+                if(mode==0)trial.wideLuma(found,limit);
+                else if(trial.denseBand(found,limit))++accepted;
+                else trial.groupLuma(found,limit);
+            }catch(const std::runtime_error&){fastOK=false;}
+            require(valid==fastOK,"luma acceptance");
+            if(!valid)continue;
+            require(expected==found,"luma output");
+            auto rest=regular;
+            for(;;){
+                int a=-1,b=-1;
+                try{a=rest.get(1);}catch(const std::runtime_error&){}
+                try{b=trial.get(1);}catch(const std::runtime_error&){}
+                require(a==b,"following bits");
+                if(a<0)break;
+            }
+        }
+    };
+    // Sweep EOB positions, scale changes and offsets. The first long
+    // coefficient can also occur just beyond the fast prefix.
+    unsigned seed=0x41af561u;
+    auto randByte=[&](){seed=seed*1664525u+1013904223u;return byte(seed>>24);};
+    for(int limit:{0,7,14,15,16,17,24,64,255}){
+        for(int count=0;count<=63;++count)for(int skip=0;skip<8;++skip){
+            Writer w;
+            if(skip)w.put(skip,0);
+            for(int k=0;k<count;++k){
+                const int v=randByte()%3;
+                w.put(3,v?v+1:0);
+            }
+            if(count<63)w.put(4,2);
+            for(int i=0;i<10;++i)w.put(8,randByte());
+            w.finish();
+            compare(w.data,skip,limit);
+            compare(Bytes(w.data.data(),7),skip,limit);
+        }
+        for(int i=0;i<4096;++i){
+            byte raw[24];
+            for(auto& v:raw)v=randByte();
+            raw[0]=byte(i>>4);raw[1]=byte((i<<4)|(raw[1]&15));
+            compare(raw,0,limit);
+            compare(Bytes(raw,1+i%11),i%8,limit);
+        }
+    }
+    require(accepted>500&&bad>0,"band exercise");
+    std::cout<<"checks="<<probes<<" dense="<<accepted<<" malformed="<<bad<<std::endl;
+}
 int main(int argc,char** argv){
     try{
+        if(argc==2&&std::string_view(argv[1])=="--bands"){bands();return 0;}
         const bool reuse=argc==2&&std::string_view(argv[1])=="--prefix";
         const bool grouped=argc==2&&std::string_view(argv[1])=="--grouped";
         const bool rapid=grouped||reuse||(argc==2&&std::string_view(argv[1])=="--rapid");
