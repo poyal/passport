@@ -5,6 +5,9 @@
 param([Parameter(ParameterSetName='Live')][switch]$Connect,
       [Parameter(ParameterSetName='Prompt')][switch]$CheckPrompt,
       [Parameter(ParameterSetName='Control')][switch]$CheckControl,
+      [Parameter(Mandatory,ParameterSetName='Shell')][switch]$CheckShell,
+      [Parameter(ParameterSetName='Shell')][Parameter(ParameterSetName='ShellLoop')][switch]$ReplaceWindowsClipboard,
+      [Parameter(Mandatory,ParameterSetName='ShellLoop')][switch]$CheckShellLoop,
       [Parameter(ParameterSetName='Transfer')][switch]$CheckTransfer,
       [Parameter(ParameterSetName='Tabs')][switch]$CheckTabs)
 $ErrorActionPreference='Stop'
@@ -57,14 +60,29 @@ try{
     Copy-Item -LiteralPath "$PSScriptRoot/app" -Destination "$path/stream" -Recurse
     & $node ./build.mjs --install --stream
     if($LASTEXITCODE){throw '격리 앱 빌드에 실패했습니다.'}
-    if($Connect -or $CheckPrompt -or $CheckControl -or $CheckTransfer){
+    if($Connect -or $CheckPrompt -or $CheckControl -or $CheckTransfer -or $CheckShell -or $CheckShellLoop){
         Write-Host 'Mac mini의 화면 공유와 표시 설정을 확인합니다.'
         . "$PSScriptRoot/mac-target.ps1"
         $target=Get-LabMacMini
         $env:PASSPORT_LAB_IP=$target.Address
         $env:PASSPORT_LAB_USER=$target.Account
         $env:PASSPORT_LAB_PIN=$target.Pin
-        if($CheckTransfer){
+        if($CheckShell -or $CheckShellLoop){
+            if($ReplaceWindowsClipboard){
+                Write-Host '실제 Windows 클립보드를 시험 파일로 교체합니다. Mac 클립보드가 비어 있어야 합니다.'
+            }else{
+                Write-Host '두 기기의 실제 클립보드를 사용합니다. 비어 있을 때만 시작합니다.'
+            }
+            Write-Host '시험 중에는 복사와 입력을 멈춰 주세요.'
+            if($CheckShellLoop){
+                if($ReplaceWindowsClipboard){& $node ./stream/shell-loop-91.mjs --replace-windows}
+                else{& $node ./stream/shell-loop-91.mjs}
+            }else{
+                Write-Host 'Mac 암호는 로컬 창에 직접 입력하세요. 이번에 만든 Finder와 탐색기 폴더에서만 시험합니다.'
+                $mode=if($ReplaceWindowsClipboard){'--verify-shell-replace-windows'}else{'--verify-shell'}
+                & $node ./stream/mac-preview.mjs $mode
+            }
+        }elseif($CheckTransfer){
             Write-Host 'Mac mini의 시험 폴더와 비공개 클립보드에서 전송과 취소를 검사합니다.'
             & $node ./stream/test-transfer-90.mjs --mac
         }elseif($CheckControl){

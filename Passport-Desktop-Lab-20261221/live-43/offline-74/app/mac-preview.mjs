@@ -18,9 +18,11 @@ assert.equal(process.platform,'win32');
 const [mode]=process.argv.slice(2);
 assert.deepEqual(process.argv.slice(2),[mode]);
 assert(['--connect','--check','--check-idle','--verify-prompt','--verify-view','--verify-motion','--verify-refresh','--verify-background',
-  '--verify-control','--verify-control-close'].includes(mode));
+  '--verify-control','--verify-control-close','--verify-shell','--verify-shell-replace-windows'].includes(mode));
+const replaceWindows=mode==='--verify-shell-replace-windows';
+const shell=mode==='--verify-shell'||replaceWindows;
 const closeControl=mode==='--verify-control-close';
-const control=mode==='--verify-control'||closeControl;
+const control=mode==='--verify-control'||closeControl||shell;
 const checkPrompt=mode==='--verify-prompt';
 const idle=mode==='--check-idle';
 const hold=mode==='--verify-refresh';
@@ -49,7 +51,9 @@ Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSP
 if(idle)Object.assign(env,{PASSPORT_LAB_TEST_REFRESH:'1',PASSPORT_LAB_CHART_FAULT:'loss'});
 if(hold)env.PASSPORT_LAB_DEFER_SUBSCRIPTION='1';
 if(mode==='--connect'||control||checkPrompt)env.PASSPORT_LAB_CONTROL_OFFER='1';
-if(control)env.PASSPORT_LAB_CONTROL_PROBE=randomBytes(16).toString('hex');
+if(shell){
+  env.PASSPORT_LAB_SHELL_PROBE=randomBytes(16).toString('hex');
+}else if(control)env.PASSPORT_LAB_CONTROL_PROBE=randomBytes(16).toString('hex');
 
 if(mode==='--connect'){
   const client=spawn(electronPath,[root],{cwd:root,env,stdio:'ignore',windowsHide:true});
@@ -117,15 +121,29 @@ if(mode==='--connect'){
         await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
         await btn('Mac mini 제어').click();
       }else await click(attempt?'Mac mini 다시 연결':'Mac mini 연결');
-      await expect(screen).toHaveAttribute('data-frame',/^[1-9]/,{timeout:live?185000:20000});
+      if(shell){
+        // Emit only enumerated states, even if login fails before any frame.
+        // Avoid a Playwright DOM dump on timeout. Never inspect the dialog.
+        const until=performance.now()+185000;
+        let logged=0;
+        for(;;){
+          const {stages}=await state();
+          for(const stage of stages.slice(logged))console.log('sessionStage='+stage);
+          logged=stages.length;
+          if(stages.some(s=>['cancelled','rejected','stopped'].includes(s))||performance.now()>=until)
+            throw Error('Shell trial login ended without a frame');
+          if(await screen.evaluateAll(list=>list.some(c=>Number(c.dataset.frame)>0)))break;
+          await page.waitForTimeout(240);
+        }
+      }else await expect(screen).toHaveAttribute('data-frame',/^[1-9]/,{timeout:live?185000:20000});
       const s=await state();
       console.log('helperPid='+s.helper+' receiverPid='+s.receiver);
-      for(const stage of s.stages)console.log('sessionStage='+stage);
+      if(!shell)for(const stage of s.stages)console.log('sessionStage='+stage);
       assert.deepEqual([s.started,s.alive,s.helpers,s.slots],[attempt+1,1,1,1]);
       await expect(btn('Mac mini 연결됨')).toBeDisabled();
       if(control){
-        const {verify}=await import('./control-test-90.mjs');
-        await verify({root,app,page,screen,btn,trial:env.PASSPORT_LAB_CONTROL_PROBE,closeControl});
+        const {verify}=await import(shell?'./shell-test-91.mjs':'./control-test-90.mjs');
+        await verify({root,app,page,screen,btn,trial:shell?env.PASSPORT_LAB_SHELL_PROBE:env.PASSPORT_LAB_CONTROL_PROBE,closeControl,replaceWindows});
         if(!closeControl)await released(attempt+1);
         continue;
       }

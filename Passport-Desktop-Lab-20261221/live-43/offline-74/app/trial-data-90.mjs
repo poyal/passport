@@ -12,14 +12,16 @@ export function samples(side){
   const buffers=[Buffer.from(side+' 한글 test 🌏\n123'),Buffer.alloc(0),Buffer.concat([raw,Buffer.from(side+' 끝')])];
   return {names,buffers,bytes:buffers.reduce((a,b)=>a+b.length,0)};
 }
-export async function dataSet(root){
+export async function dataSet(root,explorer=false,loopback=false){
   assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[0-9a-f]{8}$/);
   const folder=await mkdtemp(join(root,'control-'));
   const owner=randomBytes(16).toString('hex');
   const token=join(folder,'.owner');
   await writeFile(token,owner,{flag:'wx'});
-  const inbound=samples('PC'),outbound=samples('Mac');
-  const toMac=inbound.names.map(x=>join(folder,x));
+  const inbound=samples('PC'),outbound=samples(loopback?'PC':'Mac');
+  const source=explorer?join(folder,'explorer'):folder;
+  if(explorer)await mkdir(source);
+  const toMac=inbound.names.map(x=>join(source,x));
   const dst=join(folder,'received');
   await mkdir(dst);
   const fromMac=outbound.names.map(x=>join(dst,x));
@@ -28,6 +30,15 @@ export async function dataSet(root){
   const copies=outbound.names.map(x=>join(pasted,x));
   for(const [i,path] of toMac.entries())await writeFile(path,inbound.buffers[i],{flag:'wx'});
   return {folder,toMac,fromMac,dst,
+    async verifyExplorer(){
+      assert.equal((await readdir(pasted)).length,3);
+      for(const [i,path] of copies.entries()){
+        const file=await lstat(path);
+        assert(file.isFile()&&!file.isSymbolicLink()&&(await readFile(path)).equals(outbound.buffers[i]),
+          'Explorer file mismatch');
+      }
+      return copies.length;
+    },
     async paste(paths){
       assert.deepEqual(paths,fromMac);
       for(const [i,path] of paths.entries()){
@@ -47,7 +58,7 @@ export async function dataSet(root){
       return [toMac.length,inbound.bytes,fromMac.length,outbound.bytes];
     },
     async cleanup(){
-      for(const d of [folder,dst,pasted])assert(!(await lstat(d)).isSymbolicLink());
+      for(const d of [folder,dst,pasted,source])assert(!(await lstat(d)).isSymbolicLink());
       assert.equal(await readFile(token,'utf8'),owner);
       for(const [paths,source] of [[toMac,inbound],[fromMac,outbound],[copies,outbound]]){
         for(const [i,path] of paths.entries()){
@@ -57,6 +68,7 @@ export async function dataSet(root){
           await unlink(path);
         }
       }
+      if(explorer)await rmdir(source);
       await rmdir(pasted);await rmdir(dst);
       await unlink(token);await rmdir(folder);
     }

@@ -24,9 +24,9 @@ class Range(c.Structure):
     _fields_ = [("location", c.c_ulong), ("length", c.c_ulong)]
 
 
-# Require a fresh, non-general pasteboard. This test never invokes a system
-# copy/paste action. Only events delivered to this application's own window
-# are counted. Return match flags and counts, never text or input values.
+# The standard control test uses a fresh private pasteboard. The explicitly
+# selected system test has its own command loop, scope and revision checks.
+# Return match flags and counts, never text or input values.
 trial = sys.stdin.buffer.readline(48).strip().decode("ascii")
 if not re.fullmatch("[a-f0-9]{32}", trial):
     raise SystemExit(2)
@@ -221,6 +221,11 @@ def event(e):
     counts[9] += 1
     key = msg(e, "keyCode", c.c_ushort)
     if flags & (1 << 20):
+        if system_probe:
+            if key in (8, 9):
+                msg(editor, "copy:" if key == 8 else "paste:", None, (P,), None)
+                counts[13 if key == 8 else 14] += 1
+            return
         if key == 8:
             if ignore_copy:
                 counts[13] += 1
@@ -331,7 +336,10 @@ def target():
 
 
 try:
-    target()
+    if system_probe:
+        shell_target()
+    else:
+        target()
 except Exception as e:
     send(targetError=1 if str(e) == "copy" else 2 if str(e) == "paste" else 3)
 finally:
@@ -340,6 +348,8 @@ finally:
     msg(win, "close", None)
     msg(private, "releaseGlobally", None)
     try:
+        if system_probe:
+            shell_finish()
         clean = cleanup()
         send(closed=True, clean=clean, generalUnchanged=change(general) == baseline)
     finally:

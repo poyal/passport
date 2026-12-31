@@ -56,6 +56,8 @@ def check_active():
     current = msg(msg(cls("NSWorkspace"), "sharedWorkspace"), "frontmostApplication")
     pid = msg(current, "processIdentifier", c.c_int)
     require(pid > 1 and (trial == "user" or pid == owner), "focus")
+    if system_probe:
+        require(shell_front(pid, guard["window"]), "focus")
     return pid
 
 
@@ -131,6 +133,9 @@ def upload(request):
         require(os.path.samestat(here, os.lstat(folder)), "unsafe")
         if request.get("clipboard") is True:
             paths = [os.path.join(folder, n) for n in published]
+            if system_probe:
+                check_active()
+                require(change(pasteboard) == guard["change"], "changed")
             put_files(pasteboard, paths)
             def norm(values):
                 return [unicodedata.normalize("NFC", path) for path in values]
@@ -186,19 +191,30 @@ def download(paths):
 
 
 def run():
-    global trial, pasteboard, owner
+    global trial, pasteboard, owner, guard
     trial = sys.stdin.buffer.readline(48).strip().decode("ascii")
-    pasteboard = board(trial)
     req = header()
     owner = req.get("owner")
     op = req.get("op")
+    guard = req.get("shell")
+    require(system_probe == (guard is not None))
+    if system_probe:
+        require(re.fullmatch("[a-f0-9]{32}", trial) and isinstance(guard, dict)
+                and all(type(guard.get(k)) is int for k in ("change", "window"))
+                and shell_scope(test_root(), trial), "unsafe")
+    pasteboard = board("user" if system_probe else trial)
     require((trial == "user" and owner is None) or
             (trial != "user" and type(owner) is int and owner > 1), "focus")
+    if system_probe:
+        check_active()
+        require(change(pasteboard) == guard["change"], "changed")
     if op == "put":
         length = req.get("length")
         require(type(length) is int and 1 <= length <= 1048576, "limit")
         value = read_exact(length).decode("utf-8")
         front = check_active()
+        if system_probe:
+            require(change(pasteboard) == guard["change"], "changed")
         put_text(pasteboard, value)
         require(get_text(pasteboard) == value, "clipboard")
         require(check_active() == front, "focus")
@@ -220,9 +236,15 @@ def run():
         files = get_files(pasteboard)
         require(current == change(pasteboard), "changed")
         if files:
+            if system_probe:
+                require(shell_files(test_root(), files), "unsafe")
             download(files)
         elif op == "copy":
+            if system_probe:
+                require(guard["window"] == 0, "unsafe")
             value = get_text(pasteboard).encode("utf-8")
+            if system_probe:
+                require(value == SHELL_OUTBOUND.encode(), "changed")
             require(0 < len(value) <= 1048576 and change(pasteboard) == current, "changed")
             send(length=len(value))
             sys.stdout.buffer.write(value)

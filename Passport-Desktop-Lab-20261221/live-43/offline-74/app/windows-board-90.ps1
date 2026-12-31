@@ -22,6 +22,17 @@ try {
     if(($trial -and $trial -cnotmatch '^[a-f0-9]{32}$') -or
        [bool]$trial -ne $request.private -or $request.op -cnotin @('read','write')){throw 'mode'}
     Add-Type -AssemblyName System.Windows.Forms
+    $shell=$env:PASSPORT_LAB_SHELL_PROBE
+    if($shell){
+        if($trial -or $shell -cnotmatch '^[a-f0-9]{32}$' -or !$request.sequence){throw 'probe'}
+        Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+public static class PassportSequence {
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+}
+'@
+        if([PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){throw 'changed'}
+    }elseif($null -ne $request.sequence){throw 'mode'}
     if($trial -or $request.op -ceq 'write'){
         $item=[Windows.Forms.DataObject]::new()
         $v=$request.data
@@ -41,6 +52,7 @@ try {
         $item=[Windows.Forms.Clipboard]::GetDataObject()
     }
     if(!$trial -and $request.op -ceq 'write'){
+        if($shell -and [PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){throw 'changed'}
         [Windows.Forms.Clipboard]::SetDataObject($item,$true,4,60)
         $result=@{kind='saved'}
     }elseif($item -and $item.GetDataPresent([Windows.Forms.DataFormats]::FileDrop,$false)){
@@ -53,8 +65,15 @@ try {
            $enc.GetByteCount($value) -gt 1048576){throw 'text size'}
         $result=@{kind='text';text=$value}
     }else{$result=@{kind='empty'}}
+    if($shell -and $request.op -ceq 'read' -and [PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){
+        throw 'changed'
+    }
     [Console]::Write(($result|ConvertTo-Json -Compress -Depth 4))
 } catch {
+    if($shell -and $_.Exception.Message -ceq 'changed'){
+        [Console]::Write('{"kind":"changed"}')
+        exit 3
+    }
     [Console]::Write('{"kind":"failed"}')
     exit 2
 }

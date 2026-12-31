@@ -9,7 +9,11 @@ export async function peer(root:string,window:boolean,trial:string|undefined,sig
   const {PASSPORT_LAB_IP:ip,PASSPORT_LAB_USER:user}=process.env;
   if(!ip||isIP(ip)!==4||!ip.startsWith("192.168.")||!user||!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}$/.test(user)||
      (window&&!trial)||trial!==undefined&&!/^[0-9a-f]{32}$/.test(trial)||process.platform!=="win32")throw Error("target");
-  const source=Buffer.concat(["mac-kit-90.py",window?"control-window-90.py":"transfer-90.py"]
+  // A separate opt-in test uses real OS clipboards but keeps the transaction
+  // confined to the same fresh, private trial directory as the isolated test.
+  const shell=process.env.PASSPORT_LAB_SHELL_PROBE;
+  if(shell&&(!trial||trial!==shell||process.env.PASSPORT_LAB_CONTROL_PROBE))throw Error("probe");
+  const source=Buffer.concat(["mac-kit-90.py",...(shell?["shell-91.py"]:[]),window?"control-window-90.py":"transfer-90.py"]
     .flatMap(name=>[readFileSync(join(root,"stream",name)),Buffer.from("\n")]));
   if(source.length>65536)throw Error("source");
   signal.throwIfAborted();

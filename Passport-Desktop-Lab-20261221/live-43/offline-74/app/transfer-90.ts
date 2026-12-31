@@ -16,6 +16,7 @@ function check(value:unknown,code:Status="invalid"):asserts value{
 }
 export type Hooks={
   root:string,signal:AbortSignal,trial?:string,owner?:number,
+  shell?:{change:number,window:number},
   record?:(pid:number)=>void,active:()=>boolean,
   chord:(key:"c"|"v")=>boolean,
   choose:(count:number,size:number)=>Promise<string|undefined>,
@@ -66,6 +67,7 @@ async function answer(p:Peer){
 async function session<T>(h:Hooks,run:(p:Peer)=>Promise<T>){
   active(h);
   check(!!h.trial===!!h.owner,"focus");
+  check(!!h.shell===!!process.env.PASSPORT_LAB_SHELL_PROBE,"invalid");
   const p=await peer(h.root,false,h.trial,h.signal,h.record);
   try{
     active(h);
@@ -103,7 +105,7 @@ export async function putText(h:Hooks,value:string){
   const data=Buffer.from(plain(value));
   try{
     await session(h,async p=>{
-      await send(p,{op:"put",owner:h.owner,length:data.length});
+      await send(p,{op:"put",owner:h.owner,shell:h.shell,length:data.length});
       await p.write(data);
       check((await answer(p)).paste===true);
       active(h);
@@ -131,7 +133,7 @@ export async function upload(h:Hooks,paths:string[],clipboard:boolean){
     }
     const total=validate(rows);
     return await session(h,async p=>{
-      await send(p,{op:"upload",owner:h.owner,files:rows,clipboard});
+      await send(p,{op:"upload",owner:h.owner,shell:h.shell,files:rows,clipboard});
       check((await answer(p)).ready===true);
       let done=0;
       for(const {fd,before} of files){
@@ -215,7 +217,7 @@ async function download(h:Hooks,p:Peer,rows:Row[]):Promise<Contents>{
 
 export function take(h:Hooks,selection:boolean):Promise<Contents>{
   return session(h,async p=>{
-    await send(p,{op:selection?"copy":"receive",owner:h.owner});
+    await send(p,{op:selection?"copy":"receive",owner:h.owner,shell:h.shell});
     if(selection){
       check((await answer(p)).armed===true);
       active(h);

@@ -6,10 +6,13 @@ import {type Contents,type Hooks,Problem,putText,take,upload} from "./transfer-9
 
 type Probe={
   owner:number,folder:string,peers:number[],board?:Contents,selected?:string[],
+  guard?:{change:number,window:number,sequence:number},boardIssue?:string,
   cancelFolder?:boolean,steps:number
 };
 type Report={status:string,done:boolean,amount?:number,total?:number};
-const trial=process.env.PASSPORT_LAB_CONTROL_PROBE;
+const shell=process.env.PASSPORT_LAB_SHELL_PROBE;
+const trial=process.env.PASSPORT_LAB_CONTROL_PROBE||shell;
+if(shell&&(process.env.PASSPORT_LAB_CONTROL_PROBE||!/^[a-f0-9]{32}$/.test(shell)))throw Error("probe");
 const developer:Probe|undefined=trial?{owner:0,folder:"",peers:[],steps:0}:undefined;
 if(developer)Object.assign(globalThis,{desktopLabProbe:developer});
 
@@ -28,6 +31,9 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     const active=()=>!ended&&!signal.aborted&&focused();
     const guard=()=>{if(!active())throw new Problem("focus");};
     const probe=developer;
+    const expected=shell?probe?.guard:undefined;
+    if(shell&&(!expected||!["local","copy","paste"].includes(name)))throw new Problem("invalid");
+    if(shell&&probe)probe.guard=undefined;
     if(probe&&(!Number.isSafeInteger(probe.owner)||probe.owner<2||
       dirname(probe.folder)!==root||!/^control-[A-Za-z0-9_-]{6}$/.test(basename(probe.folder))))
       throw new Problem("invalid");
@@ -56,6 +62,7 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     }
     let at=-Infinity;
     const h:Hooks={root,signal,trial,owner:probe?.owner,active,chord,
+      shell:expected?{change:expected.change,window:expected.window}:undefined,
       record:pid=>probe?.peers.push(pid),
       choose:async(count,size)=>{
         if(probe)return probe.cancelFolder?undefined:join(probe.folder,"received");
@@ -94,8 +101,14 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     if(name==="paste"||name==="insert"){
       if(name==="insert"&&(typeof text!=="string"||!text.length||text.length>8192))throw new Problem("empty");
       const value:Contents|undefined=name==="insert"?{kind:"text",text:text!}:
-        await windowsBoard(root,"read",probe?.board,trial,signal);
+        await windowsBoard(root,"read",shell?undefined:probe?.board,shell?undefined:trial,signal,expected?.sequence);
       if(!value)throw new Problem("empty");
+      if(shell){
+        const sample=probe?.board;
+        if(value.kind==="files"?(sample?.kind!=="files"||value.paths.length!==sample.paths.length||
+            !value.paths.every(path=>sample.paths.includes(path))):
+            sample?.kind!=="text"||value.text!==sample.text)throw new Problem("changed");
+      }
       guard();
       if(value.kind==="files")return deliver(value.paths,true);
       if(/[\r\n]/.test(value.text)||value.text.length>2048)
@@ -111,9 +124,10 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     }
     guard();
     try{
-      const copied=await windowsBoard(root,"write",value,trial,signal);
-      if(probe)probe.board=copied;
+      const copied=await windowsBoard(root,"write",value,shell?undefined:trial,signal,expected?.sequence);
+      if(probe&&!shell)probe.board=copied;
     }catch(e){
+      if(shell&&probe)probe.boardIssue=e instanceof Problem?e.code:"system";
       if(value.kind==="files")return {status:"savedOnly",amount:value.paths.length};
       throw e;
     }

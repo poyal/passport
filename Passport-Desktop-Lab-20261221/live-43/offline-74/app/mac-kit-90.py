@@ -12,6 +12,7 @@ import sys
 import time
 
 signal.alarm(140)
+system_probe = False
 RECEIVE_FOLDER = "Passport Lab 받은 파일"
 if platform.machine() != "arm64" or os.stat("/dev/console").st_uid != os.getuid():
     raise SystemExit(2)

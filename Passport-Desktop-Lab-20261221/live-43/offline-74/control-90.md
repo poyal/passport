@@ -43,7 +43,7 @@
 2. 탐색기에서 작은 시험 파일을 복사한 뒤 **Mac에 붙여넣기**를 누릅니다. Mac 홈의 `Passport Lab 받은 파일`에서 파일을 확인합니다. Finder의 다른 시험 폴더에서 **Mac 내부 붙여넣기**를 눌러 봅니다.
 3. Finder에서 파일을 선택하고 **Mac에서 복사**를 누릅니다. Windows에서 빈 폴더를 지정하고 탐색기에서 붙여넣기를 확인합니다.
 
-시험 중 Windows의 [비공개 DataObject](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.dataobject.setfiledroplist?view=windowsdesktop-9.0)와 Mac의 [이름 있는 NSPasteboard](https://developer.apple.com/documentation/appkit/nspasteboard)를 사용했습니다. Windows에서 별도 시스템 클립보드를 제공할 [비대화형 윈도우 스테이션](https://learn.microsoft.com/en-us/windows/win32/winstation/window-stations)을 새로 만들 수 없어 실제 클립보드 쓰기는 생략했습니다. 실제 Finder·탐색기, Windows의 파일 선택 대화상자, Mac 접근 허용 정책과 사용 중인 물리 키보드의 IME는 직접 확인이 필요합니다. 일반 실행에서 복사·붙여넣기를 누르면 해당 시스템 클립보드가 바뀝니다.
+이 90차 시험에서는 Windows의 [비공개 DataObject](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.dataobject.setfiledroplist?view=windowsdesktop-9.0)와 Mac의 [이름 있는 NSPasteboard](https://developer.apple.com/documentation/appkit/nspasteboard)를 사용했습니다. Windows에서 별도 시스템 클립보드를 제공할 [비대화형 윈도우 스테이션](https://learn.microsoft.com/en-us/windows/win32/winstation/window-stations)을 새로 만들 수 없어 실제 클립보드 쓰기는 생략했습니다. 이후 [91차 실제 클립보드 시험](shell-91.md)에서 Finder와 탐색기의 양방향 복사·붙여넣기를 확인했습니다. Windows 폴더 선택 대화상자와 사용 중인 물리 키보드의 IME는 별도 확인 대상입니다. 일반 실행에서 복사·붙여넣기를 누르면 해당 시스템 클립보드가 바뀝니다.
 
 한 번에 한 연결, 모니터 1대, 표시 크기 2560×1440, 수신 크기 5120×2880 조건입니다. 잠긴 화면, 관리자 인증, 장시간 제어, 외부 인터넷, Windows Pro 재접속은 이번 시험 범위에서 제외했습니다. 이전 2시간 수치는 보기 전용 연결에서 측정했습니다.
 
