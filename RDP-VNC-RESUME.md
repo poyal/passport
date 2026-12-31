@@ -1,6 +1,6 @@
 # Passport 호스트 원격 화면 실험 재개 안내
 
-2026-12-31 · 92차 Windows 파일 복구 모의 검증 · 연구 브랜치 전용 · 제품 편입 보류
+2026-12-31 · 93~95차 격리 검증 완료 · 연구 브랜치 전용 · 제품 편입 보류
 
 이 브랜치는 별도 실험실의 텍스트 파일을 당시 Passport 소스와 함께 보존합니다. 사용자 화면, 덤프, 비공개 자료, 이전 실험의 캡처가 들어 있는 종합 HTML, 설치 도구, 임시 빌드는 포함하지 않았습니다. 작업 공간의 원래 실험실은 그대로 두었습니다. 외부에 게시하지 마세요.
 
@@ -9,6 +9,14 @@
 1. [결정 사항](PLAN.MD)과 [60차 측정 및 대안](Passport-Desktop-Lab-20261221/live-43/offline-60/index.html), [재현 절차](Passport-Desktop-Lab-20261221/live-43/offline-60/README.md)를 확인합니다. PLAN은 초기 검토 당시의 기록입니다. 후속 Mac 계정 인증, 화면 수신, 지연 검증은 [실험실 이력](Passport-Desktop-Lab-20261221/live-43/README.md)이 최신입니다. 기존 PLAN과 일부 과거 보고서의 상위 경로 링크는 원래 형제 폴더 배치를 기준으로 작성됐습니다.
 2. Passport는 호스트에서 이미 켜진 RDP·VNC 서버에 직접 접속하는 클라이언트입니다. Orbit, 자체 서버, 수신 에이전트, 중계 설치는 범위에서 제외합니다. Windows Home의 기본 RDP 호스트 제한을 변경하지 않습니다. Windows Pro는 이전 중지 오류 때문에 원인과 별도 시험 범위가 정리되기 전까지 자동 접속하지 않습니다.
 3. Mac mini 화면 공유와 Windows Home 보기 전용 시험은 한 대의 5120×2880 디스플레이를 2560×1440으로 표시했습니다. Mac mini와 MacBook Air는 별도 기기입니다. 암호는 보관하지 않습니다. 새 시험은 사용자와 일정을 맞추고 로그인 창에서 직접 입력받습니다. 시작 전에 원격 경로와 프로세스를 기록하고 결과 회수 후 이번 작업이 만든 자원만 종료·삭제·재조회합니다.
+
+## 93~95차 · 전송 재개, 화면 복구, 입력 보호, 장시간 검사
+
+[결과와 제한](Passport-Desktop-Lab-20261221/live-43/offline-74/offline-95.md) · [수치 기록](Passport-Desktop-Lab-20261221/live-43/offline-74/offline-95.json) · [수치 검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-offline-95.mjs) · [로컬 재시험](Passport-Desktop-Lab-20261221/live-43/offline-74/run-offline-94.ps1) · [이전 기록 검산](Passport-Desktop-Lab-20261221/live-43/offline-74/verify-history-95.ps1) · [사용 방법](Passport-Desktop-Lab-20261221/live-43/offline-74/mac-preview.md)
+
+한 제어 세션 안에서 한글 파일명과 빈 폴더가 포함된 묶음을 전송하고, 중간에 끊기면 받은 부분의 내용을 대조한 뒤 이어갑니다. 한 번에 합계 4 GiB, 최상위 16개, 하위까지 1,024개입니다. 새 화면을 확인할 때까지 제어를 막고, 붙여넣기 확인 중 Windows 클립보드가 바뀌면 전송을 중단합니다.
+
+실기 검증을 재개할 때는 90~91차에 확인한 일반 파일과 이번에 추가한 경로를 구분합니다. Mac의 실제 폴더·클립보드 처리와 화면 갱신, 로그인·권한 전환은 아직 이번 결과로 판단할 수 없습니다. Windows Pro 접속은 보류 상태입니다. 로컬 재시험은 계정이나 실장비 없이 실행할 수 있습니다.
 
 ## 92차 · 파일이 저장된 뒤 클립보드 쓰기가 실패할 때
 
@@ -346,7 +354,7 @@ Windows 실기 후보는 77차의 블록 병렬 처리와 기존 100ms 자동 MV
 
 [62차 실기 보고서](Passport-Desktop-Lab-20261221/live-43/offline-62/index.html)와 [재현 절차](Passport-Desktop-Lab-20261221/live-43/offline-62/README.md)를 먼저 확인합니다. [61차 계측](Passport-Desktop-Lab-20261221/live-43/offline-61/README.md)을 켜고 네 조건을 비교했습니다. 192건 모두 표시됐고 190건이 기한을 지켰습니다. 이동 지속 중앙값은 557.5ms였습니다. 이전 화면의 MVS 호출이 지속 표본 48건의 지연 합에서 79.5%였습니다. [59차](Passport-Desktop-Lab-20261221/live-43/pipeline.html)와 실행 환경 및 처리량에 차이가 있어 두 세션의 중앙값 차이를 개선 효과로 해석하지 않습니다. 실기 창과 임시 도구는 정리했습니다.
 
-## 재개할 일
+## 초기 연구 당시 재개 항목
 
 - live-43에서 `pwsh -NoProfile -File ./offline-61/verify.ps1 -Runs 3`으로 재검사합니다. 이전 회귀 검사도 포함합니다. 외부 디코더 의존성, 실기 암호, 개인 자료는 이 커밋에 없습니다.
 - `node --permission --allow-fs-read=. ./offline-68/verify.mjs --paced --soak`로 앞선 실측, 혼합 처리, 플랫폼과 장시간 검사를 확인합니다. 63차 JS와 C++는 뷰어 선택 옵션이며 둘 다 혼합 검사에 통과했습니다. 기존 네이티브 빠른 복사, 선읽기, 자동 MVS 조합을 실기 대조 기준으로 유지합니다.
