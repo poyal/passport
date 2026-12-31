@@ -79,7 +79,7 @@ export function receive(root:string,options:Options,opened:()=>void,pixels:(p:Pa
     !postGrant&&!blocks&&(!rgb||stageHalf)&&!step&&!options.port);
   const api:SlotApi|undefined=mapped&&!hostSlot?require(path.join(root,"bin","slot.node")):undefined;
   let slot:object|undefined;
-  if(api)Object.assign(globalThis,{desktopLabSlotCount:()=>api.count()});
+  if(api)Object.assign(globalThis,{desktopLabSlotCount:api.count.bind(api)});
   check(!rgb||!step);
   check([0,262144,524288,1048576].includes(step)&&(!step||!!part));
   check(!(step||rgb)||!['AHEAD','ADAPT','RESERVE'].some(k=>process.env['PASSPORT_LAB_'+k]==='1'));

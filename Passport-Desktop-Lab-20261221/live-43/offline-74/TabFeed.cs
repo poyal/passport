@@ -529,9 +529,15 @@
                     int first=i==3&&midstream=="Fragment"?1:0;
                     if(first!=0)source.Publish(next.AsSpan(0,first));
                     if(i==3&&probe){
-                        // Ignore both requests. The sender resumes on its own
-                        // timer after 5150 ms and drains the original queue.
-                        Require(!test.ChartFixtureWait("Ignore",source,next)&&test.chartRefreshSent,"probe_requests");
+                        var link=Environment.GetEnvironmentVariable("PASSPORT_LAB_LINK_FIXTURE");
+                        if(String.IsNullOrEmpty(link)){
+                            // Ignore both requests. The sender resumes on its
+                            // own timer after 5150 ms in the original fixture.
+                            Require(!test.ChartFixtureWait("Ignore",source,next)&&test.chartRefreshSent,"probe_requests");
+                        }else{
+                            Require(link=="LinkRetry"||link=="LinkFull"||link=="LinkSilent"||link=="LinkReturn","link_fixture");
+                            Require(test.ChartFixtureWait(link,source,next),"no_link_reply");
+                        }
                     }else if(i==3&&!test.ChartFixtureWait(midstream,source,next)){Array.Clear(next);break;}
                     source.Publish(next.AsSpan(first));
                     Array.Clear(next);

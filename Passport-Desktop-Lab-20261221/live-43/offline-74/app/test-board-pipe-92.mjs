@@ -33,7 +33,13 @@ public static class TestSink {
         if (Mode=="busy" || Mode=="interference" || (Mode=="transient" && Calls<=2))
             throw new ExternalException("private",unchecked((int)0x800401D0));
     }`);
-assert(!/user32|DllImport|Windows\.Forms\.Clipboard|Get-Clipboard|Set-Clipboard/i.test(body));
+body=body.replace('$item=[TestSink]::GetDataObject()',`
+    if($env:TEST_TRIAL_RESULT -ceq 'stale'){throw 'unexpected read'}
+    [TestSink]::Calls=1
+    $item=[Windows.Forms.DataObject]::new()
+    $item.SetText('private read 한글',[Windows.Forms.TextDataFormat]::UnicodeText)
+`);
+assert(!/user32|DllImport|Windows\.Forms\.Clipboard|Get-Clipboard|Set-Clipboard|\[TestSink\]::GetDataObject/i.test(body));
 assert(body.includes('class TestSink')&&body.includes('class PassportSequence'));
 await writeFile(join(trial,'stream','windows-board-90.ps1'),body,{flag:'wx'});
 await copyFile(join(root,'stream','board-write-92.ps1'),join(trial,'stream','board-write-92.ps1'));
@@ -54,3 +60,14 @@ await write(16,{kind:'text',text:'한글 English 🙂\n\t'});
 for(const n of [0,-1,0x100000000,NaN,1.5])await assert.rejects(write(n),e=>e.code==='clipboard');
 await assert.rejects(windowsBoard(trial,'write',input,undefined,AbortSignal.timeout(1000)),e=>e.code==='invalid');
 console.log('privatePipe='+JSON.stringify(status)+' text=1 revisionsRejected=6');
+const read=seq=>windowsBoard(trial,'read',undefined,undefined,AbortSignal.timeout(14000),seq);
+process.env.TEST_TRIAL_RESULT='immediate';
+assert.deepEqual(await read(16),{kind:'text',text:'private read 한글'});
+process.env.TEST_TRIAL_RESULT='stale';
+await assert.rejects(read(15),e=>e.code==='changed');
+process.env.TEST_TRIAL_RESULT='interference';
+await assert.rejects(read(16),e=>e.code==='changed');
+await assert.rejects(read(undefined),e=>e.code==='invalid');
+await assert.rejects(read(0),e=>e.code==='clipboard');
+delete process.env.TEST_TRIAL_RESULT;
+console.log('privateRead=[1,1,1,2]');

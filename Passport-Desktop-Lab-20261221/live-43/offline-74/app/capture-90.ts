@@ -11,7 +11,7 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
   const visible=(c:HTMLCanvasElement|null):c is HTMLCanvasElement=>!!c&&painted()&&
     c.width===2560&&c.height===1440&&!c.closest("[hidden]")&&c.isConnected&&
     document.visibilityState==="visible"&&document.hasFocus();
-  let request=0,drag=-1,buttons=0,move:Input|undefined,busy=false,paused=false;
+  let request=0,drag=-1,buttons=0,move:Input|undefined,busy=false,paused=false,blocked=false;
   function send(event:Input){port.postMessage({type:"input",id,event});}
   function reset(){
     cancelAnimationFrame(request);request=0;move=undefined;
@@ -21,7 +21,7 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
     send(release());
   }
   function action(name:string){
-    if(paused||busy&&name!=="cancel"||!visible(canvas()))return;
+    if(paused||(blocked||busy)&&name!=="cancel"||!visible(canvas()))return;
     reset();
     busy=true;
     port.postMessage({type:"action",id,name,...(name==="insert"?{text:editor()?.value??""}:{})});
@@ -29,12 +29,12 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
   function flush(){
     request=0;
     const c=canvas();
-    if(move&&visible(c)&&c===document.activeElement&&!busy&&!paused)send(move);
+    if(move&&visible(c)&&c===document.activeElement&&!busy&&!paused&&!blocked)send(move);
     move=undefined;
   }
   function pointer(e:PointerEvent){
     const c=canvas();
-    if(!e.isTrusted||busy||paused||!visible(c)||e.target!==c||!e.isPrimary||e.pointerType!=="mouse")return;
+    if(!e.isTrusted||busy||paused||blocked||!visible(c)||e.target!==c||!e.isPrimary||e.pointerType!=="mouse")return;
     if(e.type!=="pointerdown"&&c!==document.activeElement)return;
     const xy=point(c.getBoundingClientRect(),e.clientX,e.clientY,drag===e.pointerId);
     if(xy===undefined){
@@ -69,7 +69,7 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
   },listen);
   window.addEventListener("wheel",e=>{
     const c=canvas();
-    if(!e.isTrusted||busy||paused||!visible(c)||e.target!==c||c!==document.activeElement||!e.deltaY)return;
+    if(!e.isTrusted||busy||paused||blocked||!visible(c)||e.target!==c||c!==document.activeElement||!e.deltaY)return;
     const xy=point(c.getBoundingClientRect(),e.clientX,e.clientY);
     if(xy===undefined)return;
     e.preventDefault();e.stopImmediatePropagation();
@@ -85,9 +85,11 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
     }
     if(!e.isTrusted||!visible(c)||e.target!==c||document.activeElement!==c||paused)return;
     e.preventDefault();e.stopImmediatePropagation();
-    if(busy||e.isComposing)return;
+    if(busy||blocked)return;
     if(e.code==="F8"){reset();c.blur();return;}
     if(e.type==="keyup"){
+      // An IME can start after an ordinary key went down. Always
+      // release the mapped key even if this keyup is composing.
       const sym=keys.get(e.code);
       if(sym){
         keys.delete(e.code);
@@ -95,8 +97,11 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
       }
       return;
     }
+    // A key held across F8, a tab switch or an interruption has no
+    // corresponding down event in this capture. Never restart it.
+    if(e.isComposing||e.repeat&&!keys.has(e.code))return;
     if(e.ctrlKey&&!keys.has("ControlRight")&&!e.altKey&&!e.metaKey&&!e.shiftKey&&(e.code==="KeyC"||e.code==="KeyV")){
-      if(!e.repeat)action(e.code==="KeyC"?"copy":"paste");
+      if(keys.has("ControlLeft")&&!e.repeat)action(e.code==="KeyC"?"copy":"paste");
       return;
     }
     const sym=keys.get(e.code)??keysym(e.code,e.key,e.shiftKey);
@@ -112,7 +117,7 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
   window.addEventListener("keyup",key,listen);
   function notify(hidden=false){
     const c=canvas();
-    port.postMessage({type:"capture",id,hidden,paused,focus:!hidden&&visible(c)&&document.activeElement===c});
+    port.postMessage({type:"capture",id,hidden,paused,blocked,focus:!blocked&&!hidden&&visible(c)&&document.activeElement===c});
   }
   window.addEventListener("focus",e=>{if(e.target===window||e.target===canvas())notify();},listen);
   window.addEventListener("blur",e=>{
@@ -134,16 +139,22 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
       paused=!paused;reset();
       if(paused)canvas()?.blur();
       notify();
-    }else if(name&&["copy","paste","local","send","receive","cancel","insert","retryCopy"].includes(name))action(name);
+    }else if(name&&["copy","paste","local","send","sendFolder","receive","cancel","insert","retryCopy"].includes(name))action(name);
   },listen);
   return {
+    suspend(value:boolean){
+      if(value===blocked)return;
+      blocked=value;
+      if(blocked){reset();canvas()?.blur();}
+      notify();
+    },
     id,finish(status:string){
       busy=false;
       const field=editor();
       if(status==="inserted"&&field){
         field.value="";
         const c=canvas();
-        if(visible(c))c.focus({preventScroll:true});
+        if(!blocked&&visible(c))c.focus({preventScroll:true});
       }
     },
     dispose(){reset();abort.abort();hidden.disconnect();}

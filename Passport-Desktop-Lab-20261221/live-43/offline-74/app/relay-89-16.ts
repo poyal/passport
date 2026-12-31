@@ -44,7 +44,8 @@ export function relay(...args:Parameters<typeof receive>){
       ...(trial?{apple:options.apple,control:options.control===true}:{}),
       programFiles:process.env.ProgramFiles,systemRoot:process.env.SystemRoot}});
   }catch(e){api.close(slot);throw e;}
-  Object.assign(globalThis,{desktopLabSlotCount:()=>api.count(),desktopLabTrace:history,desktopLabTimes:history.rows});
+  // The debug counter must not close over an otherwise retired session.
+  Object.assign(globalThis,{desktopLabSlotCount:api.count.bind(api),desktopLabTrace:history,desktopLabTimes:history.rows});
   const overlap=!trial&&process.env.PASSPORT_LAB_OVERLAP==="1";
   const onReceipt=process.env.PASSPORT_LAB_RECEIPT==="1"&&(!trial||process.env.PASSPORT_LAB_AGE_GATE==="1");
   type Descriptor=Omit<Patch,"rgba">&{total:number};

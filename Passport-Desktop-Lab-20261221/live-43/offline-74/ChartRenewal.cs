@@ -327,7 +327,10 @@
     bool ChartFixtureWait(string mode,ChartPipe sender,byte[] held){
         bool fragment=mode=="Fragment";
         bool redraw=Environment.GetEnvironmentVariable("PASSPORT_LAB_TEST_REFRESH")=="1";
-        var finish=time.ElapsedMilliseconds+(fragment?2450:redraw?5150:4200);
+        bool link=mode=="LinkRetry"||mode=="LinkFull"||mode=="LinkSilent"||mode=="LinkReturn";
+        // On these hidden fixtures only the specified wire request can
+        // release the next update. LinkReturn is an independent recovery.
+        var finish=time.ElapsedMilliseconds+(link?(mode=="LinkReturn"?1700:17500):fragment?2450:redraw?5150:4200);
         while(time.ElapsedMilliseconds<finish){
             long now=time.ElapsedMilliseconds;
             if(RenewChart(now,message=>{
@@ -335,6 +338,7 @@
                     U16(message,12)==width&&U16(message,14)==height,"chart_subscription");
             })){
                 Require(!fragment,"renewed_fragment");
+                if(mode=="LinkRetry")return true;
                 if(!redraw&&mode!="Ignore")return true;
             }
             if(redraw&&RefreshChart(now,message=>{
@@ -342,7 +346,8 @@
                   U16(message,2)==0&&U16(message,4)==0&&U16(message,6)==width&&U16(message,8)==height,"chart_full");
             })){
                 Require(!fragment,"refresh_fragment");
-                if(mode!="Ignore")return true;
+                if(mode=="LinkFull")return true;
+                if(!link&&mode!="Ignore")return true;
                 // A generated update may stop before the transport, in
                 // transit, or in the reader. No network faults are injected.
                 string fault=Environment.GetEnvironmentVariable("PASSPORT_LAB_CHART_FAULT");
@@ -350,5 +355,5 @@
             }
             System.Threading.Thread.Sleep(3);
         }
-        return fragment;
+        return fragment||mode=="LinkReturn";
     }

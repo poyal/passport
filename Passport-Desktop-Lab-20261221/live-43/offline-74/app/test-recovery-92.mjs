@@ -23,12 +23,12 @@ const {metafile}=await build({stdin:{contents:"export {exchange} from './exchang
     b.onLoad({filter:/.*/,namespace:'offline'},a=>({contents:adapters[a.path]}));
   }}]});
 assert(Object.keys(metafile.inputs).every(f=>f.startsWith('offline:')||f==='<stdin>'||
-  /^(?:stream[/\\])?(?:transfer|exchange|control)-90\.ts$/.test(f)),Object.keys(metafile.inputs).join(','));
+  /^(?:stream[/\\])?(?:(?:transfer|exchange|control)-90|(?:manifest|publish|tree)-93)\.ts$/.test(f)),Object.keys(metafile.inputs).join(','));
 assert(Object.values(metafile.outputs).every(o=>o.imports.every(i=>['node:fs/promises','node:crypto','node:path'].includes(i.path))));
 const {exchange,Problem,recheckSaved}=await import('./offline-recovery-92.mjs');
 const sample=samples('Mac');
-const rows=sample.names.map((name,i)=>({name,size:sample.buffers[i].length}));
-const bytes=Buffer.concat(sample.buffers.flatMap(b=>[b,createHash('sha256').update(b).digest()]));
+const rows=sample.names.map((name,i)=>({row:{name,size:sample.buffers[i].length,directory:false,parent:-1}}));
+const bytes=Buffer.concat([...sample.buffers,...sample.buffers.map(b=>createHash('sha256').update(b).digest())]);
 const suite=await mkdtemp(join(root,'recovery-'));
 let number=0;
 async function trial(label,test){
@@ -47,7 +47,10 @@ async function trial(label,test){
       const raw=asText?Buffer.from('테스트'):Buffer.from(bytes);
       if(this.wrongDigest)raw[raw.length-1]^=1;
       let offset=0;
-      const replies=asText?[{armed:true},{length:raw.length}]:[{armed:true},{files:rows},{done:3}];
+      const blocks=[];
+      for(const b of sample.buffers)for(let i=0;i<b.length;i+=262144)blocks.push({block:Math.min(b.length-i,262144)});
+      const replies=asText?[{armed:true},{length:raw.length}]:
+        [{armed:true},{tree:3,stamp:'f'.repeat(64)},...rows,{accepted:true},...blocks,{hashes:3},{done:3}];
       return {
         async write(){},
         async line(){return replies.shift();},
@@ -206,7 +209,7 @@ await trial('bad-digest',async(a,run)=>{
   await run('retryCopy');await a.expect('invalid');
   assert.equal(a.writes,0);assert.deepEqual(await readdir(join(suite,String(number))),[]);
 });
-for(const [point,failAt] of [['early',0],['mid',128*1024],['last-hash',bytes.length-32]]){
+for(const [point,failAt] of [['early',0],['mid',128*1024],['last-hash',bytes.length-96]]){
   await trial('drop-'+point,async(a,run)=>{
     a.failAt=failAt;
     await run();await a.expect('connection');

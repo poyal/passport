@@ -24,7 +24,7 @@ try {
     Add-Type -AssemblyName System.Windows.Forms
     $shell=$env:PASSPORT_LAB_SHELL_PROBE
     if($shell -and ($trial -or $shell -cnotmatch '^[a-f0-9]{32}$')){throw 'probe'}
-    $guarded=(!$trial -and ($shell -or $request.op -ceq 'write'))
+    $guarded=!$trial
     if($guarded){
         if(!$request.sequence){throw 'sequence'}
         Add-Type -TypeDefinition @'
@@ -76,7 +76,7 @@ public static class PassportSequence {
            $enc.GetByteCount($value) -gt 1048576){throw 'text size'}
         $result=@{kind='text';text=$value}
     }else{$result=@{kind='empty'}}
-    if($shell -and $request.op -ceq 'read' -and [PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){
+    if($guarded -and $request.op -ceq 'read' -and [PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){
         throw 'changed'
     }
     [Console]::Write(($result|ConvertTo-Json -Compress -Depth 4))

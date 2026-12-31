@@ -12,19 +12,24 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.IO;
-public static class RdpCompatibility {
+public static partial class RdpCompatibility {
     public static string Check(IPAddress address, string reference) {
+        return Probe(address, reference, 3389);
+    }
+    private static string Probe(IPAddress address, string reference, int port) {
         var expected = Convert.FromHexString(reference);
         if (expected.Length != 32 || address.AddressFamily != AddressFamily.InterNetwork)
             throw new InvalidDataException("Reference required");
         using var tcp = new TcpClient(AddressFamily.InterNetwork);
         using var deadline = new CancellationTokenSource(8000);
-        tcp.ConnectAsync(address,3389,deadline.Token).AsTask().GetAwaiter().GetResult();
+        tcp.ConnectAsync(address,port,deadline.Token).AsTask().GetAwaiter().GetResult();
         using var stream=tcp.GetStream();
         stream.ReadTimeout=4000;stream.WriteTimeout=4000;
-        stream.Write(Convert.FromHexString("030000130EE000000000000100080003000000"));
+        stream.WriteAsync(Convert.FromHexString("030000130EE000000000000100080003000000"),deadline.Token)
+            .AsTask().GetAwaiter().GetResult();
         var reply=new byte[19];
-        stream.ReadExactly(reply);
+        // A series of small reads must share one deadline with TCP and TLS.
+        stream.ReadExactlyAsync(reply,deadline.Token).AsTask().GetAwaiter().GetResult();
         if(reply[0]!=3||reply[1]!=0||BinaryPrimitives.ReadUInt16BigEndian(reply.AsSpan(2))!=19||
            reply[4]!=14||reply[5]!=0xd0||reply[11]!=2||BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(13))!=8||
            BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(15))!=2)throw new InvalidDataException("Expected HYBRID");

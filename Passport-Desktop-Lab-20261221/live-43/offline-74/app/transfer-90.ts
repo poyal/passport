@@ -1,17 +1,19 @@
 import {createHash,randomUUID} from "node:crypto";
-import {link,lstat,open,realpath,unlink,type FileHandle} from "node:fs/promises";
+import {link,lstat,open,opendir,realpath,unlink,type FileHandle} from "node:fs/promises";
 import {basename,dirname,join,normalize} from "node:path";
 import type {BigIntStats} from "node:fs";
 import {peer} from "./peer-90";
 
 export type Contents={kind:"text",text:string}|{kind:"files",paths:string[]};
-export type Status="exists"|"unsupported"|"invalid"|"changed"|"limit"|"empty"|"focus"|"cancelled"|
-  "unsafe"|"integrity"|"permission"|"clipboard"|"clipboardBusy"|"unchanged"|"connection";
+const statuses=["exists","unsupported","invalid","changed","limit","empty","focus","cancelled",
+  "unsafe","integrity","permission","clipboard","clipboardBusy","unchanged","connection",
+  "uncertain","space","treeLimit","pathLimit","treeChanged","cleanup","hidden"] as const;
+export type Status=(typeof statuses)[number];
 export class Problem extends Error {
   code:Status;
   constructor(code:Status){super("Transfer failed");this.code=code;}
 }
-function check(value:unknown,code:Status="invalid"):asserts value{
+export function check(value:unknown,code:Status="invalid"):asserts value{
   if(!value)throw new Problem(code);
 }
 export type Hooks={
@@ -21,17 +23,20 @@ export type Hooks={
   chord:(key:"c"|"v")=>boolean,
   choose:(count:number,size:number)=>Promise<string|undefined>,
   progress?:(bytes:number,total:number)=>void,
+  retry?:(attempt:number)=>void,
+  phase?:(stage:"listing"|"checkingFiles"|"publishing",amount:number,total?:number)=>void,
   saved?:(batch:SavedBatch)=>void,
 };
 type Row={name:string,size:number};
-type Peer=Awaited<ReturnType<typeof peer>>;
-type Stage={path:string,identity:BigIntStats};
+export type Peer=Awaited<ReturnType<typeof peer>>;
+export type Stage={path:string,identity:BigIntStats};
 // Main-process state only, one per control session. Do not serialize this
 // into a clipboard payload, renderer message or persistent store.
-export type SavedBatch={parent:BigIntStats,files:(Stage & {digest:Buffer})[]};
+export type SavedBatch={parent:BigIntStats,files:(Stage & {digest:Buffer})[],
+  directories?:Stage[],roots?:string[]};
 const max=64*1024*1024;
 const chunk=128*1024;
-const id=(a:BigIntStats,b:BigIntStats)=>a.dev===b.dev&&a.ino===b.ino&&a.ino!==0n;
+export const id=(a:BigIntStats,b:BigIntStats)=>a.dev===b.dev&&a.ino===b.ino&&a.ino!==0n;
 export function validate(rows:Row[]){
   check(Array.isArray(rows)&&!!rows.length&&rows.length<=16,"limit");
   const seen=new Set<string>();
@@ -40,7 +45,8 @@ export function validate(rows:Row[]){
     check(row&&Number.isSafeInteger(row.size)&&row.size>=0);
     size+=row.size;
     const name=row.name;
-    check(typeof name==="string"&&!!name&&name.normalize("NFC")===name&&Buffer.byteLength(name)<=200&&
+    check(typeof name==="string"&&!!name&&Buffer.from(name).toString()===name&&
+      name.normalize("NFC")===name&&Buffer.byteLength(name)<=200&&
       !/^[.]|[. ]$|[\x00-\x1f\x7f\\/<>:"|?*\u202a-\u202e\u2066-\u2069]/u.test(name)&&
       !/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i.test(name),"unsafe");
     check(!seen.has(name.toUpperCase()),"exists");
@@ -56,19 +62,30 @@ export function plain(value:string){
   check(Buffer.byteLength(value)<=1048576,"limit");
   return value;
 }
+export function decodeText(data:Buffer){
+  let value:string;
+  try{value=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(data);}
+  catch{throw new Problem("unsupported");}
+  return plain(value);
+}
 
-function active(h:Hooks){
+export function active(h:Hooks){
   if(h.signal.aborted)throw new Problem("cancelled");
   check(h.active(),"focus");
 }
-function send(p:Peer,v:object){return p.write(JSON.stringify(v)+"\n");}
-async function answer(p:Peer){
+export function send(p:Peer,v:object){return p.write(JSON.stringify(v)+"\n");}
+export async function answer(p:Peer){
   const reply=await p.line();
   check(reply&&typeof reply==="object"&&!Array.isArray(reply));
-  if(reply.failure)throw new Problem(reply.failure);
+  // Only enumerated diagnostics may reach the tab, including on protocol
+  // mismatch. Never reflect remote error text or paths as a status string.
+  if(Object.hasOwn(reply,"failure")){
+    check(statuses.includes(reply.failure));
+    throw new Problem(reply.failure);
+  }
   return reply;
 }
-async function session<T>(h:Hooks,run:(p:Peer)=>Promise<T>){
+export async function session<T>(h:Hooks,run:(p:Peer)=>Promise<T>){
   active(h);
   check(!!h.trial===!!h.owner,"focus");
   check(!!h.shell===!!process.env.PASSPORT_LAB_SHELL_PROBE,"invalid");
@@ -78,7 +95,7 @@ async function session<T>(h:Hooks,run:(p:Peer)=>Promise<T>){
     return await run(p);
   }finally{await p.close();}
 }
-async function localDirectory(folder:string){
+export async function localDirectory(folder:string){
   check(process.platform==="win32"&&typeof folder==="string"&&/^[A-Za-z]:\\/.test(folder)&&
     !folder.slice(2).includes(":")&&normalize(folder)===folder,"unsafe");
   for(let dir=folder;;dir=dirname(dir)){
@@ -89,7 +106,7 @@ async function localDirectory(folder:string){
   check((await realpath(folder)).toLowerCase()===folder.toLowerCase(),"unsafe");
   return lstat(folder,{bigint:true});
 }
-async function noClobber(path:string){
+export async function noClobber(path:string){
   try{await lstat(path);throw new Problem("exists");}
   catch(e){if((e as NodeJS.ErrnoException).code!=="ENOENT")throw e;}
 }
@@ -109,16 +126,45 @@ async function unstage(files:Stage[]){
 // copy a newly created file, a link, or changes made since the transfer.
 export async function recheckSaved(batch:SavedBatch,guard:()=>void):Promise<Contents>{
   guard();
-  check(batch.files.length>0&&batch.files.length<=16);
-  const folder=dirname(batch.files[0].path);
+  const roots=batch.roots??batch.files.map(x=>x.path);
+  const directories=batch.directories??[];
+  check(roots.length>0&&roots.length<=16&&batch.files.length+directories.length<=1024);
+  const folder=dirname(roots[0]);
+  const parents=new Map([[folder,batch.parent]]);
+  const children=new Map<string,Set<string>>();
+  for(const item of [...directories,...batch.files]){
+    const base=dirname(item.path);
+    check(parents.has(base),"unsafe");
+    if(!children.has(base))children.set(base,new Set());
+    children.get(base)!.add(basename(item.path));
+    if(item.identity.isDirectory())parents.set(item.path,item.identity);
+  }
+  check(roots.length===children.get(folder)?.size&&roots.every(p=>dirname(p)===folder&&
+    children.get(folder)!.has(basename(p))),"unsafe");
+  async function verifyTree(){
+    for(const [path,identity] of parents){
+      guard();
+      check(id(identity,await localDirectory(path)),"unsafe");
+      if(path===folder)continue;
+      // A directory clipboard entry would include any files added later.
+      const remaining=new Set(children.get(path));
+      for await(const entry of await opendir(path)){
+        guard();
+        check(remaining.delete(entry.name),"changed");
+      }
+      check(!remaining.size,"changed");
+    }
+  }
+  await verifyTree();
   check(id(batch.parent,await localDirectory(folder)),"unsafe");
   const buffer=Buffer.alloc(chunk);
   try{
     for(const {path,identity,digest} of batch.files){
       guard();
-      const same=(st:BigIntStats)=>st.isFile()&&!st.isSymbolicLink()&&id(identity,st)&&
+      const same=(st:BigIntStats)=>st.isFile()&&!st.isSymbolicLink()&&st.nlink===1n&&id(identity,st)&&
         st.size===identity.size&&st.mtimeNs===identity.mtimeNs;
-      check(dirname(path)===folder&&same(await lstat(path,{bigint:true})),"changed");
+      check(id(parents.get(dirname(path))!,await localDirectory(dirname(path)))&&
+        same(await lstat(path,{bigint:true})),"changed");
       const fd=await open(path,"r");
       try{
         check(same(await fd.stat({bigint:true})),"changed");
@@ -134,14 +180,14 @@ export async function recheckSaved(batch:SavedBatch,guard:()=>void):Promise<Cont
         check(actual.digest().equals(digest)&&same(await fd.stat({bigint:true})),"changed");
       }finally{await fd.close();}
     }
-    check(id(batch.parent,await localDirectory(folder)),"unsafe");
+    await verifyTree();
     for(const {path,identity} of batch.files){
       const now=await lstat(path,{bigint:true});
-      check(now.isFile()&&!now.isSymbolicLink()&&id(identity,now)&&now.size===identity.size&&
+      check(now.isFile()&&!now.isSymbolicLink()&&now.nlink===1n&&id(identity,now)&&now.size===identity.size&&
         now.mtimeNs===identity.mtimeNs,"changed");
     }
     guard();
-    return {kind:"files",paths:batch.files.map(x=>x.path)};
+    return {kind:"files",paths:roots};
   }finally{buffer.fill(0);}
 }
 
@@ -281,7 +327,7 @@ export function take(h:Hooks,selection:boolean):Promise<Contents>{
     const data=await p.read(reply.length);
     try{
       active(h);
-      return {kind:"text",text:plain(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(data))};
+      return {kind:"text",text:decodeText(data)};
     }finally{data.fill(0);}
   });
 }

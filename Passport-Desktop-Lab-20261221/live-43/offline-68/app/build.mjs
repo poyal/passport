@@ -24,9 +24,10 @@ async function syncModules(){
   await copyFile(stream?'stream/main.ts':'main.ts','src/main/desktop-lab.ts');
   if(stream)await copyFile('stream/receive.ts','src/main/receive.ts');
   if(stream)for(const name of ['relay-89-16','ingest-89-16','streams-89-16','lookahead-89-20',
-                             'control-90','peer-90','transfer-90','board-90','exchange-90'])
+                             'control-90','peer-90','transfer-90','board-90','exchange-90',
+                             'manifest-93','publish-93','tree-93'])
     await copyFile('stream/'+name+'.ts','src/main/'+name+'.ts');
-  if(stream)for(const name of ['control-90','capture-90'])
+  if(stream)for(const name of ['control-90','capture-90','recovery-94'])
     await copyFile('stream/'+name+'.ts','src/preload/'+name+'.ts');
   if(stream)await copyFile('stream/history.ts','src/main/history.ts');
   if(stream)await copyFile('stream/compact.ts','src/preload/desktop-compact.ts');

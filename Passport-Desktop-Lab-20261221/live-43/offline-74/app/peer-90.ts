@@ -1,4 +1,5 @@
-import {spawn} from "node:child_process";
+import {spawn,type ChildProcessByStdio} from "node:child_process";
+import type {Readable,Writable} from "node:stream";
 import {join} from "node:path";
 import {readFileSync} from "node:fs";
 import {isIP} from "node:net";
@@ -13,7 +14,8 @@ export async function peer(root:string,window:boolean,trial:string|undefined,sig
   // confined to the same fresh, private trial directory as the isolated test.
   const shell=process.env.PASSPORT_LAB_SHELL_PROBE;
   if(shell&&(!trial||trial!==shell||process.env.PASSPORT_LAB_CONTROL_PROBE))throw Error("probe");
-  const source=Buffer.concat(["mac-kit-90.py",...(shell?["shell-91.py"]:[]),window?"control-window-90.py":"transfer-90.py"]
+  const source=Buffer.concat(["mac-kit-90.py",...(shell?["shell-91.py"]:[]),
+    ...(window?["control-window-90.py"]:["tree-93.py","transfer-90.py"])]
     .flatMap(name=>[readFileSync(join(root,"stream",name)),Buffer.from("\n")]));
   if(source.length>65536)throw Error("source");
   signal.throwIfAborted();
@@ -24,42 +26,69 @@ export async function peer(root:string,window:boolean,trial:string|undefined,sig
     "-o","HostName="+ip,"-l",user,"mac-mini-m4",
     "exec /usr/bin/python3 -IBu -c 'import sys;exec(compile(sys.stdin.buffer.read("+source.length+"),\"<lab>\",\"exec\"))'"
   ],{stdio:["pipe","pipe","ignore"],windowsHide:true,cwd:root});
+  return attachPipe(p,source,trial,signal,record);
+}
+
+// A transport interruption is distinct from malformed replies, a local
+// file error, focus loss and cancellation. Only transfers with a verified
+// checkpoint can reopen the channel, never a keyboard or text operation.
+function interrupted(){return Object.assign(Error("transport closed"),{code:"LAB_CLOSED"});}
+export async function attachPipe(p:ChildProcessByStdio<Writable,Readable,null>,source:Buffer,
+    trial:string|undefined,signal:AbortSignal,record?:(pid:number)=>void){
   const ended=new Promise<number|null>(resolve=>p.once("close",resolve));
+  const parts=p.stdout[Symbol.asyncIterator]();
+  let cancellable=false,exited=false,stopping=false;
+  let closing:ReturnType<typeof setTimeout>|undefined;
   const kill=()=>{
     p.stdout.destroy();p.stdin.destroy();
     if(p.exitCode===null&&!p.killed)p.kill();
   };
   const timeout=setTimeout(kill,135000);
+  async function discard(){
+    try{while(!(await parts.next()).done){/* release pipe backpressure */}}
+    catch{/* already disconnected */}
+    finally{p.stdout.destroy();}
+  }
   const stop=()=>{
-    if(!p.stdin.destroyed&&!p.stdin.writableEnded)p.stdin.end();
-    // An async iterator paused on a header owns a 'readable' listener.
-    // resume() alone cannot drain its pipe. Discard unused output so that
-    // Node can deliver ChildProcess.close even after the SSH process exits.
-    p.stdout.destroy();
+    if(stopping)return;
+    stopping=true;
+    if(!exited)closing=setTimeout(kill,3500);
+    if(!p.stdin.destroyed&&!p.stdin.writableEnded){
+      if(cancellable)p.stdin.end('{"cancel":true}\n');
+      else p.stdin.end();
+    }
+    // Closing stdout prematurely can make an explicit cancellation look
+    // like a link loss just as the helper reports a disk operation. Drain
+    // this iterator until the helper can read the cancel and clean up.
+    if(cancellable&&!exited)void discard();
+    else p.stdout.destroy();
   };
   signal.addEventListener("abort",stop,{once:true});
   p.once("error",stop);
   p.stdin.on("error",()=>{});
-  p.once("close",()=>{clearTimeout(timeout);signal.removeEventListener("abort",stop);});
-  const parts=p.stdout[Symbol.asyncIterator]();
+  p.once("close",()=>{
+    exited=true;clearTimeout(timeout);clearTimeout(closing);signal.removeEventListener("abort",stop);
+  });
   let rest:Buffer=Buffer.alloc(0);
   async function write(value:string|Buffer){
     signal.throwIfAborted();
-    if(p.stdin.destroyed||!p.stdin.writable)throw Error("closed");
+    if(p.stdin.destroyed||!p.stdin.writable)throw interrupted();
     await new Promise<void>((resolve,reject)=>{
       const fail=()=>finish(true);
       const finish=(failed:boolean)=>{
         p.stdin.off("close",fail);signal.removeEventListener("abort",fail);
-        if(failed)reject(Error("write closed"));else resolve();
+        if(failed)reject(interrupted());else resolve();
       };
       signal.addEventListener("abort",fail,{once:true});
       p.stdin.once("close",fail);
       p.stdin.write(value,e=>finish(!!e));
     });
+    if(!exited)timeout.refresh();
   }
   async function next(){
-    const chunk=await parts.next();
-    if(chunk.done||!(chunk.value instanceof Buffer))throw Error("closed");
+    const chunk=await parts.next().catch(()=>{throw interrupted();});
+    if(chunk.done||!(chunk.value instanceof Buffer))throw interrupted();
+    if(!exited)timeout.refresh();
     rest=chunk.value;
   }
   async function read(n:number){
@@ -90,8 +119,7 @@ export async function peer(root:string,window:boolean,trial:string|undefined,sig
   }
   async function close(){
     stop();
-    const timer=setTimeout(kill,3500);
-    try{return await ended;}finally{clearTimeout(timer);}
+    return ended;
   }
   try{
     await write(source);
@@ -99,6 +127,6 @@ export async function peer(root:string,window:boolean,trial:string|undefined,sig
     if(!Number.isSafeInteger(pid)||pid<2)throw Error("pid");
     record?.(pid);
     await write((trial??"user")+"\n");
-    return {read,write,line,close,pid};
+    return {read,write,line,close,pid,cancelOnClose:(enabled:boolean)=>{cancellable=enabled;}};
   }catch(e){await close();throw e;}
 }

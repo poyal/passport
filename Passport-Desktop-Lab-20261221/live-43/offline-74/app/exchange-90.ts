@@ -3,6 +3,7 @@ import {basename,dirname,join} from "node:path";
 import {command,release,type Input} from "./control-90";
 import {clipboardRevision,windowsBoard} from "./board-90";
 import {type Contents,type Hooks,type SavedBatch,Problem,putText,take,upload,recheckSaved} from "./transfer-90";
+import {receiveTree,sendTree} from "./tree-93";
 
 type Probe={
   owner:number,folder:string,peers:number[],board?:Contents,selected?:string[],
@@ -35,8 +36,10 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     if(name==="retryCopy"&&!pending)throw new Problem("invalid");
     // A new explicit gesture authorizes replacing only the clipboard that
     // existed at that moment. Never re-use a revision from a failed attempt.
-    const revision=name==="copy"||name==="retryCopy"?
+    const revision=name==="copy"||name==="retryCopy"||name==="paste"?
       (trial?undefined:clipboardRevision(root)):undefined;
+    const stalePaste=()=>name==="paste"&&!trial&&clipboardRevision(root)!==revision;
+    const changed={status:"pasteChanged"};
     const probe=developer;
     const expected=shell?probe?.guard:undefined;
     if(shell&&(!expected||!["local","copy","paste"].includes(name)))throw new Problem("invalid");
@@ -70,8 +73,17 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     }
     function chord(key:"c"|"v"){
       const symbol=key.charCodeAt(0);
-      return active()&&input(release())&&input([-2,command,1])&&
-        input([-2,symbol,1])&&input([-2,symbol,0])&&input([-2,command,0]);
+      if(!active()||!input(release()))return false;
+      let finished=false;
+      try{
+        finished=input([-2,command,1])&&input([-2,symbol,1])&&
+          input([-2,symbol,0])&&input([-2,command,0]);
+        return finished;
+      }finally{
+        // A failed key in a chord must not leave Command held. Do not
+        // replay any part of a shortcut that might already have run.
+        if(!finished)input(release());
+      }
     }
     // A native picker owns focus while it is open. Recheck the owning
     // connection, window and tab once the picker has returned.
@@ -99,9 +111,15 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
       choose:async(count,size)=>{
         if(probe)return probe.cancelFolder?undefined:join(probe.folder,"received");
         const result=await pick(()=>dialog.showOpenDialog(win,{
-          title:"Mac mini 파일 "+count+"개 ("+size.toLocaleString("ko-KR")+" 바이트)를 받을 폴더 선택",
+          title:"Mac mini 항목 "+count+"개 ("+size.toLocaleString("ko-KR")+" 바이트)를 받을 폴더 선택",
           properties:["openDirectory","createDirectory","dontAddToRecent"],buttonLabel:"여기에 저장"}));
         return result.canceled?undefined:result.filePaths[0];
+      },
+      retry:attempt=>report({status:"resuming",done:false,amount:attempt}),
+      phase:(status,amount,total)=>{
+        if(amount>1&&amount!==total&&performance.now()-at<150)return;
+        at=performance.now();
+        report({status,done:false,amount,total});
       },
       progress:(amount,total)=>{
         if(performance.now()-at<120&&amount<total)return;
@@ -110,30 +128,47 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
       }
     };
     const deliver=async(paths:string[],clipboard:boolean)=>{
-      await confirm("파일 "+paths.length+"개를 Mac mini에 보낼까요?",
-        "Mac 홈 폴더의 ‘Passport Lab 받은 파일’에 저장합니다. 같은 이름의 파일이 있으면 중단합니다."+
+      await confirm("선택한 항목 "+paths.length+"개를 Mac mini에 보낼까요?",
+        "폴더의 하위 항목도 Mac 홈의 ‘Passport Lab 받은 파일’에 저장합니다. 같은 이름이 있으면 중단합니다."+
+        " 하위 폴더의 .DS_Store, Thumbs.db, desktop.ini는 제외합니다."+
         (clipboard?" Mac 클립보드에도 파일 목록이 들어갑니다.":""),"보내기");
-      const {count}=await upload(h,paths,clipboard);
-      return {status:clipboard?"filesPasted":"sent",amount:count};
+      // The picker or confirmation can outlive the original clipboard.
+      if(stalePaste())return changed;
+      // Fixed 90/91 hardware probes keep their private, small-file protocol.
+      const result=trial?{...await upload(h,paths,clipboard),copied:clipboard}:await sendTree(h,paths,clipboard);
+      return {status:clipboard?(result.copied?"filesPasted":"macSaved"):"sent",amount:result.count};
     };
     guard();
     if(name==="local"){
       if(!chord("v"))throw new Problem("focus");
       return {status:"local"};
     }
-    if(name==="send"){
+    if(name==="send"||name==="sendFolder"){
+      const folder=name==="sendFolder";
+      if(folder&&probe)throw new Problem("invalid");
       const paths=probe?probe.selected:await pick(async()=>{
-        const result=await dialog.showOpenDialog(win,{title:"Mac mini로 보낼 파일 선택",
-          properties:["openFile","multiSelections","dontAddToRecent"],buttonLabel:"선택"});
+        const result=await dialog.showOpenDialog(win,{title:folder?"Mac mini로 보낼 폴더 선택":"Mac mini로 보낼 파일 선택",
+          properties:[folder?"openDirectory":"openFile","multiSelections","dontAddToRecent"],buttonLabel:"선택"});
         return result.canceled?undefined:result.filePaths;
       });
       if(!paths?.length)throw new Problem("cancelled");
       return deliver(paths,false);
     }
     if(name==="paste"||name==="insert"){
-      if(name==="insert"&&(typeof text!=="string"||!text.length||text.length>8192))throw new Problem("empty");
-      const value:Contents|undefined=name==="insert"?{kind:"text",text:text!}:
-        await windowsBoard(root,"read",shell?undefined:probe?.board,shell?undefined:trial,signal,expected?.sequence);
+      if(name==="insert"){
+        if(typeof text!=="string"||!text.length)throw new Problem("empty");
+        if(text.length>8192)throw new Problem("limit");
+      }
+      if(name==="paste"&&!trial&&!revision)throw new Problem("clipboard");
+      let value:Contents|undefined;
+      try{
+        value=name==="insert"?{kind:"text",text:text!}:
+          await windowsBoard(root,"read",shell?undefined:probe?.board,shell?undefined:trial,signal,expected?.sequence??revision);
+      }catch(e){
+        if(e instanceof Problem&&e.code==="changed")return changed;
+        throw e;
+      }
+      if(stalePaste())return changed;
       if(!value)throw new Problem("empty");
       if(shell){
         const sample=probe?.board;
@@ -146,10 +181,11 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
       if(/[\r\n]/.test(value.text)||value.text.length>2048)
         await confirm("긴 텍스트나 여러 줄을 Mac에 붙여넣을까요?",
           "현재 Mac에서 입력하는 위치를 확인하세요. 터미널에서는 명령이 실행될 수 있습니다.","붙여넣기");
+      if(stalePaste())return changed;
       await putText(h,value.text);
       return {status:name==="insert"?"inserted":"pasted"};
     }
-    const value=await take(h,name==="copy");
+    const value=trial?await take(h,name==="copy"):await receiveTree(h,name==="copy");
     if(name==="receive"){
       if(value.kind!=="files")throw new Problem("empty");
       return {status:"received",amount:value.paths.length};
@@ -159,12 +195,12 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
   async function act(name:string,text?:string){
     if(ended)return;
     if(name==="cancel"){cancel();return;}
-    if(running||!["copy","paste","local","send","receive","insert","retryCopy"].includes(name))return;
+    if(running||!["copy","paste","local","send","sendFolder","receive","insert","retryCopy"].includes(name))return;
     if(!focused())return report({status:"focus",done:true});
     if(name!=="retryCopy")pending=undefined;
     const controller=new AbortController();
     running=controller;
-    const timer=setTimeout(cancel,110000);
+    const timer=setTimeout(cancel,trial||name==="insert"||name==="local"?110000:3600000);
     report({status:name==="retryCopy"?"checkingSaved":"busy",done:false});
     let result:Omit<Report,"done">;
     try{result=await execute(name,controller,text);}
@@ -172,12 +208,15 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
       const code=(e as NodeJS.ErrnoException)?.code;
       // Cancellation or focus loss after publication must not say that
       // the already saved files were discarded.
-      if(pending){
+      if(code==="uncertain"||code==="cleanup"){
+        result={status:code};
+      }else if(pending){
         const issue=controller.signal.aborted||code==="focus"?"stopped":
           code==="changed"?"changed":code==="clipboardBusy"?"busy":"other";
-        result={status:"savedOnly",amount:pending.files.length,issue};
+        result={status:"savedOnly",amount:pending.roots?.length??pending.files.length,issue};
       }else result={status:controller.signal.aborted?"cancelled":e instanceof Problem?e.code:
-        code==="EEXIST"?"exists":code==="EPERM"||code==="EACCES"?"permission":"connection"};
+        code==="EEXIST"?"exists":code==="ENOSPC"?"space":code==="ENOENT"?"treeChanged":
+        code==="EPERM"||code==="EACCES"?"permission":"connection"};
     }finally{clearTimeout(timer);running=undefined;}
     if(developer)developer.steps++;
     if(!ended)report({...result,done:true});

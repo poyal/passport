@@ -45,7 +45,7 @@ export function attachDesktopLab(win:BrowserWindow){
   const offer=manual&&preview&&process.env.PASSPORT_LAB_CONTROL_OFFER==="1";
   if(manual&&(!preview&&process.env.PASSPORT_LAB_SOURCE!=="apple-stall"||
      process.env.PASSPORT_LAB_WINDOW_TRIAL!=="1"||process.env.PASSPORT_LAB_DEDICATED!=="1"||
-     !(preview?["live120"]:["cancel","pulse15"]).includes(process.env.PASSPORT_LAB_SOAK??"")))
+     !(preview?["live120"]:["cancel","pulse15","fast120"]).includes(process.env.PASSPORT_LAB_SOAK??"")))
     throw Error("Unexpected manual trial");
   const expected=preview?"passive":"hidden";
   if(app.isPackaged||process.env.PASSPORT_E2E_WINDOW_MODE!==expected||
@@ -75,13 +75,13 @@ export function attachDesktopLab(win:BrowserWindow){
     const lifetimes=new Set<Promise<void>>();
     let closingAfterTransfer=false;
     let transfer:ReturnType<typeof exchange>|undefined;
-    let canvasFocus=false,paused=false;
+    let canvasFocus=false,paused=false,blocked=false;
     const blur=()=>{
       transfer?.leave();
       if(controlled)owned.get(controlled)?.input(releaseKeys());
     };
     function shortcuts(){
-      if(controlled&&canvasFocus&&!paused)web.setIgnoreMenuShortcuts(true);
+      if(controlled&&canvasFocus&&!paused&&!blocked)web.setIgnoreMenuShortcuts(true);
     }
     function settleBeforeClosing(event:{preventDefault:()=>void,defaultPrevented:boolean}){
       // The host asks about any other SSH/file tabs first. If it has
@@ -117,7 +117,7 @@ export function attachDesktopLab(win:BrowserWindow){
       owned.delete(id);
       if(controlled===id){
         transfer?.close();transfer=undefined;
-        canvasFocus=false;paused=false;
+        canvasFocus=false;paused=false;blocked=false;
         s.input(releaseKeys());controlled="";
       }
       if(closed.size>=16)closed.delete(closed.values().next().value!);
@@ -158,7 +158,7 @@ export function attachDesktopLab(win:BrowserWindow){
           if(control){
             controlled=id;
             transfer=exchange(win,app.getAppPath(),()=>live&&!paused&&owned.get(id)===s&&focused(),
-              event=>s.input(event),value=>{
+              event=>(!blocked||event[0]===-3)&&s.input(event),value=>{
                 if(live&&owned.get(id)===s)port1.postMessage({type:"actionReply",id,...value});
               });
           }
@@ -210,6 +210,12 @@ export function attachDesktopLab(win:BrowserWindow){
         workers.delete(id);
         audit.ended++;
         remove(id,true);
+        if(manual&&s.history&&Reflect.get(globalThis,"desktopLabTrace")===s.history){
+          // Non-manual benchmark runners collect timelines after close.
+          // Manual sessions need only the fixed login-stage enumeration.
+          const sessionStages=s.history.sessionStages.slice(0,8);
+          Object.assign(globalThis,{desktopLabTrace:{sessionStages},desktopLabTimes:new Map()});
+        }
         if(manual&&live)void Promise.allSettled([...operations]).then(()=>{
           if(live)port1.postMessage({type:"released",id});
         });
@@ -222,6 +228,10 @@ export function attachDesktopLab(win:BrowserWindow){
       if(data?.type==="capture"){
         if(!controlled||data.id!==controlled)return;
         canvasFocus=data.focus===true;
+        if(typeof data.blocked==="boolean"){
+          if(data.blocked&&!blocked)owned.get(controlled)?.input(releaseKeys());
+          blocked=data.blocked;
+        }
         if(data.hidden===true)transfer?.cancel();
         if(typeof data.paused==="boolean"){
           paused=data.paused;
@@ -231,20 +241,21 @@ export function attachDesktopLab(win:BrowserWindow){
       }
       if(data?.type==="input"){
         if(controlled&&data.id===controlled&&validInput(data.event)&&(data.event[0]===-3||
-           canvasFocus&&!paused&&!transfer?.busy()&&focused()))
+           canvasFocus&&!paused&&!blocked&&!transfer?.busy()&&focused()))
           owned.get(controlled)?.input(data.event);
         return;
       }
       if(data?.type==="action"){
-        if(!closingAfterTransfer&&controlled&&data.id===controlled&&transfer&&typeof data.name==="string"){
+        if(!closingAfterTransfer&&controlled&&data.id===controlled&&transfer&&typeof data.name==="string"&&
+           (!blocked||data.name==="cancel")){
           const task=transfer.act(data.name,data.name==="insert"?data.text:undefined);
           operations.add(task);
           void task.then(()=>operations.delete(task),()=>operations.delete(task));
         }
         return;
       }
-      // The user sees a stale image. Do not declare a quiet desktop dead:
-      // act only on the owning tab's explicit request for its latest serial.
+      // The owning preload requests its latest serial after a link change,
+      // or the user explicitly asks for a new picture. Silence alone is normal.
       if(manual&&data?.type==="refresh"){
         const s=owned.get(data.id);
         const serial=data.serial;

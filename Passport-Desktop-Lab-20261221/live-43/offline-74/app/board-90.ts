@@ -17,7 +17,9 @@ export function clipboardRevision(root:string):number{
 export async function windowsBoard(root:string,op:"read"|"write",data:Contents|undefined,trial:string|undefined,
     signal:AbortSignal,sequence?:number):Promise<Contents|undefined>{
   signal.throwIfAborted();
-  const guarded=!trial&&(op==="write"||!!process.env.PASSPORT_LAB_SHELL_PROBE);
+  // The STA helper can take time to start. Never read a clipboard
+  // that replaced the one selected by this explicit paste gesture.
+  const guarded=!trial;
   if(guarded!==(sequence!==undefined)||trial&&process.env.PASSPORT_LAB_SHELL_PROBE)
     throw new Problem("invalid");
   if(sequence!==undefined&&(!Number.isSafeInteger(sequence)||sequence<=0||sequence>0xffffffff))

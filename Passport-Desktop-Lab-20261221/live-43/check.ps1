@@ -1,4 +1,4 @@
-param([switch]$Formats,[switch]$PixelCosts,[switch]$Stages)
+param([switch]$Formats,[switch]$PixelCosts,[switch]$Stages,[switch]$InputMatrix)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../offline-27-36").Path
 $script=Get-Content -Raw "$root/desktop.ps1"
@@ -391,6 +391,9 @@ $src="using System.Collections.Generic;"+[Environment]::NewLine+$src+$peer+$suit
     }
 }
 '@
+if($InputMatrix){
+    $src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/offline-74/CheckInput95.cs" -Raw))
+}
 # Only the anonymous section duplication in the shared viewer source is allowed.
 $safeProbe=$src -replace '\[DllImport\("kernel32\.dll",SetLastError=true\)\]\s*static extern bool DuplicateHandle\(', ''
 if($safeProbe -match 'TcpClient|ConnectAsync|CredUI|DllImport'){throw 'Unexpected entry'}
@@ -403,6 +406,7 @@ if($Stages){
     $src=$src.Insert($src.LastIndexOf('}'),(Get-Content -LiteralPath "$PSScriptRoot/offline-61/StageTests.cs" -Raw))
 }
 Add-Type -TypeDefinition $src -CompilerOptions '/optimize+'
+if($InputMatrix){[DisplayProbe]::VerifyControlMatrix95();return}
 if($Stages){[DisplayProbe]::CheckStages();return}
 if($PixelCosts){[DisplayProbe]::CheckPixels();return}
 if($Formats){[DisplayProbe]::CompareFormats();return}

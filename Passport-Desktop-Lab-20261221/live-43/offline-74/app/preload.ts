@@ -1,5 +1,6 @@
 import {contextBridge,ipcRenderer} from "electron";
 import {capture} from "./capture-90";
+import {ScreenRecovery} from "./recovery-94";
 import {Baselines,Assemblies,unpackRgb,expandBlocks} from "./desktop-compact";
 const frames=new Baselines();
 const assemblies=new Assemblies();
@@ -8,7 +9,9 @@ let port:MessagePort|undefined;
 let manual=false;
 let offered=false;
 let control:ReturnType<typeof capture>|undefined;
+let health:ReturnType<typeof watch>|undefined;
 function revoke(id?:string){
+  if(health&&(!id||health.id===id)){health.dispose();health=undefined;}
   if(control&&(!id||control.id===id)){control.dispose();control=undefined;}
 }
 let visibility:MutationObserver|undefined;
@@ -22,6 +25,41 @@ type Box={x:number,y:number,w:number,h:number};
 type Patch={id:string,sequence:number,width:number,height:number,rgba:Uint8Array,boxes:Box[],posted:number,extra:boolean,kind:number,
   probe?:boolean,total?:number,opaque?:boolean,reuse?:boolean,indexed?:boolean,receipt?:boolean};
 const valid=(id:string)=>typeof id==="string"&&/^[a-f0-9-]{36}$/.test(id);
+
+// Bound to the one manual session. The page cannot declare an interruption
+// or pick the serial to refresh. Never inspect passwords or screen data.
+function watch(id:string){
+  const abort=new AbortController();
+  const scene=()=>{
+    const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
+    const serial=latest.get(id)??0;
+    return {serial,visible:!!canvas&&canvas.isConnected&&!canvas.closest("[hidden]")&&
+      canvas.dataset.frame===String(serial)&&requestable.has(id)};
+  };
+  let timer=0;
+  const view:ScreenRecovery=new ScreenRecovery(state=>{
+    if(control?.id===id)control.suspend(view.blocked);
+    receive?.({type:"link",id,state,blocked:view.blocked});
+  },serial=>{
+    const current=scene();
+    if(!manual||!port||!current.visible||current.serial!==serial)return false;
+    port.postMessage({type:"refresh",id,serial});
+    return true;
+  });
+  function schedule(){
+    if(!view.timed&&timer){clearInterval(timer);timer=0;}
+    if(view.timed&&!timer)timer=window.setInterval(()=>{
+      view.tick(performance.now(),scene());schedule();
+    },125);
+  }
+  window.addEventListener("offline",e=>{
+    if(e.isTrusted){view.offline();schedule();}
+  },{signal:abort.signal});
+  window.addEventListener("online",e=>{
+    if(e.isTrusted){view.online(performance.now());schedule();}
+  },{signal:abort.signal});
+  return {id,view,schedule,dispose(){abort.abort();view.dispose();clearInterval(timer);}};
+}
 
 // Keep the pixel payload inside this isolated world. Only a small completion
 // notice crosses the context bridge. The page cannot obtain the IPC port.
@@ -72,6 +110,7 @@ function draw(patch:Patch){
     canvas.dataset.received=String(received);
   }
   canvas.dataset.frame=String(sequence);
+  if(health?.id===id){health.view.paint(sequence,performance.now());health.schedule();}
   if(patch.probe)port?.postMessage({type:"drawn",id,sequence,joinUs,reused:Number(!!target),
     expandUs:Math.round((expanded-before)*1000),drawUs:Math.round((performance.now()-expanded)*1000)});
   receive?.({type:"painted",id});
@@ -85,6 +124,13 @@ ipcRenderer.once("desktop-lab:port",event=>{
       requestable.add(data.id);
       if(data.control===true&&offered&&!control&&port)
         control=capture(data.id,port,()=>requestable.has(data.id)&&latest.has(data.id));
+      if(manual&&!health)health=watch(data.id);
+    }
+    if(health&&data.id===health.id&&data.type==="refreshReply"){
+      health.view.reply(data.serial,data.ok===true);health.schedule();
+    }
+    if(health&&data.id===health.id&&data.type==="actionReply"&&data.status==="resuming"){
+      health.view.transport(performance.now());health.schedule();
     }
     if(data.type==="actionReply"&&control?.id===data.id&&data.done)control?.finish(data.status);
     if(data.type==="watchVisibility"){
@@ -150,12 +196,9 @@ contextBridge.exposeInMainWorld("desktopLab",{
   },
   open(){port?.postMessage("open");},
   refresh(id:string){
-    if(!manual||!port||!valid(id)||!requestable.has(id))return false;
-    const serial=latest.get(id)??0;
-    const canvas=document.querySelector<HTMLCanvasElement>('canvas[data-lab-canvas="'+id+'"]');
-    if(serial<2||!canvas||canvas.closest("[hidden]")||canvas.dataset.frame!==String(serial))return false;
-    port.postMessage({type:"refresh",id,serial});
-    return true;
+    if(!manual||!port||!valid(id)||!requestable.has(id)||health?.id!==id)return false;
+    const ok=health.view.manual(latest.get(id)??0);health.schedule();
+    return ok;
   },
   next(id:string){
     if(!valid(id)||!requestable.has(id)||waiting.has(id)||!port)return;

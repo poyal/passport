@@ -17,14 +17,16 @@ assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[0-9a-f]{8}$/);
 assert.equal(process.platform,'win32');
 const [mode]=process.argv.slice(2);
 assert.deepEqual(process.argv.slice(2),[mode]);
-assert(['--connect','--check','--check-idle','--verify-prompt','--verify-view','--verify-motion','--verify-refresh','--verify-background',
+assert(['--connect','--check','--check-idle','--check-link','--check-lifetime','--verify-prompt','--verify-view','--verify-motion','--verify-refresh','--verify-background',
   '--verify-control','--verify-control-close','--verify-shell','--verify-shell-replace-windows'].includes(mode));
 const replaceWindows=mode==='--verify-shell-replace-windows';
 const shell=mode==='--verify-shell'||replaceWindows;
 const closeControl=mode==='--verify-control-close';
 const control=mode==='--verify-control'||closeControl||shell;
 const checkPrompt=mode==='--verify-prompt';
-const idle=mode==='--check-idle';
+const link=mode==='--check-link';
+const lifetime=mode==='--check-lifetime';
+const idle=mode==='--check-idle'||link;
 const hold=mode==='--verify-refresh';
 const background=mode==='--verify-background';
 const motion=mode==='--verify-motion'||hold||background;
@@ -47,8 +49,8 @@ const common=['MANUAL','STAGES','TIMING','COMPACT','REGIONS','PIPELINE','STABLE'
 for(const k of [...common,...(live?[]:['LARGE_FIXTURE','STEP_FIXTURE','BAND_FIXTURE'])])env['PASSPORT_LAB_'+k]='1';
 Object.assign(env,{TEMP:dir,TMP:dir,PASSPORT_DATA_DIR:join(dir,'isolated'),PASSPORT_DISABLE_UPDATE_CHECK:'1',
   PASSPORT_LAB_PREFIX:'0',PASSPORT_LAB_READY:'observe',PASSPORT_E2E_WINDOW_MODE:live?'passive':'hidden',
-  PASSPORT_LAB_SOAK:live?'live120':idle?'pulse15':'cancel',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-stall'});
-if(idle)Object.assign(env,{PASSPORT_LAB_TEST_REFRESH:'1',PASSPORT_LAB_CHART_FAULT:'loss'});
+  PASSPORT_LAB_SOAK:live?'live120':idle?'pulse15':lifetime?'fast120':'cancel',PASSPORT_LAB_SOURCE:live?'apple-preview':'apple-stall'});
+if(idle)Object.assign(env,{PASSPORT_LAB_TEST_REFRESH:'1',PASSPORT_LAB_CHART_FAULT:link?'none':'loss'});
 if(hold)env.PASSPORT_LAB_DEFER_SUBSCRIPTION='1';
 if(mode==='--connect'||control||checkPrompt)env.PASSPORT_LAB_CONTROL_OFFER='1';
 if(shell){
@@ -78,6 +80,7 @@ if(mode==='--connect'){
     const click=async name=>{const b=btn(name);await expect(b).toBeEnabled();await b.evaluate(x=>x.click());};
     const state=()=>app.evaluate(()=>({
       ...globalThis.desktopLabAudit,alive:globalThis.desktopLabWorkers.size,
+      hidden:globalThis.__passportE2EWindowAudit,
       slots:globalThis.desktopLabSlotCount?.()??0,helper:globalThis.desktopLabTrace?.helperPid??0,
       receiver:globalThis.desktopLabWorkers.values().next().value?.child.pid??0,
       stages:globalThis.desktopLabTrace?.sessionStages??[]}));
@@ -88,11 +91,25 @@ if(mode==='--connect'){
       const done=await state();
       assert.deepEqual([done.started,done.ended,done.peak,done.invalidCommand,done.foreignStop,done.unknownNext],
         [count,count,1,0,0,0]);
+      assert.deepEqual(await app.evaluate(()=>[globalThis.desktopLabTimes?.size??0,
+        globalThis.desktopLabTrace?.rows?.size??0,globalThis.desktopLabTrace?.chartPulses?.length??0]),[0,0,0]);
       console.log('viewReleased='+JSON.stringify([done.ended,done.delivered,done.alive,done.helpers,done.slots]));
     };
     const expected=live?[2560,1440]:[512,256];
     await expect(btn('Mac mini 연결')).toBeEnabled({timeout:20000});
     assert.equal((await state()).started,0);
+    if(lifetime){
+      assert(!live&&!control&&env.PASSPORT_E2E_WINDOW_MODE==='hidden'&&!env.PASSPORT_LAB_IP);
+      const {checkLifetime}=await import('./test-lifetime-94.mjs');
+      await checkLifetime({app,page,screen,click,state,released});
+      assert.deepEqual(errors,[]);
+    }
+    if(link){
+      assert(!live&&!control&&env.PASSPORT_E2E_WINDOW_MODE==='hidden'&&!env.PASSPORT_LAB_IP);
+      const {verifyNetwork}=await import('./test-link-94.mjs');
+      await verifyNetwork({app,page,screen,btn,click,state,released});
+      assert.deepEqual(errors,[]);
+    }
     for(let n=1;checkPrompt&&n<=2;n++){
       const owner=await app.evaluate(({BrowserWindow})=>{
         const win=BrowserWindow.getAllWindows().find(w=>w.isVisible()&&w.isFocusable());
@@ -115,7 +132,7 @@ if(mode==='--connect'){
       await expect(page.getByRole('alert')).toContainText('로그인을 취소했습니다');
       assert.equal(stdout.trim(),'promptCheck=1,1,1');
     }
-    for(let attempt=0;attempt<(checkPrompt?0:idle||hold||background||control?1:live?2:4);attempt++){
+    for(let attempt=0;attempt<(checkPrompt||link||lifetime?0:idle||hold||background||control?1:live?2:4);attempt++){
       if(control){
         await page.bringToFront();
         await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
@@ -269,7 +286,7 @@ if(mode==='--connect'){
       await click(attempt%2?'Mac mini 닫기':'연결 끊기');
       await released(attempt+1);
     }
-    if(!live&&!idle){
+    if(!live&&!idle&&!lifetime){
       await click('Mac mini 다시 연결');
       await click('연결 취소');
       await released(5);

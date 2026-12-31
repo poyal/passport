@@ -85,6 +85,23 @@ try{
     }
     await assert.rejects(windowsBoard(root,'read',undefined,undefined,sig));
     console.log('windowsDataObject=12 privateOnly=1');
+    // Exercise JSON escaping, UTF-8 byte limits, leading U+FEFF, emoji
+    // and a full root list through both ends of the private STA adapter.
+    const exact='한'.repeat(349524)+'🌏';
+    const escaped='\x01'.repeat(1048576);
+    const paths=Array.from({length:16},(_,i)=>join(root,'시험 '+i+' 🍂'));
+    assert.equal(Buffer.byteLength(exact),1048576);
+    const cases=[{kind:'text',text:exact},{kind:'text',text:escaped},
+      {kind:'text',text:'\ufeff한글\tEnglish\r\n한\u2028e\u0301🌏'},{kind:'files',paths}];
+    for(const data of cases)for(const op of ['read','write']){
+      const got=await windowsBoard(root,op,data,trial,sig);
+      assert(JSON.stringify(got)===JSON.stringify(data),'Extended private board mismatch');
+    }
+    for(const [v,code] of [[exact+'x','limit'],['a\0b','unsupported'],['\ud800','unsupported']]){
+      await assert.rejects(windowsBoard(root,'write',{kind:'text',text:v},trial,sig),e=>e.code===code);
+    }
+    await assert.rejects(windowsBoard(root,'read',{kind:'files',paths:[...paths,join(root,'extra')]},trial,sig),e=>e.code==='limit');
+    console.log('boardEdges=[8,4,1048576,16]');
   }else{
     const record=pid=>console.log('peerPid='+pid);
     const p=await peer(root,true,trial,sig,pid=>console.log('targetPid='+pid));

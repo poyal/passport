@@ -1,5 +1,6 @@
 """One user-initiated pasteboard operation. Joined to mac-kit-90.py on stdin."""
 import contextlib
+import errno
 import stat
 import tempfile
 import unicodedata
@@ -208,50 +209,79 @@ def run():
     if system_probe:
         check_active()
         require(change(pasteboard) == guard["change"], "changed")
+    if op in ("treePut", "treeCopy", "treeGet"):
+        require(trial == "user" and not system_probe and owner is None, "unsafe")
+        signal.signal(signal.SIGHUP, tree_lost)
     if op == "put":
         length = req.get("length")
         require(type(length) is int and 1 <= length <= 1048576, "limit")
-        value = read_exact(length).decode("utf-8")
+        # A large body can outlive the foreground app or clipboard that
+        # was present when this operation reached the helper.
         front = check_active()
+        initial = change(pasteboard)
         if system_probe:
-            require(change(pasteboard) == guard["change"], "changed")
+            require(initial == guard["change"], "changed")
+        value = read_exact(length).decode("utf-8")
+        require(check_active() == front, "focus")
+        require(change(pasteboard) == initial, "changed")
         put_text(pasteboard, value)
+        written = change(pasteboard)
         require(get_text(pasteboard) == value, "clipboard")
         require(check_active() == front, "focus")
+        require(change(pasteboard) == written, "changed")
         send(paste=True)
+    elif op == "treePut":
+        tree_upload(req)
     elif op == "upload":
         upload(req)
-    elif op in ("copy", "receive"):
-        if op == "copy":
-            before = change(pasteboard)
+    elif op in ("copy", "receive", "treeCopy", "treeGet"):
+        copying = op in ("copy", "treeCopy")
+        if copying:
+            before = current = change(pasteboard)
             front = check_active()
             send(armed=True)
             end = time.monotonic()+3
-            while change(pasteboard) == before:
+            while current == before:
                 require(time.monotonic() < end, "unchanged")
                 time.sleep(.015)
+                current = change(pasteboard)
+            # Do not adopt a second copy made during the settle interval.
             time.sleep(.075)
             require(check_active() == front, "focus")
-        current = change(pasteboard)
+            require(change(pasteboard) == current, "changed")
+        else:
+            current = change(pasteboard)
         files = get_files(pasteboard)
+        if copying:
+            require(check_active() == front, "focus")
         require(current == change(pasteboard), "changed")
         if files:
             if system_probe:
                 require(shell_files(test_root(), files), "unsafe")
-            download(files)
-        elif op == "copy":
+            if op in ("treeCopy", "treeGet"):
+                tree_download(req, files, current)
+            else:
+                download(files)
+        elif copying:
             if system_probe:
                 require(guard["window"] == 0, "unsafe")
             value = get_text(pasteboard).encode("utf-8")
             if system_probe:
                 require(value == SHELL_OUTBOUND.encode(), "changed")
+            require(check_active() == front, "focus")
             require(0 < len(value) <= 1048576 and change(pasteboard) == current, "changed")
             send(length=len(value))
-            sys.stdout.buffer.write(value)
+            tree_write(value)
         else:
             raise Stop("empty")
     else:
         raise Stop("invalid")
+
+
+def fail(code):
+    # Cancellation closes stdout before the helper can acknowledge cleanup.
+    with contextlib.suppress(BrokenPipeError, ConnectionResetError, TreeLost):
+        send(failure=code)
 
 
 for sig in (signal.SIGALRM, signal.SIGHUP, signal.SIGTERM):
@@ -259,12 +289,16 @@ for sig in (signal.SIGALRM, signal.SIGHUP, signal.SIGTERM):
 try:
     run()
 except FileExistsError:
-    send(failure="exists")
+    fail("exists")
 except PermissionError:
-    send(failure="permission")
+    fail("permission")
 except Stop as reason:
-    send(failure=str(reason))
-except (ValueError, TypeError, OSError):
-    send(failure="unsupported")
+    fail(str(reason))
+except (TreeLost, BrokenPipeError, ConnectionResetError):
+    pass
+except OSError as reason:
+    fail("space" if reason.errno == errno.ENOSPC else "unsupported")
+except (ValueError, TypeError):
+    fail("unsupported")
 finally:
     msg(pool, "drain", None)
