@@ -1,0 +1,78 @@
+{
+  "mode": "isolated",
+  "board": {
+    "policy": 12,
+    "trace": [
+      ["saved", 1, 0, 1],
+      ["saved", 2, 40, 1],
+      ["saved", 3, 120, 1],
+      ["saved", 4, 280, 1],
+      ["saved", 5, 600, 1],
+      ["busy", 5, 600, 0],
+      ["changed", 0, 0, 0],
+      ["changed", 1, 40, 0],
+      ["changed", 4, 600, 0],
+      ["failed", 1, 0, 0],
+      ["failed", 1, 0, 0],
+      ["unavailable", 0, 0, 0]
+    ],
+    "results": [
+      "saved",
+      "saved",
+      "clipboardBusy",
+      "changed",
+      "clipboard",
+      "changed"
+    ],
+    "text": 1,
+    "invalid": 6
+  },
+  "files": {
+    "count": 24,
+    "tests": [
+      "success",
+      "busy-then-local",
+      "changed-before-write",
+      "busy-again",
+      "file-deleted",
+      "file-edited",
+      "file-replacement",
+      "file-link",
+      "cancel-after-commit",
+      "focus-after-commit",
+      "changed-during-retry",
+      "duplicate-click",
+      "other-command",
+      "closed",
+      "close-during-retry",
+      "text-not-retained",
+      "bad-digest",
+      "drop-early",
+      "drop-mid",
+      "drop-last-hash",
+      "folder-declined",
+      "existing-preserved",
+      "session-bound",
+      "same-metadata-wrong-hash"
+    ]
+  },
+  "ui": [844, 1220, 4, 1, 0, 0],
+  "regression": {
+    "formats": 12,
+    "slots": [335, 32, 0],
+    "view": [
+      [1, 128, 0, 0, 0],
+      [2, 179, 0, 0, 0],
+      [3, 235, 0, 0, 0],
+      [4, 301, 0, 0, 0],
+      [5, 301, 0, 0, 0],
+      [6, 332, 0, 0, 0],
+      [7, 372, 0, 0, 0],
+      [1, 82, 0, 0, 0]
+    ],
+    "refresh": [1, 2],
+    "tabs": [7, 7, 5, 1, 36, 12, 14, 1, 1, 0, 0, 0, 0, 0],
+    "offline": 92
+  },
+  "cleanup": [9, 0, 0]
+}

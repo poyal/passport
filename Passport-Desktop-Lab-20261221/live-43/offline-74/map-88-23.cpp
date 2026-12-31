@@ -4,6 +4,7 @@
 #define NAPI_VERSION 8
 #include <node_api.h>
 #include <new>
+#pragma comment(lib, "user32.lib")
 namespace {
 using picture::Slot;
 constexpr napi_type_tag tag={0x232388bc8843452aULL,0x5e226d11e81210b3ULL};
@@ -61,14 +62,22 @@ napi_value accessSlot(napi_env e,napi_callback_info info){
 napi_value count(napi_env e,napi_callback_info){
     napi_value out;napi_create_uint32(e,uint32_t(active),&out);return out;
 }
+// Snapshot just the change counter at the user's gesture, before SSH or
+// the native folder picker. No clipboard owner, formats or data are read.
+napi_value clipboardRevision(napi_env e,napi_callback_info){
+    napi_value out;
+    if(napi_create_uint32(e,GetClipboardSequenceNumber(),&out)!=napi_ok)return fail(e);
+    return out;
+}
 napi_value init(napi_env e,napi_value exports){
     napi_property_descriptor defs[]={
         {"create",nullptr,make,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"read",nullptr,accessSlot,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"close",nullptr,accessSlot,nullptr,nullptr,nullptr,napi_default,&active},
-        {"count",nullptr,count,nullptr,nullptr,nullptr,napi_default,nullptr}
+        {"count",nullptr,count,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"clipboardRevision",nullptr,clipboardRevision,nullptr,nullptr,nullptr,napi_default,nullptr}
     };
-    if(napi_define_properties(e,exports,4,defs)!=napi_ok)return fail(e);
+    if(napi_define_properties(e,exports,sizeof(defs)/sizeof(defs[0]),defs)!=napi_ok)return fail(e);
     return exports;
 }
 }

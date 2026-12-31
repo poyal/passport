@@ -102,8 +102,17 @@ try{
         if($CheckTabs){
             & $node ./check.mjs --stream --slot --wide --close-race
         }else{
+            & "$PSScriptRoot/app/test-board-92.ps1"
+            & $node ./stream/test-slot-88-23.mjs
+            if($LASTEXITCODE){throw 'Windows 모듈 검사가 실패했습니다.'}
+            & $node ./stream/test-recovery-92.mjs
+            if($LASTEXITCODE){throw '저장된 파일 복구 검사가 실패했습니다.'}
+            & $node ./stream/test-recovery-ui-92.mjs
+            if($LASTEXITCODE){throw '숨김 창 복구 버튼 검사가 실패했습니다.'}
             & $node ./stream/test-transfer-90.mjs --local
             if($LASTEXITCODE){throw '텍스트와 파일 형식 검사에 실패했습니다.'}
+            & $node ./stream/test-board-pipe-92.mjs
+            if($LASTEXITCODE){throw '격리 클립보드 오류 전달 검사에 실패했습니다.'}
             & $node ./stream/mac-preview.mjs --check
             if($LASTEXITCODE){throw '개별 연결 시험에 실패했습니다.'}
             & $node ./stream/mac-preview.mjs --check-idle

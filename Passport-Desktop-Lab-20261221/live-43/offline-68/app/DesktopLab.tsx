@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Monitor, X, Maximize2, Minimize2, Copy, ClipboardPaste, Upload, Download, Keyboard } from "lucide-react";
 
-type Reply={type:"actionReply",id:string,status:string,done:boolean,amount?:number,total?:number};
+type Reply={type:"actionReply",id:string,status:string,done:boolean,amount?:number,total?:number,
+  issue?:"busy"|"changed"|"stopped"|"other"};
 const panel:CSSProperties={
   ...{"--surface":"#25303b","--hover":"#344352","--line":"#414d5b","--text":"#edf1f5"},
   height:"100%",display:"flex",minHeight:0,flexDirection:"column",background:"#101316",color:"#edf1f5"
@@ -14,7 +15,12 @@ const transferText:Record<string,string>={
   filesCopied:"파일을 저장하고 복사했습니다. 탐색기에서 Ctrl+V로 붙여넣으세요.",
   filesPasted:"Mac 홈의 ‘Passport Lab 받은 파일’에 저장했습니다. Finder에서 ‘Mac 내부 붙여넣기’를 쓸 수 있습니다.",
   sent:"Mac 홈의 ‘Passport Lab 받은 파일’에 저장했습니다.",received:"선택한 Windows 폴더에 저장했습니다.",
-  savedOnly:"저장했습니다. Windows 클립보드는 확인해 주세요.",
+  savedOnly:"파일은 저장했지만 Windows 클립보드에 복사하지 못했습니다.",
+  checkingSaved:"저장한 파일을 확인하고 있습니다…",
+  filesRecopied:"저장한 파일을 다시 복사했습니다. 탐색기에서 Ctrl+V를 누르세요.",
+  savedChanged:"저장한 파일이 바뀌었거나 열 수 없습니다. 받은 폴더에서 직접 확인해 주세요.",
+  clipboardChanged:"Windows 클립보드가 바뀌어 새 내용을 유지했습니다.",
+  clipboardBusy:"다른 앱이 Windows 클립보드를 사용 중입니다. 잠시 후 다시 시도해 주세요.",
   exists:"이름이 겹칩니다. 다른 폴더나 파일 이름을 사용하세요.",
   unsupported:"일반 텍스트나 로컬 파일을 선택해 주세요.",invalid:"전송 요청을 확인하지 못했습니다.",
   changed:"전송 중 원본이 바뀌었습니다. 다시 선택해 주세요.",limit:"텍스트 1 MiB, 파일 16개와 합계 64 MiB까지 가능합니다.",
@@ -28,7 +34,11 @@ const transferText:Record<string,string>={
 function transferLabel(v:Reply|undefined){
   if(!v)return "화면을 클릭해 입력 · F8로 놓기 · 왼쪽 Ctrl은 ⌘, 오른쪽 Ctrl은 Control";
   if(v.status==="progress")return (v.total?Math.floor((v.amount??0)*100/v.total):100)+"% · 파일 확인 중";
-  return (v.amount?v.amount+"개 · ":"")+(transferText[v.status]??transferText.connection);
+  const label=v.status!=="savedOnly"?transferText[v.status]:
+    v.issue==="busy"?"파일은 저장했습니다. 다른 앱이 Windows 클립보드를 사용 중입니다.":
+    v.issue==="changed"?"파일은 저장했습니다. Windows 클립보드가 바뀌어 새 내용을 유지했습니다.":
+    v.issue==="stopped"?"파일을 저장한 뒤 클립보드 복사가 중단됐습니다.":transferText.savedOnly;
+  return (v.amount?v.amount+"개 · ":"")+(label??transferText.connection);
 }
 
 type Notice = { type:"ready"|"limit"|"disconnected"|"unavailable" } |
@@ -272,11 +282,17 @@ export function useDesktopLab(active:string, select:(id:string)=>void) {
             data-lab-action="cancel">전송 취소</button>:
             <button className="app-tab fixed" style={{...tool,minWidth:104}} disabled={paused}
               aria-expanded={editor} onClick={()=>setEditor(v=>!v)}><Keyboard size={14}/>{editor?"입력창 닫기":"한글 입력"}</button>}
-          <span aria-live="polite" data-lab-result={job?.status??"idle"} title={paused?undefined:transferLabel(job)}
-            style={{fontSize:12,lineHeight:1.5,flex:"1 1 100%",padding:"1px 4px",color:paused?"#ffcb91":"#c4d9e8",
-              minWidth:0,overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>
-            {paused?"입력과 복사 기능이 일시 정지됐습니다.":transferLabel(job)}
-          </span>
+          <div style={{display:"flex",alignItems:"center",gap:8,flex:"1 1 100%",minWidth:0,flexWrap:"wrap"}}>
+            <span aria-live="polite" data-lab-result={job?.status??"idle"} title={paused?undefined:transferLabel(job)}
+              style={{fontSize:12,lineHeight:1.5,flex:"1 1 300px",padding:"1px 4px",
+                color:paused||job?.status==="savedOnly"?"#ffcb91":"#c4d9e8",minWidth:0}}>
+              {paused?"입력과 복사 기능이 일시 정지됐습니다.":transferLabel(job)}
+            </span>
+            {job?.id===id&&job.status==="savedOnly"&&job.done&&!paused&&
+              <button className="app-tab fixed" style={{...tool,color:"#8de3cf"}} data-lab-owner={id}
+                data-lab-action="retryCopy" title="저장한 파일로 Windows 클립보드를 교체합니다. Mac에서 다시 받지 않습니다.">
+                <Copy size={14}/>저장한 파일 다시 복사</button>}
+          </div>
         </div>}
         {control&&editor&&!paused&&active===key(id)&&<div style={{padding:"6px 12px 10px",
           display:"flex",alignItems:"center",gap:10,background:"#171d23"}}>

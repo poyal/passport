@@ -1,15 +1,15 @@
 import {dialog,type BrowserWindow} from "electron";
 import {basename,dirname,join} from "node:path";
 import {command,release,type Input} from "./control-90";
-import {windowsBoard} from "./board-90";
-import {type Contents,type Hooks,Problem,putText,take,upload} from "./transfer-90";
+import {clipboardRevision,windowsBoard} from "./board-90";
+import {type Contents,type Hooks,type SavedBatch,Problem,putText,take,upload,recheckSaved} from "./transfer-90";
 
 type Probe={
   owner:number,folder:string,peers:number[],board?:Contents,selected?:string[],
   guard?:{change:number,window:number,sequence:number},boardIssue?:string,
   cancelFolder?:boolean,steps:number
 };
-type Report={status:string,done:boolean,amount?:number,total?:number};
+type Report={status:string,done:boolean,amount?:number,total?:number,issue?:"busy"|"changed"|"stopped"|"other"};
 const shell=process.env.PASSPORT_LAB_SHELL_PROBE;
 const trial=process.env.PASSPORT_LAB_CONTROL_PROBE||shell;
 if(shell&&(process.env.PASSPORT_LAB_CONTROL_PROBE||!/^[a-f0-9]{32}$/.test(shell)))throw Error("probe");
@@ -22,14 +22,21 @@ if(developer)Object.assign(globalThis,{desktopLabProbe:developer});
 export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
                          input:(v:Input)=>boolean,report:(v:Report)=>void){
   let running:AbortController|undefined;
+  let pending:SavedBatch|undefined;
   let modal=false,ended=false;
   function cancel(){running?.abort();}
   function leave(){if(!modal)cancel();}
-  function close(){ended=true;cancel();}
+  function close(){ended=true;pending=undefined;cancel();}
   async function execute(name:string,controller:AbortController,text?:string){
     const signal=controller.signal;
     const active=()=>!ended&&!signal.aborted&&focused();
     const guard=()=>{if(!active())throw new Problem("focus");};
+    guard();
+    if(name==="retryCopy"&&!pending)throw new Problem("invalid");
+    // A new explicit gesture authorizes replacing only the clipboard that
+    // existed at that moment. Never re-use a revision from a failed attempt.
+    const revision=name==="copy"||name==="retryCopy"?
+      (trial?undefined:clipboardRevision(root)):undefined;
     const probe=developer;
     const expected=shell?probe?.guard:undefined;
     if(shell&&(!expected||!["local","copy","paste"].includes(name)))throw new Problem("invalid");
@@ -37,6 +44,30 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     if(probe&&(!Number.isSafeInteger(probe.owner)||probe.owner<2||
       dirname(probe.folder)!==root||!/^control-[A-Za-z0-9_-]{6}$/.test(basename(probe.folder))))
       throw new Problem("invalid");
+    async function publish(value:Contents){
+      guard();
+      try{
+        const copied=await windowsBoard(root,"write",value,shell?undefined:trial,signal,expected?.sequence??revision);
+        if(probe&&!shell)probe.board=copied;
+      }catch(e){
+        if(shell&&probe)probe.boardIssue=e instanceof Problem?e.code:"system";
+        if(value.kind==="text"&&e instanceof Problem&&e.code==="changed")return {status:"clipboardChanged"};
+        throw e;
+      }
+      pending=undefined;
+      return value.kind==="files"?{status:name==="retryCopy"?"filesRecopied":"filesCopied",amount:value.paths.length}:
+        {status:"copied"};
+    }
+    if(name==="retryCopy"&&pending){
+      let value:Contents;
+      try{value=await recheckSaved(pending,guard);}
+      catch(e){
+        if(!active())throw e;
+        pending=undefined;
+        return {status:"savedChanged"};
+      }
+      return publish(value);
+    }
     function chord(key:"c"|"v"){
       const symbol=key.charCodeAt(0);
       return active()&&input(release())&&input([-2,command,1])&&
@@ -63,6 +94,7 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
     let at=-Infinity;
     const h:Hooks={root,signal,trial,owner:probe?.owner,active,chord,
       shell:expected?{change:expected.change,window:expected.window}:undefined,
+      saved:batch=>{if(!ended&&name==="copy")pending=batch;},
       record:pid=>probe?.peers.push(pid),
       choose:async(count,size)=>{
         if(probe)return probe.cancelFolder?undefined:join(probe.folder,"received");
@@ -122,31 +154,29 @@ export function exchange(win:BrowserWindow,root:string,focused:()=>boolean,
       if(value.kind!=="files")throw new Problem("empty");
       return {status:"received",amount:value.paths.length};
     }
-    guard();
-    try{
-      const copied=await windowsBoard(root,"write",value,shell?undefined:trial,signal,expected?.sequence);
-      if(probe&&!shell)probe.board=copied;
-    }catch(e){
-      if(shell&&probe)probe.boardIssue=e instanceof Problem?e.code:"system";
-      if(value.kind==="files")return {status:"savedOnly",amount:value.paths.length};
-      throw e;
-    }
-    return value.kind==="files"?{status:"filesCopied",amount:value.paths.length}:{status:"copied"};
+    return publish(value);
   }
   async function act(name:string,text?:string){
     if(ended)return;
     if(name==="cancel"){cancel();return;}
-    if(running||!["copy","paste","local","send","receive","insert"].includes(name))return;
+    if(running||!["copy","paste","local","send","receive","insert","retryCopy"].includes(name))return;
     if(!focused())return report({status:"focus",done:true});
+    if(name!=="retryCopy")pending=undefined;
     const controller=new AbortController();
     running=controller;
     const timer=setTimeout(cancel,110000);
-    report({status:"busy",done:false});
-    let result:{status:string,amount?:number};
+    report({status:name==="retryCopy"?"checkingSaved":"busy",done:false});
+    let result:Omit<Report,"done">;
     try{result=await execute(name,controller,text);}
     catch(e){
       const code=(e as NodeJS.ErrnoException)?.code;
-      result={status:controller.signal.aborted?"cancelled":e instanceof Problem?e.code:
+      // Cancellation or focus loss after publication must not say that
+      // the already saved files were discarded.
+      if(pending){
+        const issue=controller.signal.aborted||code==="focus"?"stopped":
+          code==="changed"?"changed":code==="clipboardBusy"?"busy":"other";
+        result={status:"savedOnly",amount:pending.files.length,issue};
+      }else result={status:controller.signal.aborted?"cancelled":e instanceof Problem?e.code:
         code==="EEXIST"?"exists":code==="EPERM"||code==="EACCES"?"permission":"connection"};
     }finally{clearTimeout(timer);running=undefined;}
     if(developer)developer.steps++;

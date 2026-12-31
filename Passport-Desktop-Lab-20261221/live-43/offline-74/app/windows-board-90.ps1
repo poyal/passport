@@ -23,8 +23,10 @@ try {
        [bool]$trial -ne $request.private -or $request.op -cnotin @('read','write')){throw 'mode'}
     Add-Type -AssemblyName System.Windows.Forms
     $shell=$env:PASSPORT_LAB_SHELL_PROBE
-    if($shell){
-        if($trial -or $shell -cnotmatch '^[a-f0-9]{32}$' -or !$request.sequence){throw 'probe'}
+    if($shell -and ($trial -or $shell -cnotmatch '^[a-f0-9]{32}$')){throw 'probe'}
+    $guarded=(!$trial -and ($shell -or $request.op -ceq 'write'))
+    if($guarded){
+        if(!$request.sequence){throw 'sequence'}
         Add-Type -TypeDefinition @'
 using System.Runtime.InteropServices;
 public static class PassportSequence {
@@ -52,8 +54,17 @@ public static class PassportSequence {
         $item=[Windows.Forms.Clipboard]::GetDataObject()
     }
     if(!$trial -and $request.op -ceq 'write'){
-        if($shell -and [PassportSequence]::GetClipboardSequenceNumber() -ne $request.sequence){throw 'changed'}
-        [Windows.Forms.Clipboard]::SetDataObject($item,$true,4,60)
+        . "$PSScriptRoot/board-write-92.ps1"
+        # Disable opaque retries inside WinForms. Check the user's revision
+        # again before every attempt, including after a brief lock.
+        $state=Invoke-LabBoardWrite -Expected $request.sequence -Revision {
+            [PassportSequence]::GetClipboardSequenceNumber()
+        } -Publish {
+            [Windows.Forms.Clipboard]::SetDataObject($item,$true,0,0)
+        }
+        if($state -ceq 'changed'){throw 'changed'}
+        if($state -ceq 'busy'){[Console]::Write('{"kind":"busy"}');exit 4}
+        if($state -cne 'saved'){throw 'write'}
         $result=@{kind='saved'}
     }elseif($item -and $item.GetDataPresent([Windows.Forms.DataFormats]::FileDrop,$false)){
         [string[]]$paths=$item.GetData([Windows.Forms.DataFormats]::FileDrop,$false)
@@ -70,7 +81,7 @@ public static class PassportSequence {
     }
     [Console]::Write(($result|ConvertTo-Json -Compress -Depth 4))
 } catch {
-    if($shell -and $_.Exception.Message -ceq 'changed'){
+    if($guarded -and $_.Exception.Message -ceq 'changed'){
         [Console]::Write('{"kind":"changed"}')
         exit 3
     }

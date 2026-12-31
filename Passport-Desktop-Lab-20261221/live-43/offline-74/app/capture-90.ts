@@ -134,7 +134,7 @@ export function capture(id:string,port:MessagePort,painted:()=>boolean){
       paused=!paused;reset();
       if(paused)canvas()?.blur();
       notify();
-    }else if(name&&["copy","paste","local","send","receive","cancel","insert"].includes(name))action(name);
+    }else if(name&&["copy","paste","local","send","receive","cancel","insert","retryCopy"].includes(name))action(name);
   },listen);
   return {
     id,finish(status:string){

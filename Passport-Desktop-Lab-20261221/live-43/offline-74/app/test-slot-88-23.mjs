@@ -7,6 +7,9 @@ import {join} from 'node:path';
 const root=await realpath(process.cwd());
 assert.match(root,/[/\\]build[/\\]toolchains[/\\]tabs68-[a-f\d]{8}$/);
 const api=createRequire(import.meta.url)(join(root,'bin','slot.node'));
+// The clipboard counter must be available in the manual build, but hidden
+// tests never call it and do not inspect the user's clipboard.
+assert.equal(typeof api.clipboardRevision,'function');
 let rejected=0;
 const bad=fn=>{assert.throws(fn);rejected++;};
 const key=()=>randomBytes(16).toString('hex');

@@ -2,13 +2,26 @@ import {spawn} from "node:child_process";
 import {join} from "node:path";
 import {plain,Problem,type Contents} from "./transfer-90";
 
+// Never read the system clipboard in the private control fixture. A missing
+// revision prevents publication, but must not abort a valid file download.
+export function clipboardRevision(root:string):number{
+  if(process.env.PASSPORT_LAB_CONTROL_PROBE||process.env.PASSPORT_LAB_SHELL_PROBE||
+     process.env.PASSPORT_LAB_SOURCE!=="apple-preview"||process.env.PASSPORT_LAB_MANUAL!=="1"||
+     process.env.PASSPORT_LAB_CONTROL_OFFER!=="1")return 0;
+  try{return require(join(root,"bin","slot.node")).clipboardRevision();}
+  catch{return 0;}
+}
+
 // Use a private stdin/stdout pipe. Never place clipboard data or paths on
 // the command line or propagate PowerShell output as a diagnostic.
 export async function windowsBoard(root:string,op:"read"|"write",data:Contents|undefined,trial:string|undefined,
     signal:AbortSignal,sequence?:number):Promise<Contents|undefined>{
   signal.throwIfAborted();
-  if(!!process.env.PASSPORT_LAB_SHELL_PROBE!==(sequence!==undefined)||
-    sequence!==undefined&&(!!trial||!Number.isSafeInteger(sequence)||sequence<=0))throw new Problem("invalid");
+  const guarded=!trial&&(op==="write"||!!process.env.PASSPORT_LAB_SHELL_PROBE);
+  if(guarded!==(sequence!==undefined)||trial&&process.env.PASSPORT_LAB_SHELL_PROBE)
+    throw new Problem("invalid");
+  if(sequence!==undefined&&(!Number.isSafeInteger(sequence)||sequence<=0||sequence>0xffffffff))
+    throw new Problem("clipboard");
   if((process.env.PASSPORT_LAB_CONTROL_PROBE||undefined)!==trial||
       trial&&!/^[a-f0-9]{32}$/.test(trial)||!!data!==!!(trial||op==="write"))
     throw new Problem("invalid");
@@ -30,6 +43,7 @@ export async function windowsBoard(root:string,op:"read"|"write",data:Contents|u
   }
   const status=await done;
   if(sequence!==undefined&&status===3)throw new Problem("changed");
+  if(sequence!==undefined&&status===4)throw new Problem("clipboardBusy");
   if(status!==0)throw new Problem("clipboard");
   signal.throwIfAborted();
   const result=JSON.parse(Buffer.concat(parts).toString("utf8"));

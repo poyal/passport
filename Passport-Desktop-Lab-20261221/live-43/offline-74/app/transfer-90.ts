@@ -6,7 +6,7 @@ import {peer} from "./peer-90";
 
 export type Contents={kind:"text",text:string}|{kind:"files",paths:string[]};
 export type Status="exists"|"unsupported"|"invalid"|"changed"|"limit"|"empty"|"focus"|"cancelled"|
-  "unsafe"|"integrity"|"permission"|"clipboard"|"unchanged"|"connection";
+  "unsafe"|"integrity"|"permission"|"clipboard"|"clipboardBusy"|"unchanged"|"connection";
 export class Problem extends Error {
   code:Status;
   constructor(code:Status){super("Transfer failed");this.code=code;}
@@ -21,10 +21,14 @@ export type Hooks={
   chord:(key:"c"|"v")=>boolean,
   choose:(count:number,size:number)=>Promise<string|undefined>,
   progress?:(bytes:number,total:number)=>void,
+  saved?:(batch:SavedBatch)=>void,
 };
 type Row={name:string,size:number};
 type Peer=Awaited<ReturnType<typeof peer>>;
 type Stage={path:string,identity:BigIntStats};
+// Main-process state only, one per control session. Do not serialize this
+// into a clipboard payload, renderer message or persistent store.
+export type SavedBatch={parent:BigIntStats,files:(Stage & {digest:Buffer})[]};
 const max=64*1024*1024;
 const chunk=128*1024;
 const id=(a:BigIntStats,b:BigIntStats)=>a.dev===b.dev&&a.ino===b.ino&&a.ino!==0n;
@@ -101,6 +105,46 @@ async function unstage(files:Stage[]){
   check(complete,"unsafe");
 }
 
+// A retry can refer only to the exact bytes we published. Do not silently
+// copy a newly created file, a link, or changes made since the transfer.
+export async function recheckSaved(batch:SavedBatch,guard:()=>void):Promise<Contents>{
+  guard();
+  check(batch.files.length>0&&batch.files.length<=16);
+  const folder=dirname(batch.files[0].path);
+  check(id(batch.parent,await localDirectory(folder)),"unsafe");
+  const buffer=Buffer.alloc(chunk);
+  try{
+    for(const {path,identity,digest} of batch.files){
+      guard();
+      const same=(st:BigIntStats)=>st.isFile()&&!st.isSymbolicLink()&&id(identity,st)&&
+        st.size===identity.size&&st.mtimeNs===identity.mtimeNs;
+      check(dirname(path)===folder&&same(await lstat(path,{bigint:true})),"changed");
+      const fd=await open(path,"r");
+      try{
+        check(same(await fd.stat({bigint:true})),"changed");
+        const actual=createHash("sha256");
+        let remaining=Number(identity.size);
+        while(remaining){
+          guard();
+          const {bytesRead:n}=await fd.read(buffer,0,Math.min(chunk,remaining),null);
+          check(n>0,"changed");
+          actual.update(buffer.subarray(0,n));
+          remaining-=n;
+        }
+        check(actual.digest().equals(digest)&&same(await fd.stat({bigint:true})),"changed");
+      }finally{await fd.close();}
+    }
+    check(id(batch.parent,await localDirectory(folder)),"unsafe");
+    for(const {path,identity} of batch.files){
+      const now=await lstat(path,{bigint:true});
+      check(now.isFile()&&!now.isSymbolicLink()&&id(identity,now)&&now.size===identity.size&&
+        now.mtimeNs===identity.mtimeNs,"changed");
+    }
+    guard();
+    return {kind:"files",paths:batch.files.map(x=>x.path)};
+  }finally{buffer.fill(0);}
+}
+
 export async function putText(h:Hooks,value:string){
   const data=Buffer.from(plain(value));
   try{
@@ -172,7 +216,7 @@ async function download(h:Hooks,p:Peer,rows:Row[]):Promise<Contents>{
   const parent=await localDirectory(folder);
   const targets=rows.map(row=>join(folder,row.name));
   for(const path of targets)await noClobber(path);
-  const staged:Stage[]=[],saved:Stage[]=[];
+  const staged:Stage[]=[],saved:SavedBatch["files"]=[],digests:Buffer[]=[];
   let keep=false,done=0;
   try{
     await send(p,{read:true});
@@ -192,9 +236,13 @@ async function download(h:Hooks,p:Peer,rows:Row[]):Promise<Contents>{
           left-=block.length;
           done+=block.length;h.progress?.(done,total);
         }
-        check(digest.digest().equals(await p.read(32)),"integrity");
+        const verified=digest.digest();
+        check(verified.equals(await p.read(32)),"integrity");
+        digests.push(verified);
         await f.sync();
-        check((await f.stat()).size===row.size,"integrity");
+        const complete=await f.stat({bigint:true});
+        check(complete.size===BigInt(row.size),"integrity");
+        staged[staged.length-1].identity=complete;
       }finally{await f.close();}
     }
     check((await answer(p)).done===rows.length,"integrity");
@@ -205,14 +253,18 @@ async function download(h:Hooks,p:Peer,rows:Row[]):Promise<Contents>{
       check(id(item.identity,await lstat(item.path,{bigint:true})),"unsafe");
       const path=targets[i];
       await link(item.path,path);
-      saved.push({path,identity:item.identity});
-      check(id(item.identity,await lstat(path,{bigint:true})),"unsafe");
+      saved.push({path,identity:item.identity,digest:digests[i]});
+      const published=await lstat(path,{bigint:true});
+      check(id(item.identity,published)&&published.size===item.identity.size,"unsafe");
+      // Windows may finalize mtime at close. Record the published name.
+      saved[i].identity=published;
     }
     keep=true;
-    return {kind:"files",paths:targets};
   }finally{
     await unstage(keep?staged:[...staged,...saved]);
   }
+  h.saved?.({parent,files:saved});
+  return {kind:"files",paths:targets};
 }
 
 export function take(h:Hooks,selection:boolean):Promise<Contents>{
