@@ -1,0 +1,6 @@
+assets/
+wails/assets/
+tauri/target/
+bin/
+tauri/icons/
+tauri/gen/

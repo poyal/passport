@@ -1,0 +1,159 @@
+diff --git a/benchmarks/frameworks/electron/main.cjs b/benchmarks/frameworks/electron/main.cjs
+index f4b360f..af51272 100644
+--- a/benchmarks/frameworks/electron/main.cjs
++++ b/benchmarks/frameworks/electron/main.cjs
+@@ -68,7 +68,7 @@ function open(id, kind) {
+ const ops = {
+   config: () => process.env.PASSPORT_LAB_CONFIG,
+   open,
+-  async read(id) {
++  async read(id, binary = false) {
+     const s = sessions.get(id);
+     if (!s.left.length) {
+       let item;
+@@ -83,7 +83,7 @@ const ops = {
+     }
+     const chunk = s.left.subarray(0, 32768);
+     s.left = s.left.subarray(chunk.length);
+-    return chunk.toString("base64");
++    return binary ? new Uint8Array(chunk) : chunk.toString("base64");
+   },
+   write: (id, text) => sessions.get(id).write(text),
+   resize: (id, c, r) => sessions.get(id).resize(c, r),
+@@ -98,6 +98,7 @@ const ops = {
+     setImmediate(() => app.quit());
+   },
+ };
++ops.readBinary = id => ops.read(id, true);
+ app.whenReady().then(() => {
+   win = new BrowserWindow({
+     width: 1280,
+diff --git a/benchmarks/frameworks/tauri/src/main.rs b/benchmarks/frameworks/tauri/src/main.rs
+index 0db90c3..e269e6e 100644
+--- a/benchmarks/frameworks/tauri/src/main.rs
++++ b/benchmarks/frameworks/tauri/src/main.rs
+@@ -129,6 +129,16 @@ async fn read(id: u8, b: State<'_, Bench>) -> Result<String> {
+     .map_err(err)?
+ }
+ #[tauri::command]
++async fn read_binary(id: u8, b: State<'_, Bench>) -> Result<tauri::ipc::Response> {
++    let s = get(&b, id)?;
++    tauri::async_runtime::spawn_blocking(move || {
++        let mut buf = vec![0u8; 32768];
++        let n = s.reader.lock().map_err(err)?.read(&mut buf).map_err(err)?;
++        buf.truncate(n);
++        Ok(tauri::ipc::Response::new(buf))
++    }).await.map_err(err)?
++}
++#[tauri::command]
+ async fn write(id: u8, text: String, b: State<'_, Bench>) -> Result<()> {
+     let s = get(&b, id)?;
+     tauri::async_runtime::spawn_blocking(move || {
+@@ -191,7 +201,7 @@ fn main() {
+             Ok(())
+         })
+         .invoke_handler(tauri::generate_handler![
+-            config, open, read, write, resize, close, report, quit
++            config, open, read, read_binary, write, resize, close, report, quit
+         ])
+         .build(tauri::generate_context!())
+         .expect("build Tauri benchmark")
+diff --git a/benchmarks/frameworks/wails/main.go b/benchmarks/frameworks/wails/main.go
+index 6ea4393..9235816 100644
+--- a/benchmarks/frameworks/wails/main.go
++++ b/benchmarks/frameworks/wails/main.go
+@@ -122,6 +122,18 @@ func (b *Bench) Read(id int) (string, error) {
+ 	}
+ 	return "", e
+ }
++var readBuffers = sync.Pool{New: func() interface{} { return new([32768]byte) }}
++
++func (b *Bench) ReadPooled(id int) (string, error) {
++	s, err := b.session(id)
++	if err != nil { return "", err }
++	buf := readBuffers.Get().(*[32768]byte)
++	defer readBuffers.Put(buf)
++	n, err := s.reader.Read(buf[:])
++	if n > 0 { return base64.StdEncoding.EncodeToString(buf[:n]), nil }
++	if errors.Is(err, io.EOF) { return "", nil }
++	return "", err
++}
+ func (b *Bench) Write(id int, text string) error {
+ 	s, e := b.session(id)
+ 	if e != nil {
+diff --git a/benchmarks/frameworks/web/app.jsx b/benchmarks/frameworks/web/app.jsx
+index 6d8d110..d76868d 100644
+--- a/benchmarks/frameworks/web/app.jsx
++++ b/benchmarks/frameworks/web/app.jsx
+@@ -39,6 +39,21 @@ function layout(n) {
+     ),
+   );
+ }
++async function readOutput(id) {
++  if (config.variant === "base") {
++    const str = await call("read", id);
++    return Uint8Array.from(atob(str), v => v.charCodeAt(0));
++  }
++  if (config.stack === "tauri")
++    return new Uint8Array(await window.__TAURI__.core.invoke("read_binary", {id}));
++  if (config.stack === "electron")
++    return new Uint8Array(await window.benchCall("readBinary", id));
++  const str = await window.go.main.Bench.ReadPooled(id);
++  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(str);
++  const text = atob(str), bytes = new Uint8Array(text.length);
++  for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i);
++  return bytes;
++}
+ async function open(id, kind) {
+   const el = document.getElementById("pane" + id);
+   const term = new Terminal({
+@@ -77,11 +92,15 @@ async function open(id, kind) {
+   });
+   void (async () => {
+     const decoder = new TextDecoder();
++    let next;
+     while (!s.closed) {
+-      const str = await call("read", id);
++      const raw = await (next || readOutput(id));
+       if (s.closed) return;
+-      if (!str) throw Error("unexpected EOF on " + id);
+-      const raw = Uint8Array.from(atob(str), (v) => v.charCodeAt(0));
++      if (!raw.length) throw Error("unexpected EOF on " + id);
++      if (config.variant === "overlap") {
++        next = readOutput(id);
++        next.catch(() => {}); // close may interrupt the single in-flight read.
++      }
+       s.bytes += raw.length;
+       const decoded = decoder.decode(raw, { stream: true });
+       if (s.milestones.size) {
+@@ -270,6 +289,8 @@ async function main() {
+     }
+   }
+   if (!config) throw Error("missing native bridge");
++  let lostFocus = false;
++  const noteFocus = () => { if (!document.hasFocus() || document.hidden) lostFocus = true; };
+   layout(config.panes);
+   await document.fonts.load('13px "JetBrains Mono"');
+   const rect = document.querySelector("#grid").getBoundingClientRect();
+@@ -289,6 +310,21 @@ async function main() {
+     userAgent: navigator.userAgent,
+   });
+   if (document.visibilityState !== "visible") throw Error("window is hidden");
++  if (config.scenario === "sweep" || config.scenario === "confirm") {
++    const deadline = performance.now() + 5000;
++    while (!document.hasFocus() && performance.now() < deadline) await sleep(50);
++    noteFocus();
++    window.addEventListener("blur", noteFocus);
++    document.addEventListener("visibilitychange", noteFocus);
++    await report("focus-start", {focused:document.hasFocus()});
++    await resizeConnection(0);
++    const group = await Promise.all(Array.from({length:config.panes},(_,i)=>open(i,"ssh")));
++    await correctness(group[0]);
++    if(config.scenario === "confirm") await output(group,30 * 102400,102400,1);
++    await output([group[0]],16 * 2 ** 20,0,2);
++    await report("focus-end", {focused:document.hasFocus(),lostFocus});
++    return;
++  }
+   if (config.scenario === "idle") {
+     await sleep(10000);
+     return;

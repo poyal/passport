@@ -1,0 +1,39 @@
+@import "@xterm/xterm/css/xterm.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101117;
+  color: #e9edf8;
+  font: 14px system-ui;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  padding: 8px 14px;
+}
+#grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 1px;
+}
+.pane {
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  background: #101117;
+}
+.xterm {
+  height: 100%;
+}
+/* Keep the terminal workload area identical across native window decorations. */
+#grid {
+  flex: 0 0 640px;
+  width: 1200px;
+}

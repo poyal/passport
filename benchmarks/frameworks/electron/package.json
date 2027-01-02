@@ -1,0 +1,10 @@
+{
+  "name": "passport-electron-bench",
+  "version": "0.1.0",
+  "description": "Passport terminal comparison",
+  "author": "Passport",
+  "main": "main.cjs",
+  "dependencies": {
+    "node-pty": "1.1.0"
+  }
+}

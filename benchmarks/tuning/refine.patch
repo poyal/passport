@@ -1,0 +1,112 @@
+diff --git a/benchmarks/frameworks/fixture.mjs b/benchmarks/frameworks/fixture.mjs
+index 8fea0b3..cb409fe 100644
+--- a/benchmarks/frameworks/fixture.mjs
++++ b/benchmarks/frameworks/fixture.mjs
+@@ -1,4 +1,5 @@
+ import { probeSchedule, BLOCK } from "./schedule.mjs";
++import { outputIntegrityText } from "./payload.mjs";
+ import { randomBytes, createHash } from "node:crypto";
+ import fs from "node:fs/promises";
+ import path from "node:path";
+@@ -142,6 +143,7 @@ export async function fixture(dir) {
+                 /^s\d+$/.test(c)
+               )
+                 void flood(+a, +b, c).catch(() => ch.destroy());
++              else if (op === "VERIFY") send(outputIntegrityText());
+               else if (op === "HASH" && +a === 4 * 1024 ** 2) {
+                 remaining = +a;
+                 hash = createHash("sha256");
+diff --git a/benchmarks/frameworks/payload.mjs b/benchmarks/frameworks/payload.mjs
+index d96d587..48dd2b0 100644
+--- a/benchmarks/frameworks/payload.mjs
++++ b/benchmarks/frameworks/payload.mjs
+@@ -4,3 +4,8 @@ export function pastePayload() {
+     n = new TextEncoder().encode(unit).length;
+   return unit.repeat(Math.floor(pasteBytes / n)) + "a".repeat(pasteBytes % n);
+ }
++export function outputIntegrityText() {
++  const rows=[];
++  for(let i=0;i<4096;i++) rows.push(i.toString(16).padStart(4,"0")+" \x1b[32m경계🙂e\u0301\x1b[0m 0123456789abcdef\r\n");
++  return rows.join("")+"VERIFY_FINISHED!!\r\n";
++}
+diff --git a/benchmarks/frameworks/web/app.jsx b/benchmarks/frameworks/web/app.jsx
+index d76868d..8d118b1 100644
+--- a/benchmarks/frameworks/web/app.jsx
++++ b/benchmarks/frameworks/web/app.jsx
+@@ -1,5 +1,5 @@
+ import { probeSchedule } from "../schedule.mjs";
+-import { pastePayload, pasteBytes } from "../payload.mjs";
++import { pastePayload, pasteBytes, outputIntegrityText } from "../payload.mjs";
+ import React from "react";
+ import { createRoot } from "react-dom/client";
+ import { flushSync } from "react-dom";
+@@ -92,6 +92,7 @@ async function open(id, kind) {
+   });
+   void (async () => {
+     const decoder = new TextDecoder();
++    const pendingWrites = [];
+     let next;
+     while (!s.closed) {
+       const raw = await (next || readOutput(id));
+@@ -102,6 +103,7 @@ async function open(id, kind) {
+         next.catch(() => {}); // close may interrupt the single in-flight read.
+       }
+       s.bytes += raw.length;
++      if (s.capture) s.capture.push(raw);
+       const decoded = decoder.decode(raw, { stream: true });
+       if (s.milestones.size) {
+         const scan = s.tail.slice(-64) + decoded;
+@@ -115,7 +117,13 @@ async function open(id, kind) {
+       }
+       s.tail = s.tail.slice(-8192) + decoded;
+       for (const fn of Array.from(s.listeners)) fn();
+-      await new Promise((r) => term.write(raw, r));
++      const written = new Promise((resolve) => term.write(raw, resolve));
++      if (config.variant === "queue4") {
++        pendingWrites.push(written);
++        if (pendingWrites.length >= 4) await pendingWrites.shift();
++      } else {
++        await written;
++      }
+     }
+   })().catch((e) => {
+     if (!s.closed) pendingFailure(e);
+@@ -269,6 +277,21 @@ async function resizeConnection(id) {
+   await close(test);
+ }
+ async function correctness(s) {
++  if (config.refined) {
++    await exact(s);
++    s.capture=[];
++    const finished=seen(s,"VERIFY_FINISHED!!\r\n",30000);
++    await call("write",s.id,"VERIFY\n");
++    await finished;
++    const expected=enc.encode(outputIntegrityText());
++    let offset=0;
++    for(const chunk of s.capture) for(const byte of chunk){
++      if(byte!==expected[offset++]) throw Error("output content differs at byte "+(offset-1));
++    }
++    s.capture=null;
++    if(offset!==expected.length)throw Error("output content truncated");
++    await report("output-integrity",{bytes:offset,equal:true});
++  }
+   const data = pastePayload(),
+     count = pasteBytes,
+     digest = config.pasteSha256;
+@@ -310,7 +333,7 @@ async function main() {
+     userAgent: navigator.userAgent,
+   });
+   if (document.visibilityState !== "visible") throw Error("window is hidden");
+-  if (config.scenario === "sweep" || config.scenario === "confirm") {
++  if (["sweep","confirm","endurance"].includes(config.scenario)) {
+     const deadline = performance.now() + 5000;
+     while (!document.hasFocus() && performance.now() < deadline) await sleep(50);
+     noteFocus();
+@@ -321,6 +344,7 @@ async function main() {
+     const group = await Promise.all(Array.from({length:config.panes},(_,i)=>open(i,"ssh")));
+     await correctness(group[0]);
+     if(config.scenario === "confirm") await output(group,30 * 102400,102400,1);
++    if(config.scenario === "endurance") await output(group,600 * 102400,102400,1);
+     await output([group[0]],16 * 2 ** 20,0,2);
+     await report("focus-end", {focused:document.hasFocus(),lostFocus});
+     return;
